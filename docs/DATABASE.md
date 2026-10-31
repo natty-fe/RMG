@@ -1,11 +1,11 @@
-# Yenebet databases
+# RMG databases
 
 There are two databases, and they never connect.
 
 | Database | Used by | Where |
 | --- | --- | --- |
-| **Backend** (PostgreSQL, through Odoo) | Customers, restaurant staff, moderators and admins | `yenebet-backend/addons/gebeta` |
-| **Marketing** (SQLite) | The advertising site only | `yenebet-marketing/data/leads.db` |
+| **Backend** (PostgreSQL, through Odoo) | Customers, restaurant staff, moderators and admins | `rmg-backend/addons/gebeta` |
+| **Marketing** (SQLite) | The advertising site only | `rmg-marketing/data/leads.db` |
 
 A restaurant that registers on the advertising site is not in the backend database. An admin adds it
 from the console once it has signed up.
@@ -90,7 +90,7 @@ added. The branch's on/off settings and limits are in `pos_config.gebeta_setting
 | Managers and owners | `/gebeta/team/*`, `/gebeta/customers`, `/gebeta/report/inbox`, `/gebeta/settings/save`, `/gebeta/menu/*`, `/gebeta/purchase/*`, `/gebeta/report` | `controllers/people.py`, `menu_stock.py`, `purchasing.py`, `reports.py` |
 | Moderators | `/gebeta/platform/reports`, `reply`, `restaurants`, `listing` | `controllers/platform.py` |
 | Admins | All of those, and `/gebeta/platform/restaurant/*`, `ad/*`, `team/*`, `health`, `audit` | `controllers/platform.py`, `people.py` |
-| Advertising site | `/api/leads`, `/api/leads/<id>`, `/api/leads.csv` | `yenebet-marketing/server/server.mjs` |
+| Advertising site | `/api/leads`, `/api/leads/<id>`, `/api/leads.csv` | `rmg-marketing/server/server.mjs` |
 
 Each route checks the signed-in person's role on the server. `tests/people_check.py`,
 `platform_check.py` and `guest_check.py` try each one as the wrong person.
