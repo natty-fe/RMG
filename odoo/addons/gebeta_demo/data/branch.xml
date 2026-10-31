@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The demo branch: one restaurant Point of Sale with the Main hall and Terrace floors -->
+<odoo noupdate="1">
+    <record id="branch_bole" model="pos.config">
+        <field name="name">Habesha Kitchen · Bole</field>
+        <field name="module_pos_restaurant" eval="True"/>
+        <field name="gebeta_key">habesha-bole</field>
+    </record>
+
+    <record id="floor_hall" model="restaurant.floor">
+        <field name="name">Main hall</field>
+        <field name="gebeta_key">hall</field>
+        <field name="sequence">1</field>
+        <field name="pos_config_ids" eval="[(4, ref('branch_bole'))]"/>
+    </record>
+    <record id="floor_terrace" model="restaurant.floor">
+        <field name="name">Terrace</field>
+        <field name="gebeta_key">terrace</field>
+        <field name="sequence">2</field>
+        <field name="pos_config_ids" eval="[(4, ref('branch_bole'))]"/>
+    </record>
+
+    <record id="table_t1" model="restaurant.table">
+        <field name="gebeta_key">t1</field>
+        <field name="gebeta_name">1</field>
+        <field name="table_number">1</field>
+        <field name="seats">2</field>
+        <field name="shape">round</field>
+        <field name="floor_id" ref="floor_hall"/>
+    </record>
+    <record id="table_t2" model="restaurant.table">
+        <field name="gebeta_key">t2</field>
+        <field name="gebeta_name">2</field>
+        <field name="table_number">2</field>
+        <field name="seats">4</field>
+        <field name="shape">square</field>
+        <field name="floor_id" ref="floor_hall"/>
+    </record>
+    <record id="table_t3" model="restaurant.table">
+        <field name="gebeta_key">t3</field>
+        <field name="gebeta_name">3</field>
+        <field name="table_number">3</field>
+        <field name="seats">4</field>
+        <field name="shape">square</field>
+        <field name="floor_id" ref="floor_hall"/>
+    </record>
+    <record id="table_t4" model="restaurant.table">
+        <field name="gebeta_key">t4</field>
+        <field name="gebeta_name">4</field>
+        <field name="table_number">4</field>
+        <field name="seats">6</field>
+        <field name="shape">long</field>
+        <field name="floor_id" ref="floor_hall"/>
+    </record>
+    <record id="table_t5" model="restaurant.table">
+        <field name="gebeta_key">t5</field>
+        <field name="gebeta_name">5</field>
+        <field name="table_number">5</field>
+        <field name="seats">2</field>
+        <field name="shape">round</field>
+        <field name="floor_id" ref="floor_hall"/>
+    </record>
+    <record id="table_t6" model="restaurant.table">
+        <field name="gebeta_key">t6</field>
+        <field name="gebeta_name">6</field>
+        <field name="table_number">6</field>
+        <field name="seats">4</field>
+        <field name="shape">square</field>
+        <field name="floor_id" ref="floor_hall"/>
+    </record>
+    <record id="table_t7" model="restaurant.table">
+        <field name="gebeta_key">t7</field>
+        <field name="gebeta_name">7</field>
+        <field name="table_number">7</field>
+        <field name="seats">4</field>
+        <field name="shape">round</field>
+        <field name="floor_id" ref="floor_terrace"/>
+    </record>
+    <record id="table_t8" model="restaurant.table">
+        <field name="gebeta_key">t8</field>
+        <field name="gebeta_name">8</field>
+        <field name="table_number">8</field>
+        <field name="seats">2</field>
+        <field name="shape">round</field>
+        <field name="floor_id" ref="floor_terrace"/>
+    </record>
+</odoo>

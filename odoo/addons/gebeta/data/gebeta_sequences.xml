@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ticket and bill numbers, made by the server so two devices can never pick the same one -->
+<odoo noupdate="1">
+    <record id="seq_ticket" model="ir.sequence">
+        <field name="name">Gebeta kitchen ticket</field>
+        <field name="code">gebeta.ticket</field>
+        <field name="prefix">A-</field>
+        <field name="number_next">1045</field>
+        <field name="padding">4</field>
+    </record>
+    <record id="seq_bill" model="ir.sequence">
+        <field name="name">Gebeta bill</field>
+        <field name="code">gebeta.bill</field>
+        <field name="prefix">B-</field>
+        <field name="number_next">2201</field>
+        <field name="padding">4</field>
+    </record>
+    <record id="param_cancel_minutes" model="ir.config_parameter">
+        <field name="key">gebeta.cancel_minutes</field>
+        <field name="value">5</field>
+    </record>
+</odoo>

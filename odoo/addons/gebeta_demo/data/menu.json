@@ -1,0 +1,932 @@
+[
+ {
+  "id": "doro-wat",
+  "category": "mains",
+  "name": {
+   "en": "Doro Wat",
+   "am": "ዶሮ ወጥ"
+  },
+  "desc": {
+   "en": "Slow-cooked chicken in berbere sauce with a boiled egg, served on injera.",
+   "am": "በበርበሬ የበሰለ ዶሮ ከእንቁላል ጋር፣ በእንጀራ።"
+  },
+  "price": 450,
+  "available": true,
+  "upgrades": [
+   {
+    "id": "extra-injera",
+    "name": {
+     "en": "Extra injera",
+     "am": "ተጨማሪ እንጀራ"
+    },
+    "price": 30,
+    "ing": "injera"
+   },
+   {
+    "id": "extra-egg",
+    "name": {
+     "en": "Extra egg",
+     "am": "ተጨማሪ እንቁላል"
+    },
+    "price": 25,
+    "ing": "egg"
+   }
+  ],
+  "recipe": [
+   {
+    "ing": "chicken"
+   },
+   {
+    "ing": "berbere"
+   },
+   {
+    "ing": "injera"
+   },
+   {
+    "ing": "egg",
+    "optional": true
+   },
+   {
+    "ing": "onion",
+    "optional": true
+   },
+   {
+    "ing": "garlic",
+    "optional": true
+   },
+   {
+    "ing": "ginger",
+    "optional": true
+   },
+   {
+    "ing": "niter-kibbeh",
+    "optional": true
+   },
+   {
+    "ing": "ayib",
+    "optional": true
+   }
+  ],
+  "art": "doro",
+  "photo": "https://images.unsplash.com/photo-1577223220266-f3edaed48f68?w=640&q=70&auto=format&fit=crop",
+  "gallery": [
+   "https://images.unsplash.com/photo-1639664342827-2d68822c55c9?w=640&q=70&auto=format&fit=crop",
+   "https://images.unsplash.com/photo-1763951719324-d1ff7eff0f7b?w=640&q=70&auto=format&fit=crop"
+  ]
+ },
+ {
+  "id": "special-tibs",
+  "category": "mains",
+  "name": {
+   "en": "Special Tibs",
+   "am": "ስፔሻል ጥብስ"
+  },
+  "desc": {
+   "en": "Pan-fried beef with onion, rosemary and green pepper.",
+   "am": "በሽንኩርት፣ በሮዝመሪ እና በቃሪያ የተጠበሰ የበሬ ሥጋ።"
+  },
+  "price": 520,
+  "available": true,
+  "options": {
+   "label": {
+    "en": "How spicy?",
+    "am": "ምን ያህል ቅመም?"
+   },
+   "choices": [
+    {
+     "id": "mild",
+     "name": {
+      "en": "Mild",
+      "am": "ቀላል"
+     },
+     "price": 0,
+     "dish": null
+    },
+    {
+     "id": "medium",
+     "name": {
+      "en": "Medium",
+      "am": "መካከለኛ"
+     },
+     "price": 0,
+     "dish": null
+    },
+    {
+     "id": "hot",
+     "name": {
+      "en": "Hot",
+      "am": "ሀይለኛ"
+     },
+     "price": 0,
+     "dish": null
+    }
+   ]
+  },
+  "upgrades": [
+   {
+    "id": "awaze",
+    "name": {
+     "en": "Side of awaze",
+     "am": "አዋዜ"
+    },
+    "price": 20,
+    "ing": "awaze"
+   }
+  ],
+  "recipe": [
+   {
+    "ing": "beef"
+   },
+   {
+    "ing": "injera"
+   },
+   {
+    "ing": "onion",
+    "optional": true
+   },
+   {
+    "ing": "rosemary",
+    "optional": true
+   },
+   {
+    "ing": "green-pepper",
+    "optional": true
+   },
+   {
+    "ing": "garlic",
+    "optional": true
+   },
+   {
+    "ing": "chili",
+    "optional": true
+   },
+   {
+    "ing": "awaze",
+    "optional": true
+   },
+   {
+    "ing": "niter-kibbeh",
+    "optional": true
+   }
+  ],
+  "art": "tibs",
+  "photo": "https://images.unsplash.com/photo-1771285119318-b342c3ecc51c?w=640&q=70&auto=format&fit=crop",
+  "gallery": [
+   "https://images.unsplash.com/photo-1639664342827-2d68822c55c9?w=640&q=70&auto=format&fit=crop",
+   "https://images.unsplash.com/photo-1765338915553-6e02fe63ff4f?w=640&q=70&auto=format&fit=crop"
+  ]
+ },
+ {
+  "id": "kitfo",
+  "category": "mains",
+  "name": {
+   "en": "Kitfo",
+   "am": "ክትፎ"
+  },
+  "desc": {
+   "en": "Minced beef with mitmita and niter kibbeh, with ayib and gomen.",
+   "am": "በሚጥሚጣ እና በንጥር ቅቤ የተዘጋጀ ክትፎ፣ ከአይብ እና ጎመን ጋር።"
+  },
+  "price": 580,
+  "available": false,
+  "options": {
+   "label": {
+    "en": "Cooked",
+    "am": "አበሳሰል"
+   },
+   "choices": [
+    {
+     "id": "raw",
+     "name": {
+      "en": "Raw (tere)",
+      "am": "ጥሬ"
+     },
+     "price": 0,
+     "dish": null
+    },
+    {
+     "id": "leb-leb",
+     "name": {
+      "en": "Lightly warmed",
+      "am": "ለብለብ"
+     },
+     "price": 0,
+     "dish": null
+    },
+    {
+     "id": "cooked",
+     "name": {
+      "en": "Cooked",
+      "am": "የበሰለ"
+     },
+     "price": 0,
+     "dish": null
+    }
+   ]
+  },
+  "recipe": [
+   {
+    "ing": "beef"
+   },
+   {
+    "ing": "mitmita",
+    "optional": true
+   },
+   {
+    "ing": "niter-kibbeh",
+    "optional": true
+   },
+   {
+    "ing": "ayib",
+    "optional": true
+   },
+   {
+    "ing": "gomen",
+    "optional": true
+   },
+   {
+    "ing": "kocho",
+    "optional": true
+   },
+   {
+    "ing": "chili",
+    "optional": true
+   }
+  ],
+  "art": "kitfo",
+  "photo": "https://images.unsplash.com/photo-1781685891312-2d8f7eba4c1d?w=640&q=70&auto=format&fit=crop",
+  "gallery": [
+   "https://images.unsplash.com/photo-1639664342827-2d68822c55c9?w=640&q=70&auto=format&fit=crop",
+   "https://images.unsplash.com/photo-1765338915553-6e02fe63ff4f?w=640&q=70&auto=format&fit=crop"
+  ]
+ },
+ {
+  "id": "beyaynetu",
+  "category": "fasting",
+  "name": {
+   "en": "Beyaynetu",
+   "am": "በያይነቱ"
+  },
+  "desc": {
+   "en": "A colourful platter of shiro, misir, gomen, atkilt and more.",
+   "am": "ሽሮ፣ ምስር፣ ጎመን፣ አትክልት እና ሌሎችም።"
+  },
+  "price": 320,
+  "available": true,
+  "upgrades": [
+   {
+    "id": "extra-injera",
+    "name": {
+     "en": "Extra injera",
+     "am": "ተጨማሪ እንጀራ"
+    },
+    "price": 30,
+    "ing": "injera"
+   }
+  ],
+  "recipe": [
+   {
+    "ing": "injera"
+   },
+   {
+    "ing": "shiro"
+   },
+   {
+    "ing": "lentils"
+   },
+   {
+    "ing": "gomen",
+    "optional": true
+   },
+   {
+    "ing": "vegetables",
+    "optional": true
+   },
+   {
+    "ing": "tomato",
+    "optional": true
+   },
+   {
+    "ing": "ayib",
+    "optional": true
+   },
+   {
+    "ing": "chili",
+    "optional": true
+   }
+  ],
+  "art": "beyaynetu",
+  "photo": "https://images.unsplash.com/photo-1765338915553-6e02fe63ff4f?w=640&q=70&auto=format&fit=crop",
+  "gallery": [
+   "https://images.unsplash.com/photo-1639664342827-2d68822c55c9?w=640&q=70&auto=format&fit=crop",
+   "https://images.unsplash.com/photo-1763951719324-d1ff7eff0f7b?w=640&q=70&auto=format&fit=crop"
+  ]
+ },
+ {
+  "id": "shiro",
+  "category": "fasting",
+  "name": {
+   "en": "Shiro Tegabino",
+   "am": "ሽሮ ተጋቢኖ"
+  },
+  "desc": {
+   "en": "Bubbling chickpea stew served in a clay pot.",
+   "am": "በሸክላ ድስት የሚቀርብ የሽምብራ ወጥ።"
+  },
+  "price": 260,
+  "available": true,
+  "recipe": [
+   {
+    "ing": "shiro"
+   },
+   {
+    "ing": "injera"
+   },
+   {
+    "ing": "onion",
+    "optional": true
+   },
+   {
+    "ing": "garlic",
+    "optional": true
+   },
+   {
+    "ing": "chili",
+    "optional": true
+   },
+   {
+    "ing": "niter-kibbeh",
+    "optional": true
+   },
+   {
+    "ing": "tomato",
+    "optional": true
+   }
+  ],
+  "art": "shiro",
+  "photo": "https://images.unsplash.com/photo-1773209927898-a0a7e0a13125?w=640&q=70&auto=format&fit=crop",
+  "gallery": [
+   "https://images.unsplash.com/photo-1765338915553-6e02fe63ff4f?w=640&q=70&auto=format&fit=crop",
+   "https://images.unsplash.com/photo-1763951719324-d1ff7eff0f7b?w=640&q=70&auto=format&fit=crop"
+  ]
+ },
+ {
+  "id": "lunch-combo",
+  "category": "combos",
+  "name": {
+   "en": "Lunch Combo",
+   "am": "የምሳ ጥምር"
+  },
+  "desc": {
+   "en": "Any main with a drink. Upgrade the drink for a small charge.",
+   "am": "ማንኛውም ዋና ምግብ ከመጠጥ ጋር።"
+  },
+  "price": 560,
+  "available": true,
+  "options": {
+   "label": {
+    "en": "Choose a main",
+    "am": "ዋና ምግብ ይምረጡ"
+   },
+   "choices": [
+    {
+     "id": "tibs",
+     "name": {
+      "en": "Tibs",
+      "am": "ጥብስ"
+     },
+     "price": 0,
+     "dish": "special-tibs"
+    },
+    {
+     "id": "doro",
+     "name": {
+      "en": "Doro Wat",
+      "am": "ዶሮ ወጥ"
+     },
+     "price": 0,
+     "dish": "doro-wat"
+    },
+    {
+     "id": "beyaynetu",
+     "name": {
+      "en": "Beyaynetu",
+      "am": "በያይነቱ"
+     },
+     "price": -60,
+     "dish": "beyaynetu"
+    }
+   ]
+  },
+  "upgrades": [
+   {
+    "id": "juice",
+    "name": {
+     "en": "Upgrade to fresh juice",
+     "am": "ወደ ትኩስ ጭማቂ"
+    },
+    "price": 40,
+    "ing": "mango"
+   },
+   {
+    "id": "macchiato",
+    "name": {
+     "en": "Add a macchiato",
+     "am": "ማኪያቶ ጨምር"
+    },
+    "price": 45,
+    "ing": "milk"
+   }
+  ],
+  "recipe": [
+   {
+    "ing": "injera"
+   }
+  ],
+  "art": "tibs",
+  "photo": "https://images.unsplash.com/photo-1639664342827-2d68822c55c9?w=640&q=70&auto=format&fit=crop",
+  "gallery": [
+   "https://images.unsplash.com/photo-1771285119318-b342c3ecc51c?w=640&q=70&auto=format&fit=crop",
+   "https://images.unsplash.com/photo-1577223220266-f3edaed48f68?w=640&q=70&auto=format&fit=crop"
+  ]
+ },
+ {
+  "id": "buna",
+  "category": "drinks",
+  "name": {
+   "en": "Buna (coffee)",
+   "am": "ቡና"
+  },
+  "desc": {
+   "en": "Traditional Ethiopian coffee.",
+   "am": "ባህላዊ የኢትዮጵያ ቡና።"
+  },
+  "price": 60,
+  "available": true,
+  "recipe": [
+   {
+    "ing": "coffee"
+   }
+  ],
+  "art": "buna",
+  "photo": "https://images.unsplash.com/photo-1774529233247-d3f34ed11994?w=640&q=70&auto=format&fit=crop",
+  "gallery": [
+   "https://images.unsplash.com/photo-1709719263827-2d3c00d8d19e?w=640&q=70&auto=format&fit=crop",
+   "https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?w=640&q=70&auto=format&fit=crop"
+  ]
+ },
+ {
+  "id": "macchiato",
+  "category": "drinks",
+  "name": {
+   "en": "Macchiato",
+   "am": "ማኪያቶ"
+  },
+  "desc": {
+   "en": "Espresso with steamed milk.",
+   "am": "ኤስፕሬሶ ከወተት ጋር።"
+  },
+  "price": 70,
+  "available": true,
+  "recipe": [
+   {
+    "ing": "coffee"
+   },
+   {
+    "ing": "milk"
+   }
+  ],
+  "art": "macchiato",
+  "photo": "https://images.unsplash.com/photo-1709719263827-2d3c00d8d19e?w=640&q=70&auto=format&fit=crop",
+  "gallery": [
+   "https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?w=640&q=70&auto=format&fit=crop",
+   "https://images.unsplash.com/photo-1774529233247-d3f34ed11994?w=640&q=70&auto=format&fit=crop"
+  ]
+ },
+ {
+  "id": "spris",
+  "category": "drinks",
+  "name": {
+   "en": "Spris juice",
+   "am": "ስፕሪስ ጭማቂ"
+  },
+  "desc": {
+   "en": "Layered avocado, mango and papaya.",
+   "am": "አቮካዶ፣ ማንጎ እና ፓፓያ።"
+  },
+  "price": 120,
+  "available": true,
+  "recipe": [
+   {
+    "ing": "avocado"
+   },
+   {
+    "ing": "mango"
+   },
+   {
+    "ing": "papaya"
+   }
+  ],
+  "art": "spris",
+  "photo": "https://images.unsplash.com/photo-1497534446932-c925b458314e?w=640&q=70&auto=format&fit=crop",
+  "gallery": [
+   "https://images.unsplash.com/photo-1621263764928-df1444c5e859?w=640&q=70&auto=format&fit=crop"
+  ]
+ },
+ {
+  "id": "burger",
+  "category": "international",
+  "name": {
+   "en": "Classic Beef Burger",
+   "am": "ክላሲክ በርገር"
+  },
+  "desc": {
+   "en": "Grilled beef patty with cheese, lettuce, tomato and pickles in a toasted bun.",
+   "am": "የተጠበሰ የበሬ ሥጋ ከአይብ፣ ሰላጣ፣ ቲማቲም እና ፒክልስ ጋር በዳቦ።"
+  },
+  "price": 480,
+  "available": true,
+  "options": {
+   "label": {
+    "en": "Cooked",
+    "am": "አበሳሰል"
+   },
+   "choices": [
+    {
+     "id": "medium",
+     "name": {
+      "en": "Medium",
+      "am": "መካከለኛ"
+     },
+     "price": 0,
+     "dish": null
+    },
+    {
+     "id": "well-done",
+     "name": {
+      "en": "Well done",
+      "am": "በደንብ የበሰለ"
+     },
+     "price": 0,
+     "dish": null
+    }
+   ]
+  },
+  "upgrades": [
+   {
+    "id": "extra-cheese",
+    "name": {
+     "en": "Extra cheese",
+     "am": "ተጨማሪ አይብ"
+    },
+    "price": 40,
+    "ing": "cheese"
+   },
+   {
+    "id": "side-fries",
+    "name": {
+     "en": "Side of fries",
+     "am": "የድንች ጥብስ"
+    },
+    "price": 90,
+    "ing": "potatoes"
+   }
+  ],
+  "recipe": [
+   {
+    "ing": "beef"
+   },
+   {
+    "ing": "bun"
+   },
+   {
+    "ing": "cheese",
+    "optional": true
+   },
+   {
+    "ing": "lettuce",
+    "optional": true
+   },
+   {
+    "ing": "sliced-tomato",
+    "optional": true
+   },
+   {
+    "ing": "onion",
+    "optional": true
+   },
+   {
+    "ing": "pickles",
+    "optional": true
+   },
+   {
+    "ing": "chili",
+    "optional": true
+   }
+  ],
+  "art": null,
+  "photo": "https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=640&q=70&auto=format&fit=crop",
+  "gallery": [
+   "https://images.unsplash.com/photo-1571091718767-18b5b1457add?w=640&q=70&auto=format&fit=crop",
+   "https://images.unsplash.com/photo-1550547660-d9450f859349?w=640&q=70&auto=format&fit=crop"
+  ]
+ },
+ {
+  "id": "pizza",
+  "category": "international",
+  "name": {
+   "en": "Margherita Pizza",
+   "am": "ማርጋሪታ ፒዛ"
+  },
+  "desc": {
+   "en": "Wood-fired pizza with tomato sauce, mozzarella and fresh basil.",
+   "am": "በእንጨት እሳት የተጋገረ ፒዛ ከቲማቲም፣ ሞዛሬላ እና በሶብላ ጋር።"
+  },
+  "price": 650,
+  "available": true,
+  "options": {
+   "label": {
+    "en": "Size",
+    "am": "መጠን"
+   },
+   "choices": [
+    {
+     "id": "medium",
+     "name": {
+      "en": "Medium",
+      "am": "መካከለኛ"
+     },
+     "price": 0,
+     "dish": null
+    },
+    {
+     "id": "large",
+     "name": {
+      "en": "Large",
+      "am": "ትልቅ"
+     },
+     "price": 180,
+     "dish": null
+    }
+   ]
+  },
+  "upgrades": [
+   {
+    "id": "extra-cheese",
+    "name": {
+     "en": "Extra cheese",
+     "am": "ተጨማሪ አይብ"
+    },
+    "price": 60,
+    "ing": "cheese"
+   }
+  ],
+  "recipe": [
+   {
+    "ing": "dough"
+   },
+   {
+    "ing": "sliced-tomato"
+   },
+   {
+    "ing": "cheese"
+   },
+   {
+    "ing": "basil",
+    "optional": true
+   },
+   {
+    "ing": "olives",
+    "optional": true
+   },
+   {
+    "ing": "mushrooms",
+    "optional": true
+   },
+   {
+    "ing": "onion",
+    "optional": true
+   },
+   {
+    "ing": "green-pepper",
+    "optional": true
+   },
+   {
+    "ing": "chili",
+    "optional": true
+   }
+  ],
+  "art": null,
+  "photo": "https://images.unsplash.com/photo-1574071318508-1cdbab80d002?w=640&q=70&auto=format&fit=crop",
+  "gallery": [
+   "https://images.unsplash.com/photo-1565299624946-b28f40a0ae38?w=640&q=70&auto=format&fit=crop",
+   "https://images.unsplash.com/photo-1513104890138-7c749659a591?w=640&q=70&auto=format&fit=crop"
+  ]
+ },
+ {
+  "id": "spaghetti",
+  "category": "international",
+  "name": {
+   "en": "Spaghetti Bolognese",
+   "am": "ፓስታ በሥጋ"
+  },
+  "desc": {
+   "en": "Spaghetti in a slow-cooked beef and tomato sauce, topped with cheese.",
+   "am": "ፓስታ በቀስታ በበሰለ የሥጋ እና የቲማቲም ሶስ፣ ከአይብ ጋር።"
+  },
+  "price": 380,
+  "available": true,
+  "recipe": [
+   {
+    "ing": "pasta"
+   },
+   {
+    "ing": "beef"
+   },
+   {
+    "ing": "sliced-tomato"
+   },
+   {
+    "ing": "cheese",
+    "optional": true
+   },
+   {
+    "ing": "onion",
+    "optional": true
+   },
+   {
+    "ing": "garlic",
+    "optional": true
+   },
+   {
+    "ing": "basil",
+    "optional": true
+   },
+   {
+    "ing": "chili",
+    "optional": true
+   }
+  ],
+  "art": null,
+  "photo": "https://images.unsplash.com/photo-1622973536968-3ead9e780960?w=640&q=70&auto=format&fit=crop",
+  "gallery": [
+   "https://images.unsplash.com/photo-1551892374-ecf8754cf8b0?w=640&q=70&auto=format&fit=crop"
+  ]
+ },
+ {
+  "id": "club-sandwich",
+  "category": "international",
+  "name": {
+   "en": "Club Sandwich",
+   "am": "ክለብ ሳንድዊች"
+  },
+  "desc": {
+   "en": "Toasted triple-decker with chicken, egg, lettuce, tomato and cheese.",
+   "am": "ባለ ሶስት ደረጃ ሳንድዊች ከዶሮ፣ እንቁላል፣ ሰላጣ፣ ቲማቲም እና አይብ ጋር።"
+  },
+  "price": 420,
+  "available": true,
+  "upgrades": [
+   {
+    "id": "side-fries",
+    "name": {
+     "en": "Side of fries",
+     "am": "የድንች ጥብስ"
+    },
+    "price": 90,
+    "ing": "potatoes"
+   }
+  ],
+  "recipe": [
+   {
+    "ing": "bread"
+   },
+   {
+    "ing": "chicken"
+   },
+   {
+    "ing": "egg",
+    "optional": true
+   },
+   {
+    "ing": "lettuce",
+    "optional": true
+   },
+   {
+    "ing": "sliced-tomato",
+    "optional": true
+   },
+   {
+    "ing": "cheese",
+    "optional": true
+   },
+   {
+    "ing": "pickles",
+    "optional": true
+   }
+  ],
+  "art": null,
+  "photo": "https://images.unsplash.com/photo-1528735602780-2552fd46c7af?w=640&q=70&auto=format&fit=crop",
+  "gallery": [
+   "https://images.unsplash.com/photo-1553909489-cd47e0907980?w=640&q=70&auto=format&fit=crop",
+   "https://images.unsplash.com/photo-1573080496219-bb080dd4f877?w=640&q=70&auto=format&fit=crop"
+  ]
+ },
+ {
+  "id": "fried-chicken",
+  "category": "international",
+  "name": {
+   "en": "Crispy Chicken & Fries",
+   "am": "ክሪስፒ ዶሮ ከድንች ጋር"
+  },
+  "desc": {
+   "en": "Golden fried chicken pieces with fries and a garlic dip.",
+   "am": "የተጠበሰ ዶሮ ከድንች ጥብስ እና የነጭ ሽንኩርት ሶስ ጋር።"
+  },
+  "price": 520,
+  "available": true,
+  "recipe": [
+   {
+    "ing": "chicken"
+   },
+   {
+    "ing": "potatoes"
+   },
+   {
+    "ing": "garlic",
+    "optional": true
+   },
+   {
+    "ing": "chili",
+    "optional": true
+   },
+   {
+    "ing": "lemon",
+    "optional": true
+   }
+  ],
+  "art": null,
+  "photo": "https://images.unsplash.com/photo-1626082927389-6cd097cdc6ec?w=640&q=70&auto=format&fit=crop",
+  "gallery": [
+   "https://images.unsplash.com/photo-1562967914-608f82629710?w=640&q=70&auto=format&fit=crop",
+   "https://images.unsplash.com/photo-1573080496219-bb080dd4f877?w=640&q=70&auto=format&fit=crop"
+  ]
+ },
+ {
+  "id": "iced-latte",
+  "category": "drinks",
+  "name": {
+   "en": "Iced Latte",
+   "am": "አይስድ ላቴ"
+  },
+  "desc": {
+   "en": "Ethiopian espresso over ice with cold milk.",
+   "am": "የኢትዮጵያ ኤስፕሬሶ በበረዶ እና በቀዝቃዛ ወተት።"
+  },
+  "price": 130,
+  "available": true,
+  "recipe": [
+   {
+    "ing": "coffee"
+   },
+   {
+    "ing": "milk"
+   }
+  ],
+  "art": null,
+  "photo": "https://images.unsplash.com/photo-1517701604599-bb29b565090c?w=640&q=70&auto=format&fit=crop",
+  "gallery": [
+   "https://images.unsplash.com/photo-1461023058943-07fcbe16d735?w=640&q=70&auto=format&fit=crop",
+   "https://images.unsplash.com/photo-1709719263827-2d3c00d8d19e?w=640&q=70&auto=format&fit=crop"
+  ]
+ },
+ {
+  "id": "lemonade",
+  "category": "drinks",
+  "name": {
+   "en": "Fresh Lemonade",
+   "am": "ትኩስ ሎሚናት"
+  },
+  "desc": {
+   "en": "Squeezed lemons with mint, lightly sweet.",
+   "am": "ትኩስ ሎሚ ከናና ጋር።"
+  },
+  "price": 100,
+  "available": true,
+  "recipe": [
+   {
+    "ing": "lemon"
+   },
+   {
+    "ing": "mint",
+    "optional": true
+   }
+  ],
+  "art": null,
+  "photo": "https://images.unsplash.com/photo-1621263764928-df1444c5e859?w=640&q=70&auto=format&fit=crop",
+  "gallery": [
+   "https://images.unsplash.com/photo-1556679343-c7306c1976bc?w=640&q=70&auto=format&fit=crop",
+   "https://images.unsplash.com/photo-1497534446932-c925b458314e?w=640&q=70&auto=format&fit=crop"
+  ]
+ }
+]

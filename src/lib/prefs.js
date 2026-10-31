@@ -1,0 +1,36 @@
+import { useState } from 'react'
+
+// Per-device preferences (not shared with other staff): larger text and vibration
+const KEY = 'gebeta-prefs'
+const defaults = { largeText: false, vibrate: true }
+
+function read() {
+  try {
+    return { ...defaults, ...JSON.parse(localStorage.getItem(KEY)) }
+  } catch {
+    return defaults
+  }
+}
+
+function apply(p) {
+  // Everything is sized in rem, so changing the root size scales the whole app
+  document.documentElement.style.fontSize = p.largeText ? '19px' : ''
+}
+
+apply(read())
+
+export function usePrefs() {
+  const [prefs, setPrefs] = useState(read)
+  const set = (key, value) => {
+    const next = { ...prefs, [key]: value }
+    localStorage.setItem(KEY, JSON.stringify(next))
+    apply(next)
+    setPrefs(next)
+  }
+  return [prefs, set]
+}
+
+// Vibrate only if this device allows it
+export function buzz(pattern) {
+  if (read().vibrate) navigator.vibrate?.(pattern)
+}

@@ -1,0 +1,402 @@
+[
+ {
+  "id": "injera",
+  "name": {
+   "en": "Injera",
+   "am": "እንጀራ"
+  },
+  "low": 10,
+  "full": 60,
+  "stock": 60
+ },
+ {
+  "id": "chicken",
+  "name": {
+   "en": "Chicken",
+   "am": "ዶሮ"
+  },
+  "low": 4,
+  "full": 16,
+  "stock": 12
+ },
+ {
+  "id": "egg",
+  "name": {
+   "en": "Egg",
+   "am": "እንቁላል"
+  },
+  "low": 4,
+  "full": 16,
+  "stock": 3
+ },
+ {
+  "id": "beef",
+  "name": {
+   "en": "Beef",
+   "am": "የበሬ ሥጋ"
+  },
+  "low": 5,
+  "full": 20,
+  "stock": 20
+ },
+ {
+  "id": "berbere",
+  "name": {
+   "en": "Berbere sauce",
+   "am": "የበርበሬ ወጥ"
+  },
+  "low": 8,
+  "full": 40,
+  "stock": 40
+ },
+ {
+  "id": "onion",
+  "name": {
+   "en": "Onion",
+   "am": "ሽንኩርት"
+  },
+  "low": 8,
+  "full": 40,
+  "stock": 40
+ },
+ {
+  "id": "rosemary",
+  "name": {
+   "en": "Rosemary",
+   "am": "ሮዝመሪ"
+  },
+  "low": 5,
+  "full": 30,
+  "stock": 30
+ },
+ {
+  "id": "green-pepper",
+  "name": {
+   "en": "Green pepper",
+   "am": "ቃሪያ"
+  },
+  "low": 5,
+  "full": 25,
+  "stock": 25
+ },
+ {
+  "id": "awaze",
+  "name": {
+   "en": "Awaze",
+   "am": "አዋዜ"
+  },
+  "low": 4,
+  "full": 16,
+  "stock": 15
+ },
+ {
+  "id": "mitmita",
+  "name": {
+   "en": "Mitmita",
+   "am": "ሚጥሚጣ"
+  },
+  "low": 4,
+  "full": 20,
+  "stock": 20
+ },
+ {
+  "id": "niter-kibbeh",
+  "name": {
+   "en": "Niter kibbeh",
+   "am": "ንጥር ቅቤ"
+  },
+  "low": 5,
+  "full": 25,
+  "stock": 25
+ },
+ {
+  "id": "ayib",
+  "name": {
+   "en": "Ayib (cheese)",
+   "am": "አይብ"
+  },
+  "low": 4,
+  "full": 16,
+  "stock": 10
+ },
+ {
+  "id": "gomen",
+  "name": {
+   "en": "Gomen (greens)",
+   "am": "ጎመን"
+  },
+  "low": 4,
+  "full": 16,
+  "stock": 15
+ },
+ {
+  "id": "shiro",
+  "name": {
+   "en": "Shiro",
+   "am": "ሽሮ"
+  },
+  "low": 5,
+  "full": 20,
+  "stock": 20
+ },
+ {
+  "id": "lentils",
+  "name": {
+   "en": "Lentils (misir)",
+   "am": "ምስር"
+  },
+  "low": 5,
+  "full": 20,
+  "stock": 20
+ },
+ {
+  "id": "vegetables",
+  "name": {
+   "en": "Vegetables (atkilt)",
+   "am": "አትክልት"
+  },
+  "low": 5,
+  "full": 20,
+  "stock": 20
+ },
+ {
+  "id": "tomato",
+  "name": {
+   "en": "Tomato salad",
+   "am": "የቲማቲም ሰላጣ"
+  },
+  "low": 4,
+  "full": 16,
+  "stock": 15
+ },
+ {
+  "id": "coffee",
+  "name": {
+   "en": "Coffee",
+   "am": "ቡና"
+  },
+  "low": 10,
+  "full": 50,
+  "stock": 50
+ },
+ {
+  "id": "milk",
+  "name": {
+   "en": "Milk",
+   "am": "ወተት"
+  },
+  "low": 5,
+  "full": 20,
+  "stock": 20
+ },
+ {
+  "id": "avocado",
+  "name": {
+   "en": "Avocado",
+   "am": "አቮካዶ"
+  },
+  "low": 3,
+  "full": 12,
+  "stock": 4
+ },
+ {
+  "id": "mango",
+  "name": {
+   "en": "Mango",
+   "am": "ማንጎ"
+  },
+  "low": 3,
+  "full": 12,
+  "stock": 8
+ },
+ {
+  "id": "papaya",
+  "name": {
+   "en": "Papaya",
+   "am": "ፓፓያ"
+  },
+  "low": 3,
+  "full": 12,
+  "stock": 8
+ },
+ {
+  "id": "garlic",
+  "name": {
+   "en": "Garlic",
+   "am": "ነጭ ሽንኩርት"
+  },
+  "low": 5,
+  "full": 30,
+  "stock": 30
+ },
+ {
+  "id": "ginger",
+  "name": {
+   "en": "Ginger",
+   "am": "ዝንጅብል"
+  },
+  "low": 5,
+  "full": 25,
+  "stock": 25
+ },
+ {
+  "id": "kocho",
+  "name": {
+   "en": "Kocho",
+   "am": "ቆጮ"
+  },
+  "low": 4,
+  "full": 16,
+  "stock": 12
+ },
+ {
+  "id": "chili",
+  "name": {
+   "en": "Fresh chili",
+   "am": "ትኩስ ቃሪያ"
+  },
+  "low": 4,
+  "full": 20,
+  "stock": 20
+ },
+ {
+  "id": "bun",
+  "name": {
+   "en": "Burger bun",
+   "am": "የበርገር ዳቦ"
+  },
+  "low": 6,
+  "full": 24,
+  "stock": 24
+ },
+ {
+  "id": "bread",
+  "name": {
+   "en": "Sandwich bread",
+   "am": "የሳንድዊች ዳቦ"
+  },
+  "low": 6,
+  "full": 24,
+  "stock": 20
+ },
+ {
+  "id": "dough",
+  "name": {
+   "en": "Pizza dough",
+   "am": "የፒዛ ሊጥ"
+  },
+  "low": 4,
+  "full": 16,
+  "stock": 14
+ },
+ {
+  "id": "pasta",
+  "name": {
+   "en": "Spaghetti",
+   "am": "ፓስታ"
+  },
+  "low": 5,
+  "full": 25,
+  "stock": 25
+ },
+ {
+  "id": "cheese",
+  "name": {
+   "en": "Cheese",
+   "am": "ቺዝ"
+  },
+  "low": 6,
+  "full": 30,
+  "stock": 30
+ },
+ {
+  "id": "lettuce",
+  "name": {
+   "en": "Lettuce",
+   "am": "ሰላጣ"
+  },
+  "low": 5,
+  "full": 20,
+  "stock": 20
+ },
+ {
+  "id": "sliced-tomato",
+  "name": {
+   "en": "Tomato",
+   "am": "ቲማቲም"
+  },
+  "low": 6,
+  "full": 30,
+  "stock": 30
+ },
+ {
+  "id": "pickles",
+  "name": {
+   "en": "Pickles",
+   "am": "ፒክልስ"
+  },
+  "low": 4,
+  "full": 16,
+  "stock": 15
+ },
+ {
+  "id": "basil",
+  "name": {
+   "en": "Basil",
+   "am": "በሶብላ"
+  },
+  "low": 4,
+  "full": 16,
+  "stock": 12
+ },
+ {
+  "id": "olives",
+  "name": {
+   "en": "Olives",
+   "am": "ወይራ"
+  },
+  "low": 4,
+  "full": 16,
+  "stock": 15
+ },
+ {
+  "id": "mushrooms",
+  "name": {
+   "en": "Mushrooms",
+   "am": "እንጉዳይ"
+  },
+  "low": 4,
+  "full": 16,
+  "stock": 12
+ },
+ {
+  "id": "potatoes",
+  "name": {
+   "en": "Potatoes (fries)",
+   "am": "ድንች"
+  },
+  "low": 8,
+  "full": 40,
+  "stock": 40
+ },
+ {
+  "id": "lemon",
+  "name": {
+   "en": "Lemon",
+   "am": "ሎሚ"
+  },
+  "low": 6,
+  "full": 25,
+  "stock": 25
+ },
+ {
+  "id": "mint",
+  "name": {
+   "en": "Mint",
+   "am": "ናና"
+  },
+  "low": 4,
+  "full": 16,
+  "stock": 15
+ }
+]

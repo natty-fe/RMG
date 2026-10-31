@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Fiscal document numbers: one unbroken series, also used as the system's counter.
+         Loaded once only (noupdate), so upgrading the module can never restart the numbering. -->
+    <data noupdate="1">
+    <record id="seq_fiscal" model="ir.sequence">
+        <field name="name">Gebeta fiscal receipt</field>
+        <field name="code">gebeta.fiscal</field>
+        <field name="prefix">FS-</field>
+        <field name="number_next">1</field>
+        <field name="padding">8</field>
+    </record>
+    </data>
+
+    <!-- Sends receipts still waiting to be registered (offline, or the provider was down) -->
+    <record id="cron_fiscal_retry" model="ir.cron">
+        <field name="name">Gebeta: register waiting receipts</field>
+        <field name="model_id" ref="model_gebeta_fiscal_document"/>
+        <field name="state">code</field>
+        <field name="code">model.gebeta_retry_queue()</field>
+        <field name="interval_number">5</field>
+        <field name="interval_type">minutes</field>
+        <field name="active" eval="True"/>
+    </record>
+</odoo>

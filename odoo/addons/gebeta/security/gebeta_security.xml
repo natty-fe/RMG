@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Gebeta's four staff roles. Everyone on staff is a POS user; managers are POS managers. -->
+<odoo>
+    <record id="module_category_gebeta" model="ir.module.category">
+        <field name="name">Gebeta Restaurant</field>
+        <field name="sequence">40</field>
+    </record>
+
+    <record id="group_waiter" model="res.groups">
+        <field name="name">Waiter</field>
+        <field name="category_id" ref="module_category_gebeta"/>
+        <field name="implied_ids" eval="[(4, ref('point_of_sale.group_pos_user'))]"/>
+    </record>
+    <record id="group_kitchen" model="res.groups">
+        <field name="name">Kitchen</field>
+        <field name="category_id" ref="module_category_gebeta"/>
+        <field name="implied_ids" eval="[(4, ref('point_of_sale.group_pos_user'))]"/>
+    </record>
+    <record id="group_cashier" model="res.groups">
+        <field name="name">Cashier</field>
+        <field name="category_id" ref="module_category_gebeta"/>
+        <field name="implied_ids" eval="[(4, ref('point_of_sale.group_pos_user'))]"/>
+    </record>
+    <record id="group_manager" model="res.groups">
+        <field name="name">Restaurant manager</field>
+        <field name="category_id" ref="module_category_gebeta"/>
+        <field name="implied_ids" eval="[(4, ref('point_of_sale.group_pos_manager'))]"/>
+    </record>
+</odoo>
