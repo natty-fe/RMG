@@ -1,0 +1,941 @@
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { initialTickets, initialBills, initialStock, floor, seedMenu, ingredients as seedIngredients, defaultCategories, defaultStations, defaultProviders } from './data'
+import { usage, shortages, usedBy } from './stock'
+import { backendOn, STORE_KEY, call, guestScope, poll, fetchBranches, floorChanges, applyFloor, fetchFloor, myTickets, rememberTicket, tokenFor, wireLine, visitFor, forgetVisit, requestKey, clearRequestKey, outbox, queueAction, flushOutbox, saveDishApi, deleteDishApi, saveIngredientApi, deleteIngredientApi, setStockApi } from './odoo'
+import { getSession, setDirectory } from './session'
+
+// Shared state for customers, dine-in, kitchen and cashier. It is saved in the browser and
+// synced between tabs, so a customer tab sees the kitchen accept its order.
+//
+// With the Odoo backend switched on (VITE_BACKEND=odoo) the server owns:
+//   * the floor (areas, tables, waiter assignments): loaded from Odoo, every change sent back;
+//   * orders, kitchen tickets, bills, payments and guest calls: every action is done by the server,
+//     which checks it, prices it and answers with the current state, which replaces the local copy;
+//   * the menu (with recipes and photos), ingredients and stock: orders take ingredients out of
+//     stock on the server, and managers' and the kitchen's edits are made there.
+//   * the branch's settings and kitchen stations, so every device follows what the manager set.
+// Other devices' changes are picked up every few seconds. Unsent items (drafts) stay on the device
+// taking them. Staff work done without a connection waits in an outbox and is sent when it returns.
+
+// All money is handled in cents (santim) to avoid floating-point drift
+export const toCents = (birr) => Math.round(birr * 100)
+export const fromCents = (c) => c / 100
+export const billDue = (bill) => bill.items.reduce((s, i) => s + toCents(i.price), 0)
+export const confirmedPaid = (bill) => bill.payments.filter((p) => p.status === 'confirmed').reduce((s, p) => s + p.amount, 0)
+export const pendingPaid = (bill) => bill.payments.filter((p) => p.status === 'initiated').reduce((s, p) => s + p.amount, 0)
+
+// Same bill, payer, method and amount with nothing cancelled in between: the same key, so a retry
+// isn't counted twice. A cancelled payment changes the key: paying again after a void or an undo is
+// a new payment, however alike it looks.
+export function paymentKey(bill, payer, method, amount, paidSoFar) {
+  const cancelled = bill.payments.filter((p) => ['void', 'reversed'].includes(p.status)).length
+  return `${bill.id}:${payer}:${method}:${amount}:${paidSoFar}:${cancelled}`
+}
+
+// Tax is off until a restaurant's own rules are set up (they differ by restaurant and country).
+// With the backend the branch's settings come from the server.
+export const demoTax = { vatRegistered: false, taxRate: 15, pricesIncludeVat: true, serviceCharge: 0, vatRate: 15, provider: 'none', seller: { name: '', tin: '', city: '', region: '', branch: '' } }
+
+// What a bill is made of: from the server, or worked out the same way for the demo
+export function billTax(bill, tax = demoTax) {
+  if (bill.tax) return bill.tax
+  const total = fromCents(billDue(bill))
+  const vat = tax.vatRegistered ? Math.round((total - total / (1 + tax.vatRate / 100)) * 100) / 100 : 0
+  return { net: Math.round((total - vat) * 100) / 100, service: 0, vat, total }
+}
+
+// The "I've paid" notices a guest sent from this device, so they can take one back if it was a mistake
+const MY_PAYMENTS = 'gebeta-my-payments'
+export const myPayments = () => {
+  try {
+    return JSON.parse(localStorage.getItem(MY_PAYMENTS)) ?? []
+  } catch {
+    return []
+  }
+}
+const rememberPayment = (ref) => localStorage.setItem(MY_PAYMENTS, JSON.stringify([...myPayments(), ref].slice(-20)))
+
+// Bump the version in odoo.js when the saved shape changes, so old saved data is replaced
+const KEY = STORE_KEY
+
+// With the backend nothing is shown until the server has answered: demo dishes and prices must never
+// pass for a real restaurant's
+const emptyState = () => ({
+  loaded: false,
+  branches: [],
+  tickets: [],
+  bills: [],
+  drafts: {},
+  assignments: {},
+  requests: [],
+  stations: {},
+  profiles: {},
+  stock: {},
+  menu: [],
+  ingredients: [],
+  tables: [],
+  areas: [],
+  settings: { cash: true, digital: true, guestPay: true, guestCall: true, cancelMinutes: 5, siteUrl: '', open: true, takeaway: true, lateMinutes: 10, undoMinutes: 10, maxWaiting: 8, maxQty: 50, categories: [], stations: [], providers: [] },
+})
+
+const demoState = () => ({
+  loaded: true,
+  branches: [],
+  tickets: initialTickets,
+  bills: initialBills,
+  drafts: {}, // tableId -> unsent lines
+  assignments: { 'W-4001': ['t1', 't2', 't3', 't4'], 'W-4002': ['t5', 't6', 't7', 't8'] }, // waiter -> tables
+  requests: [], // guests calling their waiter: { id, tableId, kind: 'call' | 'paid', amount, at, done }
+  stations: { 'K-1001': ['hot', 'fasting'], 'K-1002': ['drinks'] }, // kitchen worker -> kinds of work
+  profiles: {}, // staffId -> { photo }
+  stock: initialStock, // ingredientId -> portions left
+  menu: seedMenu(), // dishes as the manager edits them
+  ingredients: seedIngredients, // { id, name: { en, am }, low }
+  // { id, name, area, seats, shape, x, y, w, h, service } — x/y/w/h is the saved floor-plan spot,
+  // service is 'cleaning' or 'out' (out of service), kept apart from the table's order status
+  tables: floor.flatMap((a) => a.tables.map((t) => ({ ...t, area: a.id }))),
+  areas: defaultAreas.map((id) => ({ id })), // { id, name?: { en, am } } — built-in areas have no name, they use translations
+  settings: {
+    cash: true, // accept cash
+    digital: true, // accept digital payments
+    guestPay: true, // guests may pay from their own phone
+    guestCall: true, // guests may call their waiter
+    cancelMinutes: 5, // guests may cancel within this many minutes, until the kitchen accepts
+    siteUrl: '', // public address printed in table QR codes; empty means this device's address
+    open: true, // taking orders from guests
+    takeaway: true, // guests may order takeaway
+    lateMinutes: 10, // a ticket turns red after this long
+    undoMinutes: 10, // how long whoever took a payment may undo it
+    maxWaiting: 8, // guest orders a table may have waiting for the kitchen
+    maxQty: 50, // of one dish on one order
+    categories: defaultCategories,
+    stations: defaultStations,
+    providers: defaultProviders,
+  },
+})
+
+const initialState = () => (backendOn ? emptyState() : demoState())
+
+function load() {
+  try {
+    // Fill in anything added since the data was saved
+    const saved = JSON.parse(localStorage.getItem(KEY)) ?? {}
+    const fresh = initialState()
+    return { ...fresh, ...saved, settings: { ...fresh.settings, ...saved.settings }, stock: { ...fresh.stock, ...saved.stock } }
+  } catch {
+    return initialState()
+  }
+}
+
+// Next number after the highest existing id, e.g. A-1044 -> A-1045
+const nextId = (list, prefix, base) => `${prefix}${Math.max(base, ...list.map((x) => Number(x.id.slice(prefix.length)) || 0)) + 1}`
+
+// Turns order lines into a kitchen ticket and price snapshots on a bill
+function addOrder(s, { ticketId, type, table, restaurantId, lines, note, customer }) {
+  const used = usage(s.menu, lines)
+  const ticket = {
+    id: ticketId,
+    type,
+    table: table ? `T${table.name}` : null,
+    tableId: table?.id ?? null,
+    restaurantId,
+    status: 'pending',
+    createdAt: Date.now(),
+    items: lines.map((l) => ({ name: l.name, qty: l.qty, option: l.option, ...(l.note && { note: l.note }) })),
+    ...(note && { note }),
+    ...(customer && { customer }),
+    used, // ingredients taken from stock, given back if the order is cancelled or rejected
+  }
+  const items = lines.flatMap((l) =>
+    Array.from({ length: l.qty }, (_, n) => ({
+      id: `${ticketId}-${l.key}-${n}`,
+      name: l.option ? { en: `${l.name.en} (${l.option.en})`, am: `${l.name.am} (${l.option.am})` } : l.name,
+      price: l.unitPrice,
+    })),
+  )
+  const open = table && s.bills.find((b) => b.tableId === table.id && !b.closed)
+  const bills = open
+    ? s.bills.map((b) => (b === open ? { ...b, items: [...b.items, ...items] } : b))
+    : [
+        ...s.bills,
+        {
+          id: nextId(s.bills, 'B-', 2200),
+          tableId: table?.id ?? null,
+          label: table ? `T${table.name}` : `Takeaway ${ticketId}`,
+          items,
+          payments: [],
+        },
+      ]
+  const stock = { ...s.stock }
+  for (const [ing, n] of Object.entries(used)) stock[ing] = Math.max(0, (stock[ing] ?? 0) - n)
+  // New guests ordering means the table was clean after all
+  const tables = table ? s.tables.map((t) => (t.id === table.id && t.service === 'cleaning' ? { ...t, service: undefined } : t)) : s.tables
+  return { ...s, tickets: [...s.tickets, ticket], bills, stock, tables }
+}
+
+function closeSettledRequests(s) {
+  const settled = (tableId) => {
+    const bill = s.bills.find((b) => b.tableId === tableId && !b.closed)
+    return !bill || billDue(bill) === confirmedPaid(bill)
+  }
+  return { ...s, requests: s.requests.map((r) => (!r.done && settled(r.tableId) ? { ...r, done: true } : r)) }
+}
+
+// An open bill or food still on its way ties guests to a table
+function tableBusy(s, id) {
+  return s.bills.some((b) => b.tableId === id && !b.closed) || s.tickets.some((x) => x.tableId === id && !['completed', 'rejected', 'cancelled'].includes(x.status))
+}
+
+// Points a table's open bill, live tickets, unsent items and calls at another table
+function retarget(s, fromId, toId) {
+  const to = s.tables.find((t) => t.id === toId)
+  const live = (x) => x.tableId === fromId && !['completed', 'rejected', 'cancelled'].includes(x.status)
+  const { [fromId]: moving = [], ...drafts } = s.drafts
+  const joined = [...(s.drafts[toId] ?? [])]
+  for (const l of moving) {
+    const same = joined.findIndex((x) => x.key === l.key)
+    if (same >= 0) joined[same] = { ...joined[same], qty: joined[same].qty + l.qty }
+    else joined.push(l)
+  }
+  // The guests' waiter keeps serving them at the new table (unless that table already has a waiter)
+  const waiter = Object.keys(s.assignments).find((w) => s.assignments[w].includes(fromId))
+  const toHasWaiter = Object.values(s.assignments).some((list) => list.includes(toId))
+  const assignments =
+    waiter && !toHasWaiter ? Object.fromEntries(Object.entries(s.assignments).map(([w, list]) => [w, w === waiter ? [...list.filter((x) => x !== fromId), toId] : list])) : s.assignments
+  return {
+    ...s,
+    assignments,
+    tickets: s.tickets.map((x) => (live(x) ? { ...x, tableId: toId, table: `T${to.name}` } : x)),
+    bills: s.bills.map((b) => (b.tableId === fromId && !b.closed ? { ...b, tableId: toId, label: `T${to.name}` } : b)),
+    drafts: { ...drafts, [toId]: joined },
+    requests: s.requests.map((r) => (r.tableId === fromId && !r.done ? { ...r, tableId: toId } : r)),
+    // Guests now sit at the new table; the old one needs a wipe
+    tables: s.tables.map((t) => (t.id === toId ? { ...t, service: undefined } : t.id === fromId && !t.service ? { ...t, service: 'cleaning' } : t)),
+  }
+}
+
+function restock(stock, used = {}) {
+  const next = { ...stock }
+  for (const [ing, n] of Object.entries(used)) next[ing] = (next[ing] ?? 0) + n
+  return next
+}
+
+const StoreContext = createContext(null)
+
+export function StoreProvider({ children }) {
+  const [state, setState] = useState(load)
+  const [syncError, setSyncError] = useState(null)
+  const [offline, setOffline] = useState(false)
+  const [waiting, setWaiting] = useState(() => outbox().length) // staff actions waiting to send
+  const [visitEnded, setVisitEnded] = useState(0) // bumped when a guest's table visit stops working
+  const stamps = useRef({}) // the server's version of what this tab last saw
+  const pending = useRef(0) // changes on their way to the server
+
+  // Puts the server's floor into the store (and the tab's saved copy) without sending it back
+  const takeFloor = (floor) => {
+    stamps.current.floor = floor.stamp
+    setDirectory(floor.staff)
+    const next = { ...load(), tables: floor.tables, areas: floor.areas, assignments: floor.assignments, ...(floor.stations && { stations: floor.stations }) }
+    localStorage.setItem(KEY, JSON.stringify(next))
+    setState(next)
+  }
+  const staffBranch = () => getSession()?.branchId
+
+  // Puts the server's orders, bills and calls into the store
+  const takeService = (svc) => {
+    if (!svc) return
+    const next = { ...load(), tickets: svc.tickets, bills: svc.bills, requests: svc.requests, ...(svc.tax && { tax: svc.tax }) }
+    localStorage.setItem(KEY, JSON.stringify(next))
+    setState(next)
+  }
+  // The menu, ingredients, stock and the branch's settings from the server (photos are served by Odoo too)
+  const takeCatalogue = (cat) => {
+    if (!cat?.menu) return
+    stamps.current.catalogue = cat.stamp
+    const latest = load()
+    const next = { ...latest, loaded: true, menu: cat.menu, ingredients: cat.ingredients, stock: cat.stock, settings: { ...latest.settings, ...cat.settings } }
+    localStorage.setItem(KEY, JSON.stringify(next))
+    setState(next)
+  }
+
+  // What a guest at a table sends with each action
+  const atTable = (table) => {
+    const branch = guestScope()?.branch
+    return { branch, table, visit: visitFor(branch, table)?.visit ?? null }
+  }
+
+  // One action done by the server. Its answer replaces the local orders and bills (and the floor,
+  // when tables changed state). On failure the reason is shown and the local copy is left alone.
+  // With `queue`, staff work that can't reach the server waits in the outbox instead of failing.
+  const serve = async (path, params, { floor = false, stock = false, queue = false } = {}) => {
+    pending.current++
+    let answer
+    try {
+      answer = (await call(path, params)) ?? {}
+      takeService(answer?.service ?? answer)
+      setSyncError(null)
+      setOffline(false)
+    } catch (e) {
+      if (queue && e.code === 'offline') {
+        queueAction(getSession()?.id, path, params)
+        setWaiting(outbox().length)
+        setOffline(true)
+        return { queued: true }
+      }
+      setSyncError(e.message)
+      return { error: e.message }
+    } finally {
+      pending.current--
+    }
+    if (floor || stock) await pullRef.current?.()
+    return answer
+  }
+
+  // Backend: every open screen asks what changed since it last looked. Staff ask often; a guest
+  // following an order less often; a guest reading the menu rarely; other pages and hidden tabs not
+  // at all. Skipped while this tab's own changes are still being saved.
+  const pullRef = useRef(null)
+  useEffect(() => {
+    if (!backendOn) return
+    let stopped = false
+    let timer
+    const pull = async () => {
+      const staff = getSession()
+      const scope = guestScope()
+      if (pending.current || document.hidden || (!staff && !scope)) return
+      try {
+        if (staff && outbox().length) {
+          const refused = await flushOutbox(staff.id)
+          setWaiting(outbox().length)
+          if (refused.length) setSyncError(refused.join(' '))
+        }
+        const visit = scope?.table ? visitFor(scope.branch, scope.table)?.visit : null
+        const answer = await poll({ ...(!staff && { branch: scope.branch, table: visit ? scope.table : null, visit, tickets: myTickets() }), stamps: stamps.current })
+        if (stopped || pending.current) return
+        setOffline(false)
+        if (staff && answer.who !== 'staff') return window.dispatchEvent(new Event('gebeta-session-ended'))
+        if (answer.floor) takeFloor(answer.floor)
+        if (answer.service) takeService(answer.service)
+        if (answer.catalogue) takeCatalogue(answer.catalogue)
+        Object.assign(stamps.current, answer.stamps)
+        if (answer.visit === 'ended' && scope?.table) {
+          forgetVisit(scope.branch, scope.table)
+          setVisitEnded((n) => n + 1)
+        }
+      } catch (e) {
+        if (stopped) return
+        if (e.code === 'offline') setOffline(true)
+        else setSyncError(e.message)
+      }
+    }
+    pullRef.current = pull
+    const delay = () => (getSession() ? 5000 : guestScope()?.table || myTickets().length ? 15000 : 60000)
+    const loop = async () => {
+      await pull()
+      if (!stopped) timer = setTimeout(loop, delay())
+    }
+    loop()
+    const onFocus = () => document.visibilityState === 'visible' && pull()
+    const onOnline = () => pull()
+    // Someone signed in or out: what is on screen was for someone else
+    const onSession = () => {
+      stamps.current = {}
+      setState(load())
+      pull()
+    }
+    document.addEventListener('visibilitychange', onFocus)
+    window.addEventListener('online', onOnline)
+    window.addEventListener('gebeta-session', onSession)
+    return () => {
+      stopped = true
+      clearTimeout(timer)
+      document.removeEventListener('visibilitychange', onFocus)
+      window.removeEventListener('online', onOnline)
+      window.removeEventListener('gebeta-session', onSession)
+    }
+  }, [])
+
+  // The public list of restaurants, for the directory and guest pages
+  const loadBranches = async () => {
+    if (!backendOn) return
+    try {
+      const branches = await fetchBranches()
+      const next = { ...load(), branches, branchesAt: Date.now() }
+      localStorage.setItem(KEY, JSON.stringify(next))
+      setState(next)
+    } catch (e) {
+      if (e.code === 'offline') setOffline(true)
+      setState((st) => ({ ...st, branchesAt: st.branchesAt ?? -1 }))
+    }
+  }
+
+  // Sends one batch of floor changes. The server's answer replaces the local copy, so anything it
+  // refused (no permission, table still busy) snaps back to how it really is.
+  const pushFloor = async (changes) => {
+    pending.current++
+    try {
+      const answer = await applyFloor(changes)
+      takeFloor(answer.floor)
+      setSyncError(answer.refused?.length ? answer.refused.join(' ') : null)
+    } catch (e) {
+      setSyncError(e.message)
+      try {
+        takeFloor(await fetchFloor(staffBranch()))
+      } catch {
+        // still offline: keep the local copy and try again on the next check
+      }
+    } finally {
+      pending.current--
+    }
+  }
+
+  // Another tab changed the data (e.g. the kitchen accepted an order)
+  useEffect(() => {
+    const onStorage = (e) => {
+      if (e.key === KEY && e.newValue) setState(JSON.parse(e.newValue))
+    }
+    window.addEventListener('storage', onStorage)
+    return () => window.removeEventListener('storage', onStorage)
+  }, [])
+
+  // Apply each change to the latest saved data, not this tab's copy, so two tabs can't undo each other
+  const update = (fn) => {
+    const prev = load()
+    const next = fn(prev)
+    localStorage.setItem(KEY, JSON.stringify(next))
+    setState(next)
+    // Staff changes to the floor go to the server; guests never change it
+    if (backendOn && getSession()) {
+      const changes = floorChanges(prev, next)
+      if (changes) pushFloor(changes)
+    }
+  }
+  const { tickets, bills, drafts, assignments, requests, stations, profiles, settings, stock, tables, menu, ingredients, areas, tax } = state
+
+  const addDraft = (tableId, item, option) =>
+    update((s) => {
+      const lines = s.drafts[tableId] ?? []
+      const key = `${item.id}|${option?.id ?? ''}`
+      const existing = lines.find((l) => l.key === key)
+      const next = existing
+        ? lines.map((l) => (l.key === key ? { ...l, qty: l.qty + 1 } : l))
+        : [...lines, { key, itemId: item.id, optionId: option?.id, name: item.name, option: option?.name, unitPrice: item.price + (option?.price ?? 0), qty: 1 }]
+      return { ...s, drafts: { ...s.drafts, [tableId]: next } }
+    })
+
+  const setDraftQty = (tableId, key, qty) =>
+    update((s) => ({
+      ...s,
+      drafts: {
+        ...s.drafts,
+        [tableId]: qty <= 0 ? s.drafts[tableId].filter((l) => l.key !== key) : s.drafts[tableId].map((l) => (l.key === key ? { ...l, qty } : l)),
+      },
+    }))
+
+  // Waiter sends a table's unsent items to the kitchen. Refused if stock has run out since they were added.
+  const sendToKitchen = (table) => {
+    const latest = load()
+    const lines = latest.drafts[table.id] ?? []
+    if (!lines.length) return {}
+    const missing = shortages(latest.menu, latest.stock, lines)
+    if (missing.length) return { missing }
+    if (backendOn) {
+      // The server makes the ticket and bill and takes the ingredients out of stock
+      const where = `send:${table.id}`
+      return serve('/gebeta/order/send', { table: table.id, lines: lines.map(wireLine), key: requestKey(where, lines) }, { floor: true, stock: true, queue: true }).then((a) => {
+        if (a.error) return { error: a.error }
+        if (a.missing) return { missing: a.missing }
+        clearRequestKey(where)
+        update((s) => ({ ...s, drafts: { ...s.drafts, [table.id]: [] } }))
+        return { ticketId: a.ticket, queued: a.queued }
+      })
+    }
+    const ticketId = nextId(latest.tickets, 'A-', 1044)
+    update((s) => ({ ...addOrder(s, { ticketId, type: 'dinein', table, lines }), drafts: { ...s.drafts, [table.id]: [] } }))
+    return { ticketId }
+  }
+
+  // Customer places an order from a table QR or the directory. Stock is checked again here, at the last
+  // moment, so an ingredient that ran out while they were choosing can't slip through.
+  const placeOrder = ({ type, table, restaurantId, lines, note, customer }) => {
+    const latest = load()
+    const missing = shortages(latest.menu, latest.stock, lines)
+    if (missing.length) return { missing }
+    if (backendOn) {
+      // Tapping again after a failure sends the same key, so the order can't be placed twice
+      const where = `place:${restaurantId}:${table?.id ?? 'takeaway'}`
+      const to = table ? atTable(table.id) : { branch: guestScope()?.branch, table: null, visit: null }
+      return serve('/gebeta/order/place', { ...to, type, lines: lines.map(wireLine), note: note ?? null, customer: customer ?? null, restaurant: restaurantId, key: requestKey(where, lines) }, { stock: true }).then((a) => {
+        if (a.error) return { error: a.error }
+        if (a.missing) return { missing: a.missing }
+        clearRequestKey(where)
+        rememberTicket(a.ticket, a.token)
+        return { ticketId: a.ticket }
+      })
+    }
+    const ticketId = nextId(latest.tickets, 'A-', 1044)
+    update((s) => addOrder(s, { ticketId, type, table, restaurantId, lines, note, customer }))
+    return { ticketId }
+  }
+
+  const moveTicket = (id, status) => {
+    // A rejected order was never cooked: the server puts its ingredients back
+    if (backendOn) {
+      return serve('/gebeta/ticket/move', { ticket: id, status }, { stock: status === 'rejected', queue: true }).then((a) => {
+        // Shown as done straight away; the kitchen can keep working while the connection is down
+        if (a.queued) setState((st) => ({ ...st, tickets: st.tickets.map((x) => (x.id === id ? { ...x, status } : x)) }))
+        return a
+      })
+    }
+    return update((s) => {
+      const ticket = s.tickets.find((x) => x.id === id)
+      // A rejected order was never cooked, so its ingredients go back into stock
+      const stock = status === 'rejected' && ticket?.status !== 'rejected' ? restock(s.stock, ticket?.used) : s.stock
+      return { ...s, stock, tickets: s.tickets.map((x) => (x.id === id ? { ...x, status } : x)) }
+    })
+  }
+
+  const addPayment = (billId, payment) =>
+    backendOn
+      ? serve('/gebeta/payment/add', { bill: billId, payment }, { queue: payment.method === 'cash' }).then((a) => {
+          if (a.queued) setState((st) => ({ ...st, bills: st.bills.map((b) => (b.id === billId ? { ...b, payments: [...b.payments, { ...payment, queued: true }] } : b)) }))
+          return a
+        })
+      : update((s) => closeSettledRequests({
+      ...s,
+      bills: s.bills.map((b) => {
+        if (b.id !== billId) return b
+        // Idempotency: ignore a payment whose key is already recorded
+        if (b.payments.some((p) => p.key === payment.key)) return b
+        return { ...b, payments: [...b.payments, payment] }
+      }),
+    }))
+
+  const confirmPayment = (billId, key) =>
+    backendOn
+      ? serve('/gebeta/payment/confirm', { bill: billId, key })
+      : update((s) =>
+      closeSettledRequests({
+        ...s,
+        bills: s.bills.map((b) => (b.id === billId ? { ...b, payments: b.payments.map((p) => (p.key === key ? { ...p, status: 'confirmed' } : p)) } : b)),
+      }),
+    )
+
+  // A phone payment that never arrived is voided, so the money can be taken another way
+  const voidPayment = (billId, key) =>
+    backendOn
+      ? serve('/gebeta/payment/void', { bill: billId, key })
+      : update((s) => ({
+          ...s,
+          bills: s.bills.map((b) => (b.id === billId ? { ...b, payments: b.payments.map((p) => (p.key === key && p.status === 'initiated' ? { ...p, status: 'void' } : p)) } : b)),
+        }))
+
+  // Guest asks their waiter to come and take payment (one open call per table)
+  const callWaiter = (tableId) =>
+    backendOn
+      ? serve('/gebeta/guest/call', atTable(tableId))
+      : update((s) =>
+      s.requests.some((r) => r.tableId === tableId && r.kind === 'call' && !r.done)
+        ? s
+        : { ...s, requests: [...s.requests, { id: `R-${Date.now()}`, tableId, kind: 'call', at: Date.now() }] },
+    )
+
+  // Guest pays from their own phone and gives the transaction number from the payment message. This
+  // is only an initiated payment: the waiter must check it arrived and confirm it.
+  const guestPay = (tableId, amountCents, ref, provider) => {
+    if (backendOn)
+      return serve('/gebeta/guest/pay', { ...atTable(tableId), amount: amountCents, ref, provider }).then((a) => (a.ref && rememberPayment(a.ref), a))
+    rememberPayment(ref)
+    return update((s) => {
+      const bill = s.bills.find((b) => b.tableId === tableId && !b.closed)
+      if (!bill) return s
+      const open = billDue(bill) - confirmedPaid(bill) - pendingPaid(bill)
+      const amount = Math.min(amountCents, open)
+      if (amount <= 0) return s
+      const payment = { key: `${bill.id}:guest:${ref}`, payer: 'guest', amount, method: 'digital', provider, status: 'initiated', ref }
+      return {
+        ...s,
+        bills: s.bills.map((b) => (b === bill ? { ...b, payments: [...b.payments, payment] } : b)),
+        requests: [...s.requests, { id: `R-${Date.now()}`, tableId, kind: 'paid', amount, at: Date.now() }],
+      }
+    })
+  }
+
+  // The guest tapped "I've paid" by mistake: they take it back before the staff check it
+  const guestPayCancel = (tableId, ref) =>
+    backendOn
+      ? serve('/gebeta/guest/pay/cancel', { ...atTable(tableId), ref })
+      : update((s) => {
+          const bill = s.bills.find((b) => b.tableId === tableId && !b.closed)
+          const p = bill?.payments.find((x) => x.ref === ref && x.payer === 'guest' && x.status === 'initiated')
+          if (!p) return s
+          const notice = s.requests.find((r) => r.tableId === tableId && r.kind === 'paid' && r.amount === p.amount && !r.done)
+          return {
+            ...s,
+            bills: s.bills.map((b) => (b === bill ? { ...b, payments: b.payments.map((x) => (x === p ? { ...x, status: 'void', reason: 'Taken back by the guest' } : x)) } : b)),
+            requests: s.requests.map((r) => (r === notice ? { ...r, done: true } : r)),
+          }
+        })
+
+  // A payment confirmed by mistake is reversed (never deleted); the bill is owed again.
+  // The server decides who may: whoever took it, within a few minutes, or a manager.
+  const reversePayment = (billId, key, reason) =>
+    backendOn
+      ? serve('/gebeta/payment/reverse', { bill: billId, key, reason })
+      : update((s) => ({
+          ...s,
+          bills: s.bills.map((b) => (b.id === billId && !b.closed ? { ...b, payments: b.payments.map((p) => (p.key === key && p.status === 'confirmed' ? { ...p, status: 'reversed', reason } : p)) } : b)),
+        }))
+
+  // A phone payment marked "didn't arrive" by mistake goes back to waiting to be checked
+  const unvoidPayment = (billId, key) =>
+    backendOn
+      ? serve('/gebeta/payment/unvoid', { bill: billId, key })
+      : update((s) => ({
+          ...s,
+          bills: s.bills.map((b) => (b.id === billId && !b.closed ? { ...b, payments: b.payments.map((p) => (p.key === key && p.status === 'void' ? { ...p, status: 'initiated' } : p)) } : b)),
+        }))
+
+  // Guest cancels before the kitchen accepts and within the restaurant's window; their lines leave the bill
+  const cancelOrder = (ticketId) =>
+    backendOn
+      ? serve('/gebeta/ticket/cancel', { branch: guestScope()?.branch, ticket: ticketId, token: tokenFor(ticketId) ?? '' }, { stock: true })
+      : update((s) => {
+      const ticket = s.tickets.find((x) => x.id === ticketId)
+      const windowMs = s.settings.cancelMinutes * 60000
+      if (!ticket || ticket.status !== 'pending' || Date.now() - (ticket.createdAt ?? 0) > windowMs) return s
+      const bills = s.bills
+        .map((b) => ({ ...b, items: b.items.filter((i) => !i.id.startsWith(`${ticketId}-`)) }))
+        .filter((b) => b.items.length || b.payments.length)
+      return { ...s, stock: restock(s.stock, ticket.used), tickets: s.tickets.map((x) => (x.id === ticketId ? { ...x, status: 'cancelled' } : x)), bills }
+    })
+
+  // A manager's discount on a whole bill (no `kind` takes it off) or comp of one portion, with a reason
+  const discountBill = (billId, kind, value, reason) => {
+    if (backendOn) return serve('/gebeta/bill/discount', { bill: billId, kind, value, reason })
+    return update((s) => ({
+      ...s,
+      bills: s.bills.map((b) => {
+        if (b.id !== billId) return b
+        const items = b.items.filter((i) => i.id !== 'discount')
+        if (!kind) return { ...b, items, discount: undefined }
+        const food = items.reduce((n, i) => n + toCents(i.price), 0)
+        const off = kind === 'percent' ? Math.round((food * value) / 100) : Math.min(toCents(value), food)
+        return { ...b, discount: { kind, value, reason }, items: [...items, { id: 'discount', fixed: true, name: { en: 'Discount', am: 'ቅናሽ' }, price: -off / 100 }] }
+      }),
+    }))
+  }
+
+  const compItem = (billId, item, reason, undo = false) => {
+    if (backendOn) return serve('/gebeta/bill/comp', { bill: billId, item, reason, undo })
+    return update((s) => ({
+      ...s,
+      bills: s.bills.map((b) =>
+        b.id !== billId ? b : { ...b, items: b.items.map((i) => (i.id !== item ? i : undo ? { ...i, price: i.was, comped: undefined, was: undefined } : { ...i, was: i.price, price: 0, comped: reason })) },
+      ),
+    }))
+  }
+
+  // Manager gives a kitchen worker a kind of work, or takes it away
+  const toggleStation = (workerId, stationId) => {
+    const list = load().stations[workerId] ?? []
+    const stations = { ...load().stations, [workerId]: list.includes(stationId) ? list.filter((x) => x !== stationId) : [...list, stationId] }
+    update((s) => ({ ...s, stations }))
+    if (backendOn) call('/gebeta/stations/save', { stations }).catch((e) => setSyncError(e.message))
+  }
+
+  // Add a table or change one; its QR code follows its id, so the number stays fixed once made
+  const saveTable = (table) =>
+    update((s) => ({
+      ...s,
+      tables: s.tables.some((t) => t.id === table.id) ? s.tables.map((t) => (t.id === table.id ? { ...t, ...table } : t)) : [...s.tables, table],
+    }))
+
+  // A table with an open bill or food in progress can't be removed. Returns what was removed
+  // (the table and its waiter) so the screen can offer Undo, or false if it was kept.
+  const removeTable = (id) => {
+    const latest = load()
+    const table = latest.tables.find((t) => t.id === id)
+    if (!table || tableBusy(latest, id)) return false
+    const waiter = Object.keys(latest.assignments).find((w) => latest.assignments[w].includes(id)) ?? null
+    update((s) => {
+      const { [id]: _unsent, ...drafts } = s.drafts
+      return {
+        ...s,
+        tables: s.tables.filter((t) => t.id !== id),
+        assignments: Object.fromEntries(Object.entries(s.assignments).map(([w, list]) => [w, list.filter((t) => t !== id)])),
+        drafts,
+        // Calls from a table that no longer exists can't be answered
+        requests: s.requests.map((r) => (r.tableId === id && !r.done ? { ...r, done: true } : r)),
+      }
+    })
+    return { table, waiter }
+  }
+
+  // Undo for removeTable: puts tables back with their waiter, unless the number was reused meanwhile
+  const restoreTables = (removed) =>
+    update((s) => {
+      const back = removed.filter((r) => !s.tables.some((t) => t.id === r.table.id))
+      const assignments = { ...s.assignments }
+      for (const r of back) if (r.waiter) assignments[r.waiter] = [...(assignments[r.waiter] ?? []), r.table.id]
+      return { ...s, tables: [...s.tables, ...back.map((r) => r.table)], assignments }
+    })
+
+  // Floor-plan edits: { tableId: { x, y, w, h } } saved in one go when the manager taps Save layout
+  const saveLayout = (spots) =>
+    update((s) => ({ ...s, tables: s.tables.map((t) => (spots[t.id] ? { ...t, ...spots[t.id] } : t)) }))
+
+  // Cleaning or out of service; null puts the table back into use
+  const setTableService = (ids, service) =>
+    update((s) => ({ ...s, tables: s.tables.map((t) => ([].concat(ids).includes(t.id) ? { ...t, service: service ?? undefined } : t)) }))
+
+  const saveArea = (area) =>
+    update((s) => ({ ...s, areas: s.areas.some((a) => a.id === area.id) ? s.areas.map((a) => (a.id === area.id ? { ...a, ...area } : a)) : [...s.areas, area] }))
+
+  // Only an empty area can go, and there is always at least one
+  const removeArea = (id) => {
+    const latest = load()
+    if (latest.areas.length < 2 || latest.tables.some((t) => t.area === id)) return false
+    update((s) => ({ ...s, areas: s.areas.filter((a) => a.id !== id) }))
+    return true
+  }
+
+  // Guests change table: their bill, food, unsent items and calls follow them to a free table
+  const moveGuests = (fromId, toId) => {
+    const latest = load()
+    if (fromId === toId || tableBusy(latest, toId) || latest.drafts[toId]?.length) return false
+    if (backendOn) return serve('/gebeta/table/move', { source: fromId, target: toId }, { floor: true }).then((a) => !a.error && (moveDrafts(fromId, toId), true))
+    update((s) => retarget(s, fromId, toId))
+    return true
+  }
+
+  // Unsent items live on this device; they follow the guests to their new table
+  const moveDrafts = (fromId, toId) =>
+    update((s) => {
+      const { [fromId]: moving = [], ...rest } = s.drafts
+      return moving.length ? { ...s, drafts: { ...rest, [toId]: [...(s.drafts[toId] ?? []), ...moving] } } : s
+    })
+
+  // Two parties become one: everything on `fromId` joins the bill and orders of `intoId`.
+  // What came from `fromId` is remembered on the bill, so the tables can be split again.
+  const mergeTables = (fromId, intoId) => {
+    if (fromId === intoId) return false
+    if (backendOn) return serve('/gebeta/table/merge', { source: fromId, target: intoId }, { floor: true }).then((a) => !a.error && (moveDrafts(fromId, intoId), true))
+    update((s) => {
+      const from = s.bills.find((b) => b.tableId === fromId && !b.closed)
+      const into = s.bills.find((b) => b.tableId === intoId && !b.closed)
+      const record = {
+        fromId,
+        itemIds: from?.items.map((i) => i.id) ?? [],
+        paymentKeys: from?.payments.map((p) => p.key) ?? [],
+        ticketIds: s.tickets.filter((x) => x.tableId === fromId && !['completed', 'rejected', 'cancelled'].includes(x.status)).map((x) => x.id),
+        merged: from?.merged ?? [],
+      }
+      const next = retarget(s, fromId, intoId)
+      const target = into ?? next.bills.find((b) => b.id === from?.id)
+      const bills = next.bills
+        .filter((b) => !(into && from && b.id === from.id))
+        .map((b) =>
+          b.id === target?.id
+            ? {
+                ...b,
+                ...(into && from && { items: [...b.items, ...from.items], payments: [...b.payments, ...from.payments] }),
+                merged: [...(into?.merged ?? []), record],
+              }
+            : b,
+        )
+      return { ...next, bills }
+    })
+    return true
+  }
+
+  // Undo a merge: the guests from `fromId` go back to their own table with their own dishes, payments and orders
+  const splitTable = (intoId, fromId) => {
+    const latest = load()
+    if (tableBusy(latest, fromId) || latest.drafts[fromId]?.length) return false
+    if (backendOn) return serve('/gebeta/table/split', { target: intoId, source: fromId }, { floor: true }).then((a) => !a.error)
+    update((s) => {
+      const bill = s.bills.find((b) => b.tableId === intoId && !b.closed)
+      const record = bill?.merged?.find((m) => m.fromId === fromId)
+      if (!record) return s
+      const to = s.tables.find((t) => t.id === fromId)
+      const label = `T${to?.name ?? fromId}`
+      const own = (i) => record.itemIds.includes(i.id)
+      const paid = (p) => record.paymentKeys.includes(p.key)
+      const back = {
+        id: nextId(s.bills, 'B-', 2200),
+        tableId: fromId,
+        label,
+        items: bill.items.filter(own),
+        payments: bill.payments.filter(paid),
+        merged: record.merged,
+      }
+      const rest = { ...bill, items: bill.items.filter((i) => !own(i)), payments: bill.payments.filter((p) => !paid(p)), merged: bill.merged.filter((m) => m !== record) }
+      return {
+        ...s,
+        bills: [...s.bills.map((b) => (b.id === bill.id ? rest : b)), ...(back.items.length || back.payments.length ? [back] : [])],
+        tickets: s.tickets.map((x) => (record.ticketIds.includes(x.id) && x.tableId === intoId ? { ...x, tableId: fromId, table: label } : x)),
+        tables: s.tables.map((t) => (t.id === fromId ? { ...t, service: undefined } : t)),
+      }
+    })
+    return true
+  }
+
+  // Add a dish or replace it. Orders already placed keep the prices they were placed at.
+  // With the backend these are done on the server, whose answer (the whole catalogue) replaces the
+  // local copy; anything it refuses shows in the sync banner
+  const viaServer = async (request) => {
+    try {
+      const cat = await request
+      takeCatalogue(cat)
+      setSyncError(null)
+      return cat
+    } catch (e) {
+      setSyncError(e.message)
+      return { error: e.message }
+    }
+  }
+
+  const saveDish = (item) =>
+    backendOn
+      ? viaServer(saveDishApi(item))
+      : update((s) => ({ ...s, menu: s.menu.some((m) => m.id === item.id) ? s.menu.map((m) => (m.id === item.id ? item : m)) : [...s.menu, item] }))
+
+  const deleteDish = (id) => (backendOn ? viaServer(deleteDishApi(id)) : update((s) => ({ ...s, menu: s.menu.filter((m) => m.id !== id) })))
+
+  // A new ingredient starts with the stock entered; an existing one keeps its count
+  const saveIngredient = (ing, startStock) =>
+    backendOn
+      ? viaServer(saveIngredientApi(ing, startStock))
+      : update((s) => {
+      const exists = s.ingredients.some((i) => i.id === ing.id)
+      return {
+        ...s,
+        ingredients: exists ? s.ingredients.map((i) => (i.id === ing.id ? ing : i)) : [...s.ingredients, ing],
+        stock: exists ? s.stock : { ...s.stock, [ing.id]: Math.max(0, startStock ?? 0) },
+      }
+    })
+
+  // An ingredient still used by a dish or extra can't be deleted; returns (or, with the backend,
+  // resolves to) those dishes' names instead
+  const deleteIngredient = (id) => {
+    if (backendOn) return viaServer(deleteIngredientApi(id)).then((cat) => cat.usedBy ?? [])
+    const users = usedBy(load().menu, id)
+    if (users.length) return users
+    update((s) => {
+      const { [id]: _gone, ...stock } = s.stock
+      return { ...s, ingredients: s.ingredients.filter((i) => i.id !== id), stock }
+    })
+    return []
+  }
+
+  // A stock count by the kitchen or a manager
+  const setStock = (ing, qty) => (backendOn ? viaServer(setStockApi(ing, Math.max(0, qty))) : update((s) => ({ ...s, stock: { ...s.stock, [ing]: Math.max(0, qty) } })))
+
+  const setPhoto = (staffId, photo) => update((s) => ({ ...s, profiles: { ...s.profiles, [staffId]: { ...s.profiles[staffId], photo } } }))
+  // Shown at once; with the backend, sent a moment after the last change (the address is typed)
+  const settingsTimer = useRef(null)
+  const updateSetting = (key, value) => {
+    update((s) => ({ ...s, settings: { ...s.settings, [key]: value } }))
+    if (!backendOn) return
+    clearTimeout(settingsTimer.current)
+    settingsTimer.current = setTimeout(() => call('/gebeta/settings/save', { settings: load().settings }).catch((e) => setSyncError(e.message)), 500)
+  }
+
+  const resolveRequest = (id) =>
+    backendOn ? serve('/gebeta/request/resolve', { id }) : update((s) => ({ ...s, requests: s.requests.map((r) => (r.id === id ? { ...r, done: true } : r)) }))
+
+  // A table can only be cleared once its bill is fully confirmed as paid; then it waits to be cleaned
+  const clearTable = (tableId) =>
+    backendOn
+      ? serve('/gebeta/table/clear', { table: tableId }, { floor: true })
+      : update((s) => ({
+      ...s,
+      bills: s.bills.map((b) => (b.tableId === tableId && !b.closed && billDue(b) === confirmedPaid(b) ? { ...b, closed: true } : b)),
+      tables: s.tables.map((t) => (t.id === tableId && !t.service ? { ...t, service: 'cleaning' } : t)),
+    }))
+
+  // Manager moves a table to a waiter, or takes it away if they already have it
+  const toggleAssignment = (waiterId, tableId) =>
+    update((s) => {
+      const had = (s.assignments[waiterId] ?? []).includes(tableId)
+      const next = Object.fromEntries(Object.entries(s.assignments).map(([w, list]) => [w, list.filter((t) => t !== tableId)]))
+      if (!had) next[waiterId] = [...(next[waiterId] ?? []), tableId]
+      return { ...s, assignments: next }
+    })
+
+  // Only in the demo: with a backend everything here is the restaurant's real data
+  const resetDemo = () => !backendOn && update(() => initialState())
+
+  // Per-table lookups built once per change, so a floor with hundreds of tables doesn't rescan
+  // every order and bill for every table on every render
+  const index = useMemo(() => {
+    const live = new Map() // tableId -> its tickets still in progress
+    for (const x of tickets) {
+      if (!x.tableId || ['completed', 'rejected', 'cancelled'].includes(x.status)) continue
+      live.set(x.tableId, [...(live.get(x.tableId) ?? []), x])
+    }
+    const openBill = new Map(bills.filter((b) => b.tableId && !b.closed).map((b) => [b.tableId, b]))
+    const calling = new Set(requests.filter((r) => !r.done).map((r) => r.tableId))
+    const byId = new Map(tables.map((t) => [t.id, t]))
+    const waiter = new Map(Object.entries(assignments).flatMap(([w, list]) => list.map((id) => [id, w])))
+    return { live, openBill, calling, byId, waiter }
+  }, [tickets, bills, requests, tables, assignments])
+
+  const waiterFor = (tableId) => index.waiter.get(tableId)
+  const openBillFor = (tableId) => index.openBill.get(tableId)
+  const liveTicketsFor = (tableId) => index.live.get(tableId) ?? []
+
+  const tableStatus = (tableId) => {
+    const bill = index.openBill.get(tableId)
+    const active = index.live.get(tableId) ?? []
+    if (active.some((t) => t.status === 'ready')) return 'ready'
+    if (active.length) return 'kitchen'
+    if (drafts[tableId]?.length) return 'ordering'
+    if (bill) return billDue(bill) === confirmedPaid(bill) ? 'paid' : 'bill'
+    return 'free'
+  }
+
+  // The five states the manager's floor plan shows: available, occupied, attention, cleaning, out
+  const floorStatus = (tableId) => {
+    const table = index.byId.get(tableId)
+    const order = tableStatus(tableId)
+    if (table?.service === 'out' && order === 'free' && !index.calling.has(tableId)) return 'out'
+    if (order === 'ready' || index.calling.has(tableId)) return 'attention'
+    if (order !== 'free') return 'occupied'
+    if (table?.service === 'cleaning') return 'cleaning'
+    return 'available'
+  }
+
+  return (
+    <StoreContext.Provider
+      value={{
+        tickets, bills, drafts, assignments, requests, stations, profiles, settings, stock, tables, menu, ingredients, areas, tax: tax ?? demoTax,
+        addDraft, setDraftQty, sendToKitchen, placeOrder, moveTicket, addPayment, confirmPayment, clearTable,
+        callWaiter, guestPay, resolveRequest, cancelOrder, toggleStation, setPhoto, updateSetting, setStock, saveTable, removeTable, saveDish, deleteDish, saveIngredient, deleteIngredient,
+        saveLayout, setTableService, saveArea, removeArea, moveGuests, mergeTables, splitTable, restoreTables, voidPayment, unvoidPayment, reversePayment, guestPayCancel,
+        toggleAssignment, resetDemo, waiterFor, openBillFor, liveTicketsFor, tableStatus, floorStatus, discountBill, compItem, loadBranches,
+        loaded: state.loaded, branches: state.branches, branchesAt: state.branchesAt, offline, waiting, visitEnded,
+        isBusy: (id) => index.live.has(id) || index.openBill.has(id),
+        syncError,
+        clearSyncError: () => setSyncError(null),
+        // After goods arrive (purchasing), stock and menu are read again
+        refreshCatalogue: () => (backendOn ? pullRef.current?.() : null),
+        refresh: () => pullRef.current?.(),
+      }}
+    >
+      {children}
+    </StoreContext.Provider>
+  )
+}
+
+// The floor grouped by area, as the dine-in screens draw it
+const defaultAreas = ['hall', 'terrace']
+export const groupFloor = (tables, areas) => areas.map((a) => ({ id: a.id, tables: tables.filter((t) => t.area === a.id) }))
+
+// A manager-made area has its own name; the built-in ones are translated
+export const areaName = (area, t, pick) => (area?.name ? pick(area.name) : t(`area_${area?.id}`))
+
+export function useStore() {
+  return useContext(StoreContext)
+}

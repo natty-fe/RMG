@@ -1,9 +1,0 @@
-id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
-access_gebeta_ticket_user,gebeta.ticket user,model_gebeta_ticket,point_of_sale.group_pos_user,1,0,0,0
-access_gebeta_ticket_manager,gebeta.ticket manager,model_gebeta_ticket,point_of_sale.group_pos_manager,1,1,1,1
-access_gebeta_payment_user,gebeta.payment user,model_gebeta_payment,point_of_sale.group_pos_user,1,0,0,0
-access_gebeta_payment_manager,gebeta.payment manager,model_gebeta_payment,point_of_sale.group_pos_manager,1,1,1,1
-access_gebeta_request_user,gebeta.request user,model_gebeta_request,point_of_sale.group_pos_user,1,0,0,0
-access_gebeta_request_manager,gebeta.request manager,model_gebeta_request,point_of_sale.group_pos_manager,1,1,1,1
-access_gebeta_fiscal_user,gebeta.fiscal.document user,model_gebeta_fiscal_document,point_of_sale.group_pos_user,1,0,0,0
-access_gebeta_fiscal_manager,gebeta.fiscal.document manager,model_gebeta_fiscal_document,point_of_sale.group_pos_manager,1,1,1,0

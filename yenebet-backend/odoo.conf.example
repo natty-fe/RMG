@@ -1,0 +1,19 @@
+[options]
+addons_path = /mnt/extra-addons,/usr/lib/python3/dist-packages/odoo/addons
+data_dir = /var/lib/odoo
+; One database, and the database manager page is switched off
+db_name = gebeta
+dbfilter = ^gebeta$
+list_db = False
+; Odoo sits behind a proxy (Vite in development, nginx or similar in production)
+proxy_mode = True
+without_demo = all
+; Each open device polls every few seconds. Rule of thumb: 2 workers per CPU core, plus 1
+workers = 4
+max_cron_threads = 1
+limit_time_cpu = 120
+limit_time_real = 240
+limit_memory_soft = 2147483648
+limit_memory_hard = 2684354560
+; The master password for Odoo's database tools; replace with a long random value
+admin_passwd = change-me

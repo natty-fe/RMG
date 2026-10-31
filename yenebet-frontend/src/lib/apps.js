@@ -1,0 +1,21 @@
+import { Utensils, ChefHat, Calculator, BarChart3, Boxes, QrCode, Users, Settings, MessageSquareWarning } from 'lucide-react'
+
+// Staff apps, shown in the launcher and sidebar. `roles` lists who may open each one.
+// Orders are dine-in (at a table) or takeaway.
+export const apps = [
+  { id: 'dinein', label: 'app_dinein', icon: Utensils, tone: 'from-red-600 to-red-800', route: '/staff/dine-in', roles: ['waiter', 'manager'] },
+  { id: 'kitchen', label: 'role_kitchen', icon: ChefHat, tone: 'from-amber-500 to-orange-600', route: '/staff/kitchen', roles: ['kitchen', 'manager'] },
+  { id: 'cashier', label: 'app_cashier', icon: Calculator, tone: 'from-emerald-600 to-green-800', route: '/staff/cashier', roles: ['cashier', 'manager'] },
+  { id: 'reports', label: 'app_reports', icon: BarChart3, tone: 'from-sky-600 to-indigo-700', route: '/staff/manager', roles: ['manager'] },
+  { id: 'staff', label: 'f_staff_t', icon: Users, tone: 'from-teal-500 to-cyan-700', route: '/staff/team', roles: ['manager'] },
+  { id: 'issues', label: 'rep_title', icon: MessageSquareWarning, tone: 'from-amber-500 to-red-700', route: '/staff/issues', roles: ['manager'], utility: true },
+  { id: 'settings', label: 'app_settings', icon: Settings, tone: 'from-slate-500 to-slate-700', route: '/staff/settings', roles: ['waiter', 'kitchen', 'cashier', 'manager'], utility: true },
+  { id: 'menu', label: 'f_menu_t', icon: QrCode, tone: 'from-rose-500 to-pink-700', route: '/staff/menu', roles: ['manager'] },
+  // Kitchen staff reach stock from the kitchen screen, so it doesn't count as a separate job for them
+  { id: 'inventory', label: 'f_inventory_t', icon: Boxes, tone: 'from-stone-500 to-stone-700', route: '/staff/inventory', roles: ['manager', 'kitchen'], utility: true },
+]
+
+export const appsFor = (session) => apps.filter((a) => a.roles.some((r) => session.roles.includes(r)))
+export const liveAppsFor = (session) => appsFor(session).filter((a) => !a.soon)
+// The apps that make up someone's actual job; Settings is always there but doesn't count
+export const workAppsFor = (session) => liveAppsFor(session).filter((a) => !a.utility)

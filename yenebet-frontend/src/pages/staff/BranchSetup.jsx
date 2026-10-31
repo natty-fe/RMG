@@ -1,0 +1,207 @@
+import { useEffect, useState } from 'react'
+import { MapPin, Plus, Trash2 } from 'lucide-react'
+import { Button } from '../../components/ui'
+import { PinPicker } from '../../components/Maps'
+import { useLang } from '../../lib/i18n'
+import { useStore } from '../../lib/store'
+import { myPlace, saveMyPlace } from '../../lib/platform'
+
+const INPUT = 'clay-inset h-11 min-w-0 flex-1 rounded-xl border-0 px-3 text-sm outline-none focus:ring-4 focus:ring-primary/15'
+const newId = (name, list) => {
+  const base = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 30) || 'item'
+  return list.some((x) => x.id === base) ? `${base}-${list.length + 1}` : base
+}
+
+function Card({ title, desc, children }) {
+  return (
+    <section className="clay p-4 sm:p-5">
+      <h2 className="font-bold">{title}</h2>
+      {desc && <p className="mt-0.5 text-sm text-muted-foreground">{desc}</p>}
+      <div className="mt-3 space-y-2">{children}</div>
+    </section>
+  )
+}
+
+function RowEnd({ onRemove, label }) {
+  return (
+    <button type="button" onClick={onRemove} aria-label={label} className="grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-xl text-muted-foreground hover:bg-muted">
+      <Trash2 size={16} aria-hidden="true" />
+    </button>
+  )
+}
+
+// A list a manager edits. It saves when a row is left, so typing doesn't send half a word.
+function useList(key) {
+  const { settings, updateSetting } = useStore()
+  const [rows, setRows] = useState(settings[key])
+  useEffect(() => setRows(settings[key]), [settings, key])
+  const edit = (i, change) => setRows((r) => r.map((x, n) => (n === i ? { ...x, ...change } : x)))
+  const save = (next = rows) => {
+    setRows(next)
+    if (next.length && JSON.stringify(next) !== JSON.stringify(settings[key])) updateSetting(key, next)
+  }
+  return { rows, edit, save }
+}
+
+function Categories() {
+  const { t } = useLang()
+  const { rows, edit, save } = useList('categories')
+  return (
+    <Card title={t('set_categories')} desc={t('set_categories_d')}>
+      {rows.map((c, i) => (
+        <div key={c.id} className="flex flex-wrap items-center gap-2" onBlur={() => save()}>
+          <input aria-label={t('menu_name_en')} value={c.name.en} onChange={(e) => edit(i, { name: { ...c.name, en: e.target.value } })} className={INPUT} />
+          <input aria-label={t('menu_name_am')} value={c.name.am ?? ''} onChange={(e) => edit(i, { name: { ...c.name, am: e.target.value } })} className={INPUT} />
+          <label className="flex min-h-11 items-center gap-1.5 text-sm">
+            <input type="checkbox" checked={Boolean(c.drink)} onChange={(e) => save(rows.map((x, n) => (n === i ? { ...x, drink: e.target.checked } : x)))} className="h-4 w-4 accent-[var(--color-primary)]" /> {t('set_is_drink')}
+          </label>
+          {rows.length > 1 && <RowEnd label={t('remove')} onRemove={() => save(rows.filter((_, n) => n !== i))} />}
+        </div>
+      ))}
+      <AddRow placeholder={t('set_add_category')} onAdd={(name) => save([...rows, { id: newId(name, rows), name: { en: name, am: name }, drink: false }])} />
+    </Card>
+  )
+}
+
+function Stations() {
+  const { t, pick } = useLang()
+  const { settings } = useStore()
+  const { rows, edit, save } = useList('stations')
+  return (
+    <Card title={t('set_stations')} desc={t('set_stations_d')}>
+      {rows.map((s, i) => (
+        <div key={s.id} className="rounded-xl bg-muted/50 p-2" onBlur={() => save()}>
+          <div className="flex items-center gap-2">
+            <input aria-label={t('menu_name_en')} value={s.name.en} onChange={(e) => edit(i, { name: { ...s.name, en: e.target.value } })} className={INPUT} />
+            <input aria-label={t('menu_name_am')} value={s.name.am ?? ''} onChange={(e) => edit(i, { name: { ...s.name, am: e.target.value } })} className={INPUT} />
+            {rows.length > 1 && <RowEnd label={t('remove')} onRemove={() => save(rows.filter((_, n) => n !== i))} />}
+          </div>
+          <div className="mt-2 flex flex-wrap gap-x-3">
+            {settings.categories.map((c) => (
+              <label key={c.id} className="flex min-h-9 items-center gap-1.5 text-sm">
+                <input
+                  type="checkbox"
+                  checked={s.categories.includes(c.id)}
+                  onChange={(e) => save(rows.map((x, n) => (n === i ? { ...x, categories: e.target.checked ? [...x.categories, c.id] : x.categories.filter((k) => k !== c.id) } : x)))}
+                  className="h-4 w-4 accent-[var(--color-primary)]"
+                />
+                {pick(c.name)}
+              </label>
+            ))}
+          </div>
+        </div>
+      ))}
+      <AddRow placeholder={t('set_add_station')} onAdd={(name) => save([...rows, { id: newId(name, rows), name: { en: name, am: name }, categories: [] }])} />
+    </Card>
+  )
+}
+
+function Providers() {
+  const { t } = useLang()
+  const { rows, edit, save } = useList('providers')
+  return (
+    <Card title={t('set_providers')} desc={t('set_providers_d')}>
+      {rows.map((p, i) => (
+        <div key={p.id} className="flex items-center gap-2" onBlur={() => save()}>
+          <input aria-label={t('set_provider_name')} value={p.name} onChange={(e) => edit(i, { name: e.target.value })} className={INPUT} />
+          <input aria-label={t('set_provider_account')} placeholder={t('set_provider_account')} value={p.account} onChange={(e) => edit(i, { account: e.target.value })} className={INPUT} />
+          {rows.length > 1 && <RowEnd label={t('remove')} onRemove={() => save(rows.filter((_, n) => n !== i))} />}
+        </div>
+      ))}
+      <AddRow placeholder={t('set_add_provider')} onAdd={(name) => save([...rows, { id: newId(name, rows), name, account: '' }])} />
+    </Card>
+  )
+}
+
+function AddRow({ placeholder, onAdd }) {
+  const { t } = useLang()
+  const [name, setName] = useState('')
+  return (
+    <form
+      className="flex gap-2 pt-1"
+      onSubmit={(e) => {
+        e.preventDefault()
+        if (!name.trim()) return
+        onAdd(name.trim())
+        setName('')
+      }}
+    >
+      <input value={name} onChange={(e) => setName(e.target.value)} placeholder={placeholder} aria-label={placeholder} className={INPUT} />
+      <Button size="sm" variant="secondary" type="submit" disabled={!name.trim()}>
+        <Plus size={15} aria-hidden="true" /> {t('add')}
+      </Button>
+    </form>
+  )
+}
+
+function Limits() {
+  const { t } = useLang()
+  const { settings, updateSetting } = useStore()
+  const fields = [
+    ['lateMinutes', t('set_late'), 240],
+    ['undoMinutes', t('set_undo'), 120],
+    ['maxWaiting', t('set_max_waiting'), 50],
+    ['maxQty', t('set_max_qty'), 500],
+  ]
+  return (
+    <Card title={t('set_limits')}>
+      {fields.map(([key, label, max]) => (
+        <label key={key} className="flex items-center justify-between gap-3">
+          <span className="text-sm font-semibold">{label}</span>
+          <input type="number" inputMode="numeric" min={1} max={max} value={settings[key]} onChange={(e) => updateSetting(key, Math.max(1, Math.min(max, Number(e.target.value) || 1)))} className="tabular clay-inset h-11 w-20 rounded-xl border-0 px-2 text-center font-semibold outline-none focus:ring-4 focus:ring-primary/15" />
+        </label>
+      ))}
+    </Card>
+  )
+}
+
+// Where the restaurant is, for the map guests see
+function Place() {
+  const { t } = useLang()
+  const [place, setPlace] = useState(null)
+  const [state, setState] = useState(null)
+  useEffect(() => {
+    myPlace().then(setPlace, (e) => setState(e.message))
+  }, [])
+  if (!place) return state ? <p role="alert">{state}</p> : null
+  const set = (change) => {
+    setPlace({ ...place, ...change })
+    setState(null)
+  }
+  const save = async () => {
+    try {
+      await saveMyPlace({ area: place.area, cuisine: place.cuisine, address: place.address, lat: place.lat, lng: place.lng })
+      setState('saved')
+    } catch (e) {
+      setState(e.message)
+    }
+  }
+  return (
+    <Card title={t('set_place')} desc={t('set_place_d')}>
+      <PinPicker value={place} onChange={set} />
+      <input value={place.address ?? ''} onChange={(e) => set({ address: e.target.value })} placeholder={t('set_address')} aria-label={t('set_address')} className={`${INPUT} w-full`} />
+      <div className="flex gap-2">
+        <input value={place.area?.en ?? ''} onChange={(e) => set({ area: { ...place.area, en: e.target.value } })} placeholder={t('set_area')} aria-label={t('set_area')} className={INPUT} />
+        <input value={place.cuisine?.en ?? ''} onChange={(e) => set({ cuisine: { ...place.cuisine, en: e.target.value } })} placeholder={t('set_cuisine')} aria-label={t('set_cuisine')} className={INPUT} />
+      </div>
+      <div className="flex items-center gap-3">
+        <Button size="sm" onClick={save}>
+          <MapPin size={15} aria-hidden="true" /> {t('set_place_save')}
+        </Button>
+        {state && <p role="status" className="text-sm font-semibold">{state === 'saved' ? t('set_place_saved') : state}</p>}
+      </div>
+    </Card>
+  )
+}
+
+export default function BranchSetup() {
+  return (
+    <>
+      <Place />
+      <Categories />
+      <Stations />
+      <Providers />
+      <Limits />
+    </>
+  )
+}

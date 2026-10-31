@@ -1,0 +1,316 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-display: 'Playfair Display', 'Noto Sans Ethiopic', Georgia, serif;
+  --font-sans: 'Karla', 'Noto Sans Ethiopic', system-ui, sans-serif;
+
+  --color-primary: #b91c1c;
+  --color-primary-hover: #991b1b;
+  --color-on-primary: #ffffff;
+  --color-accent: #a16207;
+  --color-accent-soft: #fef3c7;
+  --color-background: #fbf6f1;
+  --color-foreground: #2b0a0a;
+  --color-card: #fffdfa;
+  --color-muted: #f3e9df;
+  --color-muted-foreground: #57534e;
+  --color-border: #eaded0;
+  --color-success: #15803d;
+  --color-success-soft: #dcfce7;
+  --color-warning: #b45309;
+  --color-warning-soft: #fef3c7;
+  --color-info: #1d4ed8;
+  --color-info-soft: #dbeafe;
+  --color-danger-soft: #fee2e2;
+}
+
+/* A larger base size: everything is in rem, so the whole app scales with it */
+html {
+  font-size: 17px;
+  scroll-behavior: smooth;
+}
+
+/* Minimal canvas: a soft pastel wash that glass surfaces blur over */
+body {
+  background:
+    radial-gradient(at 8% 6%, #fde2d4 0, transparent 42%),
+    radial-gradient(at 92% 10%, #ece6fb 0, transparent 38%),
+    radial-gradient(at 85% 88%, #dcf3e6 0, transparent 42%),
+    radial-gradient(at 6% 94%, #fff0c8 0, transparent 38%),
+    var(--color-background);
+  background-attachment: fixed;
+  color: var(--color-foreground);
+  font-family: var(--font-sans);
+  font-size: 1rem;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+
+/*
+ * Surfaces. Glass for things that float over content (bars, sheets, panels, pop-ups);
+ * clay for things you touch (cards, tiles, buttons). Clay shadows are !important so a
+ * stray shadow utility can't flatten them.
+ */
+@layer components {
+  .glass {
+    background: rgb(255 255 255 / 0.62);
+    -webkit-backdrop-filter: blur(18px) saturate(150%);
+    backdrop-filter: blur(18px) saturate(150%);
+    border: 1px solid rgb(255 255 255 / 0.7);
+    box-shadow: 0 10px 30px -12px rgb(90 40 20 / 0.18);
+  }
+  .glass-strong {
+    background: rgb(255 252 248 / 0.86);
+    -webkit-backdrop-filter: blur(24px) saturate(160%);
+    backdrop-filter: blur(24px) saturate(160%);
+    border: 1px solid rgb(255 255 255 / 0.8);
+    box-shadow: 0 24px 60px -20px rgb(90 40 20 / 0.35);
+  }
+  .glass-dark {
+    background: rgb(255 255 255 / 0.07);
+    -webkit-backdrop-filter: blur(16px);
+    backdrop-filter: blur(16px);
+    border: 1px solid rgb(255 255 255 / 0.12);
+  }
+  .clay {
+    background: linear-gradient(150deg, #fffdfa 0%, #fbf2e8 100%);
+    border-radius: 1.5rem;
+    border: 0;
+    box-shadow:
+      12px 12px 28px -8px rgb(146 92 62 / 0.2),
+      -8px -8px 20px rgb(255 255 255 / 0.8),
+      inset 3px 3px 6px rgb(255 255 255 / 0.9),
+      inset -4px -4px 10px rgb(146 92 62 / 0.08) !important;
+  }
+  .clay-sm {
+    background: linear-gradient(150deg, #fffdfa 0%, #f8eee3 100%);
+    border-radius: 1rem;
+    border: 0;
+    box-shadow:
+      6px 6px 14px -4px rgb(146 92 62 / 0.22),
+      -4px -4px 12px rgb(255 255 255 / 0.8),
+      inset 2px 2px 4px rgb(255 255 255 / 0.9),
+      inset -2px -2px 6px rgb(146 92 62 / 0.08) !important;
+  }
+  /* Clay depth on a coloured surface (status tiles, tinted notices) */
+  .clay-shape {
+    box-shadow:
+      10px 10px 24px -8px rgb(146 92 62 / 0.22),
+      -6px -6px 16px rgb(255 255 255 / 0.75),
+      inset 3px 3px 6px rgb(255 255 255 / 0.6),
+      inset -4px -4px 10px rgb(0 0 0 / 0.05) !important;
+  }
+  .clay-inset {
+    background: var(--color-muted);
+    box-shadow:
+      inset 4px 4px 10px rgb(146 92 62 / 0.14),
+      inset -4px -4px 10px rgb(255 255 255 / 0.85);
+  }
+  /* Solid buttons: a soft pillow that presses in */
+  .clay-btn {
+    box-shadow:
+      6px 6px 14px -4px rgb(120 40 20 / 0.3),
+      inset 2px 2px 4px rgb(255 255 255 / 0.3),
+      inset -3px -3px 6px rgb(0 0 0 / 0.14);
+  }
+  /* Anything pressable gets a visible outline and lifts on hover, so it reads as a button */
+  .clay-press {
+    border: 2px solid rgb(185 28 28 / 0.2) !important;
+    transition: transform 150ms ease-out, border-color 150ms ease-out;
+  }
+  .clay-press:hover {
+    border-color: rgb(185 28 28 / 0.5) !important;
+    transform: translateY(-1px);
+  }
+  .clay-btn:active,
+  .clay-press:active {
+    box-shadow:
+      inset 4px 4px 10px rgb(0 0 0 / 0.18),
+      inset -2px -2px 6px rgb(255 255 255 / 0.25) !important;
+  }
+}
+
+/* Secondary buttons: outlined so they read as buttons, not cards */
+@layer components {
+  .btn-secondary {
+    border: 2px solid rgb(185 28 28 / 0.3);
+    background: #fff;
+    color: var(--color-primary);
+  }
+  .btn-secondary:hover {
+    border-color: var(--color-primary);
+    background: rgb(185 28 28 / 0.05);
+  }
+}
+
+/*
+ * Staff workspace: a clean, light work console. The same components are used, but the soft
+ * clay/glass surfaces flatten into white panels with 1px borders, tighter corners and no drop
+ * shadows. Unlayered on purpose, so these win over the utility classes they adjust.
+ */
+.staff {
+  --color-primary: #c81e1e;
+  --color-primary-hover: #a51818;
+  --color-accent: #b45309;
+  --color-accent-soft: #fef3c7;
+  --color-background: #f5f6f8;
+  --color-foreground: #111827;
+  --color-card: #ffffff;
+  --color-muted: #f1f3f6;
+  --color-muted-foreground: #5b6474;
+  --color-border: #e2e6ec;
+  --color-success: #15803d;
+  --color-success-soft: #dcfce7;
+  --color-warning: #b45309;
+  --color-warning-soft: #fef3c7;
+  --color-info: #1d4ed8;
+  --color-info-soft: #dbeafe;
+  --color-danger-soft: #fee2e2;
+  --font-display: 'Inter', 'Segoe UI', system-ui, 'Noto Sans Ethiopic', sans-serif;
+  --font-sans: 'Inter', 'Segoe UI', system-ui, 'Noto Sans Ethiopic', sans-serif;
+  --line-strong: #cbd2dc;
+
+  min-height: 100dvh;
+  background: var(--color-background);
+  color: var(--color-foreground);
+  font-family: var(--font-sans);
+}
+
+/* No drop shadows anywhere in the console: borders separate things instead */
+.staff [class*='shadow'] {
+  --tw-shadow: 0 0 #0000;
+}
+.staff [class*='drop-shadow'] {
+  filter: none;
+}
+
+/*
+ * Flat surfaces. These live in the components layer so utility classes still win: a tinted
+ * banner keeps its colour, and selection / focus rings still draw. Only the soft clay shadows go.
+ */
+@layer components {
+  .staff {
+    --ring-only: var(--tw-inset-shadow, 0 0 #0000), var(--tw-inset-ring-shadow, 0 0 #0000), var(--tw-ring-offset-shadow, 0 0 #0000),
+      var(--tw-ring-shadow, 0 0 #0000);
+  }
+  .staff .glass,
+  .staff .glass-strong {
+    background: #fff;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    border: 1px solid var(--color-border);
+    box-shadow: var(--ring-only);
+  }
+  .staff .clay,
+  .staff .clay-sm {
+    background: var(--color-card);
+    border: 1px solid var(--color-border);
+    border-radius: 0.75rem;
+    box-shadow: var(--ring-only) !important;
+  }
+  .staff .clay-sm {
+    border-radius: 0.5rem;
+  }
+  .staff .clay-shape,
+  .staff .clay-btn,
+  .staff .clay-btn:active,
+  .staff .clay-press:active {
+    box-shadow: var(--ring-only) !important;
+  }
+  .staff .clay-inset {
+    background: var(--color-muted);
+    border: 1px solid var(--color-border);
+    box-shadow: var(--ring-only);
+  }
+  .staff .clay-press {
+    border: 1px solid var(--color-border) !important;
+    transition: border-color 150ms ease-out, background-color 150ms ease-out;
+  }
+  .staff .clay-press:hover {
+    border-color: var(--line-strong) !important;
+    background-color: #f8f9fb;
+    transform: none;
+  }
+  .staff .btn-secondary {
+    border: 1px solid var(--line-strong);
+    background: #fff;
+    color: var(--color-foreground);
+  }
+  .staff .btn-secondary:hover {
+    border-color: #aab3c0;
+    background: #f8f9fb;
+  }
+}
+
+/* Tighter corners: a console, not a toy */
+.staff .rounded-3xl,
+.staff .rounded-\[2rem\],
+.staff .rounded-\[1\.75rem\],
+.staff .rounded-\[1\.5rem\] {
+  border-radius: 0.875rem;
+}
+.staff .rounded-2xl {
+  border-radius: 0.625rem;
+}
+.staff .rounded-xl {
+  border-radius: 0.5rem;
+}
+
+.staff input[type='checkbox'] {
+  accent-color: var(--color-foreground);
+}
+.staff :focus-visible {
+  outline-color: #2563eb;
+}
+
+/* Amharic needs a little more line height and no letter-spacing tricks */
+html[lang='am'] body {
+  line-height: 1.7;
+}
+html[lang='am'] .tracking-tight,
+html[lang='am'] .tracking-wide,
+html[lang='am'] .uppercase {
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-accent);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Printing table cards: hide the app, show only the print area */
+@media print {
+  body {
+    background: #fff !important;
+  }
+  body * {
+    visibility: hidden;
+  }
+  .print-area,
+  .print-area * {
+    visibility: visible;
+  }
+  .print-area {
+    position: absolute;
+    inset: 0;
+    padding: 1cm;
+  }
+}

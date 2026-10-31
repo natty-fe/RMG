@@ -1,0 +1,20 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_gebeta_ticket_user,gebeta.ticket user,model_gebeta_ticket,point_of_sale.group_pos_user,1,0,0,0
+access_gebeta_ticket_manager,gebeta.ticket manager,model_gebeta_ticket,point_of_sale.group_pos_manager,1,1,1,1
+access_gebeta_payment_user,gebeta.payment user,model_gebeta_payment,point_of_sale.group_pos_user,1,0,0,0
+access_gebeta_payment_manager,gebeta.payment manager,model_gebeta_payment,point_of_sale.group_pos_manager,1,1,1,1
+access_gebeta_request_user,gebeta.request user,model_gebeta_request,point_of_sale.group_pos_user,1,0,0,0
+access_gebeta_request_manager,gebeta.request manager,model_gebeta_request,point_of_sale.group_pos_manager,1,1,1,1
+access_gebeta_fiscal_user,gebeta.fiscal.document user,model_gebeta_fiscal_document,point_of_sale.group_pos_user,1,0,0,0
+access_gebeta_fiscal_manager,gebeta.fiscal.document manager,model_gebeta_fiscal_document,point_of_sale.group_pos_manager,1,1,1,0
+access_gebeta_adjustment_user,gebeta.adjustment user,model_gebeta_adjustment,point_of_sale.group_pos_user,1,0,0,0
+access_gebeta_adjustment_manager,gebeta.adjustment manager,model_gebeta_adjustment,point_of_sale.group_pos_manager,1,0,0,0
+access_gebeta_throttle_system,gebeta.throttle system,model_gebeta_throttle,base.group_system,1,1,1,1
+access_gebeta_device_manager,gebeta.device manager,model_gebeta_device,point_of_sale.group_pos_manager,1,1,1,1
+access_gebeta_report_system,gebeta.report system,model_gebeta_report,base.group_system,1,1,1,1
+access_gebeta_ad_system,gebeta.ad system,model_gebeta_ad,base.group_system,1,1,1,1
+access_gebeta_customer_system,gebeta.customer system,model_gebeta_customer,base.group_system,1,1,1,1
+access_gebeta_category_system,gebeta.category system,model_gebeta_category,base.group_system,1,1,1,1
+access_gebeta_station_system,gebeta.station system,model_gebeta_station,base.group_system,1,1,1,1
+access_gebeta_payment_provider_system,gebeta.payment_provider system,model_gebeta_payment_provider,base.group_system,1,1,1,1
+access_gebeta_audit_system,gebeta.audit system,model_gebeta_audit,base.group_system,1,1,1,1

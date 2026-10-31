@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Demo staff (all with the password gebeta-demo) and which waiter serves which table -->
+<odoo noupdate="1">
+    <record id="staff_w_4001" model="res.users">
+        <field name="name">Dawit</field>
+        <field name="login">W-4001</field>
+        <field name="password">gebeta-demo</field>
+        <field name="gebeta_staff_id">W-4001</field>
+        <field name="gebeta_branch_id" ref="branch_bole"/>
+        <field name="groups_id" eval="[(6, 0, [ref('base.group_user'), ref('gebeta.group_waiter')])]"/>
+    </record>
+    <record id="staff_w_4002" model="res.users">
+        <field name="name">Meron</field>
+        <field name="login">W-4002</field>
+        <field name="password">gebeta-demo</field>
+        <field name="gebeta_staff_id">W-4002</field>
+        <field name="gebeta_branch_id" ref="branch_bole"/>
+        <field name="groups_id" eval="[(6, 0, [ref('base.group_user'), ref('gebeta.group_waiter')])]"/>
+    </record>
+    <record id="staff_k_1001" model="res.users">
+        <field name="name">Abebe</field>
+        <field name="login">K-1001</field>
+        <field name="password">gebeta-demo</field>
+        <field name="gebeta_staff_id">K-1001</field>
+        <field name="gebeta_branch_id" ref="branch_bole"/>
+        <field name="groups_id" eval="[(6, 0, [ref('base.group_user'), ref('gebeta.group_kitchen')])]"/>
+    </record>
+    <record id="staff_k_1002" model="res.users">
+        <field name="name">Tigist</field>
+        <field name="login">K-1002</field>
+        <field name="password">gebeta-demo</field>
+        <field name="gebeta_staff_id">K-1002</field>
+        <field name="gebeta_branch_id" ref="branch_bole"/>
+        <field name="groups_id" eval="[(6, 0, [ref('base.group_user'), ref('gebeta.group_kitchen')])]"/>
+    </record>
+    <record id="staff_c_2001" model="res.users">
+        <field name="name">Selam</field>
+        <field name="login">C-2001</field>
+        <field name="password">gebeta-demo</field>
+        <field name="gebeta_staff_id">C-2001</field>
+        <field name="gebeta_branch_id" ref="branch_bole"/>
+        <field name="groups_id" eval="[(6, 0, [ref('base.group_user'), ref('gebeta.group_cashier')])]"/>
+    </record>
+    <record id="staff_o_3000" model="res.users">
+        <field name="name">Yonas</field>
+        <field name="login">O-3000</field>
+        <field name="password">gebeta-demo</field>
+        <field name="gebeta_staff_id">O-3000</field>
+        <field name="gebeta_branch_id" ref="branch_bole"/>
+        <field name="groups_id" eval="[(6, 0, [ref('base.group_user'), ref('gebeta.group_owner')])]"/>
+    </record>
+    <record id="platform_admin" model="res.users">
+        <field name="name">Liya</field>
+        <field name="login">P-0001</field>
+        <field name="password">gebeta-demo</field>
+        <field name="gebeta_staff_id">P-0001</field>
+        <field name="groups_id" eval="[(6, 0, [ref('base.group_user'), ref('gebeta.group_platform_admin')])]"/>
+    </record>
+    <record id="platform_moderator" model="res.users">
+        <field name="name">Samuel</field>
+        <field name="login">P-0002</field>
+        <field name="password">gebeta-demo</field>
+        <field name="gebeta_staff_id">P-0002</field>
+        <field name="groups_id" eval="[(6, 0, [ref('base.group_user'), ref('gebeta.group_moderator')])]"/>
+    </record>
+    <record id="staff_m_3001" model="res.users">
+        <field name="name">Hanna</field>
+        <field name="login">M-3001</field>
+        <field name="password">gebeta-demo</field>
+        <field name="gebeta_staff_id">M-3001</field>
+        <field name="gebeta_branch_id" ref="branch_bole"/>
+        <field name="groups_id" eval="[(6, 0, [ref('base.group_user'), ref('gebeta.group_manager')])]"/>
+    </record>
+
+    <record id="table_t1" model="restaurant.table">
+        <field name="gebeta_waiter_id" ref="staff_w_4001"/>
+    </record>
+    <record id="table_t2" model="restaurant.table">
+        <field name="gebeta_waiter_id" ref="staff_w_4001"/>
+    </record>
+    <record id="table_t3" model="restaurant.table">
+        <field name="gebeta_waiter_id" ref="staff_w_4001"/>
+    </record>
+    <record id="table_t4" model="restaurant.table">
+        <field name="gebeta_waiter_id" ref="staff_w_4001"/>
+    </record>
+    <record id="table_t5" model="restaurant.table">
+        <field name="gebeta_waiter_id" ref="staff_w_4002"/>
+    </record>
+    <record id="table_t6" model="restaurant.table">
+        <field name="gebeta_waiter_id" ref="staff_w_4002"/>
+    </record>
+    <record id="table_t7" model="restaurant.table">
+        <field name="gebeta_waiter_id" ref="staff_w_4002"/>
+    </record>
+    <record id="table_t8" model="restaurant.table">
+        <field name="gebeta_waiter_id" ref="staff_w_4002"/>
+    </record>
+</odoo>

@@ -2,13 +2,18 @@
 node_modules/
 dist/
 dist-file/
-*.local
+yenebet-frontend/demo/
 
 # Secrets: never commit
 .env
 .env.*
+*.local
 !.env.example
-odoo/odoo.conf
+!.env.production
+yenebet-backend/odoo.conf
+
+# The marketing site's database of registrations
+yenebet-marketing/data/
 
 # Python
 __pycache__/

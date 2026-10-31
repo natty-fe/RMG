@@ -1,0 +1,18 @@
+# The marketing site on its own: no link to the restaurant app or Odoo.
+#   cp .env.example .env && docker compose up -d --build
+name: yenebet-marketing
+
+services:
+  site:
+    build: .
+    ports:
+      - "127.0.0.1:8787:8787" # put HTTPS in front of this
+    environment:
+      ADMIN_TOKEN: ${ADMIN_TOKEN:?Set ADMIN_TOKEN in .env}
+      TRUST_PROXY: "1"
+    volumes:
+      - leads:/data
+    restart: unless-stopped
+
+volumes:
+  leads:
