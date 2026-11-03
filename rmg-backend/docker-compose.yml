@@ -28,6 +28,10 @@ services:
       PASSWORD: ${POSTGRES_PASSWORD}
       # Signs fiscal receipts. Kept out of the database, so a database change can't be re-signed
       GEBETA_FISCAL_KEY: ${GEBETA_FISCAL_KEY:-}
+      GEBETA_TELEGRAM_BOT_TOKEN: ${GEBETA_TELEGRAM_BOT_TOKEN:-}
+      GEBETA_GOOGLE_CLIENT_ID: ${GEBETA_GOOGLE_CLIENT_ID:-}
+      GEBETA_GOOGLE_CLIENT_SECRET: ${GEBETA_GOOGLE_CLIENT_SECRET:-}
+      GEBETA_GOOGLE_REDIRECT_URI: ${GEBETA_GOOGLE_REDIRECT_URI:-http://localhost:5173/odoo/gebeta/customer/google/callback}
     volumes:
       - odoo-data:/var/lib/odoo
       - ./addons:/mnt/extra-addons

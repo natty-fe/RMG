@@ -1,0 +1,163 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { ArrowLeft, CircleUserRound, LogIn, Save, ShieldCheck } from 'lucide-react'
+import { Button, LangToggle, Logo, StatusBadge } from '../components/ui'
+import GuestAccountMenu from '../components/GuestAccountMenu'
+import PublicFooter from '../components/PublicFooter'
+import { backendOn } from '../lib/odoo'
+import { useLang } from '../lib/i18n'
+import { beginCustomerGoogleLogin, customerOrders, customerSession, finishCustomerGoogleLogin, loginCustomer, loginCustomerTelegram, registerCustomer, saveCustomerProfile, verifyCustomerEmail } from '../lib/customer-account'
+
+const field = 'mt-1 h-12 w-full rounded-lg border border-border bg-white px-3 outline-none focus:border-primary focus:ring-2 focus:ring-primary/15'
+
+export default function CustomerAccount() {
+  const { t } = useLang()
+  const telegramBox = useRef(null)
+  const [profile, setProfile] = useState(customerSession)
+  const [orders, setOrders] = useState([])
+  const [view, setView] = useState('login')
+  const [email, setEmail] = useState('')
+  const [code, setCode] = useState('')
+  const [form, setForm] = useState({ name: '', email: '', phone: '', password: '' })
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+  const [busy, setBusy] = useState(false)
+  const bot = import.meta.env.VITE_TELEGRAM_BOT_USERNAME
+  const accept = useCallback((session) => {
+    setProfile(session)
+    setError('')
+    setNotice('')
+  }, [])
+
+  useEffect(() => {
+    const current = new URL(window.location.href)
+    const result = current.searchParams.get('google')
+    if (!result) return
+    current.searchParams.delete('google')
+    window.history.replaceState({}, '', current)
+    if (result === 'success') {
+      setBusy(true)
+      finishCustomerGoogleLogin().then(accept).catch(() => setError(t('customer_google_failed'))).finally(() => setBusy(false))
+    } else if (result === 'unconfigured') {
+      setError(t('customer_google_unconfigured'))
+    } else if (result === 'cancelled') {
+      setNotice(t('customer_google_cancelled'))
+    } else {
+      setError(t('customer_google_failed'))
+    }
+  }, [accept, t])
+
+  useEffect(() => {
+    if (profile?.token) customerOrders().then(setOrders).catch(() => setOrders([]))
+  }, [profile?.token])
+
+  useEffect(() => {
+    if (!bot || !telegramBox.current || profile?.token) return
+    window.onTelegramAuth = async (identity) => {
+      setBusy(true)
+      setError('')
+      try { accept(await loginCustomerTelegram(identity)) } catch (e) { setError(e.message) } finally { setBusy(false) }
+    }
+    const script = document.createElement('script')
+    script.src = 'https://telegram.org/js/telegram-widget.js?22'
+    script.async = true
+    script.dataset.telegramLogin = bot
+    script.dataset.size = 'large'
+    script.dataset.userpic = 'false'
+    script.dataset.onauth = 'onTelegramAuth(user)'
+    script.dataset.requestAccess = 'write'
+    telegramBox.current.replaceChildren(script)
+    return () => { script.remove(); delete window.onTelegramAuth }
+  }, [accept, bot, profile?.token])
+
+  const run = async (fn) => {
+    setBusy(true)
+    setError('')
+    setNotice('')
+    try { await fn() } catch (e) { setError(e.message) } finally { setBusy(false) }
+  }
+
+  const save = () => run(async () => accept(await saveCustomerProfile({ name: profile.name, phone: profile.phone })))
+  const verify = (e) => { e.preventDefault(); run(async () => { await verifyCustomerEmail(email, code); setView('login'); setNotice(t('customer_verified')) }) }
+  const submitRegister = (e) => { e.preventDefault(); run(async () => { await registerCustomer(form); setEmail(form.email); setCode(''); setView('verify'); setNotice(t('customer_code_sent')) }) }
+  const submitLogin = (e) => { e.preventDefault(); run(async () => accept(await loginCustomer(email, form.password))) }
+
+  return (
+    <div className="guest min-h-dvh">
+      <header className="glass sticky top-0 z-40 rounded-none border-x-0 border-t-0">
+        <div className="mx-auto flex h-16 max-w-5xl items-center justify-between px-4 sm:px-6">
+          <Logo />
+          <div className="flex items-center gap-2"><LangToggle /><GuestAccountMenu /></div>
+        </div>
+      </header>
+      <main className="mx-auto max-w-3xl px-4 py-8 sm:px-6">
+        <Link to="/" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-muted-foreground hover:text-foreground"><ArrowLeft size={17} />{t('nav_home')}</Link>
+        {!backendOn ? (
+          <section className="mx-auto mt-10 max-w-lg rounded-xl border border-border bg-white p-6 text-center">
+            <CircleUserRound className="mx-auto text-primary" size={30} />
+            <h1 className="mt-3 text-2xl font-bold">{t('customer_account')}</h1>
+            <p className="mt-2 text-muted-foreground">{t('customer_accounts_backend')}</p>
+          </section>
+        ) : profile?.token ? (
+          <section className="mt-5">
+            <div className="flex items-center gap-3"><span className="grid h-12 w-12 place-items-center rounded-full bg-muted text-primary"><CircleUserRound size={24} /></span><div><h1 className="text-2xl font-bold">{t('profile')}</h1><p className="text-sm text-muted-foreground">{profile.email || (profile.telegramUsername ? `@${profile.telegramUsername}` : '')}</p></div></div>
+            {notice && <p role="status" className="mt-4 rounded-lg border border-green-200 bg-green-50 p-3 text-sm font-semibold text-green-800">{notice}</p>}
+            {error && <p role="alert" className="mt-4 rounded-lg bg-danger-soft p-3 text-sm font-semibold text-primary">{error}</p>}
+            <section className="mt-6 rounded-xl border border-border bg-white p-5">
+              <h2 className="font-bold">{t('customer_details')}</h2>
+              <label className="mt-4 block text-sm font-semibold">{t('cart_name')}<input className={field} value={profile.name ?? ''} onChange={(e) => setProfile({ ...profile, name: e.target.value })} /></label>
+              <label className="mt-3 block text-sm font-semibold">{t('cart_phone')}<input className={field} type="tel" value={profile.phone ?? ''} onChange={(e) => setProfile({ ...profile, phone: e.target.value })} /></label>
+              <p className="mt-3 text-sm text-muted-foreground">{profile.email ? profile.email : `Telegram ${profile.telegramUsername ? `@${profile.telegramUsername}` : ''}`}</p>
+              <Button className="mt-4" onClick={save} disabled={busy}><Save size={16} />{t('save')}</Button>
+            </section>
+            <section className="mt-6 rounded-xl border border-border bg-white p-5">
+              <h2 className="font-bold">{t('customer_orders')}</h2>
+              {orders.length ? <ul className="mt-3 divide-y divide-border">{orders.map((order) => <li key={order.id} className="flex items-center justify-between gap-3 py-3 text-sm"><span><b>{order.id}</b><span className="ml-2 text-muted-foreground">{new Date(order.createdAt).toLocaleDateString()}</span></span><StatusBadge status={order.status} /></li>)}</ul> : <p className="mt-2 text-sm text-muted-foreground">{t('customer_no_orders')}</p>}
+            </section>
+          </section>
+        ) : (
+          <section className="mx-auto mt-5 max-w-lg rounded-xl border border-border bg-white p-5 sm:p-6">
+            <div className="flex items-center gap-3"><CircleUserRound className="text-primary" size={28} /><div><h1 className="text-2xl font-bold">{t('customer_account')}</h1><p className="text-sm text-muted-foreground">{t('customer_account_sub')}</p></div></div>
+            {notice && <p role="status" className="mt-4 rounded-lg border border-green-200 bg-green-50 p-3 text-sm font-semibold text-green-800">{notice}</p>}
+            {error && <p role="alert" className="mt-4 rounded-lg bg-danger-soft p-3 text-sm font-semibold text-primary">{error}</p>}
+            {view === 'verify' ? (
+              <form onSubmit={verify} className="mt-5 space-y-4">
+                <p className="text-sm text-muted-foreground">{t('customer_code_prompt')} <b>{email}</b></p>
+                <label className="block text-sm font-semibold">{t('customer_code')}<input required inputMode="numeric" autoComplete="one-time-code" maxLength={6} className={field} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} /></label>
+                <Button className="w-full" disabled={busy || code.length !== 6}><ShieldCheck size={17} />{t('customer_verify')}</Button>
+                <button type="button" onClick={() => setView('login')} className="w-full min-h-11 text-sm font-semibold text-primary">{t('customer_back_login')}</button>
+                <button type="button" onClick={() => setView('register')} className="w-full min-h-11 text-sm font-semibold text-primary">{t('customer_back_register')}</button>
+              </form>
+            ) : <>
+              <div className="mt-5 grid grid-cols-2 rounded-lg bg-muted p-1">
+                <button onClick={() => setView('login')} aria-pressed={view === 'login'} className={`min-h-10 rounded-md text-sm font-semibold ${view === 'login' ? 'bg-white shadow-sm' : 'text-muted-foreground'}`}>{t('staff_signin')}</button>
+                <button onClick={() => setView('register')} aria-pressed={view === 'register'} className={`min-h-10 rounded-md text-sm font-semibold ${view === 'register' ? 'bg-white shadow-sm' : 'text-muted-foreground'}`}>{t('customer_create')}</button>
+              </div>
+              <form onSubmit={view === 'register' ? submitRegister : submitLogin} className="mt-4 space-y-3">
+                {view === 'register' && <label className="block text-sm font-semibold">{t('cart_name')}<input required autoComplete="name" className={field} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>}
+                <label className="block text-sm font-semibold">{t('customer_email')}<input required type="email" autoComplete="email" className={field} value={view === 'login' ? email : form.email} onChange={(e) => view === 'login' ? setEmail(e.target.value) : setForm({ ...form, email: e.target.value })} /></label>
+                {view === 'register' && <label className="block text-sm font-semibold">{t('cart_phone')}<input type="tel" autoComplete="tel" className={field} value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></label>}
+                <label className="block text-sm font-semibold">{t('staff_password')}<input required minLength={view === 'register' ? 10 : 1} type="password" autoComplete={view === 'register' ? 'new-password' : 'current-password'} className={field} value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} /></label>
+                <Button className="w-full" disabled={busy}><LogIn size={17} />{view === 'register' ? t('customer_send_code') : t('staff_signin')}</Button>
+              </form>
+              <div className="mt-5 border-t border-border pt-4">
+                <p className="mb-3 text-center text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t('customer_social_or')}</p>
+                <button type="button" disabled={busy} onClick={beginCustomerGoogleLogin} className="flex min-h-12 w-full cursor-pointer items-center justify-center gap-3 rounded-lg border border-border bg-white px-4 text-sm font-semibold text-foreground transition-colors hover:bg-muted disabled:cursor-wait disabled:opacity-60">
+                  <GoogleMark />{t('customer_google')}
+                </button>
+                <div className="mt-3">
+                  {bot ? <div ref={telegramBox} className="flex min-h-11 justify-center" /> : <p className="rounded-lg bg-muted p-3 text-center text-sm text-muted-foreground">{t('customer_telegram_setup')}</p>}
+                </div>
+              </div>
+            </>}
+          </section>
+        )}
+      </main>
+      <PublicFooter />
+    </div>
+  )
+}
+
+function GoogleMark() {
+  return <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#4285F4" d="M43.6 24.5c0-1.4-.1-2.8-.4-4.1H24v7.8h11a9.4 9.4 0 0 1-4.1 6.2v5.1h6.7c3.9-3.6 6-8.8 6-15Z"/><path fill="#34A853" d="M24 44c5.5 0 10.1-1.8 13.5-4.9l-6.7-5.1c-1.8 1.2-4 2-6.8 2-5.2 0-9.7-3.5-11.3-8.2H5.8v5.2A20 20 0 0 0 24 44Z"/><path fill="#FBBC05" d="M12.7 27.8a12 12 0 0 1 0-7.6V15H5.8a20 20 0 0 0 0 18Z"/><path fill="#EA4335" d="M24 12c3 0 5.6 1 7.7 3l5.8-5.8A19.4 19.4 0 0 0 24 4 20 20 0 0 0 5.8 15l6.9 5.2C14.3 15.5 18.8 12 24 12Z"/></svg>
+}

@@ -9,7 +9,7 @@
   backorder) unless the supplier won't send more. Stock goes up through Odoo's receipt.
 """
 
-from odoo import _, api, fields, models
+from odoo import _, fields, models
 from odoo.exceptions import UserError
 from odoo.tools import html2plaintext
 
@@ -20,6 +20,9 @@ def ms(dt):
 
 class ResPartner(models.Model):
     _inherit = 'res.partner'
+
+    # A supplier belongs to one branch: another branch's manager never sees or changes it
+    gebeta_branch_id = fields.Many2one('pos.config', 'Gebeta branch', index=True, copy=False)
 
     def gebeta_supplier(self):
         self.ensure_one()
@@ -88,7 +91,7 @@ class PosConfig(models.Model):
         """Suppliers, recent purchase orders and what to order now, in the app's shapes."""
         self.ensure_one()
         Product = self.env['product.product'].sudo()
-        suppliers = self.env['res.partner'].sudo().search([('supplier_rank', '>', 0), ('active', '=', True)], order='name')
+        suppliers = self.env['res.partner'].sudo().search([('supplier_rank', '>', 0), ('active', '=', True), ('gebeta_branch_id', '=', self.id)], order='name')
         orders = self.env['purchase.order'].sudo().search([('gebeta_config_id', '=', self.id)], order='id desc', limit=40)
         stock = Product.gebeta_stock_levels(self)
         # What's already on its way counts, so a low item isn't suggested twice
@@ -114,10 +117,11 @@ class PosConfig(models.Model):
             'suggestions': [{'supplier': sid or None, 'lines': lines} for sid, lines in suggest.items()],
         }
 
-    @api.model
     def gebeta_find_supplier(self, sid):
+        """One of this branch's suppliers. Another branch's supplier is unknown here."""
+        self.ensure_one()
         partner = self.env['res.partner'].sudo().browse(int(sid)) if str(sid or '').isdigit() else self.env['res.partner']
-        if not partner.exists() or partner.supplier_rank <= 0:
+        if not partner.exists() or partner.supplier_rank <= 0 or partner.gebeta_branch_id != self:
             raise UserError(_('Unknown supplier.'))
         return partner
 

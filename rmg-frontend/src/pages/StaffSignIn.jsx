@@ -7,6 +7,7 @@ import { useLang } from '../lib/i18n'
 import { signIn, signInPin, homeFor, demoStaffIds } from '../lib/session'
 import { backendOn, deviceStaff, deviceToken } from '../lib/odoo'
 import { photo, photos } from '../lib/data'
+import PublicFooter from '../components/PublicFooter'
 
 // On a tablet a manager has trusted: tap your name, enter your PIN
 function PinSignIn({ people, onPassword }) {
@@ -110,13 +111,15 @@ export default function StaffSignIn() {
 
   return (
     // Same light console look as the staff screens it leads to
-    <div className="staff grid min-h-dvh lg:h-dvh lg:grid-cols-2">
+    <div className="staff min-h-dvh">
+      <header className="glass sticky top-0 z-40 rounded-none border-x-0 border-t-0">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6"><Logo to="/staff" /><LangToggle /></div>
+      </header>
+      <div className="grid min-h-dvh lg:grid-cols-2">
       <aside className="relative hidden overflow-hidden bg-foreground p-12 text-white lg:flex lg:flex-col lg:justify-between">
         <img src={photo(photos.diningRoom, 1200)} alt="" className="absolute inset-0 h-full w-full object-cover opacity-45" />
         <div className="absolute inset-0 bg-gradient-to-t from-foreground via-foreground/60 to-transparent" aria-hidden="true" />
-        <span className="relative">
-          <Logo to="/staff" light />
-        </span>
+        <span className="relative" />
         <div className="relative">
           <p className="text-3xl font-semibold leading-tight tracking-tight">{t('roles_title')}</p>
           <p className="mt-3 max-w-md text-white/70">{t('roles_sub')}</p>
@@ -124,12 +127,7 @@ export default function StaffSignIn() {
       </aside>
 
       <main className="flex flex-col px-4 py-5 sm:px-10 lg:overflow-y-auto">
-        <div className="flex items-center justify-between">
-          <span className="lg:hidden">
-            <Logo to="/staff" />
-          </span>
-          <LangToggle className="ml-auto" />
-        </div>
+        <div className="h-2" />
         {people?.length > 0 && !usePassword ? (
           <PinSignIn people={people} onPassword={() => setUsePassword(true)} />
         ) : (
@@ -220,6 +218,8 @@ export default function StaffSignIn() {
         </motion.form>
         )}
       </main>
+      </div>
+      <PublicFooter staff standalone />
     </div>
   )
 }

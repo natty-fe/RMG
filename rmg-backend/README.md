@@ -6,6 +6,8 @@ Restaurant/Point of Sale data and, in later stages, orders, accounting, stock an
 What is in Odoo so far (stages 1 and 2):
 
 * **Staff and sign-in.** Each person is an Odoo user whose login is their staff ID (e.g. `W-4001`).
+  Customers can create an account using email verification, or sign in with Telegram when configured.
+  Customer sessions can be revoked at logout, and only orders placed while signed in appear in that account.
   Their role is a security group: Waiter, Kitchen, Cashier or Restaurant manager.
 * **The floor.** Floor areas are restaurant floors, and tables are restaurant tables. RMG adds a
   service status (available, cleaning, out of service), rectangular and booth shapes, and the
@@ -135,7 +137,23 @@ through an internet outage, run Odoo on a small computer on the restaurant's own
 then depends on the internet except receipt registration, which has its 72-hour queue.
 
 The app's front page (`/`) is for guests at home: it leads to a restaurant, its menu and a takeaway
-order. Scanning a table's QR code opens a welcome screen that leads to that table's menu.
+order. Accounts are optional. `/account` lets customers verify an email address and sign in, manage
+their name and phone, view their account-linked orders and sign out. Scanning a table's QR code opens
+a welcome screen that leads to that table's menu.
+
+**Customer account setup.** Configure an outgoing mail server in Odoo for email verification codes.
+For Telegram, create a bot with BotFather and register the website domain with that bot. Set
+`GEBETA_TELEGRAM_BOT_TOKEN` in `rmg-backend/.env`, and set `VITE_TELEGRAM_BOT_USERNAME` (without
+`@`) in `rmg-frontend/.env.local`. The widget username and backend token must belong to the same bot.
+After updating the `gebeta` addon, restart Odoo and build/restart the frontend so the new account
+model and Telegram username are active.
+
+For Google, create an OAuth 2.0 Web application client in Google Cloud Console. Add the exact
+callback URL as an authorized redirect URI, then set `GEBETA_GOOGLE_CLIENT_ID`,
+`GEBETA_GOOGLE_CLIENT_SECRET`, and `GEBETA_GOOGLE_REDIRECT_URI` in `rmg-backend/.env`. For local
+development the redirect URI is `http://localhost:5173/odoo/gebeta/customer/google/callback`.
+For production, use the public HTTPS URL that serves the frontend's `/odoo/` proxy path. Restart
+Odoo and upgrade the `gebeta` addon to apply the Google account field before using Google sign-in.
 
 **Admins and moderators** sign in at `/admin`. They look after the customer pages and can't touch a
 restaurant's orders, bills, stock or staff. Moderators answer what managers send up and show or hide

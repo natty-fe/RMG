@@ -1,22 +1,30 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
-  motion, AnimatePresence, animate, useAnimate, useInView, useMotionValueEvent, useReducedMotion, useScroll,
+  motion, AnimatePresence, useAnimate, useInView, useMotionValueEvent, useReducedMotion, useScroll,
 } from 'framer-motion'
 import {
   QrCode, ChefHat, SplitSquareHorizontal, Wallet, Building2, Calculator, Boxes, BarChart3,
   ArrowRight, Check, Menu as MenuIcon, X, CircleCheck, Store, Smartphone, Users, Plus, ShoppingBag, Utensils,
+  ArrowUpRight, Mail, Send, Camera, Music2,
   BookOpen, Gift, WifiOff, Languages,
 } from 'lucide-react'
 import { Logo, LangToggle, Button, StatusBadge } from './components/ui'
-import Dish from './components/FoodArt'
 import { useLang, formatETB } from './lib/i18n'
-import { menu, findRestaurant, categories, photo, photos, dishPhoto } from './lib/data'
+import { menu } from './lib/data'
+
+const restaurantPhotos = [
+  '/restaurant-marketing/restaurant-seating.jpg',
+  '/restaurant-marketing/restaurant-interior.jpg',
+  '/restaurant-marketing/restaurant-lights.jpg',
+  '/restaurant-marketing/restaurant-roof.jpg',
+  '/restaurant-marketing/coffee-service.jpg',
+]
 
 const ease = [0.22, 1, 0.36, 1]
 const fadeUp = {
-  hidden: { opacity: 0, y: 24 },
-  show: { opacity: 1, y: 0, transition: { duration: 0.5, ease } },
+  hidden: { opacity: 0, y: 8 },
+  show: { opacity: 1, y: 0, transition: { duration: 0.22, ease } },
 }
 const stagger = { hidden: {}, show: { transition: { staggerChildren: 0.08 } } }
 
@@ -29,35 +37,8 @@ function jump(e) {
 // Ethiopian tibeb-style woven border used between sections
 function Tibeb({ className = '' }) {
   const svg =
-    "<svg xmlns='http://www.w3.org/2000/svg' width='24' height='12'><rect width='24' height='12' fill='%232b0a0a'/><path d='M0 6 L6 0 L12 6 L6 12Z' fill='%23b91c1c'/><path d='M12 6 L18 0 L24 6 L18 12Z' fill='%23ca8a04'/><circle cx='6' cy='6' r='1.6' fill='%2316a34a'/><circle cx='18' cy='6' r='1.6' fill='%2316a34a'/></svg>"
+    "<svg xmlns='http://www.w3.org/2000/svg' width='24' height='12'><rect width='24' height='12' fill='%23102f29'/><path d='M0 6 L6 0 L12 6 L6 12Z' fill='%23173f35'/><path d='M12 6 L18 0 L24 6 L18 12Z' fill='%23c68b42'/><circle cx='6' cy='6' r='1.6' fill='%2327845a'/><circle cx='18' cy='6' r='1.6' fill='%2327845a'/></svg>"
   return <div aria-hidden="true" className={`h-3 w-full ${className}`} style={{ backgroundImage: `url("data:image/svg+xml,${svg}")`, backgroundSize: '24px 12px' }} />
-}
-
-function Counter({ to }) {
-  const ref = useRef(null)
-  // Counts up again each time the numbers scroll back into view
-  const inView = useInView(ref, { amount: 0.3 })
-  const reduce = useReducedMotion()
-  const [n, setN] = useState(0)
-  useEffect(() => {
-    if (!inView) return setN(0)
-    if (reduce) return setN(to)
-    const c = animate(0, to, { duration: 1.2, ease, onUpdate: (v) => setN(Math.round(v)) })
-    return () => c.stop()
-  }, [inView, to, reduce])
-  return <span ref={ref}>{n}</span>
-}
-
-// Cycles through a list on an interval; holds still under reduced motion
-function useCycle(length, ms) {
-  const reduce = useReducedMotion()
-  const [i, setI] = useState(0)
-  useEffect(() => {
-    if (reduce) return
-    const id = setInterval(() => setI((x) => (x + 1) % length), ms)
-    return () => clearInterval(id)
-  }, [length, ms, reduce])
-  return i
 }
 
 function Nav() {
@@ -70,9 +51,9 @@ function Nav() {
     ['#plans', t('nav_pricing')],
   ]
   return (
-    <header className="sticky top-0 z-40 glass rounded-none border-x-0 border-t-0">
-      <nav className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
-        <Logo />
+    <header className="sticky top-0 z-40 glass rounded-none border-x-0 border-t-0 pt-[env(safe-area-inset-top)]">
+      <nav className="mx-auto flex min-h-16 max-w-6xl items-center justify-between gap-2 px-3 sm:px-6">
+        <Logo compact />
         <div className="hidden items-center gap-5 lg:flex">
           {links.map(([href, label]) => (
             <a key={href} href={href} onClick={jump} className="text-sm font-semibold text-muted-foreground transition-colors hover:text-foreground">
@@ -81,17 +62,24 @@ function Nav() {
           ))}
           <LangToggle />
           <Button as={Link} to="/register" size="sm">
-            {t('cta_register')}
+            {t('cta_get_started')}
           </Button>
         </div>
-        <button
-          className="grid h-11 w-11 cursor-pointer place-items-center rounded-xl hover:bg-muted lg:hidden"
-          onClick={() => setOpen(!open)}
-          aria-label="Menu"
-          aria-expanded={open}
-        >
-          {open ? <X size={22} /> : <MenuIcon size={22} />}
-        </button>
+        <div className="flex items-center gap-2 lg:hidden">
+          <LangToggle />
+          <Button as={Link} to="/register" size="sm" className="max-[380px]:h-11 max-[380px]:w-11 max-[380px]:px-0">
+            <span className="max-[380px]:sr-only">{t('cta_get_started')}</span>
+            <ArrowRight size={17} aria-hidden="true" className="hidden max-[380px]:block" />
+          </Button>
+          <button
+            className="grid h-11 w-11 cursor-pointer place-items-center rounded-xl hover:bg-muted"
+            onClick={() => setOpen(!open)}
+            aria-label="Menu"
+            aria-expanded={open}
+          >
+            {open ? <X size={22} /> : <MenuIcon size={22} />}
+          </button>
+        </div>
       </nav>
       <AnimatePresence>
         {open && (
@@ -116,9 +104,8 @@ function Nav() {
                 </a>
               ))}
               <Link to="/register" className="block rounded-lg px-3 py-3 font-semibold hover:bg-muted">
-                {t('cta_register')}
+                {t('cta_get_started')}
               </Link>
-              <LangToggle className="mt-2" />
             </div>
           </motion.div>
         )}
@@ -129,178 +116,36 @@ function Nav() {
 
 /* ---------------- Hero ---------------- */
 
-function HeroVisual() {
-  const { t, lang } = useLang()
-  const events = [
-    [QrCode, t('live_new_order'), 'bg-warning-soft text-warning'],
-    [ChefHat, t('live_accepted'), 'bg-info-soft text-info'],
-    [Utensils, t('live_preparing'), 'bg-accent-soft text-accent'],
-    [CircleCheck, t('live_settled'), 'bg-success-soft text-success'],
-  ]
-  const i = useCycle(events.length, 2400)
-  const [Icon, text, tone] = events[i]
-
-  return (
-    <div className="relative mx-auto aspect-square w-full max-w-[460px]">
-      <div className="absolute inset-8 -z-10 rounded-full bg-gradient-to-br from-primary/25 via-accent/20 to-transparent blur-3xl" aria-hidden="true" />
-
-      <motion.div
-        initial={{ opacity: 0, scale: 0.9, rotate: -4 }}
-        animate={{ opacity: 1, scale: 1, rotate: -3 }}
-        transition={{ duration: 0.9, ease }}
-        className="absolute inset-[6%] overflow-hidden rounded-[2.5rem] shadow-2xl ring-8 ring-white"
-      >
-        {/* A slow drift keeps the photo alive without distracting */}
-        <motion.img
-          src={photo(photos.sharedPlate, 900)}
-          alt={t('hero_photo_alt')}
-          className="h-full w-full object-cover"
-          animate={{ scale: [1, 1.08, 1] }}
-          transition={{ duration: 18, repeat: Infinity, ease: 'easeInOut' }}
-        />
-      </motion.div>
-
-      <motion.div
-        className="absolute -right-2 top-2 w-[26%]"
-        initial={{ opacity: 0, y: -20 }}
-        animate={{ opacity: 1, y: [0, -10, 0] }}
-        transition={{ opacity: { delay: 0.5 }, y: { duration: 4, repeat: Infinity, ease: 'easeInOut' } }}
-      >
-        <img src={photo(photos.jebena, 400)} alt="" className="aspect-square w-full rounded-full object-cover shadow-xl ring-4 ring-white" />
-      </motion.div>
-      <motion.div
-        className="absolute -left-2 bottom-6 w-[24%]"
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: [0, 10, 0] }}
-        transition={{ opacity: { delay: 0.7 }, y: { duration: 5, repeat: Infinity, ease: 'easeInOut' } }}
-      >
-        <img src={photo(photos.juices, 400)} alt="" className="aspect-square w-full rounded-full object-cover shadow-xl ring-4 ring-white" />
-      </motion.div>
-
-      <motion.div
-        initial={{ opacity: 0, x: -20 }}
-        animate={{ opacity: 1, x: 0 }}
-        transition={{ delay: 0.6 }}
-        className="absolute left-0 top-[10%] flex items-center gap-2 clay px-3 py-2 shadow-lg"
-      >
-        <span className="grid h-8 w-8 place-items-center rounded-lg bg-foreground text-white">
-          <QrCode size={16} aria-hidden="true" />
-        </span>
-        <span className="text-sm font-bold">
-          {t('menu_table')} 4 <span className="block text-xs font-semibold text-muted-foreground">Habesha Kitchen</span>
-        </span>
-      </motion.div>
-
-      {/* Live order feed */}
-      <div className="absolute -bottom-2 right-0 w-[min(250px,70%)]" aria-live="polite">
-        <AnimatePresence mode="wait">
-          <motion.div
-            key={i}
-            initial={{ opacity: 0, y: 16, scale: 0.95 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -12, transition: { duration: 0.18 } }}
-            transition={{ duration: 0.35, ease }}
-            className="flex items-center gap-3 clay p-3 shadow-xl"
-          >
-            <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${tone}`}>
-              <Icon size={18} aria-hidden="true" />
-            </span>
-            <span className="min-w-0">
-              <span className="block truncate text-sm font-bold">{text}</span>
-              <span className="tabular text-xs text-muted-foreground">{formatETB(1400, lang)}</span>
-            </span>
-          </motion.div>
-        </AnimatePresence>
-        <div className="mt-2 flex justify-end gap-1.5" aria-hidden="true">
-          {events.map((_, k) => (
-            <span key={k} className={`h-1.5 rounded-full transition-all duration-300 ${k === i ? 'w-5 bg-primary' : 'w-1.5 bg-border'}`} />
-          ))}
-        </div>
-      </div>
-    </div>
-  )
-}
-
-function RotatingWord() {
-  const { t } = useLang()
-  const words = [t('menu_dinein'), t('dir_takeaway')]
-  const icons = [Utensils, ShoppingBag]
-  const i = useCycle(words.length, 2000)
-  const Icon = icons[i]
-  return (
-    <span className="relative inline-flex h-9 min-w-36 items-center overflow-hidden rounded-full bg-foreground px-3 align-middle text-white">
-      <AnimatePresence mode="wait">
-        <motion.span
-          key={i}
-          initial={{ y: 20, opacity: 0 }}
-          animate={{ y: 0, opacity: 1 }}
-          exit={{ y: -20, opacity: 0 }}
-          transition={{ duration: 0.3, ease }}
-          className="flex items-center gap-1.5 text-sm font-bold"
-        >
-          <Icon size={15} aria-hidden="true" /> {words[i]}
-        </motion.span>
-      </AnimatePresence>
-    </span>
-  )
-}
-
 function Hero() {
   const { t } = useLang()
   return (
-    <section className="relative overflow-hidden">
-      <motion.div
-        aria-hidden="true"
-        className="absolute -left-40 -top-40 -z-10 h-[28rem] w-[28rem] rounded-full bg-accent/15 blur-3xl"
-        animate={{ x: [0, 40, 0], y: [0, 30, 0] }}
-        transition={{ duration: 14, repeat: Infinity, ease: 'easeInOut' }}
-      />
-      <div className="mx-auto grid max-w-6xl items-center gap-14 px-4 pb-20 pt-12 sm:px-6 lg:grid-cols-[1.05fr_1fr] lg:pt-16">
-        <motion.div variants={stagger} initial="hidden" animate="show">
-          <motion.p variants={fadeUp} className="inline-flex items-center gap-2 rounded-full bg-accent-soft px-3.5 py-1.5 text-sm font-bold text-accent">
-            <span className="flex gap-0.5" aria-hidden="true">
-              <span className="h-2.5 w-1.5 rounded-sm bg-green-600" />
-              <span className="h-2.5 w-1.5 rounded-sm bg-yellow-400" />
-              <span className="h-2.5 w-1.5 rounded-sm bg-red-600" />
-            </span>
+    <section className="marketing-hero relative isolate overflow-hidden border-b border-border text-white">
+      <div aria-hidden="true" className="absolute inset-0 -z-20 bg-cover bg-[center_56%]" style={{ backgroundImage: `url('${restaurantPhotos[0]}')` }} />
+      <div aria-hidden="true" className="absolute inset-0 -z-10 bg-gradient-to-r from-black/80 via-black/55 to-black/20" />
+      <div className="mx-auto flex min-h-[min(760px,calc(100svh-4rem))] max-w-6xl items-center px-4 py-16 sm:px-6 lg:py-20">
+        <div className="max-w-2xl">
+          <p className="inline-flex items-center rounded-full border border-white/30 bg-black/25 px-3.5 py-1.5 text-sm font-semibold text-white backdrop-blur-sm">
             {t('hero_badge')}
-          </motion.p>
-          <motion.h1 variants={fadeUp} className="mt-5 font-display text-4xl font-extrabold leading-[1.1] tracking-tight sm:text-5xl lg:text-6xl">
+          </p>
+          <h1 className="mt-5 max-w-[16ch] text-balance font-display text-4xl font-bold leading-[1.04] tracking-tight sm:text-5xl lg:text-7xl">
             {t('hero_title')}
-          </motion.h1>
-          <motion.p variants={fadeUp} className="mt-5 flex flex-wrap items-center gap-2 text-lg font-semibold">
-            {t('hero_built_for')} <RotatingWord />
-          </motion.p>
-          <motion.p variants={fadeUp} className="mt-4 max-w-xl text-lg text-muted-foreground">
+          </h1>
+          <p className="mt-5 max-w-xl text-lg text-white/85 sm:text-xl">
             {t('hero_sub')}
-          </motion.p>
-          <motion.div variants={fadeUp} className="mt-8 flex flex-col gap-3 sm:flex-row">
-            <Button as={Link} to="/register" size="lg">
+          </p>
+          <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+            <Button as={Link} to="/register" size="lg" className="!bg-accent !text-foreground hover:!bg-white">
               {t('cta_register')} <ArrowRight size={18} aria-hidden="true" />
             </Button>
-            <Button as="a" href="#how" onClick={jump} variant="secondary" size="lg">
+            <Button as="a" href="#how" onClick={jump} variant="secondary" size="lg" className="!border-white/50 !bg-white/10 !text-white hover:!bg-white/20">
               {t('story_title')}
             </Button>
-          </motion.div>
-          <motion.dl variants={fadeUp} className="mt-10 grid max-w-lg grid-cols-2 gap-5 sm:grid-cols-4">
-            {[
-              [2, t('hero_stat_1')],
-              [3, t('hero_stat_2')],
-              [3, t('hero_stat_3')],
-              [4, t('stat_roles')],
-            ].map(([n, label]) => (
-              <div key={label} className="flex flex-col-reverse">
-                <dt className="text-sm text-muted-foreground">{label}</dt>
-                <dd className="tabular font-display text-3xl font-bold text-primary">
-                  <Counter to={n} />
-                </dd>
-              </div>
-            ))}
-          </motion.dl>
-        </motion.div>
-        <HeroVisual />
+          </div>
+          <ul className="mt-8 flex flex-wrap gap-x-5 gap-y-2 text-sm font-semibold text-white/85">
+            {[t('f_qr_t'), t('f_kitchen_t'), t('f_reports_t')].map((item) => <li key={item}>{item}</li>)}
+          </ul>
+        </div>
       </div>
-      <Tibeb />
     </section>
   )
 }
@@ -310,9 +155,9 @@ function Hero() {
 function Sides() {
   const { t } = useLang()
   const sides = [
-    [Store, 'owner', 'border-t-primary', 'bg-primary'],
-    [Users, 'staff', 'border-t-accent', 'bg-accent'],
-    [Smartphone, 'guest', 'border-t-success', 'bg-success'],
+    [Store, 'owner'],
+    [Users, 'staff'],
+    [Smartphone, 'guest'],
   ]
   return (
     <section className="py-24">
@@ -332,15 +177,15 @@ function Sides() {
           variants={stagger}
           className="mt-12 grid gap-5 md:grid-cols-3"
         >
-          {sides.map(([Icon, key, border, bg]) => (
+          {sides.map(([Icon, key]) => (
             <motion.article
               key={key}
               variants={fadeUp}
               whileHover={{ y: -6 }}
               transition={{ type: 'spring', stiffness: 300, damping: 22 }}
-              className={`rounded-3xl border border-t-4 border-border bg-card p-7 shadow-sm ${border}`}
+              className="rounded-xl border border-border bg-card p-6"
             >
-              <span className={`grid h-14 w-14 place-items-center rounded-2xl text-white ${bg}`}>
+              <span className="grid h-12 w-12 place-items-center rounded-lg bg-primary text-white">
                 <Icon size={26} aria-hidden="true" />
               </span>
               <h3 className="mt-5 font-display text-2xl font-bold">{t(`side_${key}_t`)}</h3>
@@ -348,6 +193,60 @@ function Sides() {
             </motion.article>
           ))}
         </motion.div>
+      </div>
+    </section>
+  )
+}
+
+/* ---------------- Live platform journey ---------------- */
+
+function PlatformJourney() {
+  const { t } = useLang()
+  const reduce = useReducedMotion()
+  const [active, setActive] = useState(0)
+  const timeline = useRef(null)
+  const { scrollYProgress } = useScroll({ target: timeline, offset: ['start 68%', 'end 32%'] })
+  const steps = [
+    [BookOpen, 'f_menu_t', 'f_menu_d'],
+    [QrCode, 'f_qr_t', 'f_qr_d'],
+    [ChefHat, 'f_kitchen_t', 'f_kitchen_d'],
+    [Wallet, 'f_pay_t', 'f_pay_d'],
+    [BarChart3, 'f_reports_t', 'f_reports_d'],
+  ]
+  useMotionValueEvent(scrollYProgress, 'change', (value) => {
+    const next = Math.min(steps.length - 1, Math.floor(value * steps.length))
+    setActive((current) => current === next ? current : next)
+  })
+
+  return (
+    <section className="relative overflow-hidden border-y border-border bg-card py-16 sm:py-20">
+      <div aria-hidden="true" className="pointer-events-none absolute -right-36 top-32 h-80 w-80 rounded-full bg-accent/10 blur-3xl" />
+      <div className="mx-auto max-w-6xl px-4 sm:px-6">
+        <div className="mx-auto max-w-2xl text-center">
+          <p className="text-sm font-bold uppercase tracking-[0.14em] text-accent">{t('hero_badge')}</p>
+          <h2 className="mt-3 font-display text-3xl font-bold sm:text-4xl">{t('flow_title')}</h2>
+          <p className="mt-3 text-lg text-muted-foreground">{t('flow_sub')}</p>
+        </div>
+
+        <div ref={timeline} className="relative mt-8 max-w-4xl">
+          <div className="absolute bottom-[10%] left-6 top-[10%] w-1 -translate-x-1/2 overflow-hidden rounded-full bg-muted sm:left-8" aria-hidden="true">
+            <motion.div className="h-full w-full origin-top rounded-full bg-gradient-to-b from-primary via-primary to-accent" style={{ scaleY: scrollYProgress }} transition={{ duration: reduce ? 0 : 0.15 }} />
+          </div>
+          <ol className="relative">
+            {steps.map(([Icon, titleKey, detailKey], index) => (
+              <motion.li key={titleKey} initial={reduce ? false : { opacity: 0, y: 24 }} whileInView={reduce ? undefined : { opacity: 1, y: 0 }} viewport={{ once: true, amount: 0.2 }} transition={{ duration: reduce ? 0 : 0.45 }} aria-current={index === active ? 'step' : undefined} className="relative grid min-h-[25vh] grid-cols-[3rem_minmax(0,1fr)] items-center gap-4 py-5 sm:min-h-[26vh] sm:grid-cols-[4rem_minmax(0,1fr)] sm:gap-6">
+                <motion.span animate={{ scale: index === active && !reduce ? 1.12 : 1, backgroundColor: index <= active ? 'var(--color-primary)' : 'var(--color-muted)' }} transition={{ duration: reduce ? 0 : 0.3 }} className={`z-10 grid h-12 w-12 place-items-center rounded-full border-4 border-card shadow-lg sm:h-14 sm:w-14 ${index <= active ? 'text-white' : 'text-muted-foreground'}`}>
+                  <Icon size={20} aria-hidden="true" />
+                </motion.span>
+                <motion.article animate={{ borderColor: index === active ? 'var(--color-primary)' : 'var(--color-border)', y: index === active && !reduce ? -3 : 0, boxShadow: index === active ? '0 18px 45px -28px rgb(23 63 53 / .4)' : '0 3px 12px -8px rgb(37 43 41 / .12)' }} transition={{ duration: reduce ? 0 : 0.3 }} className="rounded-2xl border bg-background p-4 sm:p-5">
+                  <p className="text-xs font-bold uppercase tracking-[0.12em] text-accent">0{index + 1}</p>
+                  <h3 className="mt-1 font-display text-lg font-bold sm:text-xl">{t(titleKey)}</h3>
+                  <p className="mt-2 text-sm leading-relaxed text-muted-foreground sm:text-base">{t(detailKey)}</p>
+                </motion.article>
+              </motion.li>
+            ))}
+          </ol>
+        </div>
       </div>
     </section>
   )
@@ -374,7 +273,7 @@ function FakeQR() {
     </g>
   )
   return (
-    <svg viewBox={`-1 -1 ${size + 2} ${size + 2}`} className="h-full w-full" fill="#2b0a0a" aria-hidden="true">
+    <svg viewBox={`-1 -1 ${size + 2} ${size + 2}`} className="h-full w-full" fill="#173f35" aria-hidden="true">
       <rect x="-1" y="-1" width={size + 2} height={size + 2} fill="#fff" />
       {cells}
       {[eye(0, 0), eye(size - 7, 0), eye(0, size - 7)]}
@@ -423,28 +322,28 @@ function ScreenOrder() {
 
   return (
     <div className="flex h-full flex-col bg-background">
-      <div className="bg-gradient-to-br from-red-700 to-amber-600 px-4 pb-4 pt-6 text-white">
+      <div className="bg-gradient-to-br from-primary to-primary-hover px-4 pb-4 pt-6 text-white">
         <p className="font-display text-lg font-bold">Habesha Kitchen</p>
         <p className="text-xs text-white/80">
           {t('menu_table')} 4 · {lang === 'am' ? 'አማርኛ' : 'English'}
         </p>
       </div>
       <ul className="flex-1 space-y-2 p-3">
-        {items.map(([kind, item], i) => (
+        {items.map(([, item], i) => (
           <motion.li
             key={item.id}
             initial={{ opacity: 0, x: 20 }}
             animate={{ opacity: 1, x: 0 }}
             transition={{ delay: i * 0.12 }}
-            className="flex items-center gap-2.5 clay-sm p-2"
+            className="flex items-center gap-2.5 rounded-xl border border-border bg-white p-2"
           >
-            <Dish kind={kind} label={pick(item.name)} className="h-11 w-11 shrink-0" />
+            <span aria-hidden="true" className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"><Store size={21} /></span>
             <span className="min-w-0 flex-1">
               <span className="block truncate text-sm font-bold">{pick(item.name)}</span>
               <span className="tabular text-xs text-primary">{formatETB(item.price, lang)}</span>
             </span>
             <motion.span
-              animate={i < added ? { scale: [1, 1.3, 1], backgroundColor: '#15803d' } : {}}
+              animate={i < added ? { scale: [1, 1.3, 1], backgroundColor: '#27845a' } : {}}
               className="grid h-8 w-8 place-items-center rounded-lg bg-primary text-white"
             >
               {i < added ? <Check size={15} aria-hidden="true" /> : <Plus size={15} aria-hidden="true" />}
@@ -561,7 +460,7 @@ function ScreenPay() {
 
 function Phone({ children }) {
   return (
-    <div className="relative mx-auto h-[400px] w-[210px] shrink-0 rounded-[2.4rem] border-[7px] border-foreground bg-foreground shadow-2xl sm:h-[500px] sm:w-[260px]">
+    <div className="relative mx-auto h-[min(68dvh,400px)] w-[min(56vw,210px)] shrink-0 rounded-[2.4rem] border-[7px] border-foreground bg-foreground shadow-2xl sm:h-[min(70dvh,500px)] sm:w-[min(32vw,260px)]">
       <span className="absolute left-1/2 top-1.5 z-10 h-4 w-20 -translate-x-1/2 rounded-full bg-foreground" aria-hidden="true" />
       <div className="h-full w-full overflow-hidden rounded-[1.9rem] bg-card">{children}</div>
     </div>
@@ -591,28 +490,21 @@ function Story() {
   }
 
   const heading = (
-    <div className="mx-auto max-w-6xl px-4 pt-24 sm:px-6">
+    <div className="mx-auto max-w-6xl px-4 pt-14 sm:px-6 sm:pt-20 md:pt-24">
       <h2 className="font-display text-3xl font-bold sm:text-4xl">{t('story_title')}</h2>
       <p className="mt-3 text-lg text-white/70">{t('story_sub')}</p>
     </div>
   )
 
-  // Without scroll effects, show every step in reading order
   if (reduce) {
     return (
-      <section id="how" className="scroll-mt-16 bg-foreground pb-24 text-white">
+      <section id="how" className="scroll-mt-16 bg-foreground pb-20 text-white">
         {heading}
-        <ol className="mx-auto mt-12 grid max-w-6xl gap-12 px-4 sm:px-6 md:grid-cols-2">
+        <ol className="mx-auto mt-10 grid max-w-6xl gap-10 px-4 sm:px-6 md:grid-cols-2">
           {steps.map(([Icon, title, desc, Screen], i) => (
-            <li key={title} className="flex flex-col items-center gap-6 text-center">
-              <Phone>
-                <Screen />
-              </Phone>
-              <div>
-                <p className="font-display text-sm font-bold text-accent">0{i + 1}</p>
-                <h3 className="text-xl font-bold">{title}</h3>
-                <p className="mt-1 text-white/70">{desc}</p>
-              </div>
+            <li key={title} className="flex flex-col items-center gap-5 text-center">
+              <Phone><Screen /></Phone>
+              <div><p className="font-display text-sm font-bold text-accent">0{i + 1}</p><h3 className="text-xl font-bold">{title}</h3><p className="mt-1 text-white/70">{desc}</p></div>
             </li>
           ))}
         </ol>
@@ -622,100 +514,62 @@ function Story() {
 
   const Screen = steps[step][3]
   return (
-    <section id="how" className="scroll-mt-16 bg-foreground text-white">
-      {heading}
-      <div ref={ref} className="relative h-[400vh]">
-        <div className="sticky top-16 flex h-[calc(100dvh-4rem)] items-center">
-          <div className="mx-auto grid w-full max-w-6xl items-center gap-6 px-4 sm:px-6 md:grid-cols-[1fr_auto] md:gap-16">
-            <div>
-              <div className="h-1 overflow-hidden rounded-full bg-white/10">
-                <motion.div className="h-full origin-left rounded-full bg-primary" style={{ scaleX: scrollYProgress }} />
-              </div>
-              <ol className="mt-4 space-y-1 md:mt-6 md:space-y-2">
-                {steps.map(([Icon, title, desc], i) => {
-                  const active = i === step
-                  return (
-                    <li key={title}>
-                      <button
-                        onClick={() => goTo(i)}
-                        aria-current={active ? 'step' : undefined}
-                        className={`flex w-full cursor-pointer gap-4 rounded-2xl p-3 text-left transition-colors duration-300 md:p-4 ${active ? 'bg-white/10' : 'hover:bg-white/5'}`}
-                      >
-                        <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl transition-colors duration-300 md:h-12 md:w-12 ${active ? 'bg-primary text-white' : 'bg-white/10 text-white/60'}`}>
-                          <Icon size={20} aria-hidden="true" />
-                        </span>
-                        <span>
-                          <span className={`block font-bold transition-colors md:text-lg ${active ? 'text-white' : 'text-white/55'}`}>
-                            <span className="mr-2 text-accent">0{i + 1}</span>
-                            {title}
+    <div id="how" className="scroll-mt-16">
+      <section className="bg-foreground pb-16 text-white md:hidden">
+        {heading}
+        <ol className="mx-auto mt-8 grid max-w-2xl gap-3 px-4 sm:px-6">
+          {steps.map(([Icon, title, desc], index) => (
+            <motion.li key={title} initial={{ opacity: 0, y: 18 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, amount: 0.2 }} transition={{ duration: 0.4, delay: index * 0.05 }} className="flex items-start gap-3 rounded-xl border border-white/10 bg-white/[0.06] p-4">
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-primary text-white"><Icon size={19} aria-hidden="true" /></span>
+              <span><span className="block text-xs font-bold text-accent">0{index + 1}</span><span className="mt-0.5 block font-bold">{title}</span><span className="mt-1 block text-sm leading-relaxed text-white/70">{desc}</span></span>
+            </motion.li>
+          ))}
+        </ol>
+      </section>
+
+      <section className="hidden bg-foreground text-white md:block">
+        {heading}
+        <div ref={ref} className="relative h-[400vh]">
+          <div className="sticky top-16 flex h-[calc(100dvh-4rem)] items-center py-3">
+            <div className="mx-auto grid w-full max-w-6xl items-center gap-6 px-4 sm:px-6 md:grid-cols-[minmax(0,1fr)_auto] md:gap-8 lg:gap-16">
+              <div className="min-w-0">
+                <div className="h-1 overflow-hidden rounded-full bg-white/10">
+                  <motion.div className="h-full origin-left rounded-full bg-primary" style={{ scaleX: scrollYProgress }} />
+                </div>
+                <ol className="mt-4 space-y-1 md:mt-6 md:space-y-2">
+                  {steps.map(([Icon, title, desc], i) => {
+                    const active = i === step
+                    return (
+                      <li key={title}>
+                        <button onClick={() => goTo(i)} aria-current={active ? 'step' : undefined} className={`flex w-full cursor-pointer gap-3 rounded-2xl p-3 text-left transition-colors duration-300 sm:gap-4 md:p-4 ${active ? 'bg-white/10' : 'hover:bg-white/5'}`}>
+                          <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl transition-colors duration-300 md:h-12 md:w-12 ${active ? 'bg-primary text-white' : 'bg-white/10 text-white/60'}`}><Icon size={20} aria-hidden="true" /></span>
+                          <span className="min-w-0">
+                            <span className={`block font-bold transition-colors md:text-lg ${active ? 'text-white' : 'text-white/55'}`}><span className="mr-2 text-accent">0{i + 1}</span>{title}</span>
+                            <AnimatePresence initial={false}>
+                              {active && <motion.span initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.3, ease }} className="block overflow-hidden text-sm text-white/70 md:text-base"><span className="block pt-1">{desc}</span></motion.span>}
+                            </AnimatePresence>
                           </span>
-                          <AnimatePresence initial={false}>
-                            {active && (
-                              <motion.span
-                                initial={{ height: 0, opacity: 0 }}
-                                animate={{ height: 'auto', opacity: 1 }}
-                                exit={{ height: 0, opacity: 0 }}
-                                transition={{ duration: 0.3, ease }}
-                                className="block overflow-hidden text-sm text-white/70 md:text-base"
-                              >
-                                <span className="block pt-1">{desc}</span>
-                              </motion.span>
-                            )}
-                          </AnimatePresence>
-                        </span>
-                      </button>
-                    </li>
-                  )
-                })}
-              </ol>
+                        </button>
+                      </li>
+                    )
+                  })}
+                </ol>
+              </div>
+              <Phone>
+                <AnimatePresence mode="wait">
+                  <motion.div key={step} className="h-full" initial={{ opacity: 0, x: 40 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -40, transition: { duration: 0.15 } }} transition={{ duration: 0.35, ease }}>
+                    <Screen />
+                  </motion.div>
+                </AnimatePresence>
+              </Phone>
             </div>
-            <Phone>
-              <AnimatePresence mode="wait">
-                <motion.div
-                  key={step}
-                  className="h-full"
-                  initial={{ opacity: 0, x: 40 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0, x: -40, transition: { duration: 0.15 } }}
-                  transition={{ duration: 0.35, ease }}
-                >
-                  <Screen />
-                </motion.div>
-              </AnimatePresence>
-            </Phone>
           </div>
         </div>
-      </div>
-    </section>
-  )
-}
-
-/* ---------------- A taste of the menu ---------------- */
-
-const featured = [
-  ['doro', 'doro-wat', 'habesha-kitchen'],
-  ['beyaynetu', 'beyaynetu', 'habesha-kitchen'],
-  ['tibs', 'special-tibs', 'lalibela-grill'],
-  ['kitfo', 'kitfo', 'habesha-kitchen'],
-  ['buna', 'buna', 'piassa-cafe'],
-  ['spris', 'spris', 'piassa-cafe'],
-]
-
-function Marquee() {
-  const { lang } = useLang()
-  const names = menu.map((m) => (lang === 'am' ? `${m.name.am} · ${m.name.en}` : `${m.name.en} · ${m.name.am}`))
-  return (
-    <div className="overflow-hidden border-y border-white/10 py-4" aria-hidden="true">
-      <motion.div className="flex w-max gap-10" animate={{ x: ['0%', '-50%'] }} transition={{ duration: 40, repeat: Infinity, ease: 'linear' }}>
-        {[...names, ...names].map((n, i) => (
-          <span key={i} className="flex items-center gap-10 whitespace-nowrap font-display text-xl font-bold text-white/70">
-            {n} <span className="h-2 w-2 rotate-45 bg-amber-400" />
-          </span>
-        ))}
-      </motion.div>
+      </section>
     </div>
   )
 }
+/* ---------------- Restaurant owner showcase ---------------- */
 
 // Photos slide in from the sides of the screen into their cards: cards on the left come from the left edge,
 // cards on the right from the right edge, middle ones take turns. The card (which never moves) watches the
@@ -743,9 +597,9 @@ function SlideCard({ index, photo: src, alt, children }) {
   }, [inView, reduce])
 
   return (
-    <article ref={card} className="flex h-full flex-col rounded-3xl bg-[#2b211e] shadow-xl">
+    <article ref={card} className="flex h-full flex-col rounded-3xl bg-[#173f35] shadow-xl">
       <div className="h-52 rounded-t-3xl rounded-bl-[3rem] bg-black/20">
-        <div ref={frame} style={{ opacity: 0 }} className="relative z-30 h-full overflow-hidden rounded-t-3xl rounded-bl-[3rem] bg-[#3a2c28] shadow-[0_18px_30px_-12px_rgb(0_0_0/0.6)]">
+        <div ref={frame} style={{ opacity: 0 }} className="relative z-30 h-full overflow-hidden rounded-t-3xl rounded-bl-[3rem] bg-[#245d4d] shadow-[0_18px_30px_-12px_rgb(0_0_0/0.6)]">
           <img src={src} alt={alt} className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-110" />
         </div>
       </div>
@@ -754,76 +608,47 @@ function SlideCard({ index, photo: src, alt, children }) {
   )
 }
 
-// Dark, food-forward showcase with menu filter tabs; full menus live inside each restaurant
 function Taste() {
-  const { t, pick, lang } = useLang()
-  const [cat, setCat] = useState('all')
-  const dishes = featured.map(([kind, itemId, restaurantId]) => ({ kind, item: menu.find((m) => m.id === itemId), restaurant: findRestaurant(restaurantId) }))
-  const tabs = [{ id: 'all', name: { en: t('menu_all'), am: t('menu_all') } }, ...categories.filter((c) => dishes.some((d) => d.item.category === c.id))]
-  const shown = cat === 'all' ? dishes : dishes.filter((d) => d.item.category === cat)
+  const { t } = useLang()
+  const features = [
+    { title: 'side_owner_t', desc: 'side_owner_d', image: restaurantPhotos[1], alt: 'Warm restaurant interior with a service counter' },
+    { title: 'side_staff_t', desc: 'side_staff_d', image: restaurantPhotos[2], alt: 'Restaurant dining room prepared for service' },
+    { title: 'side_guest_t', desc: 'side_guest_d', image: restaurantPhotos[4], alt: 'Restaurant hospitality and coffee service' },
+  ]
 
   return (
-    <section id="taste" className="scroll-mt-16 overflow-x-clip bg-[#1f1715] text-white">
+    <section id="taste" className="scroll-mt-16 overflow-x-clip bg-muted">
       <Tibeb />
       <div className="mx-auto max-w-6xl px-4 py-24 sm:px-6">
         <motion.div initial="hidden" whileInView="show" viewport={{ once: false, amount: 0.2 }} variants={stagger} className="mx-auto max-w-2xl text-center">
           <motion.h2 variants={fadeUp} className="font-display text-3xl font-bold sm:text-5xl">
             {t('taste_title')}
           </motion.h2>
-          <motion.p variants={fadeUp} className="mt-3 text-lg text-white/70">
+          <motion.p variants={fadeUp} className="mt-3 text-lg text-muted-foreground">
             {t('taste_sub')}
           </motion.p>
         </motion.div>
-
-        <div role="tablist" className="mt-10 flex flex-wrap justify-center gap-2">
-          {tabs.map((c) => (
-            <button
-              key={c.id}
-              role="tab"
-              aria-selected={cat === c.id}
-              onClick={() => setCat(c.id)}
-              className={`relative min-h-11 cursor-pointer rounded-full px-5 font-bold transition-colors ${cat === c.id ? 'text-[#1f1715]' : 'text-white/80 hover:text-white'}`}
-            >
-              {cat === c.id && <motion.span layoutId="taste-pill" className="absolute inset-0 rounded-full bg-amber-400" transition={{ type: 'spring', stiffness: 400, damping: 30 }} />}
-              <span className="relative">{pick(c.name)}</span>
-            </button>
+        <div className="mt-10 grid gap-5 md:grid-cols-3">
+          {features.map((feature, i) => (
+            <motion.article key={feature.title} initial="hidden" whileInView="show" viewport={{ once: true, amount: 0.2 }} variants={fadeUp} className="group overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
+              <div className="h-56 overflow-hidden sm:h-64">
+                <img src={feature.image} alt={feature.alt} loading="lazy" className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105" />
+              </div>
+              <div className="p-6">
+                <p className="text-xs font-bold uppercase tracking-[.16em] text-accent">0{i + 1} · {t('hero_badge')}</p>
+                <h3 className="mt-3 font-display text-2xl font-bold">{t(feature.title)}</h3>
+                <p className="mt-2 text-muted-foreground">{t(feature.desc)}</p>
+              </div>
+            </motion.article>
           ))}
         </div>
 
-        <motion.ul layout className="mt-10 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          <AnimatePresence mode="popLayout">
-            {shown.map(({ kind, item, restaurant }, i) => (
-              <motion.li
-                key={item.id}
-                layout
-                initial={{ opacity: 0, scale: 0.9 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, scale: 0.9, transition: { duration: 0.15 } }}
-                transition={{ duration: 0.35, ease }}
-              >
-                <div className="group block h-full">
-                  <SlideCard index={i} photo={photo(dishPhoto[item.id], 640)} alt={pick(item.name)}>
-                    <div className="flex flex-1 flex-col p-6">
-                      <h3 className="font-display text-xl font-bold">{pick(item.name)}</h3>
-                      <p className="mt-1.5 line-clamp-2 text-sm text-white/65">{pick(item.desc)}</p>
-                      <div className="mt-auto flex items-center justify-between pt-4">
-                        <span className="tabular text-lg font-bold text-amber-400">{formatETB(item.price, lang)}</span>
-                      </div>
-                    </div>
-                  </SlideCard>
-                </div>
-              </motion.li>
-            ))}
-          </AnimatePresence>
-        </motion.ul>
-
         <div className="mt-12 text-center">
-          <Button as={Link} to="/register" size="lg" className="!bg-amber-400 !text-[#1f1715] hover:!bg-amber-300">
+          <Button as={Link} to="/register" size="lg">
             {t('cta_register')} <ArrowRight size={18} aria-hidden="true" />
           </Button>
         </div>
       </div>
-      <Marquee />
     </section>
   )
 }
@@ -851,73 +676,52 @@ const platformApps = [
 // Odoo-style grid of every app on the platform; tapping one explains it alongside
 function AppsGrid() {
   const { t } = useLang()
-  const [active, setActive] = useState('floor')
-  const [CurrentIcon, , currentTone] = platformApps.find(([, key]) => key === active)
+  const reduce = useReducedMotion()
+  const icons = new Map(platformApps.map(([Icon, key]) => [key, Icon]))
+  const groups = [
+    { Icon: Store, title: 'side_owner_t', description: 'side_owner_d', apps: ['branch', 'shift', 'inventory', 'reports'] },
+    { Icon: Users, title: 'side_staff_t', description: 'side_staff_d', apps: ['floor', 'kitchen', 'staff', 'offline'] },
+    { Icon: Smartphone, title: 'side_guest_t', description: 'side_guest_d', apps: ['qr', 'menu', 'takeaway', 'split', 'pay', 'loyalty', 'lang'] },
+  ]
 
   return (
-    <section id="features" className="scroll-mt-16 py-24">
+    <section id="features" className="scroll-mt-16 py-20 sm:py-24">
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
-        <motion.div initial="hidden" whileInView="show" viewport={{ once: false, amount: 0.2 }} variants={stagger} className="mx-auto max-w-2xl text-center">
-          <motion.h2 variants={fadeUp} className="font-display text-3xl font-bold sm:text-5xl">
-            {t('apps_grid_title')}
-          </motion.h2>
-          <motion.p variants={fadeUp} className="mt-4 text-lg text-muted-foreground">
-            {t('apps_grid_sub')}
-          </motion.p>
+        <motion.div initial="hidden" whileInView="show" viewport={{ once: true, amount: 0.2 }} variants={stagger} className="mx-auto max-w-2xl text-center">
+          <motion.h2 variants={fadeUp} className="font-display text-3xl font-bold sm:text-5xl">{t('apps_grid_title')}</motion.h2>
+          <motion.p variants={fadeUp} className="mt-4 text-lg text-muted-foreground">{t('apps_grid_sub')}</motion.p>
         </motion.div>
 
-        <div className="mt-14 grid items-start gap-8 lg:grid-cols-[1.5fr_1fr]">
-          <motion.ul
-            initial="hidden"
-            whileInView="show"
-            viewport={{ once: false, amount: 0.2, margin: '-60px' }}
-            variants={{ hidden: {}, show: { transition: { staggerChildren: 0.04 } } }}
-            className="grid grid-cols-3 gap-x-3 gap-y-6 sm:grid-cols-5"
-            aria-label={t('apps_grid_hint')}
-          >
-            {platformApps.map(([Icon, key, tone]) => (
-              <motion.li key={key} variants={{ hidden: { opacity: 0, scale: 0.6 }, show: { opacity: 1, scale: 1 } }} transition={{ type: 'spring', stiffness: 300, damping: 20 }}>
-                <button onClick={() => setActive(key)} aria-pressed={active === key} className="group flex w-full cursor-pointer flex-col items-center gap-2 rounded-2xl p-2 text-center">
-                  <span
-                    className={`grid h-16 w-16 place-items-center rounded-2xl bg-gradient-to-br text-white shadow-md transition-all duration-200 group-hover:-translate-y-1 group-hover:shadow-lg ${tone} ${
-                      active === key ? 'ring-4 ring-foreground/15 ring-offset-2 ring-offset-background' : ''
-                    }`}
-                  >
-                    <Icon size={28} aria-hidden="true" />
-                  </span>
-                  <span className={`text-xs font-bold leading-tight sm:text-sm ${active === key ? 'text-foreground' : 'text-muted-foreground'}`}>{t(`f_${key}_t`)}</span>
-                </button>
-              </motion.li>
-            ))}
-          </motion.ul>
+        <div className="mt-12 space-y-12">
+          {groups.map(({ Icon: GroupIcon, title, description, apps }) => (
+            <motion.section key={title} initial="hidden" whileInView="show" viewport={{ once: true, amount: 0.12 }} variants={stagger}>
+              <motion.div variants={fadeUp} className="mb-5 flex items-start gap-3">
+                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-primary text-white"><GroupIcon size={21} aria-hidden="true" /></span>
+                <div><h3 className="font-display text-xl font-bold sm:text-2xl">{t(title)}</h3><p className="mt-1 max-w-3xl text-sm text-muted-foreground sm:text-base">{t(description)}</p></div>
+              </motion.div>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                {apps.map((key, index) => {
+                  const Icon = icons.get(key)
+                  return (
+                    <motion.article key={key} variants={fadeUp} whileHover={reduce ? undefined : { y: -4 }} transition={{ duration: reduce ? 0 : 0.2 }} className="h-full rounded-xl border border-border bg-card p-4 shadow-sm transition-shadow hover:shadow-md sm:p-5">
+                      <span className={`grid h-10 w-10 place-items-center rounded-lg ${index % 3 === 1 ? 'bg-accent-soft text-accent' : 'bg-primary/10 text-primary'}`}><Icon size={19} aria-hidden="true" /></span>
+                      <h4 className="mt-3 font-bold">{t(`f_${key}_t`)}</h4>
+                      <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{t(`f_${key}_d`)}</p>
+                    </motion.article>
+                  )
+                })}
+              </div>
+            </motion.section>
+          ))}
+        </div>
 
-          <div className="lg:sticky lg:top-24" aria-live="polite">
-            <AnimatePresence mode="wait">
-              <motion.article
-                key={active}
-                initial={{ opacity: 0, y: 16 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -10, transition: { duration: 0.15 } }}
-                transition={{ duration: 0.3, ease }}
-                className="relative overflow-hidden clay rounded-[1.75rem] p-8 shadow-lg"
-              >
-                <div className={`absolute -right-10 -top-10 h-40 w-40 rounded-full bg-gradient-to-br opacity-15 ${currentTone}`} aria-hidden="true" />
-                <span className={`grid h-14 w-14 place-items-center rounded-2xl bg-gradient-to-br text-white ${currentTone}`}>
-                  <CurrentIcon size={26} aria-hidden="true" />
-                </span>
-                <h3 className="mt-5 font-display text-2xl font-bold">{t(`f_${active}_t`)}</h3>
-                <p className="mt-2 text-lg text-muted-foreground">{t(`f_${active}_d`)}</p>
-                <p className="mt-6 text-sm font-semibold text-muted-foreground">{t('apps_grid_hint')}</p>
-              </motion.article>
-            </AnimatePresence>
-          </div>
+        <div className="mt-14 text-center">
+          <Button as={Link} to="/register" size="lg">{t('cta_register')} <ArrowRight size={18} aria-hidden="true" /></Button>
         </div>
       </div>
     </section>
   )
 }
-
-
 function Plans() {
   const { t, lang } = useLang()
   const plans = [
@@ -964,15 +768,9 @@ function Plans() {
 function FinalCta() {
   const { t } = useLang()
   return (
-    <section className="relative overflow-hidden bg-gradient-to-br from-red-800 via-primary to-amber-700 text-white">
-      <motion.div
-        aria-hidden="true"
-        className="absolute -right-24 -top-24 w-[26rem] opacity-90 sm:-right-10"
-        animate={{ rotate: 360 }}
-        transition={{ duration: 120, repeat: Infinity, ease: 'linear' }}
-      >
-        <Dish kind="doro" label="" className="w-full drop-shadow-2xl" />
-      </motion.div>
+    <section className="relative isolate overflow-hidden text-white">
+      <div aria-hidden="true" className="absolute inset-0 -z-20 bg-cover bg-[center_58%]" style={{ backgroundImage: `url('${restaurantPhotos[3]}')` }} />
+      <div aria-hidden="true" className="absolute inset-0 -z-10 bg-primary/80" />
       <div className="relative mx-auto max-w-6xl px-4 py-24 sm:px-6">
         <motion.div initial="hidden" whileInView="show" viewport={{ once: false, amount: 0.2 }} variants={stagger} className="max-w-xl">
           <motion.h2 variants={fadeUp} className="font-display text-3xl font-bold sm:text-5xl">
@@ -994,19 +792,52 @@ function FinalCta() {
 
 function Footer() {
   const { t } = useLang()
+  const email = import.meta.env.VITE_RMG_CONTACT_EMAIL
+  const telegram = import.meta.env.VITE_RMG_TELEGRAM_URL
+  const instagram = import.meta.env.VITE_RMG_INSTAGRAM_URL
+  const tiktok = import.meta.env.VITE_RMG_TIKTOK_URL
   return (
-    <footer className="bg-card">
+    <footer className="site-footer rounded-none border-x-0 border-b-0">
       <Tibeb />
-      <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-6 px-4 py-10 sm:flex-row sm:items-center sm:px-6">
-        <div>
-          <Logo />
-          <p className="mt-2 text-sm text-muted-foreground">{t('footer_tag')}</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-5 text-sm font-semibold">
-          <Link to="/register" className="inline-flex min-h-11 items-center hover:text-primary">{t('cta_register')}</Link>
-          <LangToggle />
+      <div className="mx-auto max-w-6xl px-4 pb-10 pt-14 sm:px-6 sm:pb-12 sm:pt-16">
+        <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-[1.25fr_.8fr_1fr_1fr] lg:gap-12">
+          <div>
+            <Logo />
+            <p className="mt-4 max-w-xs text-sm leading-6 text-muted-foreground">{t('footer_tag')}</p>
+            <p className="mt-4 max-w-xs text-sm leading-6 text-muted-foreground">{t('footer_mission')}</p>
+          </div>
+          <nav aria-label={t('footer_nav')} className="flex flex-col items-start gap-1">
+            <h2 className="mb-2 text-sm font-bold uppercase tracking-[.12em] text-accent">{t('footer_explore')}</h2>
+            <Link to="/register" className="inline-flex min-h-10 items-center text-sm hover:text-accent">{t('cta_register')}</Link>
+            <Link to="/help" className="inline-flex min-h-10 items-center text-sm hover:text-accent">{t('footer_help')}</Link>
+            <Link to="/terms" className="inline-flex min-h-10 items-center text-sm hover:text-accent">{t('footer_terms')}</Link>
+            <Link to="/privacy" className="inline-flex min-h-10 items-center text-sm hover:text-accent">{t('footer_privacy')}</Link>
+          </nav>
+          <div>
+            <h2 className="mb-3 text-sm font-bold uppercase tracking-[.12em] text-accent">{t('footer_contact')}</h2>
+            <p className="mb-4 text-sm leading-6 text-muted-foreground">{t('footer_contact_sub')}</p>
+            <div className="flex flex-col gap-2">
+              <a href={email ? `mailto:${email}` : '/help'} className="inline-flex min-h-11 items-center gap-3 rounded-xl border border-white/10 bg-white/[.04] px-3 text-sm hover:border-accent/50 hover:bg-white/[.08]">
+                <Mail size={17} className="text-accent" aria-hidden="true" />
+                <span className="min-w-0 flex-1 truncate">{email || t('footer_email_support')}</span><ArrowUpRight size={15} aria-hidden="true" />
+              </a>
+              <a href={telegram || '/help'} target={telegram ? '_blank' : undefined} rel={telegram ? 'noreferrer' : undefined} className="inline-flex min-h-11 items-center gap-3 rounded-xl border border-white/10 bg-white/[.04] px-3 text-sm hover:border-accent/50 hover:bg-white/[.08]">
+                <Send size={17} className="text-accent" aria-hidden="true" />
+                <span className="min-w-0 flex-1 truncate">{telegram ? t('footer_telegram') : t('footer_telegram_support')}</span><ArrowUpRight size={15} aria-hidden="true" />
+              </a>
+            </div>
+          </div>
+          <div>
+            <h2 className="mb-3 text-sm font-bold uppercase tracking-[.12em] text-accent">{t('footer_follow')}</h2>
+            <p className="mb-4 text-sm leading-6 text-muted-foreground">{t('footer_follow_sub')}</p>
+            <div className="flex flex-wrap gap-2">
+              {[[Camera, 'Instagram', instagram], [Music2, 'TikTok', tiktok]].map(([Icon, label, href]) => href ? <a key={label} href={href} target="_blank" rel="noreferrer" aria-label={label} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-white/10 bg-white/[.04] px-3 text-sm font-semibold hover:border-accent/50 hover:bg-white/[.08]"><Icon size={17} className="text-accent" aria-hidden="true" />{label}<ArrowUpRight size={14} aria-hidden="true" /></a> : <span key={label} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-white/10 bg-white/[.04] px-3 text-sm text-muted-foreground"><Icon size={17} className="text-accent" aria-hidden="true" />{label}</span>)}
+            </div>
+            <div className="mt-5"><LangToggle /></div>
+          </div>
         </div>
       </div>
+      <div className="border-t border-white/10 px-4 py-4 text-center text-xs text-muted-foreground">© {new Date().getFullYear()} {t('footer_rights')}</div>
     </footer>
   )
 }
@@ -1018,6 +849,7 @@ export default function Landing() {
       <main>
         <Hero />
         <Sides />
+        <PlatformJourney />
         <Story />
         <Taste />
         <AppsGrid />

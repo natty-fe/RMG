@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
-import { MessageSquareWarning, ArrowLeft, Plus, Minus, ShoppingBag, X, CircleCheck, Clock, ChefHat, AlertTriangle, Utensils, Bell, BellRing, Receipt, HandCoins, Smartphone, Check, Trash2 } from 'lucide-react'
-import { LangToggle, Button, StatusBadge } from '../components/ui'
+import { MessageSquareWarning, ArrowLeft, ArrowRight, Plus, Minus, ShoppingBag, X, CircleCheck, Clock, ChefHat, AlertTriangle, Utensils, Bell, BellRing, Receipt, HandCoins, Smartphone, Check, Trash2, Search } from 'lucide-react'
+import { LangToggle, Button, StatusBadge, Logo } from '../components/ui'
+import GuestAccountMenu from '../components/GuestAccountMenu'
+import PublicFooter from '../components/PublicFooter'
+import { customerSession } from '../lib/customer-account'
 import { useLang, formatETB } from '../lib/i18n'
 import { useCart, CartProvider } from '../lib/cart'
 import { useDialog } from '../lib/useDialog'
-import TableWelcome, { TableCode } from './TableWelcome'
+import { TableCode } from './TableWelcome'
 import ReportDialog from '../components/ReportDialog'
 import { WhereToFind } from '../components/Maps'
 import { demoDirectory, guestReport } from '../lib/platform'
@@ -458,7 +461,8 @@ function CartSheet({ open, onClose, mode, stock, onPlaced, onEdit }) {
     const form = new FormData(e.currentTarget)
     const field = (k) => String(form.get(k) ?? '').trim() || undefined
     // For takeaway, name and phone go with the order, so the restaurant can call when it's ready
-    const customer = mode === 'dinein' ? undefined : { name: field('name'), phone: field('phone') }
+    const account = customerSession()
+    const customer = mode === 'dinein' ? undefined : { name: field('name') ?? account?.name, phone: field('phone') ?? account?.phone }
     setPlacing(true)
     setPlaceError('')
     try {
@@ -559,7 +563,7 @@ function CartSheet({ open, onClose, mode, stock, onPlaced, onEdit }) {
               ].map(([id, label, type, ac]) => (
                 <label key={id} className="block">
                   <span className="font-bold">{label}</span>
-                  <input required name={id} type={type} autoComplete={ac} className="clay-inset mt-2 h-12 w-full rounded-2xl border-0 px-3 outline-none focus:ring-4 focus:ring-primary/15" />
+                  <input required name={id} type={type} autoComplete={ac} defaultValue={id === 'name' ? customerSession()?.name ?? '' : customerSession()?.phone ?? ''} className="clay-inset mt-2 h-12 w-full rounded-2xl border-0 px-3 outline-none focus:ring-4 focus:ring-primary/15" />
                 </label>
               ))}
             </div>
@@ -581,6 +585,36 @@ function CartSheet({ open, onClose, mode, stock, onPlaced, onEdit }) {
         </form>
       )}
     </Sheet>
+  )
+}
+
+function CartSidebar({ onReview }) {
+  const { t, pick, lang } = useLang()
+  const { lines, setQty, remove, subtotal, count } = useCart()
+  return (
+    <section className="sticky top-24 overflow-hidden rounded-2xl border border-border bg-white">
+      <header className="flex items-center justify-between border-b border-border px-5 py-4">
+        <h2 className="text-lg font-bold">{t('cart_title')}</h2>
+        <span className="grid h-8 min-w-8 place-items-center rounded-full bg-primary/10 px-2 text-sm font-bold text-primary">{count}</span>
+      </header>
+      {lines.length === 0 ? (
+        <div className="px-5 py-10 text-center"><ShoppingBag className="mx-auto text-muted-foreground" size={30} /><p className="mt-3 font-semibold">{t('cart_empty')}</p></div>
+      ) : (
+        <>
+          <ul className="max-h-[min(52vh,560px)] divide-y divide-border overflow-y-auto px-5">
+            {lines.map((line) => <li key={line.key} className="flex items-center gap-3 py-4">
+              <span className="min-w-0 flex-1"><b className="block truncate text-sm">{pick(line.name)}</b>{(line.option || line.upgrades?.length > 0) && <span className="block truncate text-xs text-muted-foreground">{[line.option && pick(line.option.name), ...(line.upgrades ?? []).map((upgrade) => pick(upgrade.name))].filter(Boolean).join(' · ')}</span>}<span className="tabular mt-1 block text-sm font-semibold">{formatETB(line.unitPrice * line.qty, lang)}</span></span>
+              <QtyStepper value={line.qty} onChange={(value) => value < 1 ? remove(line.key) : setQty(line.key, value)} label={`${t('item_qty')} · ${pick(line.name)}`} />
+            </li>)}
+          </ul>
+          <div className="border-t border-border bg-muted/40 p-5">
+            <div className="flex items-center justify-between font-bold"><span>{t('cart_subtotal')}</span><span className="tabular">{formatETB(subtotal, lang)}</span></div>
+            <p className="mt-1 text-xs text-muted-foreground">{t('cart_pay_note')}</p>
+          <Button className="mt-4 w-full rounded-xl" disabled={!count} onClick={onReview}>{t('cart_review')} <ArrowRight size={17} /></Button>
+          </div>
+        </>
+      )}
+    </section>
   )
 }
 
@@ -1089,7 +1123,7 @@ function useTableAccess(branch, tableId) {
 function Waiting({ title, sub, onRetry }) {
   const { t } = useLang()
   return (
-    <div className="grid min-h-dvh place-items-center px-4 text-center">
+    <div className="guest grid min-h-dvh place-items-center px-4 text-center">
       <div className="max-w-sm" role="status">
         <p className="font-display text-xl font-bold">{title ?? t('loading')}</p>
         {sub && <p className="mt-2 text-muted-foreground">{sub}</p>}
@@ -1137,7 +1171,7 @@ function GuestNotice() {
 }
 
 // Each restaurant (and each table) has its own cart
-export default function RestaurantOrder() {
+function RestaurantOrderPage() {
   const { restaurantId, tableId } = useParams()
   const scope = tableId ? `${restaurantId}/${tableId}` : restaurantId
   return (
@@ -1154,13 +1188,6 @@ function RestaurantPage({ scope }) {
   const [clearing, setClearing] = useState(false) // asking before the whole order is removed
   const [justAdded, setJustAdded] = useState(null) // dish id, for a moment, after a quick add
   const { placeOrder, waiterFor, stock, tables, menu, ingredients, settings, branches, branchesAt, loadBranches, loaded, refresh, offline, callWaiter, requests } = useStore()
-  // The welcome shows once per sitting at a table; a reload or a return from the menu skips it
-  const [welcomed, setWelcomed] = useState(() => Boolean(sessionStorage.getItem(`gebeta-welcomed:${scope}`)))
-  const enter = () => {
-    sessionStorage.setItem(`gebeta-welcomed:${scope}`, '1')
-    setWelcomed(true)
-    window.scrollTo({ top: 0 })
-  }
   const branch = branches.find((b) => b.id === restaurantId)
   const restaurant = backendOn ? branch && liveRestaurant(branch) : demoDirectory().find((r) => r.id === restaurantId)
   const isTable = Boolean(tableId)
@@ -1180,6 +1207,7 @@ function RestaurantPage({ scope }) {
   // A table QR code orders to the table; from the directory it is takeaway
   const mode = isTable ? 'dinein' : 'takeaway'
   const [cat, setCat] = useState('all')
+  const [menuQuery, setMenuQuery] = useState('')
   const [selected, setSelected] = useState(null)
   const [cartOpen, setCartOpen] = useState(false)
   const { tickets } = useStore()
@@ -1223,7 +1251,7 @@ function RestaurantPage({ scope }) {
           : null
   if (problem) {
     return (
-      <div className="grid min-h-dvh place-items-center px-4">
+      <div className="guest grid min-h-dvh place-items-center px-4">
         <div className="max-w-sm text-center">
           <span className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-warning-soft text-warning">
             <AlertTriangle size={26} aria-hidden="true" />
@@ -1242,35 +1270,38 @@ function RestaurantPage({ scope }) {
   // and a closed restaurant shows its menu without taking orders
   const online = isDemo
   const canOrder = online && restaurant.open && settings.open && (isTable || settings.takeaway)
-  const items = cat === 'all' ? menu : menu.filter((m) => m.category === cat)
+  const items = menu.filter((m) => (cat === 'all' || m.category === cat) && (!menuQuery.trim() || `${pick(m.name)} ${m.desc ? pick(m.desc) : ''}`.toLowerCase().includes(menuQuery.trim().toLowerCase())))
+  const categoryOptions = [{ id: 'all', name: { en: t('menu_all'), am: t('menu_all'), om: t('menu_all') } }, ...settings.categories]
   const tableLabel = tables.find((x) => x.id === tableId)?.name ?? tableId?.replace(/^t/i, '')
 
-  if (isTable && !welcomed && !placed && mine.length === 0) {
-    return (
-      <TableWelcome
-        restaurantName={pick(restaurant.name)}
-        tableLabel={tableLabel}
-        waiterId={tableWaiter}
-        canCall={settings.guestCall}
-        called={requests.some((r) => r.tableId === tableId && r.kind === 'call' && !r.done)}
-        onCall={() => callWaiter(tableId)}
-        onEnter={enter}
-      />
-    )
-  }
-
   return (
-    <div className="min-h-dvh pb-28">
-      <header className="relative overflow-hidden text-white">
+    <div className="guest min-h-dvh pb-28 lg:pb-0">
+      <header className="glass sticky top-0 z-40 rounded-none border-x-0 border-t-0">
+        <div className="mx-auto flex min-h-20 max-w-[1600px] items-center gap-3 px-4 py-2 sm:px-6">
+          <Link to={isTable ? '/scan' : '/restaurants'} aria-label={t('nav_back')} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-muted-foreground hover:bg-muted"><ArrowLeft size={20} /></Link>
+          <Logo to="/" compact />
+          <span className="hidden h-9 w-px bg-border sm:block" />
+          <div className="min-w-0 flex-1"><h1 className="truncate text-lg font-bold sm:text-xl">{pick(restaurant.name)}</h1><p className="truncate text-sm text-muted-foreground">{pick(restaurant.cuisine)}</p></div>
+          {isTable ? <span className="hidden items-center gap-2 rounded-xl bg-primary/10 px-3 py-2 text-sm font-bold text-primary sm:inline-flex"><Utensils size={16} />{t('menu_table')} {tableLabel}</span> : <span className="hidden items-center gap-2 rounded-xl bg-muted px-3 py-2 text-sm font-bold sm:inline-flex"><ShoppingBag size={16} />{t('dir_takeaway')}</span>}
+          {tableWaiter && <span className="hidden items-center gap-2 text-sm xl:inline-flex"><Avatar staffId={tableWaiter} name={staffName(tableWaiter)} size={34} /><span><span className="block text-xs text-muted-foreground">{t('your_waiter')}</span><b>{staffName(tableWaiter)}</b></span></span>}
+          {access.code && <span className="hidden rounded-lg bg-muted px-3 py-2 text-xs text-muted-foreground md:inline-block">{t('code_share')}: <b className="tabular text-foreground">{access.code}</b></span>}
+          {isTable && settings.guestCall && <>
+            <button onClick={() => callWaiter(tableId)} aria-label={requests.some((r) => r.tableId === tableId && r.kind === 'call' && !r.done) ? t('call_sent') : t('welcome_call')} className="hidden min-h-11 items-center gap-2 rounded-xl border border-border px-3 text-sm font-semibold hover:bg-muted sm:inline-flex"><BellRing size={16} />{requests.some((r) => r.tableId === tableId && r.kind === 'call' && !r.done) ? t('call_sent') : t('welcome_call')}</button>
+            <button onClick={() => callWaiter(tableId)} aria-label={t('welcome_call')} className="grid h-10 w-10 place-items-center rounded-lg border border-border sm:hidden"><BellRing size={17} /></button>
+          </>}
+          <div className="ml-auto flex shrink-0 items-center gap-2"><LangToggle /><GuestAccountMenu /></div>
+        </div>
+      </header>
+      <header className="hidden relative overflow-hidden text-white">
         <img src={restaurant.cover ?? photo(photoOf(restaurant.id), 1400)} alt="" className="absolute inset-0 h-full w-full object-cover" />
         <div className={`absolute inset-0 bg-gradient-to-br opacity-80 ${restaurant.tone}`} aria-hidden="true" />
         <div className="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent" aria-hidden="true" />
         <div className="relative mx-auto max-w-3xl px-4 pb-7 pt-4">
-          <div className="flex items-center justify-between">
+          <div className="glass-dark sticky top-16 z-30 flex items-center justify-between rounded-xl px-2">
             <Link to={isTable ? '/scan' : '/restaurants'} aria-label={t('nav_back')} className="grid h-11 w-11 place-items-center rounded-full bg-white/15 hover:bg-white/25">
               <ArrowLeft size={20} />
             </Link>
-            <LangToggle className="text-foreground" />
+            <div className="flex items-center gap-2"><LangToggle className="text-foreground" /><GuestAccountMenu light /></div>
           </div>
           <h1 className="mt-4 font-display text-3xl font-bold">{pick(restaurant.name)}</h1>
           <p className="text-white/85">{pick(restaurant.cuisine)}</p>
@@ -1321,99 +1352,53 @@ function RestaurantPage({ scope }) {
           </Button>
         </main>
       ) : (
-        <main className="mx-auto max-w-3xl px-4">
-          {!canOrder && (
-            <p role="status" className="mt-4 flex items-center gap-2 rounded-xl bg-warning-soft p-3 text-sm font-semibold text-warning">
-              <Clock size={16} aria-hidden="true" /> {t('rest_closed_now')}
-            </p>
-          )}
-          {!isTable && <WhereToFind restaurant={restaurant} className="mt-4" />}
-          {/* Orders from this phone still with the kitchen: tap to follow one again */}
-          {liveMine.length > 0 && (
-            <ul className="mt-4 space-y-2" aria-label={t('my_orders')}>
-              {liveMine.map((o) => (
-                <li key={o.number}>
-                  <button onClick={() => setViewing(o.number)} className="clay-sm clay-press flex min-h-12 w-full cursor-pointer items-center gap-3 rounded-xl px-4 text-left text-sm">
-                    <ChefHat size={17} className="shrink-0 text-primary" aria-hidden="true" />
-                    <span className="flex-1 font-semibold">
-                      {t('my_order')} {o.number}
-                    </span>
-                    <StatusBadge status={tickets.find((x) => x.id === o.number)?.status ?? 'pending'} />
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-          <nav aria-label={t('menu_categories')} className="sticky top-0 z-30 -mx-4 overflow-x-auto bg-background/95 px-4 py-3 backdrop-blur">
-            <div className="flex gap-2">
-              {[{ id: 'all', name: { en: t('menu_all'), am: t('menu_all') } }, ...settings.categories].map((c) => (
-                <button
-                  key={c.id}
-                  onClick={() => setCat(c.id)}
-                  aria-pressed={cat === c.id}
-                  className={`min-h-11 shrink-0 cursor-pointer rounded-full px-4 text-sm font-bold transition-colors ${
-                    cat === c.id ? 'bg-foreground text-white' : 'bg-muted text-muted-foreground hover:text-foreground'
-                  }`}
-                >
-                  {pick(c.name)}
-                </button>
-              ))}
+        <>
+        <main className="mx-auto grid w-full max-w-[1600px] gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[190px_minmax(0,1fr)_340px] xl:grid-cols-[220px_minmax(0,1fr)_360px]">
+          <aside className="hidden lg:block">
+            <div className="sticky top-24 rounded-2xl border border-border bg-white p-3">
+              <h2 className="px-3 py-2 text-xs font-bold uppercase tracking-wider text-muted-foreground">{t('menu_categories')}</h2>
+              <nav className="mt-1 space-y-1" aria-label={t('menu_categories')}>
+                {categoryOptions.map((c) => <button key={c.id} onClick={() => setCat(c.id)} aria-pressed={cat === c.id} className={`flex min-h-11 w-full items-center justify-between rounded-xl px-3 text-left text-sm font-semibold ${cat === c.id ? 'bg-primary/10 text-primary' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}`}><span>{pick(c.name)}</span>{cat === c.id && <span className="h-2 w-2 rounded-full bg-primary" />}</button>)}
+              </nav>
             </div>
-          </nav>
-
-          {items.length === 0 && <p className="mt-8 text-center text-muted-foreground">{t('menu_empty_cat')}</p>}
-          <ul className="mt-5 space-y-6 pl-3">
-            {items.map((item) => {
-              const out = liveStock && dishOut(menu, liveStock, item.id)
-              const open = item.available && !out
-              // A dish with nothing to choose (no options, extras or ingredients to leave out) goes
-              // straight into the order from its + button; tapping the card still shows the dish
-              const simple = isSimple(item)
-              const quickAdd = () => {
-                const short = liveStock ? shortages(menu, liveStock, [...cartLines.map(toPlate), { itemId: item.id, qty: 1 }]) : []
-                if (!simple || short.length) return setSelected({ item }) // the sheet explains what ran out
-                add(item, {})
-                setJustAdded(item.id)
-                setTimeout(() => setJustAdded((id) => (id === item.id ? null : id)), 1200)
-              }
-              return (
-                <motion.li key={item.id} layout initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="relative">
-                  <motion.button
-                    whileTap={open ? { scale: 0.98 } : undefined}
-                    disabled={!open}
-                    onClick={() => setSelected({ item })}
-                    className="group clay relative flex min-h-24 w-full cursor-pointer items-center gap-4 py-3 pl-[6.5rem] pr-[4.5rem] text-left disabled:cursor-not-allowed disabled:opacity-60 sm:pl-[7.5rem]"
-                  >
-                    {/* The plate breaks out past the card's edge */}
-                    <DishPlate item={item} dim={!open} cycle className="absolute -left-4 top-1/2 h-28 w-28 -translate-y-1/2 sm:-left-5 sm:h-32 sm:w-32" />
-                    <div className="min-w-0 flex-1">
-                      <p className="font-bold">{pick(item.name)}</p>
-                      <p className="mt-0.5 line-clamp-2 text-sm text-muted-foreground">{pick(item.desc)}</p>
-                      <p className="tabular mt-1.5 font-bold text-primary">{formatETB(item.price, lang)}</p>
-                    </div>
-                    {!open && <span className="shrink-0 rounded-full bg-warning-soft px-2.5 py-1 text-xs font-bold text-warning">{out ? t('stock_out') : t('menu_unavailable')}</span>}
-                  </motion.button>
-                  {/* Its own button, beside (not inside) the card's */}
-                  {open && canOrder && (
-                    <button
-                      type="button"
-                      onClick={quickAdd}
-                      aria-label={`${simple ? t('item_add_to_order') : t('item_choose')} · ${pick(item.name)}`}
-                      className="clay-btn absolute right-4 top-1/2 grid h-11 w-11 -translate-y-1/2 cursor-pointer place-items-center rounded-2xl bg-primary text-white"
-                    >
-                      {justAdded === item.id ? <Check size={20} aria-hidden="true" /> : <Plus size={20} aria-hidden="true" />}
-                    </button>
-                  )}
-                  {justAdded === item.id && (
-                    <span role="status" className="sr-only">
-                      {pick(item.name)} · {t('item_added')}
-                    </span>
-                  )}
+          </aside>
+          <section className="min-w-0">
+            {!canOrder && <p role="status" className="mb-4 flex items-center gap-2 rounded-xl bg-warning-soft p-3 text-sm font-semibold text-warning"><Clock size={16} />{t('rest_closed_now')}</p>}
+            {!isTable && <WhereToFind restaurant={restaurant} className="mb-4" />}
+            {liveMine.length > 0 && <ul className="mb-4 space-y-2" aria-label={t('my_orders')}>{liveMine.map((o) => <li key={o.number}><button onClick={() => setViewing(o.number)} className="flex min-h-12 w-full items-center gap-3 rounded-xl border border-border bg-white px-4 text-left text-sm"><ChefHat size={17} className="shrink-0 text-primary" /><span className="flex-1 font-semibold">{t('my_order')} {o.number}</span><StatusBadge status={tickets.find((x) => x.id === o.number)?.status ?? 'pending'} /></button></li>)}</ul>}
+            <div className="sticky top-20 z-30 rounded-2xl border border-border bg-white/95 p-3 shadow-sm backdrop-blur-xl">
+              <label className="relative block"><span className="sr-only">{t('menu_search')}</span><Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" /><input value={menuQuery} onChange={(e) => setMenuQuery(e.target.value)} placeholder={t('menu_search')} className="h-11 w-full rounded-xl border border-border bg-muted/50 pl-10 pr-3 outline-none focus:border-primary" /></label>
+              <nav aria-label={t('menu_categories')} className="mt-3 flex gap-2 overflow-x-auto lg:hidden">
+                {categoryOptions.map((c) => <button key={c.id} onClick={() => setCat(c.id)} aria-pressed={cat === c.id} className={`min-h-10 shrink-0 rounded-lg px-3 text-sm font-semibold ${cat === c.id ? 'bg-primary text-white' : 'bg-muted text-muted-foreground'}`}>{pick(c.name)}</button>)}
+              </nav>
+            </div>
+            {items.length === 0 && <p className="mt-8 text-center text-muted-foreground">{t('menu_empty_cat')}</p>}
+            <ul className="mt-5 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-3 max-[359px]:grid-cols-1">
+              {items.map((item) => {
+                const out = liveStock && dishOut(menu, liveStock, item.id)
+                const open = item.available && !out
+                const simple = isSimple(item)
+                const quickAdd = () => {
+                  const short = liveStock ? shortages(menu, liveStock, [...cartLines.map(toPlate), { itemId: item.id, qty: 1 }]) : []
+                  if (!simple || short.length) return setSelected({ item })
+                  add(item, {})
+                  setJustAdded(item.id)
+                  setTimeout(() => setJustAdded((id) => (id === item.id ? null : id)), 1200)
+                }
+                return <motion.li key={item.id} layout initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="overflow-hidden rounded-2xl border border-border bg-white transition-shadow hover:shadow-lg">
+                  <button type="button" onClick={() => setSelected({ item })} className="block w-full cursor-pointer text-left" aria-label={`${t('item_choose')} · ${pick(item.name)}`}>
+                    <div className="relative aspect-[4/3] overflow-hidden bg-muted"><DishImage item={item} size="h-full w-full" shape="rounded-none" className={`aspect-auto shadow-none transition-transform duration-300 ${open ? 'hover:scale-105' : 'opacity-50 grayscale'}`} />{!open && <span className="absolute left-3 top-3 rounded-full bg-white/95 px-2.5 py-1 text-xs font-bold text-muted-foreground">{out ? t('stock_out') : t('menu_unavailable')}</span>}</div>
+                    <div className="p-4"><h3 className="line-clamp-1 font-bold">{pick(item.name)}</h3><p className="mt-1 min-h-10 line-clamp-2 text-sm text-muted-foreground">{pick(item.desc) || t('item_no_description')}</p><p className="tabular mt-3 font-bold text-primary">{formatETB(item.price, lang)}</p></div>
+                  </button>
+                  {open && canOrder && <div className="px-4 pb-4"><Button size="sm" className="w-full rounded-xl" onClick={quickAdd}>{justAdded === item.id ? <Check size={17} /> : <Plus size={17} />}{justAdded === item.id ? t('item_added') : simple ? t('item_add_to_order') : t('item_choose')}</Button></div>}
+                  {justAdded === item.id && <span role="status" className="sr-only">{pick(item.name)} · {t('item_added')}</span>}
                 </motion.li>
-              )
-            })}
-          </ul>
+              })}
+            </ul>
+          </section>
+          <aside className="hidden lg:block"><CartSidebar onReview={() => setCartOpen(true)} /></aside>
         </main>
+        </>
       )}
 
       <AnimatePresence>
@@ -1422,7 +1407,7 @@ function RestaurantPage({ scope }) {
             initial={{ y: 100 }}
             animate={{ y: 0 }}
             exit={{ y: 100 }}
-            className="fixed inset-x-0 bottom-0 z-40 p-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
+            className="fixed inset-x-0 bottom-0 z-40 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] lg:hidden"
           >
             {/* Centred under the menu: the wrapper takes the width, the button fills it */}
             <div className="mx-auto flex w-full max-w-3xl gap-2">
@@ -1479,6 +1464,7 @@ function RestaurantPage({ scope }) {
               lines: o.lines.map((l) => toOrderLine(l, ingredients)),
               note: o.note,
               customer: o.customer,
+              accountToken: customerSession()?.token,
             })
             // Something ran out at the last moment, or the server refused: keep the basket so the guest
             // can fix it, and say what ran out
@@ -1493,4 +1479,8 @@ function RestaurantPage({ scope }) {
       />
     </div>
   )
+}
+
+export default function RestaurantOrder() {
+  return <><RestaurantOrderPage /><PublicFooter /></>
 }

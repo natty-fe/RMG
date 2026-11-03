@@ -1,0 +1,165 @@
+"""Customer accounts and revocable browser sessions."""
+
+import hashlib
+import secrets
+from datetime import timedelta
+
+from odoo import _, api, fields, models
+from odoo.exceptions import UserError
+
+
+def token_hash(value):
+    return hashlib.sha256(str(value or '').encode()).hexdigest()
+
+
+class GebetaCustomerAccount(models.Model):
+    _name = 'gebeta.customer.account'
+    _description = 'Gebeta customer account'
+    _order = 'id desc'
+
+    name = fields.Char(required=True)
+    email = fields.Char(index=True)
+    email_verified = fields.Boolean(default=False)
+    email_code_hash = fields.Char(copy=False)
+    email_code_expires = fields.Datetime(copy=False)
+    password_hash = fields.Char(copy=False)
+    telegram_user_id = fields.Char(index=True, copy=False)
+    telegram_username = fields.Char(copy=False)
+    google_sub = fields.Char(index=True, copy=False)
+    phone = fields.Char()
+    session_ids = fields.One2many('gebeta.customer.session', 'account_id')
+    ticket_ids = fields.One2many('gebeta.ticket', 'account_id', string='Orders')
+
+    _sql_constraints = [
+        ('email_unique', 'unique(email)', 'An account already uses this email.'),
+        ('telegram_user_unique', 'unique(telegram_user_id)', 'This Telegram account is already registered.'),
+        ('google_sub_unique', 'unique(google_sub)', 'This Google account is already registered.'),
+    ]
+
+    @api.model
+    def gebeta_issue_email_code(self, email, name, phone, password):
+        email = str(email or '').strip().lower()[:254]
+        if '@' not in email or len(email) < 6:
+            raise UserError(_('Enter a valid email address.'))
+        if len(str(password or '')) < 10:
+            raise UserError(_('Use a password with at least 10 characters.'))
+        if not str(name or '').strip():
+            raise UserError(_('Enter your name.'))
+        account = self.sudo().search([('email', '=', email)], limit=1)
+        if account and account.email_verified:
+            # Avoid disclosing whether the address has an account.
+            return True
+        context = self.env['res.users']._crypt_context()
+        values = {
+            'name': str(name).strip()[:80], 'email': email,
+            'phone': self.env['gebeta.customer'].gebeta_clean(phone) or False,
+            'password_hash': context.hash(str(password)), 'email_verified': False,
+        }
+        if account:
+            account.write(values)
+        else:
+            account = self.sudo().create(values)
+        code = f'{secrets.randbelow(1000000):06d}'
+        account.write({
+            'email_code_hash': self.env['res.users']._crypt_context().hash(code),
+            'email_code_expires': fields.Datetime.now() + timedelta(minutes=10),
+        })
+        intro = _('Your RMG verification code is:')
+        expiry = _('It expires in 10 minutes.')
+        mail = self.env['mail.mail'].sudo().create({
+            'email_to': email,
+            'subject': _('Your RMG verification code'),
+            'body_html': f'<p>{intro}</p><p style="font-size:24px;font-weight:bold">{code}</p><p>{expiry}</p>',
+            'auto_delete': True,
+        })
+        mail.send()
+        return True
+
+    def gebeta_verify_email(self, email, code):
+        email = str(email or '').strip().lower()[:254]
+        account = self.sudo().search([('email', '=', email)], limit=1)
+        if not account or account.email_verified or not account.email_code_expires or account.email_code_expires < fields.Datetime.now():
+            raise UserError(_('That verification code is invalid or expired.'))
+        if not account.email_code_hash or not self.env['res.users']._crypt_context().verify(str(code or ''), account.email_code_hash):
+            raise UserError(_('That verification code is invalid or expired.'))
+        account.write({'email_verified': True, 'email_code_hash': False, 'email_code_expires': False})
+        return True
+
+    def gebeta_email_login(self, email, password):
+        email = str(email or '').strip().lower()[:254]
+        account = self.sudo().search([('email', '=', email), ('email_verified', '=', True)], limit=1)
+        valid = bool(account and account.password_hash and self.env['res.users']._crypt_context().verify(str(password or ''), account.password_hash))
+        if not valid:
+            raise UserError(_('Email or password is incorrect.'))
+        return account.gebeta_new_session()
+
+    def gebeta_telegram_account(self, identity):
+        telegram_id = str(identity.get('id') or '')[:40]
+        if not telegram_id.isdigit():
+            raise UserError(_('Telegram sign-in could not be verified.'))
+        account = self.sudo().search([('telegram_user_id', '=', telegram_id)], limit=1)
+        if not account:
+            label = ' '.join(str(identity.get(k) or '').strip() for k in ('first_name', 'last_name')).strip()[:80]
+            account = self.sudo().create({'name': label or 'Telegram user', 'telegram_user_id': telegram_id, 'telegram_username': str(identity.get('username') or '')[:80]})
+        elif identity.get('username'):
+            account.telegram_username = str(identity['username'])[:80]
+        return account.gebeta_new_session()
+
+    @api.model
+    def gebeta_google_account(self, subject, email, name):
+        subject = str(subject or '')[:255]
+        email = str(email or '').strip().lower()[:254]
+        name = str(name or '').strip()[:80]
+        if not subject or '@' not in email:
+            raise UserError(_('Google sign-in could not be verified.'))
+        account = self.sudo().search([('google_sub', '=', subject)], limit=1)
+        if not account:
+            # Google only reaches this method after its user-info endpoint confirms the email.
+            # Link a verified email account; otherwise create a passwordless Google account.
+            account = self.sudo().search([('email', '=', email)], limit=1)
+            if account:
+                account.write({'google_sub': subject, 'email_verified': True})
+                if not account.name and name:
+                    account.name = name
+            else:
+                account = self.sudo().create({
+                    'name': name or email.split('@', 1)[0],
+                    'email': email,
+                    'email_verified': True,
+                    'google_sub': subject,
+                })
+        return account.gebeta_new_session()
+
+    def gebeta_new_session(self):
+        self.ensure_one()
+        token = secrets.token_urlsafe(32)
+        self.env['gebeta.customer.session'].sudo().create({
+            'account_id': self.id, 'token_hash': token_hash(token),
+            'expires_at': fields.Datetime.now() + timedelta(days=30),
+        })
+        return {'token': token, 'profile': self.gebeta_profile()}
+
+    def gebeta_profile(self):
+        self.ensure_one()
+        return {'id': self.id, 'name': self.name, 'email': self.email or '', 'emailVerified': self.email_verified,
+                'phone': self.phone or '', 'telegramUsername': self.telegram_username or ''}
+
+
+class GebetaCustomerSession(models.Model):
+    _name = 'gebeta.customer.session'
+    _description = 'Gebeta customer session'
+    _order = 'id desc'
+
+    account_id = fields.Many2one('gebeta.customer.account', required=True, index=True, ondelete='cascade')
+    token_hash = fields.Char(required=True, index=True, copy=False)
+    expires_at = fields.Datetime(required=True, index=True)
+    revoked = fields.Boolean(default=False, index=True)
+
+    _sql_constraints = [('token_hash_unique', 'unique(token_hash)', 'This customer session already exists.')]
+
+    @api.model
+    def gebeta_account_for_token(self, token):
+        session = self.sudo().search([
+            ('token_hash', '=', token_hash(token)), ('revoked', '=', False), ('expires_at', '>', fields.Datetime.now()),
+        ], limit=1)
+        return session.account_id if session else self.env['gebeta.customer.account']

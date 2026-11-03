@@ -4,6 +4,7 @@ import { BrowserRouter, HashRouter, Navigate, Route, Routes, useLocation } from 
 import { MotionConfig } from 'framer-motion'
 import { LangProvider } from './lib/i18n'
 import Landing from './Landing'
+import InfoPage from './Info'
 import './index.css'
 
 const Register = lazy(() => import('./Register'))
@@ -31,6 +32,9 @@ createRoot(document.getElementById('root')).render(
               <Route path="/" element={<Landing />} />
               <Route path="/register" element={<Register />} />
               <Route path="/register/thanks" element={<Thanks />} />
+              <Route path="/help" element={<InfoPage />} />
+              <Route path="/terms" element={<InfoPage />} />
+              <Route path="/privacy" element={<InfoPage />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </Suspense>

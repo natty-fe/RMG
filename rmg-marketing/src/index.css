@@ -1,21 +1,24 @@
 @import 'tailwindcss';
 
 @theme {
-  --font-display: 'Playfair Display', 'Noto Sans Ethiopic', Georgia, serif;
+  --font-display: 'Karla', 'Noto Sans Ethiopic', system-ui, sans-serif;
   --font-sans: 'Karla', 'Noto Sans Ethiopic', system-ui, sans-serif;
 
-  --color-primary: #b91c1c;
-  --color-primary-hover: #991b1b;
+  --color-primary: #173f35;
+  --color-primary-hover: #102f29;
   --color-on-primary: #ffffff;
-  --color-accent: #a16207;
-  --color-accent-soft: #fef3c7;
-  --color-background: #fbf6f1;
-  --color-foreground: #2b0a0a;
-  --color-card: #fffdfa;
-  --color-muted: #f3e9df;
-  --color-muted-foreground: #57534e;
-  --color-border: #eaded0;
-  --color-success: #15803d;
+  --color-accent: #c68b42;
+  --color-accent-soft: #f4e8d5;
+  --color-background: #f5f1e8;
+  --color-foreground: #252b29;
+  --color-card: #ffffff;
+  --color-muted: #eeece5;
+  --color-muted-foreground: #747c76;
+  --color-border: #e6e3da;
+  --color-success: #27845a;
+  --color-danger: #c74747;
+  --color-sidebar: #173f35;
+  --color-footer: #252b29;
   --color-success-soft: #dcfce7;
   --color-warning: #b45309;
   --color-warning-soft: #fef3c7;
@@ -30,14 +33,21 @@ html {
   scroll-behavior: smooth;
 }
 
+#root {
+  min-height: 100dvh;
+}
+
+@media (max-width: 375px) {
+  html {
+    font-size: 16px;
+  }
+}
+
 /* Minimal canvas: a soft pastel wash that glass surfaces blur over */
 body {
-  background:
-    radial-gradient(at 8% 6%, #fde2d4 0, transparent 42%),
-    radial-gradient(at 92% 10%, #ece6fb 0, transparent 38%),
-    radial-gradient(at 85% 88%, #dcf3e6 0, transparent 42%),
-    radial-gradient(at 6% 94%, #fff0c8 0, transparent 38%),
-    var(--color-background);
+  min-width: 320px;
+  overflow-x: clip;
+  background: var(--color-background);
   background-attachment: fixed;
   color: var(--color-foreground);
   font-family: var(--font-sans);
@@ -46,18 +56,20 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/*
- * Surfaces. Glass for things that float over content (bars, sheets, panels, pop-ups);
- * clay for things you touch (cards, tiles, buttons). Clay shadows are !important so a
- * stray shadow utility can't flatten them.
- */
+header.glass {
+  border: 1px solid rgb(23 63 53 / 0.14);
+  border-width: 0 0 1px;
+  box-shadow: 0 1px 0 rgb(255 255 255 / 0.8);
+}
+
+/* Shared surfaces use restrained borders and depth; glass is reserved for navigation. */
 @layer components {
   .glass {
-    background: rgb(255 255 255 / 0.62);
+    background: rgb(245 241 232 / 0.65);
     -webkit-backdrop-filter: blur(18px) saturate(150%);
     backdrop-filter: blur(18px) saturate(150%);
-    border: 1px solid rgb(255 255 255 / 0.7);
-    box-shadow: 0 10px 30px -12px rgb(90 40 20 / 0.18);
+    border: 1px solid rgb(255 255 255 / 0.65);
+    box-shadow: 0 8px 24px -12px rgb(23 63 53 / 0.2);
   }
   .glass-strong {
     background: rgb(255 252 248 / 0.86);
@@ -73,74 +85,71 @@ body {
     border: 1px solid rgb(255 255 255 / 0.12);
   }
   .clay {
-    background: linear-gradient(150deg, #fffdfa 0%, #fbf2e8 100%);
-    border-radius: 1.5rem;
-    border: 0;
-    box-shadow:
-      12px 12px 28px -8px rgb(146 92 62 / 0.2),
-      -8px -8px 20px rgb(255 255 255 / 0.8),
-      inset 3px 3px 6px rgb(255 255 255 / 0.9),
-      inset -4px -4px 10px rgb(146 92 62 / 0.08) !important;
+    background: #ffffff;
+    border-radius: 0.75rem;
+    border: 1px solid var(--color-border);
+    box-shadow: 0 1px 2px rgb(37 43 41 / 0.05);
   }
   .clay-sm {
-    background: linear-gradient(150deg, #fffdfa 0%, #f8eee3 100%);
-    border-radius: 1rem;
-    border: 0;
-    box-shadow:
-      6px 6px 14px -4px rgb(146 92 62 / 0.22),
-      -4px -4px 12px rgb(255 255 255 / 0.8),
-      inset 2px 2px 4px rgb(255 255 255 / 0.9),
-      inset -2px -2px 6px rgb(146 92 62 / 0.08) !important;
+    background: #ffffff;
+    border-radius: 0.75rem;
+    border: 1px solid var(--color-border);
+    box-shadow: 0 1px 2px rgb(37 43 41 / 0.04);
   }
-  /* Clay depth on a coloured surface (status tiles, tinted notices) */
   .clay-shape {
-    box-shadow:
-      10px 10px 24px -8px rgb(146 92 62 / 0.22),
-      -6px -6px 16px rgb(255 255 255 / 0.75),
-      inset 3px 3px 6px rgb(255 255 255 / 0.6),
-      inset -4px -4px 10px rgb(0 0 0 / 0.05) !important;
+    box-shadow: 0 1px 2px rgb(37 43 41 / 0.06);
   }
   .clay-inset {
-    background: var(--color-muted);
-    box-shadow:
-      inset 4px 4px 10px rgb(146 92 62 / 0.14),
-      inset -4px -4px 10px rgb(255 255 255 / 0.85);
+    background: #ffffff;
+    border: 1px solid var(--color-border);
   }
-  /* Solid buttons: a soft pillow that presses in */
   .clay-btn {
-    box-shadow:
-      6px 6px 14px -4px rgb(120 40 20 / 0.3),
-      inset 2px 2px 4px rgb(255 255 255 / 0.3),
-      inset -3px -3px 6px rgb(0 0 0 / 0.14);
+    box-shadow: 0 1px 2px rgb(37 43 41 / 0.08);
   }
   /* Anything pressable gets a visible outline and lifts on hover, so it reads as a button */
   .clay-press {
-    border: 2px solid rgb(185 28 28 / 0.2) !important;
+    border: 1px solid rgb(23 63 53 / 0.2) !important;
     transition: transform 150ms ease-out, border-color 150ms ease-out;
   }
   .clay-press:hover {
-    border-color: rgb(185 28 28 / 0.5) !important;
+    border-color: rgb(23 63 53 / 0.55) !important;
     transform: translateY(-1px);
   }
   .clay-btn:active,
   .clay-press:active {
-    box-shadow:
-      inset 4px 4px 10px rgb(0 0 0 / 0.18),
-      inset -2px -2px 6px rgb(255 255 255 / 0.25) !important;
+    box-shadow: none !important;
+    transform: translateY(1px);
   }
 }
 
 /* Secondary buttons: outlined so they read as buttons, not cards */
 @layer components {
   .btn-secondary {
-    border: 2px solid rgb(185 28 28 / 0.3);
+    border: 1px solid rgb(23 63 53 / 0.3);
     background: #fff;
     color: var(--color-primary);
   }
   .btn-secondary:hover {
     border-color: var(--color-primary);
-    background: rgb(185 28 28 / 0.05);
+    background: rgb(23 63 53 / 0.04);
   }
+}
+
+.site-footer {
+  background: var(--color-footer);
+  color: #f5f1e8;
+  border-color: rgb(255 255 255 / 0.14);
+}
+.site-footer .text-muted-foreground {
+  color: #c2c9c3;
+}
+.site-footer nav a,
+.site-footer a {
+  color: #f5f1e8;
+}
+.site-footer nav a:hover,
+.site-footer a:hover {
+  color: #c68b42;
 }
 
 /*

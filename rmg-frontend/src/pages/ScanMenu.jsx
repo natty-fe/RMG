@@ -1,7 +1,6 @@
 import { Link } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { QrCode } from 'lucide-react'
-import Mesob from '../components/Mesob'
 import { Stage } from './TableWelcome'
 import { useLang } from '../lib/i18n'
 import { useStore } from '../lib/store'
@@ -20,19 +19,17 @@ export default function ScanMenu() {
 
   return (
     <Stage>
-      <motion.div initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} transition={{ type: 'spring', stiffness: 120, damping: 16 }} className="w-full max-w-[11rem]">
-        <Mesob>
-          <QrCode size={44} aria-hidden="true" />
-        </Mesob>
+      <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.25 }} className="mt-8 grid h-16 w-16 place-items-center rounded-xl bg-primary text-white">
+        <QrCode size={30} aria-hidden="true" />
       </motion.div>
 
       <h1 className="mt-6 text-balance font-display text-3xl font-bold leading-tight">{t('scan_title')}</h1>
-      <p className="mt-2 text-white/75">{t('scan_sub')}</p>
+      <p className="mt-2 text-muted-foreground">{t('scan_sub')}</p>
 
       <ol className="mt-6 w-full space-y-2 text-left">
         {STEPS.map((key, i) => (
-          <li key={key} className="flex items-center gap-3 rounded-2xl bg-white/10 px-3 py-2.5">
-            <span className="tabular grid h-8 w-8 shrink-0 place-items-center rounded-full bg-amber-400 font-bold text-[#2b0a0a]">{i + 1}</span>
+          <li key={key} className="flex items-center gap-3 rounded-xl border border-border bg-card px-3 py-2.5">
+            <span className="tabular grid h-8 w-8 shrink-0 place-items-center rounded-full bg-muted font-bold text-foreground">{i + 1}</span>
             <span className="font-semibold">{t(key)}</span>
           </li>
         ))}
@@ -40,14 +37,14 @@ export default function ScanMenu() {
 
       {tryTables.length > 0 && (
         <section className="mt-7 w-full">
-          <h2 className="font-semibold text-amber-300">{t('scan_try')}</h2>
+          <h2 className="font-semibold text-foreground">{t('scan_try')}</h2>
           <ul className="mt-3 grid grid-cols-4 gap-2">
             {tryTables.map((x) => (
               <li key={x.id}>
                 <Link
                   to={`/order/${demoRestaurantId}/${x.id}`}
                   aria-label={`${t('menu_table')} ${x.name}`}
-                  className="tabular grid min-h-12 place-items-center rounded-2xl bg-white/10 font-display text-xl font-bold hover:bg-white/20"
+                  className="tabular grid min-h-12 place-items-center rounded-xl border border-border bg-card text-xl font-bold hover:bg-muted"
                 >
                   {x.name}
                 </Link>

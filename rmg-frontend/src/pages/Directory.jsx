@@ -4,6 +4,8 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { LocateFixed, Map as MapIcon, Search } from 'lucide-react'
 import { Logo, LangToggle } from '../components/ui'
 import RestaurantCard from '../components/RestaurantCard'
+import GuestAccountMenu from '../components/GuestAccountMenu'
+import PublicFooter from '../components/PublicFooter'
 import { useLang } from '../lib/i18n'
 import { demoRestaurantId, liveRestaurant } from '../lib/data'
 import { demoDirectory } from '../lib/platform'
@@ -53,11 +55,11 @@ export default function Directory() {
   }
 
   return (
-    <div className="min-h-dvh">
-      <header className="glass rounded-none border-x-0 border-t-0">
+    <div className="guest min-h-dvh">
+      <header className="glass sticky top-0 z-40 rounded-none border-x-0 border-t-0">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
           <Logo />
-          <LangToggle />
+          <div className="flex items-center gap-2"><LangToggle /><GuestAccountMenu /></div>
         </div>
       </header>
 
@@ -125,6 +127,7 @@ export default function Directory() {
         </motion.ul>
         {list.length === 0 && <p className="mt-10 text-center text-muted-foreground">{t('dir_empty')}</p>}
       </main>
+      <PublicFooter />
     </div>
   )
 }

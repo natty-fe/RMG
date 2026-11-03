@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
-import { Languages, UtensilsCrossed } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { Check, ChevronDown, Languages, UtensilsCrossed } from 'lucide-react'
 import { useLang } from '../lib/i18n'
 
 export function Logo({ to = '/', light = false, compact = false }) {
@@ -9,38 +10,71 @@ export function Logo({ to = '/', light = false, compact = false }) {
       <span className="grid h-9 w-9 place-items-center rounded-xl bg-primary text-on-primary shadow-sm">
         <UtensilsCrossed size={18} aria-hidden="true" />
       </span>
-      <span className={`font-display text-xl font-bold ${light ? 'text-white' : 'text-foreground'} ${compact ? 'hidden sm:inline' : ''}`}>
-        RMG
-      </span>
+      <span className={`font-display text-xl font-bold tracking-tight ${light ? 'text-white' : 'text-foreground'} ${compact ? 'hidden sm:inline' : ''}`}>RMG</span>
     </Link>
   )
 }
 
 export function LangToggle({ className = '' }) {
   const { lang, setLang, t } = useLang()
+  const [open, setOpen] = useState(false)
+  const root = useRef(null)
+  const languages = [
+    ['en', 'English', 'EN'],
+    ['am', 'አማርኛ', 'AM'],
+    ['om', 'Afaan Oromoo', 'OM'],
+  ]
+
+  useEffect(() => {
+    if (!open) return undefined
+    const onPointerDown = (event) => {
+      if (!root.current?.contains(event.target)) setOpen(false)
+    }
+    const onKeyDown = (event) => {
+      if (event.key === 'Escape') setOpen(false)
+    }
+    document.addEventListener('pointerdown', onPointerDown)
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown)
+      document.removeEventListener('keydown', onKeyDown)
+    }
+  }, [open])
+
   return (
-    <div role="group" aria-label={t('set_language')} className={`inline-flex items-center clay-sm rounded-full p-1 ${className}`}>
-      <Languages size={16} className="mx-1.5 text-muted-foreground" aria-hidden="true" />
-      {[
-        ['en', 'EN'],
-        ['am', 'አማ'],
-        ['om', 'OM'],
-      ].map(([code, label]) => (
-        <button
-          key={code}
-          onClick={() => setLang(code)}
-          aria-pressed={lang === code}
-          className={`min-h-11 min-w-11 cursor-pointer rounded-full px-3 text-sm font-semibold transition-colors duration-200 ${
-            lang === code ? 'bg-foreground text-white' : 'text-muted-foreground hover:text-foreground'
-          }`}
-        >
-          {label}
-        </button>
-      ))}
+    <div ref={root} className={`relative ${className}`}>
+      <button
+        type="button"
+        aria-label={t('set_language')}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen((value) => !value)}
+        className="inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-lg border border-border bg-white/60 px-3 text-sm font-semibold text-foreground hover:bg-white"
+      >
+        <Languages size={17} aria-hidden="true" />
+        <span>{languages.find(([code]) => code === lang)?.[2] ?? 'EN'}</span>
+        <ChevronDown size={15} aria-hidden="true" className={`transition-transform ${open ? 'rotate-180' : ''}`} />
+      </button>
+      {open && (
+        <div role="menu" aria-label={t('set_language')} className="absolute right-0 top-full z-[60] mt-2 min-w-48 rounded-xl border border-border bg-white p-1.5 text-foreground shadow-lg">
+          {languages.map(([code, label]) => (
+            <button
+              key={code}
+              type="button"
+              role="menuitemradio"
+              aria-checked={lang === code}
+              onClick={() => { setLang(code); setOpen(false) }}
+              className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-5 rounded-lg px-3 text-left text-sm font-semibold hover:bg-muted"
+            >
+              <span>{label}</span>
+              {lang === code && <Check size={16} className="text-primary" aria-hidden="true" />}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   )
 }
-
 const variants = {
   primary: 'clay-btn bg-primary text-on-primary hover:bg-primary-hover',
   // Outlined so it is clearly a button, not a card

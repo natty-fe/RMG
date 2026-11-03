@@ -9,3 +9,4 @@ from . import access
 from . import sync
 from . import platform
 from . import people
+from . import customer_account

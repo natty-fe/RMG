@@ -50,7 +50,7 @@ class GebetaPurchasing(http.Controller):
         if supplier.get('id'):
             config.gebeta_find_supplier(supplier['id']).write(vals)
         else:
-            request.env['res.partner'].sudo().create(vals)
+            request.env['res.partner'].sudo().create({**vals, 'gebeta_branch_id': config.id})
         return self._answer(config)
 
     @http.route('/gebeta/supplier/archive', type='json', auth='user', methods=['POST'], csrf=False)

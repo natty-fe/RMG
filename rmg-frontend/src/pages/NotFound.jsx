@@ -1,11 +1,15 @@
 import { Link } from 'react-router-dom'
-import { Button } from '../components/ui'
+import { Button, LangToggle, Logo } from '../components/ui'
+import GuestAccountMenu from '../components/GuestAccountMenu'
 import { useLang } from '../lib/i18n'
+import PublicFooter from '../components/PublicFooter'
 
 export default function NotFound() {
   const { t } = useLang()
   return (
-    <div className="grid min-h-dvh place-items-center px-4 text-center">
+    <div className="guest flex min-h-dvh flex-col">
+      <header className="glass sticky top-0 z-40 rounded-none border-x-0 border-t-0 px-4 py-2"><div className="mx-auto flex min-h-12 max-w-6xl items-center justify-between"><Logo /><div className="flex items-center gap-2"><LangToggle /><GuestAccountMenu /></div></div></header>
+      <main className="grid flex-1 place-items-center px-4 text-center">
       <div className="max-w-sm">
         <h1 className="font-display text-2xl font-bold">{t('nf_title')}</h1>
         <p className="mt-2 text-muted-foreground">{t('nf_sub')}</p>
@@ -13,6 +17,8 @@ export default function NotFound() {
           {t('nf_home')}
         </Button>
       </div>
+      </main>
+      <PublicFooter />
     </div>
   )
 }

@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { NavLink, Outlet, Navigate, Link, useLocation, useNavigate } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
-import { LogOut, Building2, LayoutGrid, Bell, BellRing, X, RotateCcw, HandCoins, Smartphone, Settings as SettingsIcon, CloudOff, Pin, PinOff, FlaskConical, MessageSquareWarning } from 'lucide-react'
+import { LogOut, CircleUserRound, Building2, LayoutGrid, Bell, BellRing, X, RotateCcw, HandCoins, Smartphone, Settings as SettingsIcon, CloudOff, Pin, PinOff, FlaskConical, MessageSquareWarning } from 'lucide-react'
 import { Logo, LangToggle } from '../../components/ui'
+import PublicFooter from '../../components/PublicFooter'
 import { useLang, formatETB } from '../../lib/i18n'
 import { useStore, fromCents } from '../../lib/store'
 import { getSession, signOut, homeFor } from '../../lib/session'
@@ -368,6 +369,8 @@ function UserMenu({ session, onSignOut }) {
   const { t } = useLang()
   const [open, setOpen] = useState(false)
   const [reporting, setReporting] = useState(false)
+  const [profileOpen, setProfileOpen] = useState(false)
+  const [confirmingSignOut, setConfirmingSignOut] = useState(false)
   return (
     <div className="relative">
       <button
@@ -399,32 +402,44 @@ function UserMenu({ session, onSignOut }) {
               <p className="mt-1 flex items-center gap-1.5 text-sm text-muted-foreground">
                 <Building2 size={14} aria-hidden="true" /> {session.branch}
               </p>
-              <div className="mt-4 sm:hidden">
-                <LangToggle />
-              </div>
-              <Link
-                to="/staff/settings"
-                onClick={() => setOpen(false)}
-                className="mt-4 flex min-h-11 w-full items-center justify-center gap-2 clay-sm clay-press font-semibold"
-              >
-                <SettingsIcon size={17} aria-hidden="true" /> {t('app_settings')}
-              </Link>
-              <button
-                onClick={() => (setOpen(false), setReporting(true))}
-                className="mt-2 flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 clay-sm clay-press font-semibold"
-              >
-                <MessageSquareWarning size={17} aria-hidden="true" /> {t('rep_button')}
-              </button>
-              <button
-                onClick={onSignOut}
-                className="mt-2 flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 clay-sm clay-press font-semibold"
-              >
-                <LogOut size={17} aria-hidden="true" /> {t('staff_signout')}
-              </button>
+              {confirmingSignOut ? (
+                <div role="alert" className="mt-4 rounded-lg border border-border bg-muted p-3">
+                  <p className="text-sm font-semibold">{t('signout_question')}</p>
+                  <div className="mt-3 flex gap-2">
+                    <button onClick={() => setConfirmingSignOut(false)} className="min-h-11 flex-1 cursor-pointer rounded-lg border border-border bg-white font-semibold hover:bg-muted">{t('action_cancel')}</button>
+                    <button onClick={onSignOut} className="min-h-11 flex-1 cursor-pointer rounded-lg bg-primary px-3 font-semibold text-white hover:bg-primary-hover">{t('signout_action')}</button>
+                  </div>
+                </div>
+              ) : (
+                <div className="mt-4 space-y-2">
+                  <button onClick={() => (setOpen(false), setProfileOpen(true))} className="flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 clay-sm clay-press font-semibold">
+                    <CircleUserRound size={17} aria-hidden="true" /> {t('profile')}
+                  </button>
+                  <button onClick={() => setConfirmingSignOut(true)} className="flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 clay-sm clay-press font-semibold">
+                    <LogOut size={17} aria-hidden="true" /> {t('staff_signout')}
+                  </button>
+                </div>
+              )}
             </motion.div>
           </>
         )}
       </AnimatePresence>
+      {profileOpen && (
+        <div className="fixed inset-0 z-[60] grid place-items-center bg-black/40 p-4" onMouseDown={(e) => e.target === e.currentTarget && setProfileOpen(false)}>
+          <section role="dialog" aria-modal="true" aria-labelledby="staff-profile-title" className="w-full max-w-md rounded-xl border border-border bg-white p-5 text-foreground shadow-xl">
+            <div className="flex items-start justify-between gap-4">
+              <div><h2 id="staff-profile-title" className="text-xl font-bold">{t('profile')}</h2><p className="mt-1 text-sm text-muted-foreground">{session.name} · {session.id}</p></div>
+              <button onClick={() => setProfileOpen(false)} aria-label={t('fp_close')} className="grid h-10 w-10 shrink-0 cursor-pointer place-items-center rounded-lg hover:bg-muted"><X size={18} /></button>
+            </div>
+            <dl className="mt-5 divide-y divide-border rounded-lg border border-border px-3 text-sm">
+              <div className="flex justify-between gap-4 py-3"><dt className="text-muted-foreground">{t('profile_roles')}</dt><dd className="text-right font-semibold">{session.roles.map((r) => t(`role_${r}`)).join(', ')}</dd></div>
+              <div className="flex justify-between gap-4 py-3"><dt className="text-muted-foreground">{t('staff_branch')}</dt><dd className="text-right font-semibold">{session.branch}</dd></div>
+            </dl>
+            <Link to="/staff/settings" onClick={() => setProfileOpen(false)} className="mt-4 flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-border font-semibold hover:bg-muted"><SettingsIcon size={17} />{t('app_settings')}</Link>
+            <button onClick={() => (setProfileOpen(false), setReporting(true))} className="mt-2 flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-lg border border-border font-semibold hover:bg-muted"><MessageSquareWarning size={17} />{t('rep_button')}</button>
+          </section>
+        </div>
+      )}
       {reporting && <ReportDialog title={t('rep_button')} who={t(session.roles.includes('manager') ? 'rep_to_admins' : 'rep_to_manager')} onSend={staffReport} onClose={() => setReporting(false)} />}
     </div>
   )
@@ -441,7 +456,7 @@ export default function StaffLayout() {
   const live = liveAppsFor(session)
   // Settings is always available but isn't a job, so it doesn't make someone "multi-app"
   const multi = workAppsFor(session).length > 1
-  const allowed = live.some((a) => pathname.startsWith(a.route)) || (multi && pathname === '/staff/apps')
+  const allowed = live.some((a) => pathname.startsWith(a.route)) || (multi && pathname === '/staff/apps') || /^\/staff\/(help|terms|privacy)$/.test(pathname)
   if (!allowed) return <Navigate to={homeFor(session)} replace />
 
   const launcher = pathname === '/staff/apps'
@@ -450,7 +465,7 @@ export default function StaffLayout() {
     <div className="staff">
       <DenseRoot />
       <SessionCheck />
-      <header className="sticky top-0 z-40 border-b border-border bg-white">
+      <header className="glass sticky top-0 z-40 rounded-none border-x-0 border-t-0">
         <div className="flex h-14 items-center gap-2 px-2 sm:px-4">
           {/* The logo leads back to the staff landing page */}
           <Logo to="/staff" compact />
@@ -463,7 +478,7 @@ export default function StaffLayout() {
           )}
           <div className="ml-auto flex items-center gap-1 sm:gap-2">
             <AlertsBell session={session} />
-            <span className="hidden sm:block">
+            <span>
               <LangToggle />
             </span>
             <UserMenu
@@ -490,6 +505,7 @@ export default function StaffLayout() {
       </div>
 
       <RoleDock session={session} />
+      <PublicFooter staff />
     </div>
   )
 }

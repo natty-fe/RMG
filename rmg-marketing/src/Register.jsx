@@ -13,13 +13,17 @@ const FIELDS = [
 ]
 
 function Frame({ children }) {
+  const { t } = useLang()
   return (
     <div className="flex min-h-dvh flex-col">
-      <header className="mx-auto flex h-16 w-full max-w-xl items-center justify-between px-4">
+      <header className="glass sticky top-0 z-40 w-full rounded-none border-x-0 border-t-0">
+        <div className="mx-auto flex h-16 max-w-xl items-center justify-between px-4">
         <Logo />
         <LangToggle />
+        </div>
       </header>
       <main className="mx-auto w-full max-w-xl flex-1 px-4 pb-16 pt-4">{children}</main>
+      <footer className="border-t border-border bg-white/55 backdrop-blur-xl"><div className="mx-auto flex max-w-xl flex-wrap gap-5 px-4 py-5 text-sm font-semibold"><Link to="/help">{t('footer_help')}</Link><Link to="/terms">{t('footer_terms')}</Link><Link to="/privacy">{t('footer_privacy')}</Link></div></footer>
     </div>
   )
 }
@@ -96,7 +100,7 @@ export default function Register() {
               aria-invalid={bad === key}
               aria-describedby={bad === key ? `${key}-error` : undefined}
               onChange={(e) => set(key, e.target.value)}
-              className="clay-inset mt-1 h-12 w-full rounded-2xl border-0 px-4 outline-none focus:ring-4 focus:ring-primary/15"
+              className="mt-1 h-12 w-full rounded-xl border border-border bg-white px-4 outline-none transition-shadow focus:border-primary focus:ring-4 focus:ring-primary/10"
             />
             {bad === key && (
               <span id={`${key}-error`} role="alert" className="mt-1 block text-sm font-semibold text-primary">
@@ -114,7 +118,7 @@ export default function Register() {
             inputMode="numeric"
             value={form.branches}
             onChange={(e) => set('branches', e.target.value)}
-            className="tabular clay-inset mt-1 h-12 w-28 rounded-2xl border-0 px-4 outline-none focus:ring-4 focus:ring-primary/15"
+            className="tabular mt-1 h-12 w-28 rounded-xl border border-border bg-white px-4 outline-none transition-shadow focus:border-primary focus:ring-4 focus:ring-primary/10"
           />
         </label>
         {/* Left empty by people, who never see it */}

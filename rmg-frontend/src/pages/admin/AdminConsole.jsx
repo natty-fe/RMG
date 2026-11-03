@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Activity, CircleCheck, Image as ImageIcon, LogOut, Megaphone, MessageSquareWarning, Plus, Store, Trash2, TriangleAlert, Users } from 'lucide-react'
+import { Activity, CircleCheck, CircleUserRound, Image as ImageIcon, LogOut, Megaphone, MessageSquareWarning, Plus, Store, Trash2, TriangleAlert, Users, X } from 'lucide-react'
 import { Button, LangToggle, Logo } from '../../components/ui'
 import { PinPicker, PlacesMap } from '../../components/Maps'
 import { useLang } from '../../lib/i18n'
+import PublicFooter from '../../components/PublicFooter'
 import { backendOn } from '../../lib/odoo'
 import { formatDateTime } from '../../lib/dates'
 import { reportStatus } from '../staff/Issues'
@@ -48,9 +49,10 @@ function SignIn({ onDone }) {
     }
   }
   return (
-    <div className="staff grid min-h-dvh place-items-center px-4">
+    <div className="staff flex min-h-dvh flex-col">
+      <header className="glass sticky top-0 z-40 rounded-none border-x-0 border-t-0"><div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6"><Logo to="/staff" /><LangToggle /></div></header>
+      <main className="grid flex-1 place-items-center px-4">
       <form onSubmit={submit} className="w-full max-w-sm">
-        <Logo to="/staff" />
         <h1 className="mt-4 text-2xl font-semibold tracking-tight">{t('adm_signin')}</h1>
         <p className="mt-1 text-muted-foreground">{t('adm_signin_d')}</p>
         <label className={`${label} mt-5`}>
@@ -73,6 +75,8 @@ function SignIn({ onDone }) {
         </Button>
         {!backendOn && <p className="mt-4 rounded-lg border border-border p-3 text-sm text-muted-foreground">{t('adm_demo_ids')}</p>}
       </form>
+      </main>
+      <PublicFooter staff standalone />
     </div>
   )
 }
@@ -539,6 +543,9 @@ function Health() {
 export default function AdminConsole() {
   const { t } = useLang()
   const [person, setPerson] = useState(api.consoleSession)
+  const [accountOpen, setAccountOpen] = useState(false)
+  const [profileOpen, setProfileOpen] = useState(false)
+  const [confirmingSignOut, setConfirmingSignOut] = useState(false)
   const isAdmin = person?.role === 'admin'
   const tabs = [
     ['reports', t('adm_t_reports'), MessageSquareWarning],
@@ -556,23 +563,35 @@ export default function AdminConsole() {
 
   return (
     <div className="staff min-h-dvh">
-      <header className="sticky top-0 z-40 border-b border-border bg-white">
+      <header className="glass sticky top-0 z-40 rounded-none border-x-0 border-t-0">
         <div className="mx-auto flex h-14 max-w-5xl items-center gap-2 px-3">
           <Logo to="/staff" compact />
           <span className="rounded-lg bg-muted px-2.5 py-1 text-xs font-bold">{t(`adm_role_${person.role}`)}</span>
           <span className="ml-auto" />
           <LangToggle />
-          <button
-            onClick={() => {
-              api.consoleSignOut()
-              setPerson(null)
-            }}
-            aria-label={t('staff_signout')}
-            title={t('staff_signout')}
-            className="grid h-11 w-11 cursor-pointer place-items-center rounded-lg text-muted-foreground hover:bg-muted"
-          >
-            <LogOut size={18} aria-hidden="true" />
-          </button>
+          <div className="relative">
+            <button onClick={() => (setAccountOpen(!accountOpen), setConfirmingSignOut(false))} aria-label={t('profile')} aria-expanded={accountOpen} className="flex h-11 cursor-pointer items-center gap-2 rounded-lg px-2 text-muted-foreground hover:bg-muted hover:text-foreground">
+              <CircleUserRound size={19} aria-hidden="true" /><span className="hidden text-sm font-semibold sm:inline">{person.name}</span>
+            </button>
+            {accountOpen && (
+              <div className="absolute right-0 top-12 z-50 w-64 rounded-xl border border-border bg-white p-3 shadow-lg">
+                {confirmingSignOut ? (
+                  <div role="alert">
+                    <p className="px-1 text-sm font-semibold">{t('signout_question')}</p>
+                    <div className="mt-3 flex gap-2">
+                      <button onClick={() => setConfirmingSignOut(false)} className="min-h-10 flex-1 cursor-pointer rounded-lg border border-border font-semibold hover:bg-muted">{t('action_cancel')}</button>
+                      <button onClick={() => { api.consoleSignOut(); setPerson(null) }} className="min-h-10 flex-1 cursor-pointer rounded-lg bg-primary px-2 font-semibold text-white hover:bg-primary-hover">{t('signout_action')}</button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    <button onClick={() => (setAccountOpen(false), setProfileOpen(true))} className="flex min-h-10 w-full cursor-pointer items-center gap-2 rounded-lg px-3 text-left text-sm font-semibold hover:bg-muted"><CircleUserRound size={17} />{t('profile')}</button>
+                    <button onClick={() => setConfirmingSignOut(true)} className="flex min-h-10 w-full cursor-pointer items-center gap-2 rounded-lg px-3 text-left text-sm font-semibold hover:bg-muted"><LogOut size={17} />{t('staff_signout')}</button>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
         </div>
         <nav aria-label={t('adm_t_nav')} className="mx-auto flex max-w-5xl gap-1 overflow-x-auto px-3 pb-2">
           {tabs.map(([key, text, Icon]) => (
@@ -582,6 +601,14 @@ export default function AdminConsole() {
           ))}
         </nav>
       </header>
+      {profileOpen && (
+        <div className="fixed inset-0 z-[60] grid place-items-center bg-black/40 p-4" onMouseDown={(e) => e.target === e.currentTarget && setProfileOpen(false)}>
+          <section role="dialog" aria-modal="true" aria-labelledby="admin-profile-title" className="w-full max-w-md rounded-xl border border-border bg-white p-5 text-foreground shadow-xl">
+            <div className="flex items-start justify-between gap-4"><div><h2 id="admin-profile-title" className="text-xl font-bold">{t('profile')}</h2><p className="mt-1 text-sm text-muted-foreground">{person.name} · {person.id}</p></div><button onClick={() => setProfileOpen(false)} aria-label={t('fp_close')} className="grid h-10 w-10 cursor-pointer place-items-center rounded-lg hover:bg-muted"><X size={18} /></button></div>
+            <div className="mt-5 flex justify-between rounded-lg border border-border px-3 py-3 text-sm"><span className="text-muted-foreground">{t('profile_role')}</span><span className="font-semibold">{t(`adm_role_${person.role}`)}</span></div>
+          </section>
+        </div>
+      )}
       <main className="mx-auto max-w-5xl px-4 py-5">
         {tab === 'reports' && <Reports />}
         {tab === 'restaurants' && <Restaurants isAdmin={isAdmin} />}
@@ -589,6 +616,7 @@ export default function AdminConsole() {
         {tab === 'team' && <Team me={person} />}
         {tab === 'health' && <Health />}
       </main>
+      <PublicFooter staff />
     </div>
   )
 }

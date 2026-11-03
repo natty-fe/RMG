@@ -1,16 +1,16 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { motion } from 'framer-motion'
-import { ArrowRight, QrCode, Search, ShoppingBag, Store, UtensilsCrossed } from 'lucide-react'
+import { AnimatePresence, motion, useMotionValueEvent, useReducedMotion, useScroll, useTransform } from 'framer-motion'
+import { ArrowDown, ArrowRight, Check, Clock3, Menu, QrCode, Search, ShoppingBag, Store, UtensilsCrossed } from 'lucide-react'
 import { Logo, LangToggle, Button } from '../components/ui'
-import { Tibeb } from '../components/Mesob'
 import RestaurantCard from '../components/RestaurantCard'
 import AdBanner from '../components/AdBanner'
+import PublicFooter from '../components/PublicFooter'
 import { demoDirectory } from '../lib/platform'
 import { useLang } from '../lib/i18n'
 import { useStore } from '../lib/store'
 import { backendOn } from '../lib/odoo'
-import { demoRestaurantId, liveRestaurant } from '../lib/data'
+import { demoRestaurantId, liveRestaurant, seedMenu } from '../lib/data'
 import platter from '../assets/guest/platter.webp'
 import burgerPizza from '../assets/guest/burger-pizza.webp'
 import coffee from '../assets/guest/coffee.webp'
@@ -24,47 +24,111 @@ const STEPS = [
   [ShoppingBag, 'home_step3'],
 ]
 
-const CRAVINGS = [
-  [platter, 'home_crave_ethiopian'],
-  [burgerPizza, 'home_crave_fast'],
-  [coffee, 'home_crave_coffee'],
-  [mojito, 'home_crave_fresh'],
-  [caramel, 'home_crave_iced'],
+const FOOD_STORIES = [
+  [burgerPizza, 'home_crave_fast', 'home_story_fast'],
+  [coffee, 'home_crave_coffee', 'home_story_coffee'],
+  [mojito, 'home_crave_fresh', 'home_story_fresh'],
+  [caramel, 'home_crave_iced', 'home_story_iced'],
+  ...seedMenu()
+    .filter((item) => ['doro-wat', 'special-tibs', 'beyaynetu', 'shiro', 'spris'].includes(item.id) && item.photo)
+    .map((item) => [item.photo, item.name, item.desc]),
 ]
 
-// One drink drifting gently, each at its own pace
-function Floating({ src, className, delay = 0, alt = '' }) {
+function JourneyVisual({ Icon }) {
   return (
-    <motion.img
-      src={src}
-      alt={alt}
-      loading="eager"
-      initial={{ opacity: 0, y: 24 }}
-      animate={{ opacity: 1, y: [0, -9, 0] }}
-      transition={{ opacity: { duration: 0.6, delay }, y: { duration: 5, delay, repeat: Infinity, ease: 'easeInOut' } }}
-      className={`absolute drop-shadow-[0_18px_22px_rgb(43_10_10/0.28)] ${className}`}
-    />
+    <div className="grid aspect-square w-[4.5rem] shrink-0 place-items-center rounded-xl border border-border bg-background sm:w-20" aria-hidden="true">
+      <span className="grid h-10 w-10 place-items-center rounded-lg bg-primary text-white sm:h-12 sm:w-12">
+        <Icon size={22} />
+      </span>
+    </div>
   )
 }
 
-// The table: a shared Ethiopian platter, slowly turning, with something to drink beside it
-function Spread() {
-  const { t } = useLang()
+function FoodMoment({ item, index, t, pick }) {
+  const reduce = useReducedMotion()
+  const moment = useRef(null)
+  const { scrollYProgress } = useScroll({ target: moment, offset: ['start end', 'end start'] })
+  // Scroll drives a complete side turn with a small lateral drift; reversing scroll reverses the motion.
+  const rotateY = useTransform(scrollYProgress, [0, 1], [reduce ? -20 : -360, 0])
+  const x = useTransform(scrollYProgress, [0, 1], [reduce ? 0 : -28, reduce ? 0 : 28])
+  const rotateZ = useTransform(scrollYProgress, [0, 1], [reduce ? 0 : -3, reduce ? 0 : 3])
+  const scale = useTransform(scrollYProgress, [0, 1], [reduce ? 1 : 0.94, 1])
+  const [src, titleContent, descriptionContent] = item
+  const title = typeof titleContent === 'string' ? t(titleContent) : pick(titleContent)
+  const description = typeof descriptionContent === 'string' ? t(descriptionContent) : pick(descriptionContent)
   return (
-    <div className="relative mx-auto aspect-square w-full max-w-[21rem] sm:max-w-md lg:max-w-lg">
-      <div className="absolute inset-[3%] rounded-full bg-[radial-gradient(circle,#fde68a_0,transparent_70%)] opacity-70" aria-hidden="true" />
-      <motion.img
-        src={platter}
-        alt={t('home_photo_alt')}
-        initial={{ opacity: 0, scale: 0.88 }}
-        animate={{ opacity: 1, scale: 1, rotate: 360 }}
-        transition={{ opacity: { duration: 0.7 }, scale: { duration: 0.7 }, rotate: { duration: 160, ease: 'linear', repeat: Infinity } }}
-        className="absolute inset-[9%] h-[82%] w-[82%] rounded-full object-contain drop-shadow-[0_24px_30px_rgb(43_10_10/0.3)]"
-      />
-      <Floating src={coffee} delay={0.25} className="-left-[3%] top-[3%] w-[36%]" />
-      <Floating src={mojito} delay={0.45} className="-right-[1%] top-[28%] w-[24%]" />
-      <Floating src={caramel} delay={0.65} className="bottom-0 left-[1%] w-[21%]" />
-    </div>
+    <section ref={moment} className="border-b border-border bg-background py-7 sm:py-9" aria-label={title}>
+      <div className="mx-auto flex max-w-6xl flex-col items-center gap-3 px-4 sm:px-6 sm:gap-5">
+        <div className="w-full max-w-3xl">
+          <p className="text-sm font-bold uppercase tracking-[0.14em] text-accent">{String(index + 1).padStart(2, '0')} · {t('home_story_heading')}</p>
+          <h3 className="mt-3 text-balance font-display text-3xl font-bold leading-tight sm:text-4xl lg:text-5xl">{title}</h3>
+          <p className="mt-4 max-w-lg text-base leading-relaxed text-muted-foreground sm:text-lg">{description}</p>
+        </div>
+        <div className="food-image-scene w-full">
+          <motion.div style={{ x, rotateY, rotateZ, scale, transformStyle: 'preserve-3d' }} className="food-image-card">
+            <Link to="/restaurants" aria-label={t('home_all')} title={t('home_all')} className="food-image-face food-image-front">
+              <img src={src} alt={title} loading="lazy" />
+            </Link>
+            <div className="food-image-face food-image-back" aria-hidden="true" />
+          </motion.div>
+        </div>
+      </div>
+    </section>
+  )
+}
+
+function FoodExperience() {
+  const { t, pick } = useLang()
+  return (
+    <section id="food-experience" aria-label={t('nav_menus')}>
+      <div className="mx-auto max-w-6xl px-4 pb-2 pt-12 sm:px-6 sm:pt-16">
+        <p className="text-sm font-bold uppercase tracking-[0.14em] text-accent">{t('home_story_heading')}</p>
+      </div>
+      {FOOD_STORIES.map((item, index) => <FoodMoment key={item[0]} item={item} index={index} t={t} pick={pick} />)}
+    </section>
+  )
+}
+
+function CustomerJourney() {
+  const { t } = useLang()
+  const reduce = useReducedMotion()
+  const timeline = useRef(null)
+  const [active, setActive] = useState(0)
+  const { scrollYProgress } = useScroll({ target: timeline, offset: ['start 65%', 'end 35%'] })
+  useMotionValueEvent(scrollYProgress, 'change', (value) => {
+    const next = Math.min(STEPS.length - 1, Math.floor(value * STEPS.length))
+    setActive((current) => current === next ? current : next)
+  })
+  return (
+    <section id="how-it-works" className="border-y border-border bg-background py-14 sm:py-18 lg:py-20">
+      <div className="mx-auto max-w-6xl px-4 sm:px-6">
+        <div className="max-w-2xl">
+          <p className="text-sm font-bold uppercase tracking-[0.16em] text-accent">{t('home_easy_title')}</p>
+          <h2 className="mt-3 font-display text-3xl font-bold sm:text-4xl">{t('home_steps')}</h2>
+          <p className="mt-3 text-lg text-muted-foreground">{t('home_benefits_sub')}</p>
+        </div>
+        <div ref={timeline} className="relative mt-8 max-w-4xl pl-1 lg:mt-10">
+          <div className="absolute bottom-8 left-6 top-8 w-[3px] -translate-x-1/2 overflow-hidden rounded-full bg-primary/15" aria-hidden="true">
+            <motion.div className="h-full w-full origin-top rounded-full bg-primary" style={{ scaleY: scrollYProgress }} />
+          </div>
+          <ol className="relative space-y-4">
+            {STEPS.map(([Icon, key], index) => (
+              <motion.li key={key} initial={reduce ? false : { opacity: 0, y: 12 }} whileInView={reduce ? undefined : { opacity: 1, y: 0 }} viewport={{ once: true, amount: 0.25 }} transition={{ duration: reduce ? 0 : 0.25 }} aria-current={active === index ? 'step' : undefined} className="grid min-h-40 grid-cols-[3rem_minmax(0,1fr)] items-center gap-4 sm:min-h-44 sm:grid-cols-[4rem_minmax(0,1fr)] sm:gap-6">
+                <motion.span animate={{ backgroundColor: index <= active ? 'var(--color-primary)' : 'var(--color-card)', color: index <= active ? '#fff' : 'var(--color-muted-foreground)' }} transition={{ duration: reduce ? 0 : 0.2 }} className="z-10 grid h-12 w-12 place-items-center rounded-full border-4 border-background shadow-sm sm:h-14 sm:w-14"><Icon size={20} aria-hidden="true" /></motion.span>
+                <motion.article animate={{ borderColor: active === index ? 'var(--color-primary)' : 'var(--color-border)' }} transition={{ duration: reduce ? 0 : 0.2 }} className="grid min-h-36 grid-cols-[minmax(0,1fr)_4.5rem] items-center gap-3 rounded-xl border bg-white p-4 sm:min-h-40 sm:grid-cols-[minmax(0,1fr)_5rem] sm:gap-5 sm:p-5">
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold uppercase tracking-[0.12em] text-accent">0{index + 1}</p>
+                    <h3 className="mt-1 font-display text-xl font-bold">{t(`${key}_t`)}</h3>
+                    <p className="mt-2 text-sm leading-relaxed text-muted-foreground sm:text-base">{t(`${key}_d`)}</p>
+                  </div>
+                  <JourneyVisual Icon={Icon} />
+                </motion.article>
+              </motion.li>
+            ))}
+          </ol>
+        </div>
+      </div>
+    </section>
   )
 }
 
@@ -72,8 +136,18 @@ function Spread() {
 export default function GuestHome() {
   const { t } = useLang()
   const navigate = useNavigate()
+  const reduce = useReducedMotion()
   const { branches, branchesAt, loadBranches } = useStore()
   const [query, setQuery] = useState('')
+  const [expandedBenefit, setExpandedBenefit] = useState(null)
+  const searchInput = useRef(null)
+  const benefits = [
+    [Store, 'home_benefit1'],
+    [UtensilsCrossed, 'home_benefit2'],
+    [ShoppingBag, 'home_benefit3'],
+    [Clock3, 'home_benefit4'],
+    [QrCode, 'home_table'],
+  ]
   // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the page opens
   useEffect(() => void loadBranches(), [])
 
@@ -87,119 +161,157 @@ export default function GuestHome() {
   }
 
   return (
-    <div className="min-h-dvh">
-      <header className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
-        <Logo />
-        <LangToggle />
+    <div className="guest min-h-dvh">
+      <header className="glass sticky top-0 z-40 rounded-none border-x-0 border-t-0">
+        <div className="relative mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 px-3 sm:px-6">
+          <Logo />
+          <nav aria-label={t('home_main_nav')} className="absolute left-1/2 hidden -translate-x-1/2 items-center justify-center gap-1 lg:flex">
+            <a href="#restaurants-nearby" className="rounded-lg px-3 py-2 text-sm font-semibold text-foreground transition-colors hover:bg-white/70 hover:text-primary">{t('nav_restaurants')}</a>
+            <a href="#food-experience" className="rounded-lg px-3 py-2 text-sm font-semibold text-foreground transition-colors hover:bg-white/70 hover:text-primary">{t('nav_menus')}</a>
+            <a href="#how-it-works" className="rounded-lg px-3 py-2 text-sm font-semibold text-foreground transition-colors hover:bg-white/70 hover:text-primary">{t('home_steps')}</a>
+          </nav>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              aria-label={t('dir_search')}
+              onClick={() => {
+                searchInput.current?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' })
+                searchInput.current?.focus({ preventScroll: true })
+              }}
+              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-2 text-sm font-semibold text-foreground transition-colors hover:bg-white/70 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:px-3"
+            >
+              <Search size={18} aria-hidden="true" />
+            </button>
+            <details className="relative lg:hidden">
+              <summary aria-label={t('home_main_nav')} className="grid h-11 w-11 cursor-pointer list-none place-items-center rounded-lg border border-border bg-white/60 text-foreground hover:bg-white [&::-webkit-details-marker]:hidden">
+                <Menu size={19} aria-hidden="true" />
+              </summary>
+              <nav aria-label={t('home_main_nav')} className="absolute right-0 top-full z-[60] mt-2 flex min-w-48 flex-col rounded-xl border border-border bg-white p-1.5 text-foreground shadow-lg">
+                <a href="#restaurants-nearby" className="flex min-h-11 items-center rounded-lg px-3 text-sm font-semibold hover:bg-muted">{t('nav_restaurants')}</a>
+                <a href="#food-experience" className="flex min-h-11 items-center rounded-lg px-3 text-sm font-semibold hover:bg-muted">{t('nav_menus')}</a>
+                <a href="#how-it-works" className="flex min-h-11 items-center rounded-lg px-3 text-sm font-semibold hover:bg-muted">{t('home_steps')}</a>
+              </nav>
+            </details>
+            <LangToggle />
+            <Button as={Link} to="/restaurants" size="sm" className="max-[430px]:h-10 max-[430px]:w-10 max-[430px]:px-0">
+              <span className="max-[430px]:sr-only">{t('home_get_started')}</span>
+              <ArrowRight size={17} aria-hidden="true" className="hidden max-[430px]:block" />
+            </Button>
+          </div>
+        </div>
       </header>
 
       <main>
-        <section className="mx-auto grid max-w-6xl items-center gap-8 px-4 pb-14 pt-6 sm:px-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:pb-20 lg:pt-10">
-          <motion.div initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }}>
-            <h1 className="text-balance font-display text-4xl font-extrabold leading-[1.1] tracking-tight sm:text-5xl lg:text-6xl">{t('home_title')}</h1>
-            <p className="mt-4 max-w-lg text-lg text-muted-foreground">{t('home_sub')}</p>
-            <form onSubmit={search} role="search" className="mt-7 flex max-w-lg flex-col gap-2 sm:flex-row">
-              <label className="relative flex-1">
+        <section className="relative isolate flex min-h-[min(46rem,calc(100svh-4rem))] items-center overflow-hidden bg-primary max-[640px]:min-h-[min(42rem,calc(100svh-4rem))]">
+          <motion.img
+            src={platter}
+            alt=""
+            aria-hidden="true"
+            fetchPriority="high"
+            loading="eager"
+            initial={reduce ? false : { scale: 1.035 }}
+            animate={{ scale: 1 }}
+            transition={{ duration: reduce ? 0 : 0.7, ease: [0.22, 1, 0.36, 1] }}
+            className="absolute inset-0 -z-20 h-full w-full object-cover object-center"
+          />
+          <div className="absolute inset-0 -z-10 bg-[linear-gradient(90deg,rgba(12,24,20,0.84)_0%,rgba(12,24,20,0.68)_38%,rgba(12,24,20,0.3)_68%,rgba(12,24,20,0.08)_100%)] max-md:bg-[linear-gradient(90deg,rgba(12,24,20,0.78)_0%,rgba(12,24,20,0.58)_58%,rgba(12,24,20,0.24)_100%)]" aria-hidden="true" />
+          <motion.div initial={reduce ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: reduce ? 0 : 0.35 }} className="mx-auto w-full min-w-0 max-w-6xl px-4 py-12 sm:px-6 sm:py-16 lg:py-20">
+            <div className="max-w-3xl">
+              <h1 className="max-w-[14ch] text-balance font-display text-[clamp(2.6rem,4.5vw,4.75rem)] font-bold leading-[1.06] tracking-[-0.035em] text-white">{t('home_title')}</h1>
+              <p className="mt-5 max-w-[38rem] text-lg leading-relaxed text-white/90 sm:text-xl">{t('home_sub')}</p>
+            </div>
+            <form onSubmit={search} role="search" className="mt-7 flex w-full min-w-0 max-w-[42rem] flex-col gap-3 sm:flex-row sm:items-stretch">
+              <label className="relative min-w-0 flex-1">
                 <span className="sr-only">{t('dir_search')}</span>
                 <Search size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
                 <input
+                  ref={searchInput}
                   type="search"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder={t('dir_search')}
-                  className="clay-inset h-14 w-full rounded-2xl border-0 pl-11 pr-4 outline-none focus:ring-4 focus:ring-primary/15"
+                  className="h-14 w-full min-w-0 rounded-xl border border-border bg-white pl-11 pr-4 text-base text-foreground shadow-sm outline-none placeholder:text-muted-foreground focus:border-primary focus:ring-2 focus:ring-primary/15"
                 />
               </label>
-              <Button type="submit" size="lg">
+              <Button type="submit" size="lg" className="w-full rounded-xl sm:w-auto sm:min-w-44">
                 {t('home_find')} <ArrowRight size={18} aria-hidden="true" />
               </Button>
             </form>
           </motion.div>
-          <Spread />
+        </section>
+
+        <section id="restaurants-nearby" className="border-y border-border bg-[#f5f1e8] py-12 sm:py-14">
+          <div className="mx-auto max-w-6xl px-4 sm:px-6">
+            <div className="mb-7 max-w-2xl sm:mb-9">
+              <h2 className="mt-2 font-display text-3xl font-bold leading-tight sm:text-4xl">{t('home_open')}</h2>
+              <p className="mt-3 text-base leading-relaxed text-muted-foreground sm:text-lg">{t('home_restaurants_sub')}</p>
+            </div>
+            {backendOn && !branchesAt ? (
+              <p role="status" className="rounded-xl border border-border bg-white p-5 text-muted-foreground">{t('loading')}</p>
+            ) : list.length === 0 ? (
+              <p className="rounded-xl border border-border bg-white p-5 text-muted-foreground">{t('home_empty')}</p>
+            ) : (
+              <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                {list.map((r) => (
+                  <li key={r.id} className="min-w-0"><RestaurantCard r={r} /></li>
+                ))}
+              </ul>
+            )}
+          </div>
         </section>
 
         <AdBanner />
 
-        <section className="overflow-hidden bg-[#2b0a0a] py-12 text-white">
+        <section className="border-y border-border bg-background py-14 text-foreground sm:py-16">
           <div className="mx-auto max-w-6xl px-4 sm:px-6">
-            <h2 className="font-display text-3xl font-bold">{t('home_crave')}</h2>
-            <ul className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
-              {CRAVINGS.map(([src, key]) => (
-                <li key={key} className="last:col-span-2 sm:last:col-span-1">
-                  <Link to="/restaurants" className="group flex h-full flex-col items-center rounded-3xl bg-white/5 p-4 text-center transition-colors hover:bg-white/10">
-                    <img src={src} alt="" loading="lazy" className="h-32 w-full object-contain drop-shadow-xl transition-transform duration-300 group-hover:scale-105" />
-                    <span className="mt-3 font-semibold">{t(key)}</span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </section>
-
-        <Tibeb />
-
-        <section className="mx-auto max-w-6xl px-4 py-14 sm:px-6">
-          <h2 className="font-display text-3xl font-bold">{t('home_open')}</h2>
-          {backendOn && !branchesAt ? (
-            <p role="status" className="mt-6 text-muted-foreground">
-              {t('loading')}
-            </p>
-          ) : list.length === 0 ? (
-            <p className="mt-6 text-muted-foreground">{t('home_empty')}</p>
-          ) : (
-            <ul className="mt-7 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-              {list.map((r) => (
-                <li key={r.id}>
-                  <RestaurantCard r={r} />
-                </li>
-              ))}
-            </ul>
-          )}
-          {all.length > 0 && (
-            <div className="mt-8 text-center">
-              <Button as={Link} to="/restaurants" variant="secondary">
-                {t('home_all')} <ArrowRight size={18} aria-hidden="true" />
-              </Button>
+            <div className="max-w-2xl">
+              <h2 className="mt-3 font-display text-3xl font-bold leading-tight sm:text-4xl">{t('home_benefits_title')}</h2>
+              <p className="mt-3 text-lg text-muted-foreground">{t('home_benefits_sub')}</p>
             </div>
-          )}
-        </section>
-
-        <section className="bg-muted py-14">
-          <div className="mx-auto max-w-6xl px-4 sm:px-6">
-            <h2 className="font-display text-3xl font-bold">{t('home_steps')}</h2>
-            <ol className="mt-7 grid gap-6 md:grid-cols-3">
-              {STEPS.map(([Icon, key], i) => (
-                <li key={key} className="flex gap-4">
-                  <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-primary text-on-primary" aria-hidden="true">
-                    <Icon size={22} />
-                  </span>
-                  <div>
-                    <h3 className="font-bold">
-                      {i + 1}. {t(`${key}_t`)}
-                    </h3>
-                    <p className="mt-1 text-muted-foreground">{t(`${key}_d`)}</p>
-                  </div>
-                </li>
-              ))}
+            <ol className="mt-8 grid max-w-5xl gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {benefits.map(([Icon, key], i) => {
+                const isExpanded = expandedBenefit === i
+                return (
+                  <li key={key} className="min-w-0">
+                    <article className="h-full rounded-xl border border-border bg-white p-5 sm:p-6">
+                      <span className="grid h-10 w-10 place-items-center rounded-lg bg-primary text-white"><Icon size={20} aria-hidden="true" /></span>
+                      <p className="mt-4 text-xs font-bold uppercase tracking-[0.12em] text-primary">0{i + 1} · {t('home_benefit_label')}</p>
+                      <h3 className="mt-1 font-display text-lg font-bold sm:text-xl">{t(`${key}_t`)}</h3>
+                      <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{t(`${key}_d`)}</p>
+                      <button type="button" aria-expanded={isExpanded} aria-controls={`guest-benefit-detail-${i}`} onClick={() => setExpandedBenefit(isExpanded ? null : i)} className="mt-4 inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">{isExpanded ? t('home_benefit_less') : t('home_benefit_more')}<ArrowDown size={15} aria-hidden="true" /></button>
+                      <AnimatePresence initial={false}>
+                        {isExpanded && <motion.div id={`guest-benefit-detail-${i}`} initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: reduce ? 0 : 0.18 }} className="overflow-hidden">
+                          <p className="mt-3 border-t border-border pt-3 text-sm leading-relaxed text-muted-foreground">{t(`${key}_more`)}</p>
+                        </motion.div>}
+                      </AnimatePresence>
+                    </article>
+                  </li>
+                )
+              })}
             </ol>
+            <div className="mt-5 flex flex-wrap gap-x-6 gap-y-2 rounded-xl border border-border bg-white px-4 py-4 text-sm text-foreground sm:px-5">
+              <span className="inline-flex items-center gap-2"><Check size={16} className="text-success" aria-hidden="true" />{t('home_easy_sub')}</span>
+              <span className="inline-flex items-center gap-2"><Check size={16} className="text-success" aria-hidden="true" />{t('home_benefit4_t')}</span>
+            </div>
           </div>
         </section>
 
-        <section className="mx-auto flex max-w-6xl items-center gap-4 px-4 py-10 sm:px-6">
-          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-accent-soft text-accent" aria-hidden="true">
-            <QrCode size={22} />
-          </span>
-          <p>
-            <b className="block">{t('home_table_t')}</b>
-            <span className="text-muted-foreground">{t('home_table_d')}</span>
-          </p>
-        </section>
+        <CustomerJourney />
+
+        <FoodExperience />
+
+        {all.length > 0 && (
+          <section className="mx-auto max-w-6xl px-4 pb-10 pt-6 sm:px-6">
+            <Link to="/restaurants" className="group flex min-h-20 items-center justify-between rounded-xl border border-border bg-white px-5 py-4 text-foreground shadow-sm transition-colors hover:border-primary/40 hover:bg-muted sm:px-6">
+              <span className="font-display text-lg font-bold sm:text-xl">{t('home_all')}</span>
+              <span className="grid h-10 w-10 place-items-center rounded-lg bg-primary text-white transition-transform group-hover:translate-x-1"><ArrowRight size={19} aria-hidden="true" /></span>
+            </Link>
+          </section>
+        )}
+
       </main>
 
-      <footer className="bg-card">
-        <Tibeb />
-        <div className="mx-auto max-w-6xl px-4 py-6 text-sm text-muted-foreground sm:px-6">{t('home_footer')}</div>
-      </footer>
+      <PublicFooter />
     </div>
   )
 }

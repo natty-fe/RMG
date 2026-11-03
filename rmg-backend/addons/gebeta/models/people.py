@@ -1,7 +1,8 @@
 """The tables that tie each role to its work. docs/DATABASE.md has the whole picture.
 
 * Customers are people, not just a name on a ticket: one record per phone number, linked to their
-  orders and complaints. There is no customer sign-in yet; the table is ready for one.
+  orders and complaints. Customer sign-in lives in a separate account model, so phone-based
+  walk-in records are never treated as authenticated accounts.
 * Menu categories, kitchen stations (with the cooks on each) and payment services are rows per
   branch, so they can be joined and reported on.
 * Every change an admin or moderator makes is recorded in the audit log.
@@ -157,6 +158,7 @@ class GebetaTicket(models.Model):
     _inherit = 'gebeta.ticket'
 
     customer_id = fields.Many2one('gebeta.customer', 'Customer', index=True, ondelete='set null')
+    account_id = fields.Many2one('gebeta.customer.account', 'Customer account', index=True, ondelete='set null')
     taken_by = fields.Many2one('res.users', 'Sent by waiter', index=True, ondelete='set null')
     accepted_by = fields.Many2one('res.users', 'Accepted by cook', index=True, ondelete='set null')
 

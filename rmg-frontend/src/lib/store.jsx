@@ -457,7 +457,7 @@ export function StoreProvider({ children }) {
 
   // Customer places an order from a table QR or the directory. Stock is checked again here, at the last
   // moment, so an ingredient that ran out while they were choosing can't slip through.
-  const placeOrder = ({ type, table, restaurantId, lines, note, customer }) => {
+  const placeOrder = ({ type, table, restaurantId, lines, note, customer, accountToken }) => {
     const latest = load()
     const missing = shortages(latest.menu, latest.stock, lines)
     if (missing.length) return { missing }
@@ -465,7 +465,7 @@ export function StoreProvider({ children }) {
       // Tapping again after a failure sends the same key, so the order can't be placed twice
       const where = `place:${restaurantId}:${table?.id ?? 'takeaway'}`
       const to = table ? atTable(table.id) : { branch: guestScope()?.branch, table: null, visit: null }
-      return serve('/gebeta/order/place', { ...to, type, lines: lines.map(wireLine), note: note ?? null, customer: customer ?? null, restaurant: restaurantId, key: requestKey(where, lines) }, { stock: true }).then((a) => {
+      return serve('/gebeta/order/place', { ...to, type, lines: lines.map(wireLine), note: note ?? null, customer: customer ?? null, restaurant: restaurantId, key: requestKey(where, lines), account_token: accountToken ?? null }, { stock: true }).then((a) => {
         if (a.error) return { error: a.error }
         if (a.missing) return { missing: a.missing }
         clearRequestKey(where)

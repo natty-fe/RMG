@@ -9,3 +9,4 @@ from . import purchasing
 from . import reports
 from . import platform
 from . import people
+from . import customer_account

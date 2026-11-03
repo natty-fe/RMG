@@ -14,6 +14,7 @@ const Cashier = lazy(() => import('../pages/staff/Cashier'))
 const Manager = lazy(() => import('../pages/staff/Manager'))
 const Issues = lazy(() => import('../pages/staff/Issues'))
 const AdminConsole = lazy(() => import('../pages/admin/AdminConsole'))
+const SiteInfo = lazy(() => import('../pages/SiteInfo'))
 
 export default (
   <>
@@ -29,7 +30,13 @@ export default (
       <Route path="/staff/menu" element={<MenuAndQR />} />
       <Route path="/staff/inventory" element={<Inventory />} />
       <Route path="/staff/issues" element={<Issues />} />
+      <Route path="/staff/help" element={<SiteInfo staff embedded />} />
+      <Route path="/staff/terms" element={<SiteInfo staff embedded />} />
+      <Route path="/staff/privacy" element={<SiteInfo staff embedded />} />
     </Route>
     <Route path="/admin" element={<AdminConsole />} />
+    <Route path="/help" element={<SiteInfo staff />} />
+    <Route path="/terms" element={<SiteInfo staff />} />
+    <Route path="/privacy" element={<SiteInfo staff />} />
   </>
 )

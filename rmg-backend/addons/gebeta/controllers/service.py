@@ -131,7 +131,7 @@ class Shortage(Exception):
         self.missing = missing
 
 
-def _place(config, kind, table, lines, note=None, customer=None, restaurant=None, guest=False, key=None, staff=None):
+def _place(config, kind, table, lines, note=None, customer=None, restaurant=None, guest=False, key=None, staff=None, account=None):
     """Checks and prices the lines on the server, checks the stock, then adds a kitchen ticket and
     its dishes to the bill and takes the ingredients out of stock. A repeat of `key` answers with the
     order already made, so a guest re-tapping after a timeout doesn't order twice."""
@@ -166,6 +166,7 @@ def _place(config, kind, table, lines, note=None, customer=None, restaurant=None
         'request_key': key or False,
         'taken_by': staff.id if staff else False,
         'customer_id': request.env['gebeta.customer'].gebeta_for(_text(customer.get('name'), 80), customer.get('phone')).id if isinstance(customer, dict) else False,
+        'account_id': account.id if account else False,
         'restaurant_key': _text(restaurant, 60),
     })
     Line = request.env['pos.order.line'].sudo()
@@ -279,7 +280,7 @@ class GebetaService(http.Controller):
         return {**self._answer(config, user), 'ticket': ticket.name}
 
     @http.route('/gebeta/order/place', type='json', auth='public', methods=['POST'], csrf=False)
-    def place(self, branch, type='dinein', table=None, visit=None, lines=None, note=None, customer=None, restaurant=None, key=None):
+    def place(self, branch, type='dinein', table=None, visit=None, lines=None, note=None, customer=None, restaurant=None, key=None, account_token=None):
         """A guest orders at the table they joined, or takeaway."""
         config = _branch(branch)
         settings = config.gebeta_get_settings()
@@ -306,7 +307,8 @@ class GebetaService(http.Controller):
         if t and not limits_off and request.env['gebeta.ticket'].sudo().search_count([('table_id', '=', t.id), ('status', '=', 'pending'), ('guest_token', '!=', False)]) >= settings['maxWaiting']:
             raise UserError(_('Your table has several orders waiting for the kitchen. Please wait a moment.'))
         try:
-            ticket = _place(config, kind, t, lines, note, customer, restaurant, guest=True, key=key)
+            account = request.env['gebeta.customer.session'].gebeta_account_for_token(account_token) if account_token else None
+            ticket = _place(config, kind, t, lines, note, customer, restaurant, guest=True, key=key, account=account or None)
         except Shortage as e:
             return {**self._answer(config, table=t), 'missing': e.missing}
         return {**self._answer(config, table=t, tickets=[ticket.name]), 'ticket': ticket.name, 'token': ticket.sudo().guest_token}

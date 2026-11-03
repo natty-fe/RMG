@@ -4,18 +4,21 @@
   --font-display: 'Playfair Display', 'Noto Sans Ethiopic', Georgia, serif;
   --font-sans: 'Karla', 'Noto Sans Ethiopic', system-ui, sans-serif;
 
-  --color-primary: #b91c1c;
-  --color-primary-hover: #991b1b;
+  --color-primary: #173f35;
+  --color-primary-hover: #102f29;
   --color-on-primary: #ffffff;
-  --color-accent: #a16207;
-  --color-accent-soft: #fef3c7;
-  --color-background: #fbf6f1;
-  --color-foreground: #2b0a0a;
-  --color-card: #fffdfa;
-  --color-muted: #f3e9df;
-  --color-muted-foreground: #57534e;
-  --color-border: #eaded0;
-  --color-success: #15803d;
+  --color-accent: #c68b42;
+  --color-accent-soft: #f4e8d5;
+  --color-background: #f5f1e8;
+  --color-foreground: #252b29;
+  --color-card: #ffffff;
+  --color-muted: #eeece5;
+  --color-muted-foreground: #747c76;
+  --color-border: #e6e3da;
+  --color-success: #27845a;
+  --color-danger: #c74747;
+  --color-sidebar: #173f35;
+  --color-footer: #173f35;
   --color-success-soft: #dcfce7;
   --color-warning: #b45309;
   --color-warning-soft: #fef3c7;
@@ -32,12 +35,7 @@ html {
 
 /* Minimal canvas: a soft pastel wash that glass surfaces blur over */
 body {
-  background:
-    radial-gradient(at 8% 6%, #fde2d4 0, transparent 42%),
-    radial-gradient(at 92% 10%, #ece6fb 0, transparent 38%),
-    radial-gradient(at 85% 88%, #dcf3e6 0, transparent 42%),
-    radial-gradient(at 6% 94%, #fff0c8 0, transparent 38%),
-    var(--color-background);
+  background: var(--color-background);
   background-attachment: fixed;
   color: var(--color-foreground);
   font-family: var(--font-sans);
@@ -53,11 +51,11 @@ body {
  */
 @layer components {
   .glass {
-    background: rgb(255 255 255 / 0.62);
+    background: rgb(245 241 232 / 0.65);
     -webkit-backdrop-filter: blur(18px) saturate(150%);
     backdrop-filter: blur(18px) saturate(150%);
-    border: 1px solid rgb(255 255 255 / 0.7);
-    box-shadow: 0 10px 30px -12px rgb(90 40 20 / 0.18);
+    border: 1px solid rgb(255 255 255 / 0.65);
+    box-shadow: 0 8px 24px -12px rgb(23 63 53 / 0.2);
   }
   .glass-strong {
     background: rgb(255 252 248 / 0.86);
@@ -73,24 +71,20 @@ body {
     border: 1px solid rgb(255 255 255 / 0.12);
   }
   .clay {
-    background: linear-gradient(150deg, #fffdfa 0%, #fbf2e8 100%);
+    background: #ffffff;
     border-radius: 1.5rem;
     border: 0;
     box-shadow:
-      12px 12px 28px -8px rgb(146 92 62 / 0.2),
-      -8px -8px 20px rgb(255 255 255 / 0.8),
-      inset 3px 3px 6px rgb(255 255 255 / 0.9),
-      inset -4px -4px 10px rgb(146 92 62 / 0.08) !important;
+      0 8px 24px -12px rgb(37 43 41 / 0.18),
+      0 0 0 1px var(--color-border);
   }
   .clay-sm {
-    background: linear-gradient(150deg, #fffdfa 0%, #f8eee3 100%);
+    background: #ffffff;
     border-radius: 1rem;
     border: 0;
     box-shadow:
-      6px 6px 14px -4px rgb(146 92 62 / 0.22),
-      -4px -4px 12px rgb(255 255 255 / 0.8),
-      inset 2px 2px 4px rgb(255 255 255 / 0.9),
-      inset -2px -2px 6px rgb(146 92 62 / 0.08) !important;
+      0 4px 14px -8px rgb(37 43 41 / 0.16),
+      0 0 0 1px var(--color-border);
   }
   /* Clay depth on a coloured surface (status tiles, tinted notices) */
   .clay-shape {
@@ -115,11 +109,11 @@ body {
   }
   /* Anything pressable gets a visible outline and lifts on hover, so it reads as a button */
   .clay-press {
-    border: 2px solid rgb(185 28 28 / 0.2) !important;
+    border: 1px solid rgb(23 63 53 / 0.2) !important;
     transition: transform 150ms ease-out, border-color 150ms ease-out;
   }
   .clay-press:hover {
-    border-color: rgb(185 28 28 / 0.5) !important;
+    border-color: rgb(23 63 53 / 0.55) !important;
     transform: translateY(-1px);
   }
   .clay-btn:active,
@@ -133,13 +127,13 @@ body {
 /* Secondary buttons: outlined so they read as buttons, not cards */
 @layer components {
   .btn-secondary {
-    border: 2px solid rgb(185 28 28 / 0.3);
+    border: 1px solid rgb(23 63 53 / 0.3);
     background: #fff;
     color: var(--color-primary);
   }
   .btn-secondary:hover {
     border-color: var(--color-primary);
-    background: rgb(185 28 28 / 0.05);
+    background: rgb(23 63 53 / 0.05);
   }
 }
 
@@ -149,17 +143,18 @@ body {
  * shadows. Unlayered on purpose, so these win over the utility classes they adjust.
  */
 .staff {
-  --color-primary: #c81e1e;
-  --color-primary-hover: #a51818;
-  --color-accent: #b45309;
-  --color-accent-soft: #fef3c7;
-  --color-background: #f5f6f8;
-  --color-foreground: #111827;
+  --color-primary: #173f35;
+  --color-primary-hover: #102f29;
+  --color-accent: #c68b42;
+  --color-accent-soft: #f4e8d5;
+  --color-background: #f5f1e8;
+  --color-foreground: #252b29;
   --color-card: #ffffff;
-  --color-muted: #f1f3f6;
-  --color-muted-foreground: #5b6474;
-  --color-border: #e2e6ec;
-  --color-success: #15803d;
+  --color-muted: #eeece5;
+  --color-muted-foreground: #747c76;
+  --color-border: #e6e3da;
+  --color-success: #27845a;
+  --color-danger: #c74747;
   --color-success-soft: #dcfce7;
   --color-warning: #b45309;
   --color-warning-soft: #fef3c7;
@@ -193,12 +188,11 @@ body {
     --ring-only: var(--tw-inset-shadow, 0 0 #0000), var(--tw-inset-ring-shadow, 0 0 #0000), var(--tw-ring-offset-shadow, 0 0 #0000),
       var(--tw-ring-shadow, 0 0 #0000);
   }
-  .staff .glass,
-  .staff .glass-strong {
-    background: #fff;
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-    border: 1px solid var(--color-border);
+  .staff .glass {
+    background: rgb(245 241 232 / 0.65);
+    -webkit-backdrop-filter: blur(18px) saturate(150%);
+    backdrop-filter: blur(18px) saturate(150%);
+    border: 1px solid rgb(255 255 255 / 0.65);
     box-shadow: var(--ring-only);
   }
   .staff .clay,
@@ -261,6 +255,202 @@ body {
 }
 .staff :focus-visible {
   outline-color: #2563eb;
+}
+
+/* Guest ordering: quiet, editorial surfaces with the existing red brand accent. */
+.guest {
+  --color-primary: #173f35;
+  --color-primary-hover: #102f29;
+  --color-accent: #c68b42;
+  --color-accent-soft: #f4e8d5;
+  --color-background: #f5f1e8;
+  --color-foreground: #252b29;
+  --color-card: #ffffff;
+  --color-muted: #eeece5;
+  --color-muted-foreground: #747c76;
+  --color-border: #e6e3da;
+  --color-success: #27845a;
+  --color-danger: #c74747;
+  --color-success-soft: #dcfce7;
+  --color-warning: #a16207;
+  --color-warning-soft: #fef3c7;
+  --color-info: #1d4ed8;
+  --color-info-soft: #dbeafe;
+  --color-danger-soft: #fee2e2;
+  --font-display: 'Inter', 'Segoe UI', system-ui, 'Noto Sans Ethiopic', sans-serif;
+  --font-sans: 'Inter', 'Segoe UI', system-ui, 'Noto Sans Ethiopic', sans-serif;
+
+  min-height: 100dvh;
+  background: var(--color-background);
+  color: var(--color-foreground);
+  font-family: var(--font-sans);
+}
+
+.guest .glass {
+  background: rgb(245 241 232 / 0.65);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+  backdrop-filter: blur(18px) saturate(150%);
+  border: 1px solid rgb(255 255 255 / 0.65);
+  box-shadow: none;
+}
+
+.guest header.glass {
+  border: 1px solid rgb(23 63 53 / 0.14);
+  border-width: 0 0 1px;
+  box-shadow: 0 1px 0 rgb(255 255 255 / 0.8);
+}
+
+.guest .clay,
+.guest .clay-sm {
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
+  border-radius: 0.75rem;
+  box-shadow: none !important;
+}
+
+.guest .clay-sm {
+  border-radius: 0.5rem;
+}
+
+.guest .clay-inset {
+  background: #fff;
+  border: 1px solid var(--color-border);
+  box-shadow: none;
+}
+
+.guest .clay-shape,
+.guest .clay-btn,
+.guest .clay-btn:active,
+.guest .clay-press:active {
+  box-shadow: none !important;
+}
+
+.guest .clay-press {
+  border: 1px solid var(--color-border) !important;
+  transition: border-color 150ms ease-out, background-color 150ms ease-out;
+}
+
+.guest .clay-press:hover {
+  border-color: #aeb6c1 !important;
+  background-color: #f8f9fb;
+  transform: none;
+}
+
+.guest .btn-secondary {
+  border: 1px solid rgb(23 63 53 / 0.3);
+  background: #fff;
+  color: var(--color-foreground);
+}
+
+.guest .btn-secondary:hover {
+  border-color: var(--color-primary);
+  background: rgb(23 63 53 / 0.05);
+}
+
+.guest .clay,
+.guest .clay-sm {
+  box-shadow: 0 4px 14px -8px rgb(37 43 41 / 0.16);
+}
+
+.guest .rounded-3xl,
+.guest .rounded-\[2rem\],
+.guest .rounded-\[1\.75rem\],
+.guest .rounded-\[1\.5rem\] {
+  border-radius: 0.875rem;
+}
+
+.guest .rounded-2xl {
+  border-radius: 0.625rem;
+}
+
+.guest .rounded-xl {
+  border-radius: 0.5rem;
+}
+
+.guest [class*='drop-shadow'] {
+  filter: none;
+}
+
+.guest-stage {
+  background: var(--color-background);
+  color: var(--color-foreground);
+}
+
+.guest-stage > main {
+  padding-top: 1rem;
+}
+
+/* Shared footer surface stays charcoal so it is distinct from the green primary brand. */
+.site-footer {
+  background: var(--color-footer);
+  color: #f5f1e8;
+  border-color: rgb(255 255 255 / 0.14);
+}
+.site-footer .text-muted-foreground {
+  color: #c2c9c3;
+}
+.site-footer nav a,
+.site-footer a {
+  color: #f5f1e8;
+}
+.site-footer nav a:hover,
+.site-footer a:hover {
+  color: #c68b42;
+}
+.site-footer [class*='border-t'] {
+  border-color: rgb(255 255 255 / 0.14);
+}
+
+.guest-stage :focus-visible {
+  outline-color: #2563eb;
+}
+
+/* Small photographic cards flip in perspective as each story scrolls into view. */
+.food-image-scene {
+  display: grid;
+  height: min(48svh, 21rem);
+  min-height: 12rem;
+  place-items: center;
+  perspective: 760px;
+}
+.food-image-card {
+  position: relative;
+  width: 17rem;
+  height: 13rem;
+  max-width: 88vw;
+  transform-style: preserve-3d;
+}
+.food-image-face {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: 1rem;
+  backface-visibility: hidden;
+  box-shadow: 0 1rem 2rem rgb(37 43 41 / 0.18);
+}
+.food-image-front img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0.5rem;
+  background: #fff;
+  object-fit: contain;
+}
+.food-image-back {
+  display: grid;
+  place-items: center;
+  transform: rotateY(180deg);
+  background: radial-gradient(circle at 35% 25%, #315f50, #173f35 70%);
+  color: #f5f1e8;
+  font-family: var(--font-display);
+  font-size: 2rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+}
+@media (max-width: 640px) {
+  .food-image-scene { height: 12rem; min-height: 12rem; }
+  .food-image-card { width: 12.5rem; height: 9.5rem; }
 }
 
 /* Amharic needs a little more line height and no letter-spacing tricks */
