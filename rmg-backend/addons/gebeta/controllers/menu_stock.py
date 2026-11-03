@@ -2,7 +2,7 @@
 
 * Anyone may read the menu, the ingredients and how much of each is left (guests see what's sold out).
 * Managers edit dishes (with photos) and ingredients.
-* Kitchen staff and managers count stock.
+* Managers adjust stock; kitchen staff submit physical counts and issue reports for managers.
 Every change answers with the whole catalogue, so the app simply replaces its copy.
 """
 
@@ -64,10 +64,42 @@ class GebetaMenuStock(http.Controller):
 
     @http.route('/gebeta/stock/set', type='json', auth='user', methods=['POST'], csrf=False)
     def set_stock(self, ingredient, qty):
-        """A stock count by the kitchen or a manager."""
-        config = self._branch_for({'kitchen', 'manager'})
+        """Only managers may post a physical stock adjustment."""
+        config = self._branch_for({'manager'})
         product = request.env['product.product'].gebeta_ingredient_of(config, ingredient)
         if not product:
             raise UserError(_('Unknown ingredient.'))
         product.gebeta_count(float(qty), config.gebeta_warehouse())
         return config.gebeta_catalogue()
+
+    @http.route('/gebeta/stock/report', type='json', auth='user', methods=['POST'], csrf=False)
+    def report_stock(self, ingredient, kind, counted=None, note=''):
+        config = self._branch_for({'kitchen', 'manager'})
+        product = request.env['product.product'].gebeta_ingredient_of(config, ingredient)
+        if not product:
+            raise UserError(_('Unknown ingredient.'))
+        if kind not in {'low', 'missing', 'damaged', 'other'}:
+            raise UserError(_('Choose a valid report type.'))
+        qty = max(0, float(counted or 0))
+        report = request.env['gebeta.stock.report'].sudo().create({
+            'config_id': config.id, 'product_id': product.id, 'kind': kind,
+            'counted_qty': qty, 'note': (note or '')[:500], 'reported_by': request.env.user.id,
+        })
+        return report.gebeta_data()
+
+    @http.route('/gebeta/stock/reports', type='json', auth='user', methods=['POST'], csrf=False)
+    def stock_reports(self, state='open'):
+        config = self._branch_for({'manager'})
+        reports = request.env['gebeta.stock.report'].sudo().search([
+            ('config_id', '=', config.id), ('state', '=', state)
+        ], limit=100)
+        return {'reports': [r.gebeta_data() for r in reports]}
+
+    @http.route('/gebeta/stock/report/resolve', type='json', auth='user', methods=['POST'], csrf=False)
+    def resolve_stock_report(self, report):
+        config = self._branch_for({'manager'})
+        row = request.env['gebeta.stock.report'].sudo().search([('id', '=', int(report)), ('config_id', '=', config.id)], limit=1)
+        if not row:
+            raise UserError(_('Report not found.'))
+        row.state = 'resolved'
+        return {'reports': [r.gebeta_data() for r in request.env['gebeta.stock.report'].sudo().search([('config_id', '=', config.id), ('state', '=', 'open')], limit=100)]}

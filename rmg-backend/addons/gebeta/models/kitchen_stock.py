@@ -5,7 +5,8 @@
   Photos uploaded by a manager are stored in Odoo and served by /gebeta/menu/photo/...; photos
   given as web addresses are kept as addresses.
 * Each ingredient is a tracked Odoo product, counted in portions (Units), with the stock it has
-  in the branch's warehouse, a "low" mark and a "full" mark.
+  in the branch's warehouse, a "low" mark and a "full" mark. Managers adjust stock; kitchen
+  staff report physical counts and shortages for a manager to review.
 * Gebeta's recipes are richer than Odoo's kits: a guest can leave out optional ingredients, a combo's
   choice brings another dish's ingredients and extras bring their own. So the server works out each
   order's ingredients with the same rules as the app, checks there is enough, and moves them out of
@@ -53,6 +54,7 @@ class ProductProduct(models.Model):
     gebeta_name_am = fields.Char('Name in Amharic')
     gebeta_low = fields.Float('Low at (portions)')
     gebeta_full = fields.Float('Full at (portions)')
+
     gebeta_gallery_ids = fields.Many2many('ir.attachment', 'gebeta_product_gallery_rel', 'product_id', 'attachment_id', 'Dish gallery')
 
     # --- Menu --------------------------------------------------------------------------------
@@ -218,6 +220,26 @@ class ProductProduct(models.Model):
             quants[0].inventory_quantity = qty
             quants[1:].write({'inventory_quantity': 0})
         quants.action_apply_inventory()
+
+
+class GebetaStockReport(models.Model):
+    _name = 'gebeta.stock.report'
+    _description = 'Kitchen stock report'
+    _order = 'create_date desc, id desc'
+
+    config_id = fields.Many2one('pos.config', required=True, index=True, ondelete='cascade')
+    product_id = fields.Many2one('product.product', required=True, index=True, ondelete='restrict')
+    kind = fields.Selection([('low', 'Low'), ('missing', 'Missing'), ('damaged', 'Damaged'), ('other', 'Other')], required=True)
+    counted_qty = fields.Float('Counted quantity')
+    note = fields.Char()
+    state = fields.Selection([('open', 'Open'), ('resolved', 'Resolved')], default='open', required=True, index=True)
+    reported_by = fields.Many2one('res.users', required=True, readonly=True)
+
+    def gebeta_data(self):
+        self.ensure_one()
+        return {'id': self.id, 'ingredient': self.product_id.gebeta_ingredient_key, 'name': self.product_id.name,
+                'kind': self.kind, 'counted': self.counted_qty, 'note': self.note or '', 'state': self.state,
+                'reportedBy': self.reported_by.name, 'date': fields.Datetime.to_string(self.create_date)}
 
 
 class PosConfig(models.Model):

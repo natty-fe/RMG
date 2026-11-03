@@ -64,6 +64,9 @@ export const loginPin = (staffId, pin) => call('/gebeta/login/pin', { staff_id: 
 export const setPin = (pin) => call('/gebeta/pin/set', { pin })
 export const logout = () => call('/gebeta/logout').catch(() => null)
 export const me = () => call('/gebeta/me')
+export const submitStockReport = (payload) => call('/gebeta/stock/report', payload)
+export const fetchStockReports = () => call('/gebeta/stock/reports', { state: 'open' })
+export const resolveStockReport = (report) => call('/gebeta/stock/report/resolve', { report })
 
 // --- The floor (areas, tables, waiter assignments) -----------------------------------------
 

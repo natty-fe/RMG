@@ -99,7 +99,7 @@ class GebetaPurchasing(http.Controller):
     @http.route('/gebeta/purchase/receive', type='json', auth='user', methods=['POST'], csrf=False)
     def receive(self, id, lines, final=False):
         """Goods arrived: what came in goes into stock."""
-        config = self._branch({'kitchen', 'manager'})
+        config = self._branch({'manager'})
         po = self._order(config, id)
         if po.gebeta_state() not in ('ordered', 'partial'):
             raise UserError(_('Only a confirmed order can be received.'))

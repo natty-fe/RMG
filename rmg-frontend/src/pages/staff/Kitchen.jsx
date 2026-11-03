@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Link } from 'react-router-dom'
-import { Utensils, ShoppingBag, StickyNote, Eye, UserCog, Check, Boxes, MessageSquare, Printer } from 'lucide-react'
+import { Utensils, ShoppingBag, StickyNote, Eye, UserCog, Check, MessageSquare, Printer } from 'lucide-react'
 import { Button, StatusBadge } from '../../components/ui'
 import { useLang } from '../../lib/i18n'
 import { useStore } from '../../lib/store'
@@ -13,6 +12,7 @@ import { ding } from '../../lib/sound'
 import { kitchenTicketHtml, printHtml } from '../../lib/print'
 import { formatTime } from '../../lib/dates'
 import { StationAssign } from './Team'
+import KitchenModeSwitch from '../../components/KitchenModeSwitch'
 
 const typeIcon = { dinein: Utensils, takeaway: ShoppingBag }
 
@@ -162,17 +162,13 @@ export default function Kitchen() {
           { label: t('k_ready'), value: count(['ready']) },
         ]}
       />
+      <KitchenModeSwitch active="queue" pending={count(['pending'])} />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap gap-2">
           {readOnly && !assigning && (
             <Button variant="secondary" onClick={() => setAssigning(true)}>
               <UserCog size={17} aria-hidden="true" /> {t('kw_assign')}
             </Button>
-          )}
-          {isCook && (
-            <Link to="/staff/inventory" className="clay-sm clay-press flex min-h-11 items-center gap-2 rounded-2xl px-3 text-sm font-semibold">
-              <Boxes size={16} aria-hidden="true" /> {t('inv_stock')}
-            </Link>
           )}
         </div>
       </div>

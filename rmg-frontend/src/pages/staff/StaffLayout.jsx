@@ -3,7 +3,6 @@ import { NavLink, Outlet, Navigate, Link, useLocation, useNavigate } from 'react
 import { motion, AnimatePresence } from 'framer-motion'
 import { LogOut, CircleUserRound, Building2, LayoutGrid, Bell, BellRing, X, RotateCcw, HandCoins, Smartphone, Settings as SettingsIcon, CloudOff, Pin, PinOff, FlaskConical, MessageSquareWarning } from 'lucide-react'
 import { Logo, LangToggle } from '../../components/ui'
-import PublicFooter from '../../components/PublicFooter'
 import { useLang, formatETB } from '../../lib/i18n'
 import { useStore, fromCents } from '../../lib/store'
 import { getSession, signOut, homeFor } from '../../lib/session'
@@ -505,7 +504,6 @@ export default function StaffLayout() {
       </div>
 
       <RoleDock session={session} />
-      <PublicFooter staff />
     </div>
   )
 }

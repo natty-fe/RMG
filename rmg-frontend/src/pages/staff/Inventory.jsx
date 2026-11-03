@@ -1,14 +1,15 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Minus, Plus, Search, PackageX, PackagePlus, PackageCheck, CircleCheck, Pencil, Trash2, AlertTriangle } from 'lucide-react'
+import { Minus, Plus, Search, PackageX, PackagePlus, PackageCheck, CircleCheck, Pencil, Trash2, AlertTriangle, ClipboardList, Send, Check, RefreshCw } from 'lucide-react'
 import { Button } from '../../components/ui'
 import { useLang } from '../../lib/i18n'
 import { useStore } from '../../lib/store'
 import { usedBy, fullAt, stockLevel } from '../../lib/stock'
 import { PageHeader } from '../../components/StaffChrome'
 import { getSession } from '../../lib/session'
-import { backendOn, setSupply } from '../../lib/odoo'
+import { backendOn, setSupply, submitStockReport, fetchStockReports, resolveStockReport } from '../../lib/odoo'
 import { PurchasingPanel, SupplyFields } from './Purchasing'
+import KitchenModeSwitch from '../../components/KitchenModeSwitch'
 
 const field = 'clay-inset h-12 w-full rounded-2xl border-0 px-4 outline-none focus:ring-4 focus:ring-primary/15'
 
@@ -143,6 +144,88 @@ function LevelBadge({ level }) {
   )
 }
 
+const reportKinds = [
+  ['low', 'Low stock'], ['missing', 'Missing'], ['damaged', 'Damaged'], ['other', 'Other issue'],
+]
+
+function KitchenInventory({ stock, ingredients, pick, pendingOrders }) {
+  const { t } = useLang()
+  const [query, setQuery] = useState('')
+  const [filter, setFilter] = useState('attention')
+  const [reporting, setReporting] = useState(null)
+  const [kind, setKind] = useState('low')
+  const [counted, setCounted] = useState('')
+  const [note, setNote] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState('')
+  const [error, setError] = useState('')
+  const getLevel = (i) => stockLevel(stock, i)
+  const counts = ingredients.reduce((a, i) => ({ ...a, [getLevel(i)]: a[getLevel(i)] + 1 }), { out: 0, low: 0, ok: 0, full: 0 })
+  const rows = ingredients.filter((i) => {
+    const match = !query || Object.values(i.name).some((v) => v.toLowerCase().includes(query.toLowerCase()))
+    return match && (filter === 'all' || (filter === 'attention' ? ['out', 'low'].includes(getLevel(i)) : getLevel(i) === filter))
+  }).sort((a, b) => ({ out: 0, low: 1, ok: 2, full: 3 })[getLevel(a)] - ({ out: 0, low: 1, ok: 2, full: 3 })[getLevel(b)])
+  const submit = async (e) => {
+    e.preventDefault()
+    if (!backendOn) return setError(t('inv_report_backend'))
+    setBusy(true); setError(''); setMessage('')
+    try {
+      await submitStockReport({ ingredient: reporting.id, kind, counted: Number(counted || stock[reporting.id] || 0), note })
+      setMessage(t('inv_report_sent')); setReporting(null); setNote(''); setCounted('')
+    } catch (err) { setError(err.message) } finally { setBusy(false) }
+  }
+  return (
+    <div className="mx-auto max-w-6xl">
+      <header className="mb-7 border-b border-border pb-6">
+        <p className="text-xs font-bold uppercase tracking-[.16em] text-muted-foreground">{t('role_kitchen')} / {t('inv_stock')}</p>
+        <div className="mt-2 flex flex-wrap items-end justify-between gap-4">
+          <div><h1 className="text-3xl font-bold tracking-tight">{t('inv_kitchen_title')}</h1><p className="mt-1 max-w-2xl text-sm text-muted-foreground">{t('inv_kitchen_desc')}</p></div>
+          <p className="rounded-lg border border-border bg-card px-4 py-2 text-sm"><b>{ingredients.length}</b> {t('inv_items_tracked')}</p>
+        </div>
+      </header>
+      <KitchenModeSwitch active="stock" pending={pendingOrders} />
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {['out', 'low', 'ok', 'full'].map((key) => <button key={key} onClick={() => setFilter(key)} className={`rounded-xl border bg-card p-4 text-left transition-colors hover:border-foreground/30 ${filter === key ? 'border-foreground ring-1 ring-foreground/10' : 'border-border'}`}><span className="block text-sm text-muted-foreground">{t(`inv_${key}`)}</span><span className="mt-1 block text-3xl font-semibold tabular-nums">{counts[key]}</span></button>)}
+      </div>
+      <div className="mt-5 flex flex-wrap gap-2">
+        {['attention', 'all'].map((key) => <button key={key} onClick={() => setFilter(key)} className={`min-h-10 rounded-lg border px-4 text-sm font-semibold ${filter === key ? 'border-foreground bg-foreground text-white' : 'border-border bg-card'}`}>{t(key === 'all' ? 'inv_all_items' : 'inv_attention')}</button>)}
+        <label className="relative min-w-56 flex-1"><span className="sr-only">{t('inv_search')}</span><Search size={17} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground"/><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('inv_search')} className="h-10 w-full rounded-lg border border-border bg-card pl-10 pr-3 text-sm outline-none focus:border-foreground" /></label>
+      </div>
+      {message && <p role="status" className="mt-4 rounded-lg border border-success/30 bg-success-soft px-4 py-3 text-sm font-semibold text-success">{message}</p>}
+      {error && <p role="alert" className="mt-4 rounded-lg border border-primary/30 bg-primary/5 px-4 py-3 text-sm font-semibold text-primary">{error}</p>}
+      {rows.length ? <ul className="mt-4 grid gap-3 md:grid-cols-2">{rows.map((i) => {
+        const n = stock[i.id] ?? 0, full = fullAt(i), lv = getLevel(i)
+        return <li key={i.id} className="rounded-xl border border-border bg-card p-4 sm:p-5">
+          <div className="flex items-start justify-between gap-3"><div><h2 className="font-semibold">{pick(i.name)}</h2><p className="mt-1 text-sm text-muted-foreground"><strong className="text-2xl font-semibold tabular-nums text-foreground">{n}</strong> / {full} {t('inv_portions')} {t('inv_left')}</p></div><LevelBadge level={lv}/></div>
+          <div className="mt-4 h-2 overflow-hidden rounded-full bg-muted"><div className={`h-full ${levels[lv].bar}`} style={{ width: `${Math.min(100, n / full * 100)}%` }}/></div>
+          <p className="mt-2 text-xs text-muted-foreground">{t('inv_low_at')} {i.low} · {t('inv_full_at')} {full}</p>
+          <button onClick={() => { setReporting(i); setKind(lv === 'out' ? 'missing' : 'low'); setCounted(String(n)); setError('') }} className="mt-4 inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-lg border border-border bg-background px-3 text-sm font-semibold hover:bg-muted"><ClipboardList size={16}/>{t('inv_report_issue')}</button>
+        </li>
+      })}</ul> : <p className="mt-5 rounded-xl border border-border bg-card p-8 text-center text-sm text-muted-foreground">{t('inv_none')}</p>}
+      <p className="mt-5 text-xs text-muted-foreground">{t('inv_auto_deduct_note')}</p>
+      {reporting && <div className="fixed inset-0 z-50 grid place-items-center bg-black/45 p-4" role="presentation" onMouseDown={(e) => e.target === e.currentTarget && setReporting(null)}><form onSubmit={submit} className="w-full max-w-lg rounded-2xl border border-border bg-card p-5 shadow-xl sm:p-6"><div className="flex items-start justify-between gap-4"><div><p className="text-xs font-bold uppercase tracking-widest text-muted-foreground">{t('inv_report_issue')}</p><h2 className="mt-1 text-xl font-semibold">{pick(reporting.name)}</h2></div><button type="button" onClick={() => setReporting(null)} className="rounded-md px-2 py-1 text-muted-foreground hover:bg-muted" aria-label={t('qr_cancel')}>×</button></div>
+        <label className="mt-5 block text-sm font-semibold">{t('inv_report_type')}<select value={kind} onChange={(e) => setKind(e.target.value)} className="mt-1.5 h-11 w-full rounded-lg border border-border bg-background px-3">{reportKinds.map(([v,label]) => <option key={v} value={v}>{t(`inv_report_${v}`) || label}</option>)}</select></label>
+        <label className="mt-4 block text-sm font-semibold">{t('inv_count_seen')}<input type="number" min="0" step="any" value={counted} onChange={(e) => setCounted(e.target.value)} className="mt-1.5 h-11 w-full rounded-lg border border-border bg-background px-3 tabular-nums"/></label>
+        <label className="mt-4 block text-sm font-semibold">{t('inv_report_note')}<textarea value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} rows={3} className="mt-1.5 w-full resize-y rounded-lg border border-border bg-background p-3 font-normal"/></label>
+        {error && <p role="alert" className="mt-3 text-sm text-primary">{error}</p>}<div className="mt-5 flex justify-end gap-2"><Button type="button" variant="secondary" onClick={() => setReporting(null)}>{t('qr_cancel')}</Button><Button type="submit" disabled={busy}><Send size={15}/>{busy ? t('working') : t('inv_send_report')}</Button></div>
+      </form></div>}
+    </div>
+  )
+}
+
+function StockReportInbox() {
+  const { t } = useLang()
+  const [reports, setReports] = useState([])
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(null)
+  const load = () => fetchStockReports().then((r) => setReports(r.reports ?? []), (e) => setError(e.message))
+  useEffect(() => { if (backendOn) load() }, [])
+  if (!backendOn) return null
+  return <section className="mb-6 rounded-xl border border-border bg-card p-4 sm:p-5"><div className="flex items-center justify-between gap-3"><div><h2 className="font-semibold">{t('inv_reports_title')}</h2><p className="text-sm text-muted-foreground">{t('inv_reports_desc')}</p></div><button onClick={load} className="grid h-9 w-9 place-items-center rounded-lg border border-border hover:bg-muted" aria-label={t('refresh')}><RefreshCw size={16}/></button></div>
+    {error && <p role="alert" className="mt-3 text-sm text-primary">{error}</p>}{reports.length ? <ul className="mt-4 divide-y divide-border">{reports.map((r) => <li key={r.id} className="flex flex-wrap items-center gap-3 py-3"><div className="min-w-0 flex-1"><p className="font-semibold">{r.name} <span className="ml-2 rounded-md bg-warning-soft px-2 py-1 text-xs font-semibold text-warning">{t(`inv_report_${r.kind}`)}</span></p><p className="mt-1 text-sm text-muted-foreground">{t('inv_count_seen')}: {r.counted} · {r.reportedBy}{r.note ? ` · ${r.note}` : ''}</p></div><Button size="sm" variant="secondary" disabled={busy === r.id} onClick={async () => { setBusy(r.id); try { const a = await resolveStockReport(r.id); setReports(a.reports ?? []) } catch (e) { setError(e.message) } finally { setBusy(null) } }}><Check size={15}/>{t('inv_resolve_report')}</Button></li>)}</ul> : <p className="mt-4 rounded-lg bg-muted p-4 text-sm text-muted-foreground">{t('inv_no_reports')}</p>}
+  </section>
+}
+
 // How full the shelf is, with a tick where "low" starts
 function StockBar({ n, low, full, level }) {
   const pct = (x) => `${Math.min(100, (x / full) * 100)}%`
@@ -156,7 +239,7 @@ function StockBar({ n, low, full, level }) {
 
 export default function Inventory() {
   const { t, pick } = useLang()
-  const { stock, setStock, ingredients, menu, deleteIngredient } = useStore()
+  const { stock, setStock, ingredients, menu, deleteIngredient, tickets } = useStore()
   const isManager = getSession().roles.includes('manager')
   const [q, setQ] = useState('')
   const [show, setShow] = useState('all') // 'all', 'need' (out or low) or one level
@@ -189,6 +272,8 @@ export default function Inventory() {
     ['full', counts.full],
   ]
 
+  if (!isManager) return <KitchenInventory stock={stock} ingredients={ingredients} pick={pick} pendingOrders={tickets.filter((ticket) => ticket.status === 'pending').length} />
+
   return (
     <div className="mx-auto max-w-4xl">
       <PageHeader
@@ -201,6 +286,8 @@ export default function Inventory() {
           { id: 'full', label: t('inv_full'), value: counts.full },
         ].map((s) => ({ ...s, active: show === s.id, onClick: () => pickLevel(s.id) }))}
       />
+
+      <StockReportInbox />
 
       {need > 0 && show !== 'need' && (
         <div role="status" className="clay-sm flex flex-wrap items-center gap-3 bg-warning-soft p-4">
