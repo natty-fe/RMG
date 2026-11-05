@@ -38,6 +38,8 @@ from odoo import _, api, fields, models
 from odoo.exceptions import UserError
 
 _logger = logging.getLogger(__name__)
+NO_FISCAL_KEY = ('GEBETA_FISCAL_KEY IS NOT SET. Receipts are signed with a key stored in the database, so anyone who '
+                 'can change the database can re-sign them. Set it before the first real receipt and never change it.')
 
 OFFLINE_LIMIT = timedelta(hours=72)
 CANCEL_REASONS = {
@@ -181,16 +183,23 @@ class GebetaFiscalDocument(models.Model):
             'state': 'local' if provider == 'none' else 'pending',
         }
 
+    def _register_hook(self):
+        super()._register_hook()
+        if not os.environ.get('GEBETA_FISCAL_KEY'):
+            _logger.warning(NO_FISCAL_KEY)
+
     @api.model
     def _gebeta_key(self):
         """The signing key. Set GEBETA_FISCAL_KEY on the server to keep it out of the database, so
-        someone who can only change the database can't re-sign a receipt."""
+        someone who can only change the database can't re-sign a receipt. Without it (tests and the
+        demo) a key is made and kept in the database."""
         key = os.environ.get('GEBETA_FISCAL_KEY')
         if key:
             return key
         Param = self.env['ir.config_parameter'].sudo()
         key = Param.get_param('gebeta.fiscal_key')
         if not key:
+            _logger.warning(NO_FISCAL_KEY + ' Signing receipts with a key made now and kept in the database.')
             key = secrets.token_hex(32)
             Param.set_param('gebeta.fiscal_key', key)
         return key

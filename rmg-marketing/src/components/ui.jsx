@@ -77,11 +77,11 @@ export function LangToggle({ className = '' }) {
 }
 
 const variants = {
-  primary: 'border border-primary bg-primary text-on-primary shadow-sm hover:border-primary-hover hover:bg-primary-hover',
+  primary: 'border border-primary bg-primary text-on-primary hover:border-primary-hover hover:bg-primary-hover',
   secondary: 'btn-secondary',
   ghost: 'border border-transparent text-foreground underline-offset-4 hover:border-foreground/15 hover:bg-white/60',
-  success: 'border border-success bg-success text-white shadow-sm hover:brightness-110',
-  dark: 'border border-foreground bg-foreground text-white shadow-sm hover:bg-black',
+  success: 'border border-success bg-success text-white hover:brightness-110',
+  dark: 'border border-foreground bg-foreground text-white hover:bg-black',
 }
 
 export function Button({ as: Comp = 'button', variant = 'primary', size = 'md', className = '', ...props }) {

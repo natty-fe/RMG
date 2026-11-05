@@ -274,13 +274,7 @@ function Restaurants({ isAdmin }) {
 }
 
 const blankAd = { title: { en: '', am: '' }, body: { en: '', am: '' }, link: '', live: true, start: '', stop: '', image: null }
-const readFile = (file) =>
-  new Promise((done, fail) => {
-    const reader = new FileReader()
-    reader.onload = () => done(reader.result)
-    reader.onerror = fail
-    reader.readAsDataURL(file)
-  })
+const readFile = (file) => import('../../lib/image').then(({ toWebp }) => toWebp(file, 1600, 0.78))
 
 function AdForm({ editing, onDone, onCancel }) {
   const { t } = useLang()

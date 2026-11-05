@@ -82,6 +82,17 @@ class PosConfig(models.Model):
                 sold[key]['qty'] += line.qty
                 sold[key]['revenue'] += line.price_subtotal_incl
         dishes = {p.gebeta_key: p for p in Product.with_context(active_test=False).search([('gebeta_branch_id', '=', self.id), ('gebeta_key', 'in', list(sold))])}
+        ordered = sorted(((key, values) for key, values in sold.items() if values['qty'] > 0), key=lambda item: (item[1]['qty'], item[0]))
+
+        def ordered_item(item):
+            key, values = item
+            product = dishes.get(key)
+            return {
+                'id': key,
+                'name': (product.gebeta_menu or {}).get('name') if product else {'en': key, 'am': key},
+                'qty': values['qty'],
+            }
+
         best = []
         for key, s in sorted(sold.items(), key=lambda kv: -kv[1]['revenue'])[:10]:
             product = dishes.get(key)
@@ -168,6 +179,8 @@ class PosConfig(models.Model):
             },
             'series': series,
             'best': best,
+            'mostOrdered': ordered_item(ordered[-1]) if ordered else None,
+            'leastOrdered': ordered_item(ordered[0]) if ordered else None,
             'methods': methods,
             'waiters': waiters,
             'kitchen': kitchen,

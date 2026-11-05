@@ -7,7 +7,7 @@ from odoo.exceptions import AccessDenied, AccessError, UserError
 from odoo.http import request
 
 from ..models.access import client_ip
-from .main import _branch, _staff
+from .main import _branch, _staff, public_input
 from .service import _guest_table, _hit, _need, _text
 
 MANAGERS = {'manager', 'owner'}
@@ -39,7 +39,8 @@ class GebetaReports(http.Controller):
         return user, user.gebeta_branch_id.sudo()
 
     @http.route('/gebeta/report/guest', type='json', auth='public', methods=['POST'], csrf=False)
-    def guest(self, branch, text='', contact=None, table=None, visit=None):
+    @public_input
+    def guest(self, branch, text='', contact=None, table=None, visit=None, account_token=None):
         """A guest tells the restaurant's manager about a problem."""
         _hit(f'report:{client_ip()}', 5, 600)
         config = _branch(branch)
@@ -47,8 +48,22 @@ class GebetaReports(http.Controller):
         if not text:
             raise UserError(_('Say what went wrong.'))
         t = _guest_table(config, table, visit) if table else None
-        customer = request.env['gebeta.customer'].gebeta_for(None, contact)
-        _reports().create({'config_id': config.id, 'kind': 'complaint', 'source': 'guest', 'author': _text(contact, 80), 'customer_id': customer.id, 'table_name': t.gebeta_name if t else False, 'text': text})
+        account = request.env['gebeta.customer.session'].gebeta_account_for_token(account_token) if account_token else request.env['gebeta.customer.account']
+        contact = _text(contact, 80)
+        customer = request.env['gebeta.customer'].gebeta_for(account.name if account else None, contact or (account.phone if account else None))
+        _reports().create({
+            'config_id': config.id,
+            'kind': 'complaint',
+            'source': 'guest',
+            'author': (account.name if account else contact) or '',
+            'author_id': False,
+            'customer_id': customer.id,
+            'customer_account_id': account.id,
+            'contact': contact or False,
+            'service_mode': 'dinein' if t else 'takeaway',
+            'table_name': t.gebeta_name if t else False,
+            'text': text,
+        })
         return True
 
     @http.route('/gebeta/report/send', type='json', auth='user', methods=['POST'], csrf=False)
@@ -128,6 +143,7 @@ class GebetaPublicMedia(http.Controller):
         return self._picture(found.image if found.exists() else None)
 
     @http.route('/gebeta/ads', type='json', auth='public', methods=['POST'], csrf=False)
+    @public_input
     def ads(self):
         return request.env['gebeta.ad'].gebeta_showing()
 
@@ -136,6 +152,7 @@ class GebetaPlatform(http.Controller):
     """The admin and moderator console."""
 
     @http.route('/gebeta/platform/login', type='json', auth='public', methods=['POST'], csrf=False)
+    @public_input
     def login(self, staff_id='', password=''):
         login = (staff_id or '').strip().upper()
         if not login or not password:

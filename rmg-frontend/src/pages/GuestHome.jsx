@@ -4,13 +4,16 @@ import { AnimatePresence, motion, useMotionValueEvent, useReducedMotion, useScro
 import { ArrowDown, ArrowRight, Check, Clock3, Menu, QrCode, Search, ShoppingBag, Store, UtensilsCrossed } from 'lucide-react'
 import { Logo, LangToggle, Button } from '../components/ui'
 import RestaurantCard from '../components/RestaurantCard'
+import GuestAccountMenu from '../components/GuestAccountMenu'
 import AdBanner from '../components/AdBanner'
 import PublicFooter from '../components/PublicFooter'
+import GuestThemeToggle, { useGuestTheme } from '../components/GuestThemeToggle'
 import { demoDirectory } from '../lib/platform'
 import { useLang } from '../lib/i18n'
 import { useStore } from '../lib/store'
 import { backendOn } from '../lib/odoo'
 import { demoRestaurantId, liveRestaurant, seedMenu } from '../lib/data'
+import { prefetch } from '../routes/prefetch'
 import platter from '../assets/guest/platter.webp'
 import burgerPizza from '../assets/guest/burger-pizza.webp'
 import coffee from '../assets/guest/coffee.webp'
@@ -48,11 +51,13 @@ function FoodMoment({ item, index, t, pick }) {
   const reduce = useReducedMotion()
   const moment = useRef(null)
   const { scrollYProgress } = useScroll({ target: moment, offset: ['start end', 'end start'] })
-  // Scroll drives a complete side turn with a small lateral drift; reversing scroll reverses the motion.
-  const rotateY = useTransform(scrollYProgress, [0, 1], [reduce ? -20 : -360, 0])
-  const x = useTransform(scrollYProgress, [0, 1], [reduce ? 0 : -28, reduce ? 0 : 28])
-  const rotateZ = useTransform(scrollYProgress, [0, 1], [reduce ? 0 : -3, reduce ? 0 : 3])
-  const scale = useTransform(scrollYProgress, [0, 1], [reduce ? 1 : 0.94, 1])
+  // The card turns into view, then rests front-facing while its photo is in focus.
+  const settle = [0, 0.94, 0.98, 1]
+  const rotateY = useTransform(scrollYProgress, settle, [reduce ? -35 : -125, 0, 0, 0])
+  const rotateX = useTransform(scrollYProgress, settle, [reduce ? -6 : -12, 0, 0, 0])
+  const x = useTransform(scrollYProgress, settle, [reduce ? 0 : -28, 0, 0, 0])
+  const rotateZ = useTransform(scrollYProgress, settle, [reduce ? -7 : -14, 0, 0, 0])
+  const scale = useTransform(scrollYProgress, settle, [reduce ? 1 : 0.88, 1, 1, 1])
   const [src, titleContent, descriptionContent] = item
   const title = typeof titleContent === 'string' ? t(titleContent) : pick(titleContent)
   const description = typeof descriptionContent === 'string' ? t(descriptionContent) : pick(descriptionContent)
@@ -65,9 +70,9 @@ function FoodMoment({ item, index, t, pick }) {
           <p className="mt-4 max-w-lg text-base leading-relaxed text-muted-foreground sm:text-lg">{description}</p>
         </div>
         <div className="food-image-scene w-full">
-          <motion.div style={{ x, rotateY, rotateZ, scale, transformStyle: 'preserve-3d' }} className="food-image-card">
+          <motion.div style={{ x, rotateX, rotateY, rotateZ, scale, transformStyle: 'preserve-3d' }} className="food-image-card">
             <Link to="/restaurants" aria-label={t('home_all')} title={t('home_all')} className="food-image-face food-image-front">
-              <img src={src} alt={title} loading="lazy" />
+              <img src={src} alt={title} loading="lazy" decoding="async" />
             </Link>
             <div className="food-image-face food-image-back" aria-hidden="true" />
           </motion.div>
@@ -134,6 +139,7 @@ function CustomerJourney() {
 
 // For someone at home: find a restaurant, order, and pick it up
 export default function GuestHome() {
+  const [darkTheme, toggleTheme] = useGuestTheme()
   const { t } = useLang()
   const navigate = useNavigate()
   const reduce = useReducedMotion()
@@ -150,6 +156,8 @@ export default function GuestHome() {
   ]
   // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the page opens
   useEffect(() => void loadBranches(), [])
+  // Most guests go on to the directory or a restaurant's menu
+  useEffect(() => prefetch(() => import('./Directory'), () => import('./RestaurantOrder')), [])
 
   const all = backendOn ? branches.map(liveRestaurant) : demoDirectory()
   const ordering = (r) => r.open && r.takeaway && (backendOn || r.id === demoRestaurantId)
@@ -161,16 +169,16 @@ export default function GuestHome() {
   }
 
   return (
-    <div className="guest min-h-dvh">
+    <div className={`guest min-h-dvh ${darkTheme ? 'guest-dark' : ''}`}>
       <header className="glass sticky top-0 z-40 rounded-none border-x-0 border-t-0">
         <div className="relative mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 px-3 sm:px-6">
-          <Logo />
+          <span className="guest-home-logo"><Logo /></span>
           <nav aria-label={t('home_main_nav')} className="absolute left-1/2 hidden -translate-x-1/2 items-center justify-center gap-1 lg:flex">
             <a href="#restaurants-nearby" className="rounded-lg px-3 py-2 text-sm font-semibold text-foreground transition-colors hover:bg-white/70 hover:text-primary">{t('nav_restaurants')}</a>
             <a href="#food-experience" className="rounded-lg px-3 py-2 text-sm font-semibold text-foreground transition-colors hover:bg-white/70 hover:text-primary">{t('nav_menus')}</a>
             <a href="#how-it-works" className="rounded-lg px-3 py-2 text-sm font-semibold text-foreground transition-colors hover:bg-white/70 hover:text-primary">{t('home_steps')}</a>
           </nav>
-          <div className="flex items-center gap-2">
+          <div className="guest-home-controls flex items-center gap-2">
             <button
               type="button"
               aria-label={t('dir_search')}
@@ -178,22 +186,24 @@ export default function GuestHome() {
                 searchInput.current?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' })
                 searchInput.current?.focus({ preventScroll: true })
               }}
-              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-2 text-sm font-semibold text-foreground transition-colors hover:bg-white/70 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:px-3"
+              className="guest-home-search-trigger guest-nav-link inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-2 text-sm font-semibold text-foreground transition-colors hover:bg-white/70 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:px-3"
             >
               <Search size={18} aria-hidden="true" />
             </button>
             <details className="relative lg:hidden">
-              <summary aria-label={t('home_main_nav')} className="grid h-11 w-11 cursor-pointer list-none place-items-center rounded-lg border border-border bg-white/60 text-foreground hover:bg-white [&::-webkit-details-marker]:hidden">
+              <summary aria-label={t('home_main_nav')} className="guest-menu-toggle grid h-11 w-11 cursor-pointer list-none place-items-center rounded-lg border border-border bg-white/60 text-foreground hover:bg-white [&::-webkit-details-marker]:hidden">
                 <Menu size={19} aria-hidden="true" />
               </summary>
-              <nav aria-label={t('home_main_nav')} className="absolute right-0 top-full z-[60] mt-2 flex min-w-48 flex-col rounded-xl border border-border bg-white p-1.5 text-foreground shadow-lg">
+              <nav aria-label={t('home_main_nav')} className="guest-mobile-nav absolute right-0 top-full z-[60] mt-2 flex min-w-48 flex-col rounded-xl border border-border bg-white p-1.5 text-foreground shadow-lg">
                 <a href="#restaurants-nearby" className="flex min-h-11 items-center rounded-lg px-3 text-sm font-semibold hover:bg-muted">{t('nav_restaurants')}</a>
                 <a href="#food-experience" className="flex min-h-11 items-center rounded-lg px-3 text-sm font-semibold hover:bg-muted">{t('nav_menus')}</a>
                 <a href="#how-it-works" className="flex min-h-11 items-center rounded-lg px-3 text-sm font-semibold hover:bg-muted">{t('home_steps')}</a>
               </nav>
             </details>
-            <LangToggle />
-            <Button as={Link} to="/restaurants" size="sm" className="max-[430px]:h-10 max-[430px]:w-10 max-[430px]:px-0">
+            <GuestThemeToggle dark={darkTheme} onToggle={toggleTheme} />
+            <LangToggle className="guest-home-language" />
+            <GuestAccountMenu />
+            <Button as={Link} to="/restaurants" size="sm" className="guest-home-start max-[430px]:h-10 max-[430px]:w-10 max-[430px]:px-0">
               <span className="max-[430px]:sr-only">{t('home_get_started')}</span>
               <ArrowRight size={17} aria-hidden="true" className="hidden max-[430px]:block" />
             </Button>
@@ -207,6 +217,8 @@ export default function GuestHome() {
             src={platter}
             alt=""
             aria-hidden="true"
+            width={760}
+            height={756}
             fetchPriority="high"
             loading="eager"
             initial={reduce ? false : { scale: 1.035 }}
@@ -230,7 +242,7 @@ export default function GuestHome() {
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder={t('dir_search')}
-                  className="h-14 w-full min-w-0 rounded-xl border border-border bg-white pl-11 pr-4 text-base text-foreground shadow-sm outline-none placeholder:text-muted-foreground focus:border-primary focus:ring-2 focus:ring-primary/15"
+                  className="guest-home-search h-14 w-full min-w-0 rounded-xl border border-border bg-white pl-11 pr-4 text-base text-foreground shadow-sm outline-none placeholder:text-muted-foreground focus:border-primary focus:ring-2 focus:ring-primary/15"
                 />
               </label>
               <Button type="submit" size="lg" className="w-full rounded-xl sm:w-auto sm:min-w-44">
@@ -240,7 +252,7 @@ export default function GuestHome() {
           </motion.div>
         </section>
 
-        <section id="restaurants-nearby" className="border-y border-border bg-[#f5f1e8] py-12 sm:py-14">
+        <section id="restaurants-nearby" className="border-y border-border bg-background py-12 sm:py-14">
           <div className="mx-auto max-w-6xl px-4 sm:px-6">
             <div className="mb-7 max-w-2xl sm:mb-9">
               <h2 className="mt-2 font-display text-3xl font-bold leading-tight sm:text-4xl">{t('home_open')}</h2>

@@ -256,7 +256,7 @@ export function DishPlate({ item, dim = false, cycle = false, className = '' }) 
     <span className={`block [perspective:700px] ${many ? 'touch-pan-y' : ''} ${className}`} {...swipe}>
       <span className="relative block h-full w-full transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:[transform:rotateX(16deg)_rotateZ(-8deg)_translateY(-8px)_scale(1.06)] group-active:scale-95 motion-reduce:transition-none">
         {/* Shadow the plate casts on the card */}
-        <span className="absolute left-1/2 top-[84%] h-[22%] w-[78%] -translate-x-1/2 rounded-[50%] bg-[#3b1206]/40 blur-md transition-all duration-500 group-hover:top-[92%] group-hover:w-[64%] group-hover:bg-[#3b1206]/25" aria-hidden="true" />
+        <span className="absolute left-1/2 top-[84%] h-[22%] w-[78%] -translate-x-1/2 rounded-[50%] bg-[#3b1206]/40 blur-md transition-[translate,scale,background-color] duration-500 group-hover:translate-y-[36%] group-hover:scale-x-[0.82] group-hover:bg-[#3b1206]/25" aria-hidden="true" />
         {/* Plate rim */}
         <span className="absolute inset-0 rounded-full bg-gradient-to-br from-white via-[#f6eee6] to-[#d9c7b6] shadow-[0_14px_24px_-10px_rgb(60_20_10/0.55),inset_0_3px_5px_rgb(255_255_255/0.95),inset_0_-5px_10px_rgb(90_50_20/0.18)]" aria-hidden="true" />
         {/* Food in the well of the plate */}
@@ -299,9 +299,13 @@ export function DishPlate({ item, dim = false, cycle = false, className = '' }) 
   )
 }
 
-export function DishImage({ item, className = '', size = 'w-16', shape = 'rounded-full' }) {
+// Stock photos can be fetched at any width; a restaurant's own upload is used as it is
+const STOCK = /^(https:\/\/images\.unsplash\.com\/[^?]+\?(?:.*&)?w=)\d+/
+const widths = (src) => (STOCK.test(src) ? [160, 320, 480, 640].map((w) => `${src.replace(STOCK, `$1${w}`)} ${w}w`).join(', ') : undefined)
+
+export function DishImage({ item, className = '', size = 'w-16', shape = 'rounded-full', sizes = '100vw' }) {
   const [broken, setBroken] = useState(false)
   if (item.photo && !broken)
-    return <img src={item.photo} alt="" loading="lazy" onError={() => setBroken(true)} className={`${size} aspect-square ${shape} object-cover shadow-md ${className}`} />
+    return <img src={item.photo} srcSet={widths(item.photo)} sizes={sizes} alt="" loading="lazy" decoding="async" onError={() => setBroken(true)} className={`${size} aspect-square ${shape} object-cover shadow-md ${className}`} />
   return <Dish kind={item.art} label="" className={`${size} ${className}`} />
 }

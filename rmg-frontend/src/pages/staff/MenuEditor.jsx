@@ -7,7 +7,7 @@ import { useLang, formatETB } from '../../lib/i18n'
 import { useStore } from '../../lib/store'
 import { artKinds } from '../../lib/data'
 import { dishOut } from '../../lib/stock'
-import { toSquareJpeg } from '../../lib/image'
+import { toSquareWebp } from '../../lib/image'
 
 const field = 'clay-inset h-12 w-full rounded-2xl border-0 px-4 outline-none focus:ring-4 focus:ring-primary/15'
 const small = 'clay-inset h-11 w-full min-w-0 rounded-xl border-0 px-3 text-sm outline-none focus:ring-4 focus:ring-primary/15'
@@ -52,6 +52,7 @@ const blankDish = () => ({
   id: null,
   name: { en: '', am: '' },
   desc: { en: '', am: '' },
+  story: { en: '', am: '' },
   price: '',
   category: '',
   available: true,
@@ -92,6 +93,7 @@ function DishEditor({ editing, onClose }) {
       id: d.id ?? newId(d.name.en.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 20) || 'dish'),
       name: fill(d.name),
       desc: fill(d.desc),
+      story: fill(d.story ?? { en: '', am: '' }),
       price,
       recipe,
       upgrades: d.upgrades.map((u) => ({ ...u, name: fill(u.name), price: Number(u.price) || 0, ing: u.ing || null })),
@@ -158,7 +160,7 @@ function DishEditor({ editing, onClose }) {
                 className="hidden"
                 onChange={async (e) => {
                   const file = e.target.files?.[0]
-                  if (file) set({ photo: await toSquareJpeg(file, 480) })
+                  if (file) set({ photo: await toSquareWebp(file, 480) })
                   e.target.value = ''
                 }}
               />
@@ -169,7 +171,7 @@ function DishEditor({ editing, onClose }) {
                 className="hidden"
                 onChange={async (e) => {
                   const file = e.target.files?.[0]
-                  if (file) set({ gallery: [...gallery, await toSquareJpeg(file, 480)].slice(0, 2) })
+                  if (file) set({ gallery: [...gallery, await toSquareWebp(file, 480)].slice(0, 2) })
                   e.target.value = ''
                 }}
               />
@@ -255,6 +257,14 @@ function DishEditor({ editing, onClose }) {
             <label className="block">
               <span className="text-sm font-bold">{t('menu_desc_am')}</span>
               <textarea rows={2} lang="am" value={d.desc.am} onChange={(e) => set({ desc: { ...d.desc, am: e.target.value } })} className="clay-inset mt-1.5 w-full rounded-2xl border-0 p-3 outline-none focus:ring-4 focus:ring-primary/15" />
+            </label>
+            <label className="block">
+              <span className="text-sm font-bold">{t('menu_story_en')}</span>
+              <textarea rows={4} value={d.story?.en ?? ''} onChange={(e) => set({ story: { ...d.story, en: e.target.value } })} className="clay-inset mt-1.5 w-full rounded-2xl border-0 p-3 outline-none focus:ring-4 focus:ring-primary/15" />
+            </label>
+            <label className="block">
+              <span className="text-sm font-bold">{t('menu_story_am')}</span>
+              <textarea rows={4} lang="am" value={d.story?.am ?? ''} onChange={(e) => set({ story: { ...d.story, am: e.target.value } })} className="clay-inset mt-1.5 w-full rounded-2xl border-0 p-3 outline-none focus:ring-4 focus:ring-primary/15" />
             </label>
             <label className="block">
               <span className="text-sm font-bold">{t('menu_price')} (ETB)</span>

@@ -31,7 +31,7 @@ r = manager.call('/gebeta/ingredient/supply', ingredient='egg', supplier=sup['id
 egg = next(i for i in manager.call('/gebeta/menu')['ingredients'] if i['id'] == 'egg')
 check('eggs come from that supplier at 8 birr', egg.get('supplier') == sup['id'] and egg.get('cost') == 8, egg)
 
-kitchen.call('/gebeta/stock/set', ingredient='egg', qty=2)
+manager.call('/gebeta/stock/set', ingredient='egg', qty=2)
 p = manager.call('/gebeta/purchasing')['purchasing']
 group = next((g for g in p['suggestions'] if g['supplier'] == sup['id']), None)
 line = next((l for l in (group or {}).get('lines', []) if l['ingredient'] == 'egg'), None)
@@ -44,17 +44,18 @@ po = r['order']
 order = next(o for o in r['purchasing']['orders'] if o['id'] == po)
 check('a manager drafts an order from the suggestion', order['state'] == 'draft' and order['total'] == line['qty'] * 8, order)
 check('eggs on order aren’t suggested again', not any(l['ingredient'] == 'egg' for g in r['purchasing']['suggestions'] for l in g['lines']))
-check('a draft can’t be received', 'error' in kitchen.call('/gebeta/purchase/receive', id=po, lines=[{'ingredient': 'egg', 'qty': 1}]))
+check('a draft can’t be received', 'error' in manager.call('/gebeta/purchase/receive', id=po, lines=[{'ingredient': 'egg', 'qty': 1}]))
 r = manager.call('/gebeta/purchase/confirm', id=po)
 check('the manager confirms it', next(o for o in r['purchasing']['orders'] if o['id'] == po)['state'] == 'ordered')
 
-r = kitchen.call('/gebeta/purchase/receive', id=po, lines=[{'ingredient': 'egg', 'qty': 10}])
+check('the kitchen can’t record goods arriving', 'error' in kitchen.call('/gebeta/purchase/receive', id=po, lines=[{'ingredient': 'egg', 'qty': 10}]))
+r = manager.call('/gebeta/purchase/receive', id=po, lines=[{'ingredient': 'egg', 'qty': 10}])
 order = next(o for o in r['purchasing']['orders'] if o['id'] == po)
 check('the kitchen records part of the goods arriving', r['stock']['egg'] == 12 and order['state'] == 'partial' and order['expecting'], (r['stock']['egg'], order['state']))
-check('recording goods needs something in it', 'error' in kitchen.call('/gebeta/purchase/receive', id=po, lines=[{'ingredient': 'egg', 'qty': 0}]))
+check('recording goods needs something in it', 'error' in manager.call('/gebeta/purchase/receive', id=po, lines=[{'ingredient': 'egg', 'qty': 0}]))
 check('a part-received order can’t be cancelled', 'error' in manager.call('/gebeta/purchase/cancel', id=po))
 check('a supplier with open orders can’t be archived', 'error' in manager.call('/gebeta/supplier/archive', id=sup['id']))
-r = kitchen.call('/gebeta/purchase/receive', id=po, lines=[{'ingredient': 'egg', 'qty': 2}], final=True)
+r = manager.call('/gebeta/purchase/receive', id=po, lines=[{'ingredient': 'egg', 'qty': 2}], final=True)
 order = next(o for o in r['purchasing']['orders'] if o['id'] == po)
 check('the rest isn’t coming: the order is closed', r['stock']['egg'] == 14 and not order['expecting'] and order['lines'][0]['received'] == 12, order)
 

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
-import { motion, AnimatePresence } from 'framer-motion'
-import { MessageSquareWarning, ArrowLeft, ArrowRight, Plus, Minus, ShoppingBag, X, CircleCheck, Clock, ChefHat, AlertTriangle, Utensils, Bell, BellRing, Receipt, HandCoins, Smartphone, Check, Trash2, Search } from 'lucide-react'
+import { motion, AnimatePresence, useMotionValue, useTransform } from 'framer-motion'
+import { MessageSquareWarning, ArrowLeft, ArrowRight, Plus, Minus, ShoppingBag, X, CircleCheck, Clock, ChefHat, AlertTriangle, Utensils, Bell, BellRing, Receipt, HandCoins, Smartphone, Check, Trash2, Search, Info } from 'lucide-react'
 import { LangToggle, Button, StatusBadge, Logo } from '../components/ui'
 import GuestAccountMenu from '../components/GuestAccountMenu'
 import PublicFooter from '../components/PublicFooter'
@@ -17,15 +17,40 @@ import { backendOn, joinTable, rememberVisit, setGuestScope, visitFor } from '..
 import Avatar from '../components/Avatar'
 import { staffName } from '../lib/session'
 import { useStore, billDue, confirmedPaid, pendingPaid, fromCents, toCents, myPayments } from '../lib/store'
-import { liveRestaurant, demoRestaurantId, photo, photoOf } from '../lib/data'
+import { liveRestaurant, demoRestaurantId, photo, photoOf, defaultCategories, additionalCategories } from '../lib/data'
 import { shortages, plateNeeds, inStock, dishOut, ingredientName } from '../lib/stock'
 import { DishImage, DishPlate } from '../components/FoodArt'
 import PhotoCarousel from '../components/PhotoCarousel'
+import GuestThemeToggle, { useGuestTheme } from '../components/GuestThemeToggle'
 
 // The panel, mounted only while open, so focus moves into it and goes back to what opened it
-function SheetPanel({ onClose, label, children, footer }) {
+function SheetPanel({ onClose, label, children, footer, hero, expandOnScroll }) {
   const { t } = useLang()
   const ref = useDialog(onClose)
+  const contentRef = useRef(null)
+  const lastTouchY = useRef(0)
+  const minHeight = window.innerHeight * 0.82
+  const maxHeight = window.innerHeight
+  const sheetHeight = useMotionValue(minHeight)
+  const heroVisibleStop = useTransform(sheetHeight, [minHeight, maxHeight], [100, 24])
+  const heroOpacity = useTransform(sheetHeight, [minHeight, maxHeight], [1, 0.38])
+  const moveSheet = (delta) => {
+    if (!delta) return
+    const content = contentRef.current
+    let height = sheetHeight.get()
+    let remaining = delta
+
+    if (remaining > 0) {
+      const growth = Math.min(remaining, maxHeight - height)
+      height += growth
+      remaining -= growth
+      if (remaining && content) content.scrollTop += remaining
+    } else if (content) {
+      content.scrollTop = Math.max(0, content.scrollTop + remaining)
+    }
+
+    sheetHeight.set(Math.min(maxHeight, Math.max(minHeight, height)))
+  }
   return (
     <motion.div
       ref={ref}
@@ -36,24 +61,82 @@ function SheetPanel({ onClose, label, children, footer }) {
       initial={{ y: 40, opacity: 0 }}
       animate={{ y: 0, opacity: 1, transition: { type: 'spring', damping: 28, stiffness: 320 } }}
       exit={{ y: 40, opacity: 0, transition: { duration: 0.15 } }}
-      className="glass-strong relative flex max-h-[92dvh] w-full flex-col rounded-t-[2rem] sm:max-w-lg sm:rounded-[2rem]"
+      style={expandOnScroll ? { height: sheetHeight } : undefined}
+      className={`glass-strong relative flex w-full flex-col overflow-hidden sm:max-w-lg sm:rounded-[2rem] ${
+        expandOnScroll ? 'h-[82dvh] max-h-dvh rounded-t-[2rem]' : 'max-h-[92dvh] rounded-t-[2rem]'
+      }`}
     >
-      <button onClick={onClose} aria-label={t('fp_close')} className="clay-sm absolute right-4 top-4 z-10 grid h-11 w-11 cursor-pointer place-items-center rounded-full">
+      {hero && (
+        <div
+          className="item-sheet-hero item-sheet-food-hero absolute inset-x-0 top-0 z-10 h-40 sm:h-64"
+          style={{ '--hero-visible-stop': heroVisibleStop, opacity: heroOpacity }}
+        >
+          {hero}
+        </div>
+      )}
+      <button onClick={onClose} aria-label={t('fp_close')} className="clay-sm absolute right-4 top-4 z-20 grid h-11 w-11 cursor-pointer place-items-center rounded-full">
         <X size={20} />
       </button>
-      <div className="overflow-y-auto overscroll-contain p-6">{children}</div>
+      <div
+        ref={contentRef}
+        className={`item-sheet-content relative min-h-0 flex-1 overflow-y-auto overscroll-contain p-6 ${hero ? 'pt-[calc(10rem+1.5rem)] sm:pt-[calc(16rem+1.5rem)]' : ''}`}
+        style={expandOnScroll ? { touchAction: 'none' } : undefined}
+        onWheel={(event) => {
+          if (!expandOnScroll) return
+          event.preventDefault()
+          moveSheet(event.deltaY)
+        }}
+        onTouchStart={(event) => { lastTouchY.current = event.touches[0].clientY }}
+        onTouchMove={(event) => {
+          if (!expandOnScroll) return
+          const touchY = event.touches[0].clientY
+          const delta = lastTouchY.current - touchY
+          lastTouchY.current = touchY
+          if (delta) {
+            event.preventDefault()
+            moveSheet(delta)
+          }
+        }}
+      >
+        {children}
+      </div>
       {footer && <div className="border-t border-white/70 p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">{footer}</div>}
     </motion.div>
   )
 }
 
-function Sheet({ open, onClose, label, children, footer }) {
+function Sheet({ open, onClose, label, children, footer, hero, expandOnScroll = false }) {
+  useEffect(() => {
+    if (!open || !window.matchMedia('(max-width: 639px)').matches) return undefined
+
+    const scrollY = window.scrollY
+    const body = document.body
+    const previousStyles = {
+      position: body.style.position,
+      top: body.style.top,
+      left: body.style.left,
+      right: body.style.right,
+      width: body.style.width,
+    }
+
+    body.style.position = 'fixed'
+    body.style.top = `-${scrollY}px`
+    body.style.left = '0'
+    body.style.right = '0'
+    body.style.width = '100%'
+
+    return () => {
+      Object.assign(body.style, previousStyles)
+      window.scrollTo(0, scrollY)
+    }
+  }, [open])
+
   return (
     <AnimatePresence>
       {open && (
         <motion.div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
           <div className="absolute inset-0 bg-black/30" onClick={onClose} aria-hidden="true" />
-          <SheetPanel onClose={onClose} label={label} footer={footer}>
+          <SheetPanel onClose={onClose} label={label} footer={footer} hero={hero} expandOnScroll={expandOnScroll}>
             {children}
           </SheetPanel>
         </motion.div>
@@ -81,6 +164,25 @@ function QtyStepper({ value, onChange, label }) {
 // At most this many of one extra on one portion (the server checks it too)
 const MAX_EXTRA = 10
 
+const dishImageAccents = {
+  'doro-wat': '#7a1a0c',
+  'special-tibs': '#4a362b',
+  kitfo: '#8f3028',
+  beyaynetu: '#8b5a25',
+  shiro: '#9a571d',
+  'lunch-combo': '#6b4a2d',
+  buna: '#3a1f10',
+  macchiato: '#8b6045',
+  spris: '#71943b',
+  burger: '#8a4b24',
+  pizza: '#9d4b32',
+  spaghetti: '#8d3b2a',
+  'club-sandwich': '#8c6b3e',
+  'fried-chicken': '#9b5b20',
+  'iced-latte': '#72513c',
+  lemonade: '#8a9b32',
+}
+
 // A dish with nothing to choose (no options, extras or ingredients to leave out) can be added in one tap
 const isSimple = (m) => !m.options && !m.upgrades?.length && !(m.recipe ?? []).some((r) => r.optional)
 
@@ -94,7 +196,7 @@ function Suggestions({ drinks, foods, onPick }) {
   const row = (r) => (
     <li key={r.id} className="clay-sm flex items-center gap-2 rounded-xl p-1.5">
       <span className="h-10 w-10 shrink-0 overflow-hidden rounded-lg" aria-hidden="true">
-        <DishImage item={r} size="h-full w-full" shape="rounded-none" className="aspect-auto shadow-none" />
+        <DishImage item={r} size="h-full w-full" shape="rounded-none" sizes="2.5rem" className="aspect-auto shadow-none" />
       </span>
       <span className="min-w-0 flex-1">
         <span className="line-clamp-2 text-sm font-semibold leading-tight">{pick(r.name)}</span>
@@ -209,6 +311,18 @@ function ItemSheet({ item: picked, editing, stock, onClose, onOpen, canOrder = t
     else onClose()
   }
 
+  const hero = item.photo ? (
+    <PhotoCarousel photos={[item.photo, ...(item.gallery ?? [])]} className="h-full w-full" backgroundColor={dishImageAccents[item.id] ?? '#514438'} />
+  ) : item.art ? (
+    <div className="grid h-full w-full place-items-center">
+      <div className="clay-inset grid h-40 w-40 place-items-center rounded-full">
+      <motion.div key={leftOut.join() + usableUpgrades.length} initial={{ rotate: -12, scale: 0.94 }} animate={{ rotate: 0, scale: 1 }} transition={{ type: 'spring', stiffness: 260, damping: 14 }} className="w-32">
+        <DishImage item={item} size="w-full" className="drop-shadow-xl" />
+      </motion.div>
+      </div>
+    </div>
+  ) : null
+
   if (added)
     return (
       <Sheet
@@ -239,6 +353,8 @@ function ItemSheet({ item: picked, editing, stock, onClose, onOpen, canOrder = t
       open={!!item}
       onClose={onClose}
       label={pick(item.name)}
+      hero={hero}
+      expandOnScroll
       footer={
         <div className="flex items-center gap-3">
           <QtyStepper value={qty} onChange={(v) => setQty(Math.max(1, v))} label={t('item_qty')} />
@@ -250,19 +366,10 @@ function ItemSheet({ item: picked, editing, stock, onClose, onOpen, canOrder = t
         </div>
       }
     >
-      {item.photo ? (
-        <PhotoCarousel photos={[item.photo, ...(item.gallery ?? [])]} className="-mx-6 -mt-6 mb-5 h-56 rounded-t-[2rem] sm:h-64" />
-      ) : (
-        item.art && (
-        <div className="clay-inset mx-auto -mt-1 mb-5 grid h-40 w-40 place-items-center rounded-full">
-          <motion.div key={leftOut.join() + usableUpgrades.length} initial={{ rotate: -12, scale: 0.94 }} animate={{ rotate: 0, scale: 1 }} transition={{ type: 'spring', stiffness: 260, damping: 14 }} className="w-32">
-            <DishImage item={item} size="w-full" className="drop-shadow-xl" />
-          </motion.div>
-        </div>
-        )
-      )}
-      <h2 className="pr-10 font-display text-2xl font-bold">{pick(item.name)}</h2>
-      <p className="mt-1.5 text-muted-foreground">{pick(item.desc)}</p>
+      <div className="item-sheet-intro">
+        <h2 className="pr-10 font-display text-2xl font-bold">{pick(item.name)}</h2>
+        <p className="mt-1.5 text-muted-foreground">{pick(item.desc)}</p>
+      </div>
 
       {(outOptional.length > 0 || outUpgrades.length > 0) && (
         <p className="mt-4 flex gap-2 rounded-2xl bg-warning-soft p-3 text-sm font-semibold text-warning" role="status">
@@ -304,7 +411,7 @@ function ItemSheet({ item: picked, editing, stock, onClose, onOpen, canOrder = t
 
       {recipe.length > 1 && (
         <section className="mt-6">
-          <h3 className="font-bold">{t('plate_title')}</h3>
+          <h3 className="item-sheet-recipe-title font-bold">{t('plate_title')}</h3>
           {core.length > 0 && (
             <p className="mt-2 text-sm text-muted-foreground">
               {t('plate_core')}: {core.map((r) => pick(ingName(r.ing))).join(', ')}
@@ -427,6 +534,27 @@ function ItemSheet({ item: picked, editing, stock, onClose, onOpen, canOrder = t
   )
 }
 
+function AboutDishSheet({ item, onClose }) {
+  const { t, pick } = useLang()
+  if (!item) return null
+  const story = pick(item.story)
+  return (
+    <Sheet
+      open
+      onClose={onClose}
+      label={`${t('item_about')} · ${pick(item.name)}`}
+      footer={<Button variant="secondary" size="lg" className="w-full" onClick={onClose}>{t('fp_close')}</Button>}
+    >
+      <h2 className="pr-12 font-display text-2xl font-bold">{pick(item.name)}</h2>
+      <p className="mt-2 text-muted-foreground">{pick(item.desc) || t('item_no_description')}</p>
+      <section className="mt-6 rounded-2xl border border-border bg-white/5 p-4">
+        <h3 className="font-bold">{t('item_story_title')}</h3>
+        <p className="mt-2 whitespace-pre-line leading-relaxed">{story || t('item_story_missing')}</p>
+      </section>
+    </Sheet>
+  )
+}
+
 // The same extra taken several times, once with its count: [{ u, n }]
 const extraCounts = (upgrades) => Object.values(upgrades.reduce((acc, u) => ({ ...acc, [u.id]: { u, n: (acc[u.id]?.n ?? 0) + 1 } }), {}))
 
@@ -449,6 +577,8 @@ function CartSheet({ open, onClose, mode, stock, onPlaced, onEdit }) {
   const ingName = (id) => ingredientName(ingredients, id)
   const [note, setNote] = useState('')
   const [placing, setPlacing] = useState(false)
+  // React state updates on the next render; this ref closes the rapid double-click window.
+  const placingRef = useRef(false)
   const [placeError, setPlaceError] = useState('')
   const [confirmClear, setConfirmClear] = useState(false)
   const live = lines.filter((l) => !l.gone)
@@ -457,22 +587,26 @@ function CartSheet({ open, onClose, mode, stock, onPlaced, onEdit }) {
 
   const submit = async (e) => {
     e.preventDefault()
-    if (short.length || gone.length || placing) return
-    const form = new FormData(e.currentTarget)
-    const field = (k) => String(form.get(k) ?? '').trim() || undefined
-    // For takeaway, name and phone go with the order, so the restaurant can call when it's ready
-    const account = customerSession()
-    const customer = mode === 'dinein' ? undefined : { name: field('name') ?? account?.name, phone: field('phone') ?? account?.phone }
+    if (short.length || gone.length || placingRef.current) return
+    placingRef.current = true
     setPlacing(true)
     setPlaceError('')
     try {
+      const form = new FormData(e.currentTarget)
+      const field = (k) => String(form.get(k) ?? '').trim() || undefined
+      // For takeaway, name and phone go with the order, so the restaurant can call when it's ready
+      const account = customerSession()
+      const customer = mode === 'dinein' ? undefined : { name: field('name') ?? account?.name, phone: field('phone') ?? account?.phone }
       // The order is checked once more (stock, menu, prices) when it is placed
       const result = await onPlaced({ lines: live, subtotal, note: note.trim() || undefined, customer })
       if (result === true) {
         clear()
         setNote('')
       } else if (typeof result === 'string') setPlaceError(result)
+    } catch (error) {
+      setPlaceError(error?.message || t('cart_place_error'))
     } finally {
+      placingRef.current = false
       setPlacing(false)
     }
   }
@@ -1142,12 +1276,13 @@ function GuestReport({ branch, tableId }) {
   const { t } = useLang()
   const [open, setOpen] = useState(false)
   const visit = tableId ? visitFor(branch, tableId)?.visit : null
+  const account = customerSession()
   return (
     <div className="mx-auto max-w-3xl px-4 pt-6 text-center">
       <button onClick={() => setOpen(true)} className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 text-sm font-semibold text-muted-foreground hover:text-foreground">
         <MessageSquareWarning size={15} aria-hidden="true" /> {t('rep_button')}
       </button>
-      {open && <ReportDialog title={t('rep_button')} who={t('rep_to_manager_guest')} contact onSend={(text, contact) => guestReport(branch, text, contact, tableId, visit)} onClose={() => setOpen(false)} />}
+      {open && <ReportDialog title={t('rep_button')} who={t('rep_to_manager_guest')} contact onSend={(text, contact) => guestReport(branch, text, contact, tableId, visit, account)} onClose={() => setOpen(false)} />}
     </div>
   )
 }
@@ -1182,6 +1317,7 @@ function RestaurantOrderPage() {
 }
 
 function RestaurantPage({ scope }) {
+  const [darkTheme, toggleTheme] = useGuestTheme(true)
   const { restaurantId, tableId } = useParams()
   const { t, pick, lang } = useLang()
   const { count, subtotal, add, clear, lines: cartLines } = useCart()
@@ -1209,6 +1345,7 @@ function RestaurantPage({ scope }) {
   const [cat, setCat] = useState('all')
   const [menuQuery, setMenuQuery] = useState('')
   const [selected, setSelected] = useState(null)
+  const [aboutItem, setAboutItem] = useState(null)
   const [cartOpen, setCartOpen] = useState(false)
   const { tickets } = useStore()
   // Orders from this phone that the kitchen hasn't finished with, newest first
@@ -1271,13 +1408,22 @@ function RestaurantPage({ scope }) {
   const online = isDemo
   const canOrder = online && restaurant.open && settings.open && (isTable || settings.takeaway)
   const items = menu.filter((m) => (cat === 'all' || m.category === cat) && (!menuQuery.trim() || `${pick(m.name)} ${m.desc ? pick(m.desc) : ''}`.toLowerCase().includes(menuQuery.trim().toLowerCase())))
-  const categoryOptions = [{ id: 'all', name: { en: t('menu_all'), am: t('menu_all'), om: t('menu_all') } }, ...settings.categories]
+  const baseCategories = [...defaultCategories, ...additionalCategories]
+  const configuredCategories = new Map(settings.categories.map((category) => [category.id, category]))
+  const categoryOptions = [
+    { id: 'all', name: { en: t('menu_all'), am: t('menu_all'), om: t('menu_all') } },
+    ...baseCategories.map((category) => {
+      const configured = configuredCategories.get(category.id)
+      return { ...category, ...configured, name: { ...category.name, ...configured?.name } }
+    }),
+    ...settings.categories.filter((category) => !baseCategories.some((base) => base.id === category.id)),
+  ]
   const tableLabel = tables.find((x) => x.id === tableId)?.name ?? tableId?.replace(/^t/i, '')
 
   return (
-    <div className="guest min-h-dvh pb-28 lg:pb-0">
+    <div className={`guest guest-order min-h-dvh pb-28 lg:pb-0 ${darkTheme ? 'guest-dark' : ''}`}>
       <header className="glass sticky top-0 z-40 rounded-none border-x-0 border-t-0">
-        <div className="mx-auto flex min-h-20 max-w-[1600px] items-center gap-3 px-4 py-2 sm:px-6">
+        <div className="mx-auto flex min-h-14 max-w-[1600px] items-center gap-3 px-4 py-0.5 sm:px-6">
           <Link to={isTable ? '/scan' : '/restaurants'} aria-label={t('nav_back')} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-muted-foreground hover:bg-muted"><ArrowLeft size={20} /></Link>
           <Logo to="/" compact />
           <span className="hidden h-9 w-px bg-border sm:block" />
@@ -1289,11 +1435,11 @@ function RestaurantPage({ scope }) {
             <button onClick={() => callWaiter(tableId)} aria-label={requests.some((r) => r.tableId === tableId && r.kind === 'call' && !r.done) ? t('call_sent') : t('welcome_call')} className="hidden min-h-11 items-center gap-2 rounded-xl border border-border px-3 text-sm font-semibold hover:bg-muted sm:inline-flex"><BellRing size={16} />{requests.some((r) => r.tableId === tableId && r.kind === 'call' && !r.done) ? t('call_sent') : t('welcome_call')}</button>
             <button onClick={() => callWaiter(tableId)} aria-label={t('welcome_call')} className="grid h-10 w-10 place-items-center rounded-lg border border-border sm:hidden"><BellRing size={17} /></button>
           </>}
-          <div className="ml-auto flex shrink-0 items-center gap-2"><LangToggle /><GuestAccountMenu /></div>
+          <div className="ml-auto flex shrink-0 items-center gap-2"><GuestThemeToggle dark={darkTheme} onToggle={toggleTheme} /><LangToggle compact /><GuestAccountMenu /></div>
         </div>
       </header>
       <header className="hidden relative overflow-hidden text-white">
-        <img src={restaurant.cover ?? photo(photoOf(restaurant.id), 1400)} alt="" className="absolute inset-0 h-full w-full object-cover" />
+        <img src={restaurant.cover ?? photo(photoOf(restaurant.id), 1400)} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" />
         <div className={`absolute inset-0 bg-gradient-to-br opacity-80 ${restaurant.tone}`} aria-hidden="true" />
         <div className="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent" aria-hidden="true" />
         <div className="relative mx-auto max-w-3xl px-4 pb-7 pt-4">
@@ -1341,7 +1487,7 @@ function RestaurantPage({ scope }) {
       {placed ? (
         <>
           <OrderPlaced order={placed} onBack={() => setPlaced(null)} />
-          {!isTable && <WhereToFind restaurant={restaurant} className="mx-auto mb-6 max-w-md" />}
+          {!isTable && <WhereToFind restaurant={restaurant} className="mx-auto mb-6 max-w-md" darkTheme={darkTheme} />}
         </>
       ) : !online ? (
         <main className="mx-auto max-w-md px-4 py-10 text-center">
@@ -1353,24 +1499,28 @@ function RestaurantPage({ scope }) {
         </main>
       ) : (
         <>
-        <main className="mx-auto grid w-full max-w-[1600px] gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[190px_minmax(0,1fr)_340px] xl:grid-cols-[220px_minmax(0,1fr)_360px]">
-          <aside className="hidden lg:block">
-            <div className="sticky top-24 rounded-2xl border border-border bg-white p-3">
-              <h2 className="px-3 py-2 text-xs font-bold uppercase tracking-wider text-muted-foreground">{t('menu_categories')}</h2>
-              <nav className="mt-1 space-y-1" aria-label={t('menu_categories')}>
-                {categoryOptions.map((c) => <button key={c.id} onClick={() => setCat(c.id)} aria-pressed={cat === c.id} className={`flex min-h-11 w-full items-center justify-between rounded-xl px-3 text-left text-sm font-semibold ${cat === c.id ? 'bg-primary/10 text-primary' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}`}><span>{pick(c.name)}</span>{cat === c.id && <span className="h-2 w-2 rounded-full bg-primary" />}</button>)}
-              </nav>
-            </div>
-          </aside>
+        <main className="mx-auto grid w-full max-w-[1600px] gap-6 px-4 pb-6 pt-3 sm:px-6 lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_360px]">
           <section className="min-w-0">
             {!canOrder && <p role="status" className="mb-4 flex items-center gap-2 rounded-xl bg-warning-soft p-3 text-sm font-semibold text-warning"><Clock size={16} />{t('rest_closed_now')}</p>}
-            {!isTable && <WhereToFind restaurant={restaurant} className="mb-4" />}
+            {!isTable && <WhereToFind restaurant={restaurant} className="mb-4" darkTheme={darkTheme} />}
             {liveMine.length > 0 && <ul className="mb-4 space-y-2" aria-label={t('my_orders')}>{liveMine.map((o) => <li key={o.number}><button onClick={() => setViewing(o.number)} className="flex min-h-12 w-full items-center gap-3 rounded-xl border border-border bg-white px-4 text-left text-sm"><ChefHat size={17} className="shrink-0 text-primary" /><span className="flex-1 font-semibold">{t('my_order')} {o.number}</span><StatusBadge status={tickets.find((x) => x.id === o.number)?.status ?? 'pending'} /></button></li>)}</ul>}
-            <div className="sticky top-20 z-30 rounded-2xl border border-border bg-white/95 p-3 shadow-sm backdrop-blur-xl">
-              <label className="relative block"><span className="sr-only">{t('menu_search')}</span><Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" /><input value={menuQuery} onChange={(e) => setMenuQuery(e.target.value)} placeholder={t('menu_search')} className="h-11 w-full rounded-xl border border-border bg-muted/50 pl-10 pr-3 outline-none focus:border-primary" /></label>
-              <nav aria-label={t('menu_categories')} className="mt-3 flex gap-2 overflow-x-auto lg:hidden">
-                {categoryOptions.map((c) => <button key={c.id} onClick={() => setCat(c.id)} aria-pressed={cat === c.id} className={`min-h-10 shrink-0 rounded-lg px-3 text-sm font-semibold ${cat === c.id ? 'bg-primary text-white' : 'bg-muted text-muted-foreground'}`}>{pick(c.name)}</button>)}
-              </nav>
+            <div className="guest-menu-toolbar sticky top-16 z-30 flex w-full flex-col gap-1 rounded-2xl border border-border bg-white/95 px-2 py-1.5 shadow-sm backdrop-blur-xl">
+              <label className="relative block min-w-0"><span className="sr-only">{t('menu_search')}</span><Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" /><input value={menuQuery} onChange={(e) => setMenuQuery(e.target.value)} placeholder={t('menu_search')} className="guest-menu-search h-10 w-full rounded-lg border border-border bg-muted/50 pl-9 pr-3 text-sm outline-none focus:border-primary" /></label>
+              <div className="guest-menu-categories flex gap-2 overflow-x-auto" role="group" aria-label={t('menu_categories')}>
+                {categoryOptions.map((option) => (
+                  <button
+                    key={option.id}
+                    type="button"
+                    aria-pressed={cat === option.id}
+                    onClick={() => setCat(option.id)}
+                    className={`min-h-10 shrink-0 rounded-full px-4 text-sm font-semibold transition-colors ${
+                      cat === option.id ? 'bg-primary text-white' : 'bg-muted text-muted-foreground hover:text-foreground'
+                    }`}
+                  >
+                    {pick(option.name)}
+                  </button>
+                ))}
+              </div>
             </div>
             {items.length === 0 && <p className="mt-8 text-center text-muted-foreground">{t('menu_empty_cat')}</p>}
             <ul className="mt-5 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-3 max-[359px]:grid-cols-1">
@@ -1385,12 +1535,21 @@ function RestaurantPage({ scope }) {
                   setJustAdded(item.id)
                   setTimeout(() => setJustAdded((id) => (id === item.id ? null : id)), 1200)
                 }
-                return <motion.li key={item.id} layout initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="overflow-hidden rounded-2xl border border-border bg-white transition-shadow hover:shadow-lg">
+                return <motion.li key={item.id} layout initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="guest-menu-item overflow-hidden rounded-2xl border border-border bg-white transition-shadow hover:shadow-lg">
                   <button type="button" onClick={() => setSelected({ item })} className="block w-full cursor-pointer text-left" aria-label={`${t('item_choose')} · ${pick(item.name)}`}>
-                    <div className="relative aspect-[4/3] overflow-hidden bg-muted"><DishImage item={item} size="h-full w-full" shape="rounded-none" className={`aspect-auto shadow-none transition-transform duration-300 ${open ? 'hover:scale-105' : 'opacity-50 grayscale'}`} />{!open && <span className="absolute left-3 top-3 rounded-full bg-white/95 px-2.5 py-1 text-xs font-bold text-muted-foreground">{out ? t('stock_out') : t('menu_unavailable')}</span>}</div>
+                    <div className={`guest-menu-item-image relative aspect-[4/3] overflow-hidden bg-muted ${!isTable ? 'guest-takeaway-image' : ''}`}>
+                      <DishImage item={item} size="h-full w-full" shape="rounded-none" sizes="(min-width: 1280px) 22vw, (min-width: 1024px) 30vw, (min-width: 360px) 50vw, 100vw" className={`aspect-auto shadow-none transition-transform duration-300 ${open ? 'hover:scale-105' : 'opacity-50 grayscale'}`} />
+                      {!open && <span className="absolute left-3 top-3 rounded-full bg-white/95 px-2.5 py-1 text-xs font-bold text-muted-foreground">{out ? t('stock_out') : t('menu_unavailable')}</span>}
+                    </div>
                     <div className="p-4"><h3 className="line-clamp-1 font-bold">{pick(item.name)}</h3><p className="mt-1 min-h-10 line-clamp-2 text-sm text-muted-foreground">{pick(item.desc) || t('item_no_description')}</p><p className="tabular mt-3 font-bold text-primary">{formatETB(item.price, lang)}</p></div>
                   </button>
-                  {open && canOrder && <div className="px-4 pb-4"><Button size="sm" className="w-full rounded-xl" onClick={quickAdd}>{justAdded === item.id ? <Check size={17} /> : <Plus size={17} />}{justAdded === item.id ? t('item_added') : simple ? t('item_add_to_order') : t('item_choose')}</Button></div>}
+                  <div className={`grid gap-1 px-2 pb-3 sm:gap-2 sm:px-4 sm:pb-4 ${open && canOrder ? 'grid-cols-[minmax(0,7fr)_minmax(0,3fr)]' : 'grid-cols-1'}`}>
+                    {open && canOrder && <Button size="sm" className="min-h-9 min-w-0 w-full gap-1 whitespace-nowrap rounded-xl px-1 text-xs sm:min-h-11 sm:px-3 sm:text-sm" onClick={quickAdd}>{justAdded === item.id ? <Check size={15} /> : <Plus size={15} />}{justAdded === item.id ? t('item_added') : simple ? t('item_add') : t('item_order')}</Button>}
+                    <Button size="sm" variant="secondary" aria-label={t('item_about')} className="min-h-9 min-w-0 w-full gap-1 rounded-xl px-1 sm:min-h-11 sm:px-3" onClick={() => setAboutItem(item)}>
+                      <Info size={20} strokeWidth={2.5} aria-hidden="true" />
+                      <span className="hidden sm:inline">{t('item_about')}</span>
+                    </Button>
+                  </div>
                   {justAdded === item.id && <span role="status" className="sr-only">{pick(item.name)} · {t('item_added')}</span>}
                 </motion.li>
               })}
@@ -1407,7 +1566,7 @@ function RestaurantPage({ scope }) {
             initial={{ y: 100 }}
             animate={{ y: 0 }}
             exit={{ y: 100 }}
-            className="fixed inset-x-0 bottom-0 z-40 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] lg:hidden"
+            className="guest-mobile-cart fixed inset-x-0 bottom-0 z-40 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] lg:hidden"
           >
             {/* Centred under the menu: the wrapper takes the width, the button fills it */}
             <div className="mx-auto flex w-full max-w-3xl gap-2">
@@ -1442,6 +1601,7 @@ function RestaurantPage({ scope }) {
 
       <GuestReport branch={restaurantId} tableId={tableId} />
       <ItemSheet item={selected?.item ?? null} editing={selected?.editing} stock={liveStock} canOrder={canOrder} onClose={() => setSelected(null)} onOpen={(next) => setSelected({ item: next })} />
+      <AboutDishSheet item={aboutItem} onClose={() => setAboutItem(null)} />
       <StockWatcher stock={liveStock} />
       <CartSheet
         open={cartOpen}

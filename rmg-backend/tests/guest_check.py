@@ -3,10 +3,12 @@
     python odoo/tests/guest_check.py [http://127.0.0.1:8169]
 """
 
+import json
 import sys
 import threading
+import urllib.request
 
-from api_check_client import BRANCH, Client, boss, check, failures, new_ref, reset_stock, reset_tax
+from api_check_client import BASE, BRANCH, Client, boss, check, failures, new_ref, reset_stock, reset_tax
 
 guest, stranger, friend, waiter, kitchen, cashier = Client(), Client(), Client(), Client(), Client(), Client()
 waiter.login('W-4002')
@@ -183,6 +185,10 @@ manager.call('/gebeta/bill/comp', bill=b['id'], item=item['id'], reason='Cold fo
 check('a comped dish costs nothing and 10% applies to the rest', due(bill_of('t7')) == round(full / 2 * 0.9), bill_of('t7')['items'])
 manager.call('/gebeta/bill/comp', bill=b['id'], item=item['id'], reason='Mistake', undo=True)
 check('a comp can be undone', due(bill_of('t7')) == round(full * 0.9), bill_of('t7')['items'])
+waiter.call('/gebeta/order/send', table='t6', lines=[buna])
+r = waiter.call('/gebeta/table/merge', source='t6', target='t7')
+check('a discounted bill isn’t merged with another', 'discount' in r.get('message', '') and bill_of('t6'), r.get('message'))
+settle('t6')
 cashier.call('/gebeta/payment/add', bill=b['id'], payment={'key': 'd1', 'amount': round(full * 0.9), 'method': 'cash'})
 check('a discount can’t go below what was paid', 'error' in manager.call('/gebeta/bill/discount', bill=b['id'], kind='percent', value=50, reason='x'))
 r = cashier.call('/gebeta/table/clear', table='t7')
@@ -212,6 +218,29 @@ check('a stranger’s device lists nobody', stranger.call('/gebeta/device/staff'
 me = tablet.call('/gebeta/login/pin', staff_id='W-4002', pin='7392', device=device)
 check('the right PIN on a trusted device signs in', me and me.get('staff_id') == 'W-4002', me)
 check('and it is a real session', tablet.call('/gebeta/me').get('staff_id') == 'W-4002')
+check('only a manager lists trusted devices', 'error' in waiter.call('/gebeta/devices'))
+mine = [d for d in manager.call('/gebeta/devices')['devices'] if d['name'] == 'Till tablet']
+check('a manager sees the branch’s trusted devices', mine and mine[0]['lastUsed'] and not mine[0]['expired'], mine)
+check('only a manager takes the trust away', 'error' in waiter.call('/gebeta/device/revoke', id=mine[0]['id']))
+r = manager.call('/gebeta/device/revoke', id=mine[0]['id'])
+check('a revoked device leaves the list', not any(d['id'] == mine[0]['id'] for d in r['devices']), r)
+check('and PINs stop working on it', Client().call('/gebeta/login/pin', staff_id='W-4002', pin='7392', device=device) is None)
+
+# --- Oversized and malformed input ----------------------------------------------------------------
+v = guest.visit('t5')
+r = guest.call('/gebeta/order/place', branch=BRANCH, table='t5', visit=v, lines=[{**buna, 'key': f'buna|{n}'} for n in range(31)])
+check('an order of more than 30 dishes is refused', 'at most 30' in r.get('message', ''), r)
+r = guest.call('/gebeta/order/place', branch=BRANCH, table='t5', visit=v, lines=[{**buna, 'qty': 40}] * 3)
+check('an order of more than 100 portions is refused', 'at most 100' in r.get('message', ''), r)
+check('so is a staff order', 'at most 100' in waiter.call('/gebeta/order/send', table='t5', lines=[{**buna, 'qty': 40}] * 3).get('message', ''))
+clean = lambda r: r.get('error') == 'odoo.exceptions.UserError'  # noqa: E731  (not a Python error from deep inside)
+check('a poll with nonsense stamps gets a clean answer', clean(stranger.call('/gebeta/poll', branch=BRANCH, stamps=[1])) or 'floor' in stranger.call('/gebeta/poll', branch=BRANCH, stamps=[1]))
+check('a list for a branch is a clean error', clean(stranger.call('/gebeta/menu', branch=['habesha-bole'])))
+check('order lines that aren’t dishes are a clean error', clean(guest.call('/gebeta/order/place', branch=BRANCH, table='t5', visit=v, lines=['x'])))
+check('a missing field is a clean error', clean(stranger.call('/gebeta/ticket/cancel', branch=BRANCH)))
+raw = json.load(urllib.request.urlopen(urllib.request.Request(BASE + '/gebeta/menu', json.dumps({'jsonrpc': '2.0', 'method': 'call', 'params': {'branch': 'nope'}}).encode(), {'Content-Type': 'application/json'})))
+check('errors carry no Python traceback', raw['error']['data'].get('debug') == '' and raw['error']['data'].get('message'), raw['error']['data'])
+check('tickets of the wrong shape are a clean error', clean(stranger.call('/gebeta/service', branch=BRANCH, tickets={'a': 1})) or 'service' in stranger.call('/gebeta/service', branch=BRANCH, tickets={'a': 1}))
 
 # --- The rest ---------------------------------------------------------------------------------------
 p = stranger.call('/gebeta/poll', branch=BRANCH)

@@ -7,6 +7,11 @@ import secrets
 import sys
 import urllib.request
 
+# A failure's detail can hold any character; a Windows console's code page mustn't crash the check
+for stream in (sys.stdout, sys.stderr):
+    if hasattr(stream, 'reconfigure'):
+        stream.reconfigure(encoding='utf-8', errors='replace')
+
 BASE = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8069'
 failures = []
 BRANCH = 'habesha-bole'

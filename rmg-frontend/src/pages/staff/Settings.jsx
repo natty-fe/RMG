@@ -8,7 +8,7 @@ import { useStore } from '../../lib/store'
 import { usePrefs } from '../../lib/prefs'
 import { getSession } from '../../lib/session'
 import { PageHeader } from '../../components/StaffChrome'
-import { toSquareJpeg } from '../../lib/image'
+import { toSquareWebp } from '../../lib/image'
 import { TaxSettingsCard, ReceiptQueue } from './TaxReceipts'
 import BranchSetup from './BranchSetup'
 import { backendOn, deviceToken, setPin, trustDevice, untrustDevice, verifyReceipts } from '../../lib/odoo'
@@ -207,7 +207,7 @@ export default function Settings() {
             className="hidden"
             onChange={async (e) => {
               const file = e.target.files?.[0]
-              if (file) setPhoto(session.id, await toSquareJpeg(file))
+              if (file) setPhoto(session.id, await toSquareWebp(file))
               e.target.value = ''
             }}
           />

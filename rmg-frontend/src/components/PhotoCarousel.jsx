@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 
 // Dish photos that move on by themselves and can be swiped; touching it pauses the auto-play for a while
-export default function PhotoCarousel({ photos, className = '', interval = 3500 }) {
+export default function PhotoCarousel({ photos, className = '', interval = 3500, backgroundColor }) {
   const [[index, dir], setPage] = useState([0, 1])
   const [pausedUntil, setPausedUntil] = useState(0)
+  const pointerStart = useRef(null)
   const count = photos.length
   const go = (step, byHand) => {
     setPage(([i]) => [(i + step + count) % count, step])
@@ -22,9 +23,28 @@ export default function PhotoCarousel({ photos, className = '', interval = 3500 
 
   // A photo removed by the manager while the sheet is open
   const current = index % Math.max(count, 1)
+  const onPointerDown = (event) => {
+    if (count < 2 || !event.isPrimary || event.target.closest('button')) return
+    pointerStart.current = { id: event.pointerId, x: event.clientX }
+    event.currentTarget.setPointerCapture(event.pointerId)
+  }
+  const onPointerUp = (event) => {
+    if (pointerStart.current?.id !== event.pointerId) return
+    const distance = event.clientX - pointerStart.current.x
+    pointerStart.current = null
+    if (distance < -40) go(1, true)
+    else if (distance > 40) go(-1, true)
+  }
 
   return (
-    <div className={`relative overflow-hidden bg-muted ${className}`} aria-roledescription="carousel">
+    <div
+      className={`relative touch-none select-none overflow-hidden bg-muted ${className}`}
+      style={backgroundColor ? { backgroundColor } : undefined}
+      aria-roledescription="carousel"
+      onPointerDown={onPointerDown}
+      onPointerUp={onPointerUp}
+      onPointerCancel={() => { pointerStart.current = null }}
+    >
       <AnimatePresence initial={false} custom={dir} mode="popLayout">
         <motion.img
           key={photos[current]}
@@ -32,24 +52,16 @@ export default function PhotoCarousel({ photos, className = '', interval = 3500 
           alt=""
           custom={dir}
           variants={{
-            enter: (d) => ({ x: d > 0 ? '100%' : '-100%', scale: 1.05 }),
-            center: { x: 0, scale: 1 },
-            exit: (d) => ({ x: d > 0 ? '-30%' : '30%', opacity: 0.4 }),
+            enter: { opacity: 0, scale: 1.015 },
+            center: { opacity: 1, scale: 1 },
+            exit: { opacity: 0, scale: 0.995 },
           }}
           initial="enter"
           animate="center"
           exit="exit"
-          transition={{ type: 'spring', stiffness: 260, damping: 32 }}
-          drag={count > 1 ? 'x' : false}
-          dragConstraints={{ left: 0, right: 0 }}
-          dragElastic={0.6}
-          onDragEnd={(_, { offset, velocity }) => {
-            const swipe = offset.x + velocity.x * 0.2
-            if (swipe < -60) go(1, true)
-            else if (swipe > 60) go(-1, true)
-          }}
+          transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
           draggable={false}
-          className="absolute inset-0 h-full w-full cursor-grab touch-pan-y select-none object-cover active:cursor-grabbing"
+          className="pointer-events-none absolute inset-0 h-full w-full object-cover"
         />
       </AnimatePresence>
       <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/40 to-transparent" aria-hidden="true" />

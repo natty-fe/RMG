@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Staff only ever see their own branch. The API reads and writes through sudo() after checking
+     the branch itself, so these are a second line of defence for anything that reaches the ORM
+     as the signed-in user. Odoo administrators, who are in none of these groups, still see all. -->
+<odoo>
+    <record id="rule_ticket_branch" model="ir.rule">
+        <field name="name">gebeta.ticket: own branch only</field>
+        <field name="model_id" ref="model_gebeta_ticket"/>
+        <field name="domain_force">[('config_id', '=', user.gebeta_branch_id.id)]</field>
+        <field name="groups" eval="[(4, ref('group_waiter')), (4, ref('group_kitchen')), (4, ref('group_cashier')), (4, ref('group_manager'))]"/>
+    </record>
+    <record id="rule_payment_branch" model="ir.rule">
+        <field name="name">gebeta.payment: own branch only</field>
+        <field name="model_id" ref="model_gebeta_payment"/>
+        <field name="domain_force">[('order_id.config_id', '=', user.gebeta_branch_id.id)]</field>
+        <field name="groups" eval="[(4, ref('group_waiter')), (4, ref('group_kitchen')), (4, ref('group_cashier')), (4, ref('group_manager'))]"/>
+    </record>
+    <record id="rule_request_branch" model="ir.rule">
+        <field name="name">gebeta.request: own branch only</field>
+        <field name="model_id" ref="model_gebeta_request"/>
+        <field name="domain_force">[('config_id', '=', user.gebeta_branch_id.id)]</field>
+        <field name="groups" eval="[(4, ref('group_waiter')), (4, ref('group_kitchen')), (4, ref('group_cashier')), (4, ref('group_manager'))]"/>
+    </record>
+    <record id="rule_fiscal_document_branch" model="ir.rule">
+        <field name="name">gebeta.fiscal.document: own branch only</field>
+        <field name="model_id" ref="model_gebeta_fiscal_document"/>
+        <field name="domain_force">[('config_id', '=', user.gebeta_branch_id.id)]</field>
+        <field name="groups" eval="[(4, ref('group_waiter')), (4, ref('group_kitchen')), (4, ref('group_cashier')), (4, ref('group_manager'))]"/>
+    </record>
+    <record id="rule_adjustment_branch" model="ir.rule">
+        <field name="name">gebeta.adjustment: own branch only</field>
+        <field name="model_id" ref="model_gebeta_adjustment"/>
+        <field name="domain_force">[('config_id', '=', user.gebeta_branch_id.id)]</field>
+        <field name="groups" eval="[(4, ref('group_waiter')), (4, ref('group_kitchen')), (4, ref('group_cashier')), (4, ref('group_manager'))]"/>
+    </record>
+    <record id="rule_device_branch" model="ir.rule">
+        <field name="name">gebeta.device: own branch only</field>
+        <field name="model_id" ref="model_gebeta_device"/>
+        <field name="domain_force">[('config_id', '=', user.gebeta_branch_id.id)]</field>
+        <field name="groups" eval="[(4, ref('group_waiter')), (4, ref('group_kitchen')), (4, ref('group_cashier')), (4, ref('group_manager'))]"/>
+    </record>
+</odoo>

@@ -33,8 +33,15 @@ function Report({ report, onChanged }) {
             · {t('menu_table')} {report.table}
           </span>
         )}
+        {report.serviceMode && (
+          <span className="text-muted-foreground">
+            · {t(report.serviceMode === 'takeaway' ? 'rep_takeaway' : 'rep_dinein')}
+          </span>
+        )}
+        {report.account && <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary">{t('rep_account')}</span>}
         <span className={`ml-auto rounded-full px-2.5 py-0.5 text-xs font-bold ${reportStatus[report.status]}`}>{t(`rep_status_${report.status}`)}</span>
       </div>
+      {report.contact && <p className="mt-1 text-sm text-muted-foreground">{t('rep_contact_label')}: {report.contact}</p>}
       <p className="mt-2">{report.text}</p>
       <p className="mt-1 text-xs text-muted-foreground">{formatDateTime(report.at, lang)}</p>
       {report.note && (

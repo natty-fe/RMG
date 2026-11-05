@@ -7,7 +7,7 @@
 //   TRUST_PROXY   set to 1 behind nginx or similar, so rate limits see the visitor's address
 import { createServer } from 'node:http'
 import { createReadStream, existsSync, mkdirSync, statSync } from 'node:fs'
-import { dirname, extname, join, normalize, resolve } from 'node:path'
+import { dirname, extname, join, normalize, resolve, sep } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { timingSafeEqual, createHash } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
@@ -18,8 +18,19 @@ const MAX_BODY = 16 * 1024
 const LIMIT = { tries: 5, windowMs: 60 * 60 * 1000 } // registrations per address
 const STATUSES = ['new', 'called', 'signed', 'not_interested']
 const PHONE = /^\+?[\d\s()-]{7,20}$/
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.png': 'image/png', '.woff2': 'font/woff2' }
-const HEADERS = { 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'strict-origin-when-cross-origin' }
+const TYPES = {
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.webp': 'image/webp',
+  '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.ico': 'image/x-icon', '.json': 'application/json',
+  '.webmanifest': 'application/manifest+json', '.txt': 'text/plain; charset=utf-8', '.woff2': 'font/woff2',
+}
+const HEADERS = {
+  'X-Content-Type-Options': 'nosniff',
+  'X-Frame-Options': 'DENY',
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+  'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
+  'Content-Security-Policy': "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; script-src 'self' 'inline-speculation-rules'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
+}
 
 export function openDb(path) {
   if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true })
@@ -84,7 +95,8 @@ export function makeServer({ db, adminToken = process.env.ADMIN_TOKEN, trustProx
     res.end(type === 'application/json' ? JSON.stringify(body) : body)
   }
 
-  const addressOf = (req) => (trustProxy && String(req.headers['x-forwarded-for'] ?? '').split(',')[0].trim()) || req.socket.remoteAddress
+  // The proxy adds the address it saw to the end; anything before that came from the visitor and can be made up
+  const addressOf = (req) => (trustProxy && String(req.headers['x-forwarded-for'] ?? '').split(',').at(-1).trim()) || req.socket.remoteAddress
 
   const allowed = (address, now = Date.now()) => {
     const recent = (hits.get(address) ?? []).filter((at) => now - at < LIMIT.windowMs)
@@ -92,6 +104,11 @@ export function makeServer({ db, adminToken = process.env.ADMIN_TOKEN, trustProx
     hits.set(address, recent)
     return recent.length <= LIMIT.tries
   }
+  // Forget addresses that have gone quiet, so the list doesn't grow forever
+  setInterval(() => {
+    const now = Date.now()
+    for (const [address, times] of hits) if (times.every((at) => now - at >= LIMIT.windowMs)) hits.delete(address)
+  }, 10 * 60 * 1000).unref()
 
   const readJson = (req) =>
     new Promise((done) => {
@@ -99,10 +116,12 @@ export function makeServer({ db, adminToken = process.env.ADMIN_TOKEN, trustProx
       const parts = []
       req.on('data', (chunk) => {
         size += chunk.length
-        if (size <= MAX_BODY) parts.push(chunk)
+        if (size <= MAX_BODY) return parts.push(chunk)
+        // Stop reading: the answer goes out and the connection closes, rather than taking in the rest
+        req.pause()
+        done(null)
       })
       req.on('end', () => {
-        if (size > MAX_BODY) return done(null)
         try {
           done(JSON.parse(Buffer.concat(parts).toString() || '{}'))
         } catch {
@@ -147,14 +166,14 @@ export function makeServer({ db, adminToken = process.env.ADMIN_TOKEN, trustProx
   const serveFile = (url, res) => {
     const asked = normalize(decodeURIComponent(url.pathname)).replace(/^([/\\])+/, '')
     let file = join(site, asked)
-    if (!file.startsWith(site) || !existsSync(file) || !statSync(file).isFile()) file = join(site, 'index.html') // the site handles its own addresses
+    if (!file.startsWith(site + sep) || !existsSync(file) || !statSync(file).isFile()) file = join(site, 'index.html') // the site handles its own addresses
     if (!existsSync(file)) return send(res, 404, { error: 'not_built' })
     const cache = file.includes(`${join('dist', 'assets')}`) ? 'public, max-age=31536000, immutable' : 'no-cache'
     res.writeHead(200, { ...HEADERS, 'Content-Type': TYPES[extname(file)] ?? 'application/octet-stream', 'Cache-Control': cache })
-    createReadStream(file).pipe(res)
+    createReadStream(file).on('error', () => res.destroy()).pipe(res)
   }
 
-  return createServer((req, res) => {
+  const handle = async (req, res) => {
     const url = new URL(req.url, 'http://local')
     if (url.pathname === '/health') {
       try {
@@ -172,11 +191,22 @@ export function makeServer({ db, adminToken = process.env.ADMIN_TOKEN, trustProx
     if (url.pathname.startsWith('/api/')) return send(res, 404, { error: 'not_found' })
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, { error: 'method' })
     serveFile(url, res)
+  }
+
+  // A malformed address, or a database that won't answer, fails that one request and never the whole site
+  return createServer((req, res) => {
+    handle(req, res).catch((error) => {
+      const bad = error instanceof URIError || error?.code === 'ERR_INVALID_URL'
+      if (!bad) console.error(new Date().toISOString(), req.method, req.url, error)
+      if (res.headersSent) return res.destroy()
+      send(res, bad ? 400 : 500, { error: bad ? 'bad_request' : 'server' })
+    })
   })
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const port = Number(process.env.PORT ?? 8787)
   const db = openDb(process.env.DB_PATH ?? resolve(HERE, '../data/leads.db'))
+  process.on('uncaughtException', (error) => console.error(new Date().toISOString(), 'uncaught', error))
   makeServer({ db }).listen(port, () => console.log(`RMG marketing site on http://localhost:${port}`))
 }

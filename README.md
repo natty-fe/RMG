@@ -5,7 +5,7 @@
 | [rmg-frontend](rmg-frontend/) | The customer pages, the staff screens and the admin console (React) | None: it talks to the backend |
 | [rmg-backend](rmg-backend/) | Orders, bills, stock, staff, reports and the admin API (Odoo 18) | PostgreSQL |
 | [rmg-marketing](rmg-marketing/) | The advertising site for restaurant owners, with its own small server | Its own SQLite file |
-| [docs](docs/) | [How the database fits together](docs/DATABASE.md), and design references | |
+| [docs](docs/) | [How the database fits together](docs/DATABASE.md) | |
 
 The frontend and backend work together. The marketing site shares nothing with them.
 

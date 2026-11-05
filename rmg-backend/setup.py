@@ -8,11 +8,11 @@
 #    Accounting is installed, so Odoo picks its Ethiopian chart of accounts with VAT rather than
 #    the generic one. A Point of Sale needs the chart: it makes the cash and bank journals.
 # 2. Gebeta's module is installed (it brings in Point of Sale, Restaurant and Accounting).
-# 3. The demo branch (gebeta_demo) is installed unless GEBETA_DEMO=0: Habesha Kitchen · Bole, its
+# 3. The demo branch (gebeta_demo) is installed only with GEBETA_DEMO=1: Habesha Kitchen · Bole, its
 #    floor and demo staff who all share the password gebeta-demo. Never use it for a real restaurant.
 import os
 
-DEMO = os.environ.get('GEBETA_DEMO', '1') == '1'
+DEMO = os.environ.get('GEBETA_DEMO', '0') == '1'
 Module = env['ir.module.module']  # noqa: F821 (env is provided by odoo shell)
 
 

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { NavLink, Outlet, Navigate, Link, useLocation, useNavigate } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
-import { LogOut, CircleUserRound, Building2, LayoutGrid, Bell, BellRing, X, RotateCcw, HandCoins, Smartphone, Settings as SettingsIcon, CloudOff, Pin, PinOff, FlaskConical, MessageSquareWarning } from 'lucide-react'
+import { LogOut, CircleUserRound, Building2, Bell, BellRing, X, RotateCcw, HandCoins, Smartphone, Settings as SettingsIcon, CloudOff, FlaskConical, MessageSquareWarning, AlertTriangle, Boxes } from 'lucide-react'
 import { Logo, LangToggle } from '../../components/ui'
 import { useLang, formatETB } from '../../lib/i18n'
 import { useStore, fromCents } from '../../lib/store'
@@ -13,7 +13,9 @@ import { buzz } from '../../lib/prefs'
 import { ding } from '../../lib/sound'
 import ReportDialog from '../../components/ReportDialog'
 import { staffReport } from '../../lib/platform'
-import { backendOn, me } from '../../lib/odoo'
+import { backendOn, fetchStockReports, me } from '../../lib/odoo'
+import { inbox, REPORTS_CHANGED_EVENT, PLATFORM_STORAGE_KEY } from '../../lib/platform'
+import { stockLevel } from '../../lib/stock'
 
 // With the backend, the server decides whether this person is still signed in (the session may have
 // expired, or a manager may have switched their account off). If not, back to the sign-in page.
@@ -122,6 +124,25 @@ function Sidebar({ session, onNavigate, open = true }) {
           )
         })}
       </nav>
+      {open && session.roles.includes('manager') && (
+        <section aria-label={t('management_desk')} className="mx-4 mt-4 overflow-hidden rounded-xl border border-border bg-gradient-to-br from-[#eef5f0] to-[#f8f6ef] p-3">
+          <h2 className="text-xs font-bold text-foreground">{t('management_desk')}</h2>
+          <svg viewBox="0 0 208 92" className="mt-1 h-[5.75rem] w-full" role="img" aria-label={t('manager_at_desk')}>
+            <path d="M24 79c0-25 18-45 40-45s40 20 40 45" fill="#dbe9df" />
+            <path d="M41 79V63c0-12 9-21 21-21s21 9 21 21v16" fill="#173f35" />
+            <circle cx="62" cy="31" r="13" fill="#9b6248" />
+            <path d="M49 29c0-11 7-17 15-17 9 0 14 7 13 16-5-2-9-6-11-9-3 5-9 8-17 10Z" fill="#302b28" />
+            <path d="M100 77h85" stroke="#8c644b" strokeWidth="5" strokeLinecap="round" />
+            <path d="M108 78v9m68-9v9" stroke="#76523f" strokeWidth="3" strokeLinecap="round" />
+            <rect x="123" y="46" width="32" height="23" rx="3" fill="#fff" stroke="#a9b9ae" strokeWidth="2" />
+            <path d="M119 71h40l-4 4h-32z" fill="#789186" />
+            <path d="M171 55v-9m0 9c-8-1-10-6-9-11 6 0 10 3 9 11Zm0 1c8-1 10-6 9-11-6 0-10 3-9 11Z" fill="#527a61" />
+            <path d="M167 77h8l-1-9h-6z" fill="#c68b42" />
+            <circle cx="22" cy="73" r="4" fill="#c68b42" />
+            <path d="M22 69v-9m0 5c-5 0-7-3-7-6 4 0 7 2 7 6Zm0-2c4 0 6-3 6-6-4 0-6 2-6 6Z" fill="#527a61" />
+          </svg>
+        </section>
+      )}
       <div className={`mt-auto space-y-2 p-4 ${open ? '' : 'invisible'}`}>
         <div className="rounded-lg border border-border p-3 text-sm">
           <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
@@ -153,61 +174,43 @@ function Sidebar({ session, onNavigate, open = true }) {
   )
 }
 
-// The sidebar on laptops: a rail of icons that opens while the pointer is over it (or keyboard
-// focus is in it). Touching or clicking it keeps it open, pushing the page aside, until the pin
-// is tapped again. The choice is remembered on this device.
-const PIN_KEY = 'gebeta-sidebar-pinned'
+// The sidebar expands while hovered or keyboard-focused and collapses after navigation.
 function SideRail({ session }) {
   const { t } = useLang()
-  const [pinned, setPinned] = useState(() => localStorage.getItem(PIN_KEY) === '1')
   const [hover, setHover] = useState(false)
   const [focused, setFocused] = useState(false)
-  const open = pinned || hover || focused
-  const pin = (value) => {
-    setPinned(value)
-    localStorage.setItem(PIN_KEY, value ? '1' : '0')
-  }
+  const open = hover || focused
 
   return (
-    <aside aria-label={t('nav_apps')} className={`sticky top-14 z-30 hidden h-[calc(100dvh-3.5rem)] shrink-0 transition-[width] duration-200 lg:block ${pinned ? 'w-60' : 'w-16'}`}>
+    <aside aria-label={t('nav_apps')} className="sticky top-14 z-30 hidden h-[calc(100dvh-3.5rem)] w-16 shrink-0 lg:block">
       <div
         onMouseEnter={() => setHover(true)}
-        onMouseLeave={() => setHover(false)}
+        onMouseLeave={() => {
+          setHover(false)
+          setFocused(false)
+        }}
         onFocus={() => setFocused(true)}
         onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setFocused(false)}
-        // A touch (or a click on the rail itself, not on a link) keeps it open
-        onPointerDown={(e) => {
-          if (pinned) return
-          if (e.pointerType === 'touch' || !e.target.closest('a, button')) pin(true)
-        }}
         className={`absolute inset-y-0 left-0 overflow-hidden border-r border-border bg-white transition-[width] duration-200 ${open ? 'w-60' : 'w-16'}`}
       >
-        <button
-          onClick={() => pin(!pinned)}
-          aria-pressed={pinned}
-          aria-label={pinned ? t('nav_unpin') : t('nav_pin')}
-          title={pinned ? t('nav_unpin') : t('nav_pin')}
-          className={`absolute right-2 top-3 z-10 grid h-9 w-9 cursor-pointer place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground ${open ? '' : 'invisible'}`}
-        >
-          {pinned ? <PinOff size={16} /> : <Pin size={16} />}
-        </button>
         <Sidebar session={session} open={open} />
       </div>
     </aside>
   )
 }
 
-// Calls and food-ready items a person should act on: waiters get their own tables, managers everything
+// Calls and food-ready items are branch-wide so any waiter can respond.
 function useAlerts(session) {
-  const { tickets, assignments, requests } = useStore()
+  const { tickets, requests, ingredients, stock } = useStore()
   const canServe = session.roles.some((r) => ['waiter', 'manager'].includes(r))
-  if (!canServe) return { enabled: false, calls: [], ready: [] }
-  const mine = session.roles.includes('manager') ? null : assignments[session.id] ?? []
-  const ours = (tableId) => !mine || mine.includes(tableId)
+  if (!canServe) return { enabled: false, calls: [], ready: [], lowStock: [] }
   return {
     enabled: true,
-    calls: requests.filter((r) => !r.done && ours(r.tableId)),
-    ready: tickets.filter((x) => x.status === 'ready' && x.tableId && ours(x.tableId)),
+    calls: requests.filter((r) => !r.done),
+    ready: tickets.filter((x) => x.status === 'ready' && x.tableId),
+    lowStock: session.roles.includes('manager')
+      ? ingredients.filter((i) => ['out', 'low'].includes(stockLevel(stock, i))).map((ingredient) => ({ ingredient, level: stockLevel(stock, ingredient) }))
+      : [],
   }
 }
 
@@ -222,13 +225,65 @@ function CallText({ call }) {
 
 function AlertsBell({ session }) {
   const { t, pick } = useLang()
-  const { enabled, calls, ready } = useAlerts(session)
+  const { enabled, calls, ready, lowStock } = useAlerts(session)
+  const isManager = session.roles.includes('manager')
   const [open, setOpen] = useState(false)
+  const [managerAlerts, setManagerAlerts] = useState({ issues: [], stockReports: [], error: '' })
+  const rootRef = useRef(null)
+  useEffect(() => {
+    if (!isManager) return undefined
+    let live = true
+    const load = async () => {
+      const results = await Promise.allSettled([
+        inbox(),
+        backendOn ? fetchStockReports() : Promise.resolve({ reports: [] }),
+      ])
+      if (!live) return
+      const errors = results.filter((result) => result.status === 'rejected').map((result) => result.reason.message)
+      setManagerAlerts({
+        issues: results[0].status === 'fulfilled' ? results[0].value.filter((r) => r.status === 'new') : [],
+        stockReports: results[1].status === 'fulfilled' ? results[1].value.reports ?? [] : [],
+        error: errors.join(' '),
+      })
+    }
+    load()
+    const onStorage = (event) => {
+      if (event.key === PLATFORM_STORAGE_KEY) load()
+    }
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') load()
+    }
+    window.addEventListener(REPORTS_CHANGED_EVENT, load)
+    window.addEventListener('focus', load)
+    window.addEventListener('storage', onStorage)
+    document.addEventListener('visibilitychange', onVisibilityChange)
+    const id = setInterval(load, 5000)
+    return () => {
+      live = false
+      clearInterval(id)
+      window.removeEventListener(REPORTS_CHANGED_EVENT, load)
+      window.removeEventListener('focus', load)
+      window.removeEventListener('storage', onStorage)
+      document.removeEventListener('visibilitychange', onVisibilityChange)
+    }
+  }, [isManager])
+  useEffect(() => {
+    if (!open) return
+    const onPointerDown = (event) => { if (!rootRef.current?.contains(event.target)) setOpen(false) }
+    const onKeyDown = (event) => { if (event.key === 'Escape') setOpen(false) }
+    document.addEventListener('pointerdown', onPointerDown)
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown)
+      document.removeEventListener('keydown', onKeyDown)
+    }
+  }, [open])
   if (!enabled) return null
-  const count = calls.length + ready.length
+  const { issues, stockReports, error } = managerAlerts
+  const count = calls.length + ready.length + (isManager ? issues.length + stockReports.length + lowStock.length : 0)
 
   return (
-    <div className="relative">
+    <div className="relative" ref={rootRef}>
       <button
         onClick={() => setOpen(!open)}
         aria-label={`${t('bell_title')}: ${count}`}
@@ -237,7 +292,7 @@ function AlertsBell({ session }) {
       >
         <Bell size={18} />
         {count > 0 && (
-          <motion.span key={count} initial={{ scale: 0 }} animate={{ scale: 1 }} className="absolute right-1 top-1 grid h-4 min-w-4 place-items-center rounded-full bg-primary px-1 text-[10px] font-bold text-white">
+          <motion.span key={count} initial={{ scale: 0 }} animate={{ scale: 1 }} className="absolute right-1 top-1 grid h-4 min-w-4 place-items-center rounded-full bg-red-600 px-1 text-[10px] font-bold text-white">
             {count}
           </motion.span>
         )}
@@ -245,7 +300,6 @@ function AlertsBell({ session }) {
       <AnimatePresence>
         {open && (
           <>
-            <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} aria-hidden="true" />
             <motion.div
               initial={{ opacity: 0, y: -6 }}
               animate={{ opacity: 1, y: 0 }}
@@ -253,6 +307,7 @@ function AlertsBell({ session }) {
               className="fixed inset-x-3 top-16 z-50 glass-strong overflow-hidden rounded-2xl sm:absolute sm:inset-x-auto sm:right-0 sm:top-12 sm:w-80"
             >
               <p className="border-b border-border px-4 py-3 font-bold">{t('bell_title')}</p>
+              {error && <p role="alert" className="border-b border-border px-4 py-2 text-xs font-medium text-primary">{error}</p>}
               {count === 0 ? (
                 <p className="px-4 py-6 text-center text-sm text-muted-foreground">{t('k_empty')}</p>
               ) : (
@@ -280,6 +335,47 @@ function AlertsBell({ session }) {
                             {t('menu_table')} {tableNo(x.tableId)} · {t('tstat_ready')}
                           </span>
                           <span className="block truncate text-muted-foreground">{x.items.map((i) => `${i.qty}× ${pick(i.name)}`).join(', ')}</span>
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                  {lowStock.map(({ ingredient, level }) => {
+                    return (
+                      <li key={`stock-${ingredient.id}`} className="border-b border-border last:border-0">
+                        <Link to="/staff/inventory" onClick={() => setOpen(false)} className="flex min-h-14 items-center gap-3 px-4 py-3 text-sm hover:bg-muted">
+                          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-warning-soft text-warning">
+                            <AlertTriangle size={16} aria-hidden="true" />
+                          </span>
+                          <span className="min-w-0">
+                            <span className="block font-semibold">{pick(ingredient.name)} · {t(level === 'out' ? 'inv_out' : 'inv_low')}</span>
+                            <span className="block text-muted-foreground">{t('inv_stock')}</span>
+                          </span>
+                        </Link>
+                      </li>
+                    )
+                  })}
+                  {stockReports.map((report) => (
+                    <li key={`stock-report-${report.id}`} className="border-b border-border last:border-0">
+                      <Link to="/staff/inventory" onClick={() => setOpen(false)} className="flex min-h-14 items-center gap-3 px-4 py-3 text-sm hover:bg-muted">
+                        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-warning-soft text-warning">
+                          <Boxes size={16} aria-hidden="true" />
+                        </span>
+                        <span className="min-w-0">
+                          <span className="block truncate font-semibold">{report.name} · {t(`inv_report_${report.kind}`)}</span>
+                          <span className="block truncate text-muted-foreground">{report.reportedBy}</span>
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                  {issues.map((report) => (
+                    <li key={`issue-${report.id}`} className="border-b border-border last:border-0">
+                      <Link to="/staff/issues" onClick={() => setOpen(false)} className="flex min-h-14 items-center gap-3 px-4 py-3 text-sm hover:bg-muted">
+                        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-danger-soft text-primary">
+                          <MessageSquareWarning size={16} aria-hidden="true" />
+                        </span>
+                        <span className="min-w-0">
+                          <span className="block font-semibold">{t('rep_title')} · {report.author || t(`rep_from_${report.source}`)}</span>
+                          <span className="block truncate text-muted-foreground">{report.text}</span>
                         </span>
                       </Link>
                     </li>
@@ -370,8 +466,20 @@ function UserMenu({ session, onSignOut }) {
   const [reporting, setReporting] = useState(false)
   const [profileOpen, setProfileOpen] = useState(false)
   const [confirmingSignOut, setConfirmingSignOut] = useState(false)
+  const rootRef = useRef(null)
+  useEffect(() => {
+    if (!open) return
+    const onPointerDown = (event) => { if (!rootRef.current?.contains(event.target)) setOpen(false) }
+    const onKeyDown = (event) => { if (event.key === 'Escape') setOpen(false) }
+    document.addEventListener('pointerdown', onPointerDown)
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown)
+      document.removeEventListener('keydown', onKeyDown)
+    }
+  }, [open])
   return (
-    <div className="relative">
+    <div className="relative" ref={rootRef}>
       <button
         onClick={() => setOpen(!open)}
         aria-expanded={open}
@@ -387,7 +495,6 @@ function UserMenu({ session, onSignOut }) {
       <AnimatePresence>
         {open && (
           <>
-            <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} aria-hidden="true" />
             <motion.div
               initial={{ opacity: 0, y: -6 }}
               animate={{ opacity: 1, y: 0 }}
@@ -445,7 +552,6 @@ function UserMenu({ session, onSignOut }) {
 }
 
 export default function StaffLayout() {
-  const { t } = useLang()
   const { pathname } = useLocation()
   const navigate = useNavigate()
   const session = getSession()
@@ -470,11 +576,6 @@ export default function StaffLayout() {
           <Logo to="/staff" compact />
           <span className="mx-1 hidden h-5 w-px bg-border sm:block" aria-hidden="true" />
           <RoleBadge session={session} />
-          {multi && (
-            <Link to="/staff/apps" aria-label={t('nav_apps')} title={t('nav_apps')} className="hidden h-11 w-11 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground lg:grid">
-              <LayoutGrid size={19} />
-            </Link>
-          )}
           <div className="ml-auto flex items-center gap-1 sm:gap-2">
             <AlertsBell session={session} />
             <span>

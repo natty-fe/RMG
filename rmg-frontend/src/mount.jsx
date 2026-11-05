@@ -22,6 +22,31 @@ if (import.meta.env.PROD && !singleFile && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => null))
 }
 
+// A tab left open across a deploy can't fetch its old page chunks: reload once to pick up the new ones
+window.addEventListener('vite:preloadError', (e) => {
+  const at = Number(sessionStorage.getItem('gebeta-reloaded') ?? 0)
+  if (Date.now() - at > 10000) {
+    e.preventDefault()
+    sessionStorage.setItem('gebeta-reloaded', String(Date.now()))
+    window.location.reload()
+  }
+})
+
+// While a page's code loads: the same background and header bar as index.html, so nothing flashes
+const shell = (
+  <div className="min-h-dvh bg-background px-5 pb-12" role="status" aria-label="Loading page">
+    <span className="sr-only">Loading page…</span>
+    <div className="-mx-5 h-16 border-b border-primary/15 bg-background/90" />
+    <div className="mx-auto mt-10 max-w-6xl animate-pulse">
+      <div className="grid min-h-[42vh] gap-8 rounded-3xl border border-border bg-card p-6 sm:grid-cols-2 sm:items-center sm:p-12">
+        <div className="space-y-5"><div className="h-4 w-28 rounded bg-muted" /><div className="h-10 max-w-lg rounded bg-muted" /><div className="h-10 max-w-sm rounded bg-muted" /><div className="h-4 max-w-md rounded bg-muted" /><div className="h-12 max-w-sm rounded-xl bg-muted" /></div>
+        <div className="min-h-56 rounded-2xl bg-muted" />
+      </div>
+      <div className="mt-8 grid gap-4 sm:grid-cols-3">{[0, 1, 2].map((item) => <div key={item} className="h-36 rounded-2xl border border-border bg-card p-5"><div className="h-4 w-2/3 rounded bg-muted" /><div className="mt-5 h-3 w-full rounded bg-muted" /><div className="mt-2 h-3 w-4/5 rounded bg-muted" /></div>)}</div>
+    </div>
+  </div>
+)
+
 // Starts the app with these routes: all of them on the server, one area in each HTML file
 export function mount(routes) {
   createRoot(document.getElementById('root')).render(
@@ -31,7 +56,7 @@ export function mount(routes) {
           <ErrorBoundary>
             <StoreProvider>
               <Router>
-                <Suspense fallback={null}>
+                <Suspense fallback={shell}>
                   <Routes>
                     {routes}
                     <Route path="*" element={<NotFound />} />

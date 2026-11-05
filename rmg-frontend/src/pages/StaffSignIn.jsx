@@ -117,7 +117,7 @@ export default function StaffSignIn() {
       </header>
       <div className="grid min-h-dvh lg:grid-cols-2">
       <aside className="relative hidden overflow-hidden bg-foreground p-12 text-white lg:flex lg:flex-col lg:justify-between">
-        <img src={photo(photos.diningRoom, 1200)} alt="" className="absolute inset-0 h-full w-full object-cover opacity-45" />
+        <img src={photo(photos.diningRoom, 1200)} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover opacity-45" />
         <div className="absolute inset-0 bg-gradient-to-t from-foreground via-foreground/60 to-transparent" aria-hidden="true" />
         <span className="relative" />
         <div className="relative">

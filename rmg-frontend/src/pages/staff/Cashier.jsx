@@ -486,7 +486,7 @@ export function BillDetail({ bill, onPay, onConfirm }) {
   )
 }
 
-// `tableIds` limits the screen to some tables: a waiter takes payment for their own tables right in Dine-in
+// `tableIds` limits the screen to the tables this view should cover; waiters can cover any branch table.
 export default function Cashier({ tableIds = null, embedded = false }) {
   const { t, lang } = useLang()
   const { bills: allBills, addPayment, confirmPayment } = useStore()

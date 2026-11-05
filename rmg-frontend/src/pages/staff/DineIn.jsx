@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
-import { X, Send, Plus, Minus, CircleCheck, Receipt, Sparkles, UserCog, Check, HandCoins, Smartphone, AlertTriangle, LayoutGrid, Search, Map as MapIcon, List, Layers, Move, Ban, Unlink, Undo2, MoreHorizontal } from 'lucide-react'
+import { X, Send, Plus, PlusCircle, Minus, CircleCheck, Receipt, Sparkles, UserCog, Check, HandCoins, Smartphone, AlertTriangle, LayoutGrid, Search, Map as MapIcon, List, Layers, Move, Ban, Unlink, Undo2, MoreHorizontal } from 'lucide-react'
 import { Button, StatusBadge } from '../../components/ui'
 import { useLang, formatETB } from '../../lib/i18n'
 import { useStore, billDue, confirmedPaid, fromCents, areaName } from '../../lib/store'
@@ -171,9 +171,6 @@ function TablePanel({ table, onClose, onPay }) {
           </h2>
           <p className={`flex flex-wrap items-center gap-x-2 text-sm font-bold ${statusStyle[status].text}`}>
             <span className={`h-2 w-2 rounded-full ${statusStyle[status].dot}`} /> {t(`tstat_${status}`)}
-            <span className="font-semibold text-muted-foreground">
-              · {table.seats} {t('seats')}
-            </span>
             {table.code && (
               <span className="font-semibold text-muted-foreground">
                 · {t('code_share')} <b className="tabular">{table.code}</b>
@@ -505,12 +502,11 @@ export default function DineIn() {
   const [params, setParams] = useSearchParams()
   const session = getSession()
   const isManager = session.roles.includes('manager')
-  const myTables = assignments[session.id] ?? []
-
-  // Waiters only see the tables assigned to them; managers see the whole floor
-  const visibleTables = isManager ? tables : tables.filter((x) => myTables.includes(x.id))
+  const isWaiter = session.roles.includes('waiter')
+  const assignedTables = assignments[session.id] ?? []
+  const visibleTables = isManager || isWaiter ? tables : tables.filter((x) => assignedTables.includes(x.id))
   const areaLabel = (id) => areaName(areas.find((a) => a.id === id), t, pick)
-  const usedAreas = areas.filter((a) => isManager || visibleTables.some((x) => x.area === a.id))
+  const usedAreas = areas.filter((a) => visibleTables.some((x) => x.area === a.id))
 
   const [kept] = useState(pendingLayout)
   const [areaPick, setArea] = useState(kept?.area ?? null)
@@ -624,7 +620,6 @@ export default function DineIn() {
 
   // A waiter is also the cashier for their tables, so their bills are a tab here, not a separate sign-in.
   // The tab lives in the address (?view=bills) so the dock can open it directly.
-  const isWaiter = session.roles.includes('waiter')
   const view = params.get('view') === 'bills' ? 'bills' : 'floor'
   const setView = (v) => setParams(v === 'bills' ? { view: 'bills' } : {}, { replace: true })
   const ids = visibleTables.map((x) => x.id)
@@ -632,7 +627,7 @@ export default function DineIn() {
   const ready = ids.filter((id) => tableStatus(id) === 'ready').length
   const stats = isWaiter
     ? [
-        { label: t('my_tables'), value: ids.length },
+        { label: t('dine_tables'), value: ids.length },
         { label: t('stat_calling'), value: calls, alert: calls > 0 },
         { label: t('tstat_ready'), value: ready, alert: ready > 0 },
       ]
@@ -642,7 +637,7 @@ export default function DineIn() {
         { label: t('stat_calling'), value: calls, alert: calls > 0 },
         { label: t('tstat_ready'), value: ready, alert: ready > 0 },
       ]
-  const unpaid = myTables.filter((id) => {
+  const unpaid = ids.filter((id) => {
     const b = openBillFor(id)
     return b && billDue(b) > confirmedPaid(b)
   }).length
@@ -657,12 +652,12 @@ export default function DineIn() {
           role="tab"
           aria-selected={view === id}
           onClick={() => setView(id)}
-          className={`relative flex min-h-11 cursor-pointer items-center gap-2 rounded-xl px-5 text-sm font-bold ${view === id ? 'text-foreground' : 'text-muted-foreground'}`}
+          className={`dine-view-tab relative flex min-h-11 cursor-pointer items-center gap-2 rounded-xl px-5 text-sm font-bold ${view === id ? 'text-foreground' : 'text-muted-foreground'}`}
         >
-          {view === id && <motion.span layoutId="dine-view" className="clay-sm absolute inset-0 rounded-xl" transition={{ type: 'spring', stiffness: 400, damping: 32 }} />}
-          <Icon size={16} className="relative" aria-hidden="true" />
-          <span className="relative">{label}</span>
-          {id === 'bills' && unpaid > 0 && <span className="relative grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1.5 text-xs text-white">{unpaid}</span>}
+          {view === id && <motion.span layoutId="dine-view" className="dine-view-indicator absolute inset-0 rounded-xl" transition={{ type: 'spring', stiffness: 400, damping: 32 }} />}
+          <Icon size={16} className="relative z-10" aria-hidden="true" />
+          <span className="relative z-10">{label}</span>
+          {id === 'bills' && unpaid > 0 && <span className="relative z-10 grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1.5 text-xs text-white">{unpaid}</span>}
         </button>
       ))}
     </div>
@@ -672,9 +667,9 @@ export default function DineIn() {
     return (
       <>
         <PageHeader title={t('c_title')} desc={t('dine_bills_desc')} stats={[...stats.slice(0, 1), { label: t('stat_bills_due'), value: unpaid, alert: unpaid > 0 }]} />
-        {tabs}
+          {tabs}
         <div className="mt-5">
-          <Cashier tableIds={myTables} embedded />
+          <Cashier tableIds={ids} embedded />
         </div>
       </>
     )
@@ -717,8 +712,8 @@ export default function DineIn() {
             ['floor', t('fp_floor'), MapIcon],
             ['list', t('fp_list'), List],
           ].map(([id, label, Icon]) => (
-            <button key={id} role="tab" aria-selected={mode === id} disabled={editing} onClick={() => setMode(id)} className={`${toolBtn(mode === id)} disabled:cursor-not-allowed`}>
-              {mode === id && <motion.span layoutId="floor-mode" className="clay-sm absolute inset-0 rounded-xl" transition={{ type: 'spring', stiffness: 400, damping: 32 }} />}
+            <button key={id} role="tab" aria-selected={mode === id} disabled={editing} onClick={() => setMode(id)} className={`floor-view-tab ${toolBtn(mode === id)} disabled:cursor-not-allowed`}>
+              {mode === id && <motion.span layoutId="floor-mode" className="floor-view-indicator absolute inset-0 rounded-xl" transition={{ type: 'spring', stiffness: 400, damping: 32 }} />}
               <Icon size={16} className="relative" aria-hidden="true" />
               <span className="relative">{label}</span>
             </button>
@@ -729,11 +724,14 @@ export default function DineIn() {
             <Button onClick={() => setModal({ kind: 'add' })}>
               <Plus size={17} aria-hidden="true" /> {t('fp_add')}
             </Button>
-            {mode === 'floor' && (
-              <Button variant="secondary" onClick={() => (setAssigning(false), setEditing(true))}>
-                <Move size={17} aria-hidden="true" /> {t('fp_edit')}
-              </Button>
-            )}
+            <Button
+              variant="secondary"
+              className="floor-edit-button"
+              disabled={mode !== 'floor'}
+              onClick={() => (setAssigning(false), setEditing(true))}
+            >
+              <Move size={17} aria-hidden="true" /> {t('fp_edit')}
+            </Button>
             <MoreMenu
               items={[
                 !assigning && { id: 'assign', icon: UserCog, label: t('assign_btn'), run: () => setAssigning(true) },
@@ -744,7 +742,16 @@ export default function DineIn() {
         )}
       </div>
 
-      {tabs}
+      {isWaiter ? (
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+          {tabs}
+          <Button onClick={() => setModal({ kind: 'quick', mode: 'new' })}>
+            <PlusCircle size={17} aria-hidden="true" /> {t('fp_new_order')}
+          </Button>
+        </div>
+      ) : (
+        tabs
+      )}
 
       <AnimatePresence>{assigning && <AssignBar activeWaiter={activeWaiter} setActiveWaiter={setActiveWaiter} onDone={() => setAssigning(false)} />}</AnimatePresence>
 
@@ -959,14 +966,25 @@ function PayDialog({ bill, tableName, onClose, onPay, onConfirm }) {
 function MoreMenu({ items }) {
   const { t } = useLang()
   const [open, setOpen] = useState(false)
+  const rootRef = useRef(null)
+  useEffect(() => {
+    if (!open) return
+    const onPointerDown = (event) => { if (!rootRef.current?.contains(event.target)) setOpen(false) }
+    const onKeyDown = (event) => { if (event.key === 'Escape') setOpen(false) }
+    document.addEventListener('pointerdown', onPointerDown)
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown)
+      document.removeEventListener('keydown', onKeyDown)
+    }
+  }, [open])
   return (
-    <div className="relative">
+    <div className="relative" ref={rootRef}>
       <Button variant="secondary" onClick={() => setOpen(!open)} aria-expanded={open} aria-haspopup="menu" aria-label={t('fp_more_tools')} className="px-3">
         <MoreHorizontal size={18} aria-hidden="true" />
       </Button>
       {open && (
         <>
-          <div className="fixed inset-0 z-30" onClick={() => setOpen(false)} aria-hidden="true" />
           <ul role="menu" className="absolute right-0 z-40 mt-1 w-56 rounded-xl border border-border bg-card p-1">
             {items.map((it) => (
               <li key={it.id} role="none">

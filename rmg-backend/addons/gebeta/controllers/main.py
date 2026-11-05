@@ -11,10 +11,13 @@ Permissions are decided here and in the models, never in the browser:
 * managers may change everything on their own branch's floor.
 """
 
+import functools
 import hashlib
 import json
 import logging
 import secrets
+
+import psycopg2
 
 from odoo import _, http
 from odoo.exceptions import AccessDenied, AccessError, UserError, ValidationError
@@ -25,7 +28,22 @@ _logger = logging.getLogger(__name__)
 STAFF_SERVICE = {None, 'available', 'cleaning'}  # what non-managers may set a table to
 
 
+def public_input(endpoint):
+    """For routes anyone can call: input of the wrong shape (a list where a word belongs, a missing
+    field) is answered with a plain error rather than whatever Python raised deep inside."""
+    @functools.wraps(endpoint)
+    def wrapper(*args, **kwargs):
+        try:
+            return endpoint(*args, **kwargs)
+        except (TypeError, ValueError, AttributeError, KeyError, IndexError, psycopg2.ProgrammingError, psycopg2.DataError) as e:
+            _logger.warning('Gebeta: %s refused malformed input: %r', endpoint.__name__, e)
+            raise UserError(_('Check what was sent and try again.')) from None
+    return wrapper
+
+
 def _branch(key):
+    if not isinstance(key, str):
+        raise UserError(_('Unknown branch.'))
     config = request.env['pos.config'].sudo().search([('gebeta_key', '=', key), ('module_pos_restaurant', '=', True)], limit=1)
     if not config:
         raise UserError(_('Unknown branch.'))
@@ -78,6 +96,7 @@ class GebetaController(http.Controller):
     # Sign-in
     # ----------------------------------------------------------------------------------------
     @http.route('/gebeta/login', type='json', auth='public', methods=['POST'], csrf=False)
+    @public_input
     def login(self, staff_id='', password=''):
         """Staff ID + password. Returns the person's profile, or None if either is wrong.
         Odoo's own login throttling applies, so repeated wrong passwords are slowed down."""
@@ -97,6 +116,7 @@ class GebetaController(http.Controller):
         return user.gebeta_profile()
 
     @http.route('/gebeta/logout', type='json', auth='public', methods=['POST'], csrf=False)
+    @public_input
     def logout(self):
         request.session.logout(keep_db=True)
         return True
@@ -109,6 +129,7 @@ class GebetaController(http.Controller):
     # Floor
     # ----------------------------------------------------------------------------------------
     @http.route('/gebeta/floor', type='json', auth='public', methods=['POST'], csrf=False)
+    @public_input
     def floor(self, branch=None):
         user = request.env.user
         staff = _is_staff(user)

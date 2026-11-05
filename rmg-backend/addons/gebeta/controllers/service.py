@@ -23,12 +23,14 @@ from odoo.http import request
 
 from ..models.access import client_ip, same
 from ..models.service import KITCHEN_MOVES, LIVE, MOVES
-from .main import _branch, _is_staff, _staff
+from .main import _branch, _is_staff, _staff, public_input
 
 TAKES_PAYMENT = {'waiter', 'cashier', 'manager'}
 SERVES = {'waiter', 'cashier', 'manager', 'kitchen'}
 KEY = re.compile(r'^[\w|:.\-"\s]{1,160}$')
 REF = re.compile(r'^[A-Za-z0-9_-]{4,40}$')  # a telebirr or bank transaction number
+MAX_LINES = 30  # different dishes in one order
+MAX_PORTIONS = 100  # portions in one order, all dishes together
 
 
 def _roles(user):
@@ -52,6 +54,8 @@ def _label(value):
 
 
 def _table(config, key, staff=True):
+    if not isinstance(key, str):
+        raise UserError(_('Unknown table.'))
     table = config.floor_ids.filtered('active').mapped('table_ids').filtered(lambda t: t.active and t.gebeta_key == key)[:1]
     if not table:
         raise UserError(_('Unknown table.'))
@@ -70,7 +74,7 @@ def _guest_table(config, key, visit):
 
 def _guest_tickets(config, tickets):
     """Ticket numbers from [{id, token}], keeping only those the caller holds the token for."""
-    wanted = [t for t in (tickets or [])[:20] if isinstance(t, dict) and t.get('id') and t.get('token')]
+    wanted = [t for t in (tickets if isinstance(tickets, list) else [])[:20] if isinstance(t, dict) and t.get('id') and t.get('token')]
     if not wanted:
         return []
     found = request.env['gebeta.ticket'].sudo().search([('config_id', '=', config.id), ('name', 'in', [str(t['id'])[:20] for t in wanted])])
@@ -131,12 +135,34 @@ class Shortage(Exception):
         self.missing = missing
 
 
+def _check_size(lines):
+    """An order is checked under the branch's lock, so a huge one would hold up everyone else."""
+    def names(value):
+        return isinstance(value or [], list) and all(isinstance(x, str) for x in value or [])
+
+    def well_formed(line):
+        return (isinstance(line, dict) and isinstance(line.get('itemId'), str) and isinstance(line.get('optionId') or '', str)
+                and names(line.get('upgradeIds')) and names(line.get('removed')))
+
+    if not isinstance(lines, list) or not all(well_formed(line) for line in lines):
+        raise UserError(_('Check the order and try again.'))
+    if len(lines) > MAX_LINES:
+        raise UserError(_('An order can have at most %s different dishes. Send the rest as another order.', MAX_LINES))
+    try:
+        portions = sum(int(line.get('qty') or 0) for line in lines)
+    except (TypeError, ValueError):
+        raise UserError(_('Check the order and try again.')) from None
+    if portions > MAX_PORTIONS:
+        raise UserError(_('An order can have at most %s portions. Send the rest as another order.', MAX_PORTIONS))
+
+
 def _place(config, kind, table, lines, note=None, customer=None, restaurant=None, guest=False, key=None, staff=None, account=None):
     """Checks and prices the lines on the server, checks the stock, then adds a kitchen ticket and
     its dishes to the bill and takes the ingredients out of stock. A repeat of `key` answers with the
     order already made, so a guest re-tapping after a timeout doesn't order twice."""
     if not lines:
         raise UserError(_('The order is empty.'))
+    _check_size(lines)
     config.gebeta_lock_branch()
     key = _text(key, 80)
     if key:
@@ -260,6 +286,7 @@ class GebetaService(http.Controller):
 
     # --- Reading --------------------------------------------------------------------------------
     @http.route('/gebeta/service', type='json', auth='public', methods=['POST'], csrf=False)
+    @public_input
     def service(self, branch=None, table=None, visit=None, tickets=None):
         user = request.env.user
         if _is_staff(user):
@@ -280,6 +307,7 @@ class GebetaService(http.Controller):
         return {**self._answer(config, user), 'ticket': ticket.name}
 
     @http.route('/gebeta/order/place', type='json', auth='public', methods=['POST'], csrf=False)
+    @public_input
     def place(self, branch, type='dinein', table=None, visit=None, lines=None, note=None, customer=None, restaurant=None, key=None, account_token=None):
         """A guest orders at the table they joined, or takeaway."""
         config = _branch(branch)
@@ -314,6 +342,7 @@ class GebetaService(http.Controller):
         return {**self._answer(config, table=t, tickets=[ticket.name]), 'ticket': ticket.name, 'token': ticket.sudo().guest_token}
 
     @http.route('/gebeta/ticket/cancel', type='json', auth='public', methods=['POST'], csrf=False)
+    @public_input
     def cancel(self, branch, ticket, token):
         """The guest who placed an order cancels it, until the kitchen accepts and within the window."""
         config = _branch(branch)
@@ -411,6 +440,7 @@ class GebetaService(http.Controller):
     def unvoid_payment(self, bill, key):
         """A phone payment marked "didn't arrive" by mistake goes back to waiting to be checked."""
         user, config = self._staff_branch(TAKES_PAYMENT)
+        config.gebeta_lock_branch()
         order = _bill(config, bill)
         if order.state != 'draft':
             raise UserError(_('This bill is already closed.'))
@@ -445,6 +475,7 @@ class GebetaService(http.Controller):
         return self._answer(config, user)
 
     @http.route('/gebeta/guest/pay', type='json', auth='public', methods=['POST'], csrf=False)
+    @public_input
     def guest_pay(self, branch, table, visit, amount, ref=None, provider=None):
         """A guest says they paid from their phone. The waiter checks and confirms it."""
         config = _branch(branch)
@@ -467,6 +498,7 @@ class GebetaService(http.Controller):
         return {**self._answer(config, table=t), 'ref': ref}
 
     @http.route('/gebeta/guest/pay/cancel', type='json', auth='public', methods=['POST'], csrf=False)
+    @public_input
     def guest_pay_cancel(self, branch, table, visit, ref):
         """The guest tapped "I've paid" by mistake: they take it back before the waiter checks it."""
         config = _branch(branch)
@@ -481,6 +513,7 @@ class GebetaService(http.Controller):
         return self._answer(config, table=t)
 
     @http.route('/gebeta/guest/call', type='json', auth='public', methods=['POST'], csrf=False)
+    @public_input
     def guest_call(self, branch, table, visit):
         config = _branch(branch)
         if not config.gebeta_get_settings()['guestCall']:
@@ -501,6 +534,7 @@ class GebetaService(http.Controller):
     # --- Giving something away ------------------------------------------------------------------
     def _manager_bill(self, bill):
         user, config = self._staff_branch({'manager'})
+        config.gebeta_lock_branch()
         order = _bill(config, bill)
         if order.state != 'draft':
             raise UserError(_('This bill is already closed.'))
@@ -601,10 +635,14 @@ class GebetaService(http.Controller):
     def merge(self, source, target):
         """Two parties become one bill; what came from `source` is remembered so it can be split again."""
         user, config = self._staff_branch({'waiter', 'manager'})
+        config.gebeta_lock_branch()
         src, dst = _table(config, source), _table(config, target)
         if src == dst:
             raise UserError(_('Pick two different tables.'))
         a, b = _open_bill(src), _open_bill(dst)
+        if a and b and (a.gebeta_discount or b.gebeta_discount):
+            # A bill's discount was given for that party; on the joined bill it would grow or shrink
+            raise UserError(_('One of these bills has a discount. A manager takes it off first, then gives it again on the joined bill.'))
         record = {
             'fromId': src.gebeta_key,
             'itemIds': a.lines.mapped('gebeta_key') if a else [],
@@ -613,8 +651,6 @@ class GebetaService(http.Controller):
             'merged': (a.gebeta_merged or []) if a else [],
         }
         if a and b:
-            if a.gebeta_discount and not b.gebeta_discount:
-                b.gebeta_discount = a.gebeta_discount
             a.lines.write({'order_id': b.id})
             a.gebeta_payment_ids.write({'order_id': b.id})
             a.payment_ids.write({'pos_order_id': b.id})
@@ -628,6 +664,7 @@ class GebetaService(http.Controller):
         if target_bill:
             target_bill.gebeta_merged = (b.gebeta_merged or [] if b else []) + [record]
             target_bill.gebeta_refresh_totals()
+            self._check_not_overpaid(target_bill)
         _retarget(config, src, dst)
         return self._answer(config, user)
 
@@ -635,6 +672,7 @@ class GebetaService(http.Controller):
     def split(self, target, source):
         """Undoes a merge: the guests from `source` go back with their own dishes, payments and orders."""
         user, config = self._staff_branch({'waiter', 'manager'})
+        config.gebeta_lock_branch()
         dst, src = _table(config, target), _table(config, source)
         bill = _open_bill(dst)
         record = next((m for m in (bill.gebeta_merged or []) if m.get('fromId') == src.gebeta_key), None) if bill else None

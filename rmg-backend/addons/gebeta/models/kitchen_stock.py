@@ -102,7 +102,7 @@ class ProductProduct(models.Model):
         photo, gallery_data, gallery_urls = item.get('photo'), [], []
         for g in item.get('gallery') or []:
             (gallery_data if str(g).startswith('data:') else gallery_urls).append(g)
-        details = {k: item.get(k) for k in ('name', 'desc', 'price', 'category', 'available', 'options', 'upgrades', 'recipe', 'art')}
+        details = {k: item.get(k) for k in ('name', 'desc', 'story', 'price', 'category', 'available', 'options', 'upgrades', 'recipe', 'art')}
         vals = {
             'name': name['en'].strip()[:120],
             'list_price': price,

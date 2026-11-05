@@ -36,9 +36,14 @@ def used(before, after, ing):
 
 # --- Counting stock ---------------------------------------------------------------------------
 check('a waiter can’t count stock', 'error' in waiter.call('/gebeta/stock/set', ingredient='chicken', qty=1))
-check('a count can’t be negative', 'error' in kitchen.call('/gebeta/stock/set', ingredient='chicken', qty=-1))
-r = kitchen.call('/gebeta/stock/set', ingredient='chicken', qty=1)
-check('the kitchen counts chicken: 1 portion left', r['stock']['chicken'] == 1)
+check('the kitchen can’t change stock either, only report a count', 'error' in kitchen.call('/gebeta/stock/set', ingredient='chicken', qty=1))
+report = kitchen.call('/gebeta/stock/report', ingredient='chicken', kind='low', counted=1, note='Last one')
+check('the kitchen reports a count for the manager', report.get('ingredient') == 'chicken' and report.get('state') == 'open', report)
+check('the manager sees the report', any(x['id'] == report.get('id') for x in manager.call('/gebeta/stock/reports')['reports']))
+manager.call('/gebeta/stock/report/resolve', report=report['id'])
+check('a count can’t be negative', 'error' in manager.call('/gebeta/stock/set', ingredient='chicken', qty=-1))
+r = manager.call('/gebeta/stock/set', ingredient='chicken', qty=1)
+check('the manager counts chicken: 1 portion left', r.get('stock', {}).get('chicken') == 1, r)
 
 # --- Ordering takes ingredients out --------------------------------------------------------------
 plate = {'key': 'doro-wat|', 'itemId': 'doro-wat', 'qty': 2}
@@ -59,7 +64,7 @@ guest.call('/gebeta/order/place', branch=BRANCH, table='t5', lines=[{**plate, 'q
 after = stock()
 check('an optional ingredient the guest left out isn’t used', used(before, after, 'egg') == 0 and used(before, after, 'chicken') == 1, used(before, after, 'egg'))
 
-kitchen.call('/gebeta/stock/set', ingredient='chicken', qty=start['chicken'])
+manager.call('/gebeta/stock/set', ingredient='chicken', qty=start['chicken'])
 before = stock()
 guest.call('/gebeta/order/place', branch=BRANCH, table='t5', lines=[{'key': 'combo|doro', 'itemId': 'lunch-combo', 'optionId': 'doro', 'qty': 1}])
 after = stock()

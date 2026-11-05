@@ -78,7 +78,7 @@ export default function CustomerAccount() {
   }
 
   const save = () => run(async () => accept(await saveCustomerProfile({ name: profile.name, phone: profile.phone })))
-  const verify = (e) => { e.preventDefault(); run(async () => { await verifyCustomerEmail(email, code); setView('login'); setNotice(t('customer_verified')) }) }
+  const verify = (e) => { e.preventDefault(); run(async () => { await verifyCustomerEmail(email, code, form.password); setView('login'); setNotice(t('customer_verified')) }) }
   const submitRegister = (e) => { e.preventDefault(); run(async () => { await registerCustomer(form); setEmail(form.email); setCode(''); setView('verify'); setNotice(t('customer_code_sent')) }) }
   const submitLogin = (e) => { e.preventDefault(); run(async () => accept(await loginCustomer(email, form.password))) }
 
@@ -100,7 +100,12 @@ export default function CustomerAccount() {
           </section>
         ) : profile?.token ? (
           <section className="mt-5">
-            <div className="flex items-center gap-3"><span className="grid h-12 w-12 place-items-center rounded-full bg-muted text-primary"><CircleUserRound size={24} /></span><div><h1 className="text-2xl font-bold">{t('profile')}</h1><p className="text-sm text-muted-foreground">{profile.email || (profile.telegramUsername ? `@${profile.telegramUsername}` : '')}</p></div></div>
+            <div className="flex items-center gap-3">
+              <span className="customer-profile-avatar grid h-14 w-14 shrink-0 place-items-center rounded-full border-2 border-white bg-gradient-to-br from-primary/20 via-primary/10 to-accent/20 text-primary shadow-lg ring-2 ring-primary/20">
+                <CircleUserRound size={28} strokeWidth={1.8} aria-hidden="true" />
+              </span>
+              <div><h1 className="text-2xl font-bold">{t('profile')}</h1><p className="text-sm text-muted-foreground">{profile.email || (profile.telegramUsername ? `@${profile.telegramUsername}` : '')}</p></div>
+            </div>
             {notice && <p role="status" className="mt-4 rounded-lg border border-green-200 bg-green-50 p-3 text-sm font-semibold text-green-800">{notice}</p>}
             {error && <p role="alert" className="mt-4 rounded-lg bg-danger-soft p-3 text-sm font-semibold text-primary">{error}</p>}
             <section className="mt-6 rounded-xl border border-border bg-white p-5">

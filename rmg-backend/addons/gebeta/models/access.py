@@ -6,22 +6,25 @@
   the guests already seated and to staff). Clearing the table ends the visit, so a photo of the QR
   code taken yesterday can't add to tonight's bill.
 * **Rate limits.** Counted in the database so every Odoo worker shares them.
-* **Trusted devices and PINs.** A manager marks a shared tablet as trusted once. On it, staff switch
-  user with their PIN; a PIN is useless on any other device.
+* **Trusted devices and PINs.** A manager marks a shared tablet as trusted. On it, staff switch
+  user with their PIN; a PIN is useless on any other device. A device unused for 180 days has to be
+  trusted again, and a manager can take the trust away at any time.
 """
 
 import hashlib
 import hmac
+import json
 import secrets
 import time
 from datetime import timedelta
 
-from odoo import _, api, fields, models
+from odoo import _, api, fields, http, models
 from odoo.exceptions import AccessDenied, UserError
 from odoo.http import request
 
 PIN_LENGTHS = (4, 6)
 VISIT_IDLE = timedelta(hours=6)  # a phone that joined but never ordered
+DEVICE_IDLE = timedelta(days=180)  # a trusted device unused this long must be trusted again
 
 
 def same(a, b):
@@ -31,6 +34,24 @@ def same(a, b):
 
 def client_ip():
     return request.httprequest.remote_addr or 'unknown'
+
+
+class IrHttp(models.AbstractModel):
+    _inherit = 'ir.http'
+
+    @classmethod
+    def _handle_error(cls, exception):
+        """RMG's API answers errors with their name and message only. Odoo also sends the Python
+        traceback, which tells a stranger how the server is built; it stays in the server log."""
+        response = super()._handle_error(exception)
+        if request.httprequest.path.startswith('/gebeta/') and isinstance(request.dispatcher, http.JsonRPCDispatcher):
+            try:
+                body = json.loads(response.get_data())
+                body['error']['data']['debug'] = ''
+                response.set_data(json.dumps(body))
+            except (ValueError, KeyError, TypeError, AttributeError):
+                pass
+        return response
 
 
 class GebetaThrottle(models.Model):
@@ -47,25 +68,32 @@ class GebetaThrottle(models.Model):
     _sql_constraints = [('key_bucket_unique', 'unique(key, bucket)', 'One counter per key and window.')]
 
     @api.model
-    def gebeta_hit(self, key, limit, seconds):
-        """Counts one attempt, on its own cursor so a refused request still counts."""
+    def gebeta_hit(self, key, limit, seconds, count=True):
+        """Counts one attempt, on its own cursor so a refused request still counts. With
+        `count=False` it only refuses if one more attempt would be over the limit."""
         if self.env['ir.config_parameter'].sudo().get_param('gebeta.throttle_off'):
             return
-        bucket = int(time.time() // seconds)
+        bucket = int(time.time() // seconds) * seconds  # when the window started, in Unix seconds
         with self.env.registry.cursor() as cr:
-            cr.execute(
-                'INSERT INTO gebeta_throttle (key, bucket, hits) VALUES (%s, %s, 1) '
-                'ON CONFLICT (key, bucket) DO UPDATE SET hits = gebeta_throttle.hits + 1 RETURNING hits',
-                [key[:200], bucket],
-            )
-            hits = cr.fetchone()[0]
+            if count:
+                cr.execute(
+                    'INSERT INTO gebeta_throttle (key, bucket, hits) VALUES (%s, %s, 1) '
+                    'ON CONFLICT (key, bucket) DO UPDATE SET hits = gebeta_throttle.hits + 1 RETURNING hits',
+                    [key[:200], bucket],
+                )
+                hits = cr.fetchone()[0]
+            else:
+                cr.execute('SELECT hits FROM gebeta_throttle WHERE key = %s AND bucket = %s', [key[:200], bucket])
+                row = cr.fetchone()
+                hits = (row[0] if row else 0) + 1
         if hits > limit:
             raise UserError(_('Too many tries. Please wait a few minutes.'))
 
     @api.model
     def gebeta_prune(self):
-        """Scheduled job. Windows are at most an hour, so anything old is finished with."""
-        self.env.cr.execute('DELETE FROM gebeta_throttle WHERE bucket < %s', [int(time.time() // 3600) - 2])
+        """Scheduled job. Windows are at most an hour, so a window that started over two hours ago
+        is finished with."""
+        self.env.cr.execute('DELETE FROM gebeta_throttle WHERE bucket < %s', [int(time.time()) - 7200])
 
 
 class RestaurantTable(models.Model):
@@ -113,18 +141,35 @@ class GebetaDevice(models.Model):
     token_hash = fields.Char(required=True, index=True, copy=False)
     enrolled_by = fields.Many2one('res.users')
     active = fields.Boolean(default=True)
+    last_used = fields.Datetime(default=fields.Datetime.now, copy=False)
 
     @api.model
     def gebeta_enrol(self, config, name, user):
         token = secrets.token_urlsafe(32)
-        self.sudo().create({'name': (name or 'Tablet')[:60], 'config_id': config.id, 'token_hash': self._gebeta_hash(token), 'enrolled_by': user.id})
+        self.sudo().create({'name': str(name or 'Tablet')[:60], 'config_id': config.id, 'token_hash': self._gebeta_hash(token), 'enrolled_by': user.id})
         return token
 
     @api.model
     def gebeta_find(self, token):
-        if not token:
+        """The trusted device holding `token`, if it is still trusted. Using it keeps it trusted."""
+        if not token or not isinstance(token, str):
             return self.browse()
-        return self.sudo().search([('token_hash', '=', self._gebeta_hash(token))], limit=1)
+        now = fields.Datetime.now()
+        device = self.sudo().search([('token_hash', '=', self._gebeta_hash(token)), ('last_used', '>=', now - DEVICE_IDLE)], limit=1)
+        if device and device.last_used < now - timedelta(hours=1):  # not on every call: this is polled
+            device.last_used = now
+        return device
+
+    @api.model
+    def gebeta_list(self, config):
+        """A branch's trusted devices, for its manager."""
+        cut = fields.Datetime.now() - DEVICE_IDLE
+        devices = self.sudo().search([('config_id', '=', config.id)], order='last_used desc, id desc')
+        return [{
+            'id': d.id, 'name': d.name, 'enrolledBy': d.enrolled_by.name or '',
+            'enrolledAt': fields.Datetime.to_string(d.create_date), 'lastUsed': fields.Datetime.to_string(d.last_used),
+            'expired': bool(d.last_used and d.last_used < cut),
+        } for d in devices]
 
     @staticmethod
     def _gebeta_hash(token):
@@ -152,9 +197,12 @@ class ResUsers(models.Model):
             return super()._check_credentials(credential, env)
         user = self.env.user.sudo()
         device = self.env['gebeta.device'].gebeta_find(credential.get('device'))
-        self.env['gebeta.throttle'].gebeta_hit(f'pin:{user.id}', 5, 600)
-        if not device or device.config_id != user.gebeta_branch_id or not user.gebeta_pin:
-            raise AccessDenied()
-        if not self._crypt_context().verify(str(credential.get('pin') or ''), user.gebeta_pin):
+        # Only wrong PINs count, per person and device: staff switching user all day aren't locked out
+        Throttle, key = self.env['gebeta.throttle'], f'pin:{device.id or 0}:{user.id}'
+        Throttle.gebeta_hit(key, 5, 600, count=False)
+        ok = (device and device.config_id == user.gebeta_branch_id and user.gebeta_pin
+              and self._crypt_context().verify(str(credential.get('pin') or ''), user.gebeta_pin))
+        if not ok:
+            Throttle.gebeta_hit(key, 5, 600)
             raise AccessDenied()
         return {'uid': user.id, 'auth_method': 'gebeta_pin', 'mfa': 'default'}

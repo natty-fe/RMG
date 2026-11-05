@@ -17,6 +17,7 @@ from odoo.http import request
 
 from ..models.customer_account import token_hash
 from ..models.access import client_ip
+from .main import public_input
 from .service import _hit
 
 
@@ -100,6 +101,7 @@ class GebetaCustomerAccountController(http.Controller):
             return request.redirect('/account?google=failed')
 
     @http.route('/gebeta/customer/google/finish', type='json', auth='public', methods=['POST'], csrf=False)
+    @public_input
     def google_finish(self):
         pending = request.session.pop('gebeta_google_pending', None)
         if not pending or pending.get('expires', 0) < int(time.time()):
@@ -107,6 +109,7 @@ class GebetaCustomerAccountController(http.Controller):
         return {'token': pending['token'], 'profile': pending['profile']}
 
     @http.route('/gebeta/customer/register', type='json', auth='public', methods=['POST'], csrf=False)
+    @public_input
     def register(self, name='', email='', phone='', password=''):
         ip = client_ip()
         _hit(f'customer-register:{ip}', 5, 3600)
@@ -114,17 +117,20 @@ class GebetaCustomerAccountController(http.Controller):
         return {'sent': True}
 
     @http.route('/gebeta/customer/verify-email', type='json', auth='public', methods=['POST'], csrf=False)
-    def verify_email(self, email='', code=''):
+    @public_input
+    def verify_email(self, email='', code='', password=''):
         _hit(f'customer-verify:{client_ip()}', 10, 600)
-        request.env['gebeta.customer.account'].gebeta_verify_email(email, code)
+        request.env['gebeta.customer.account'].gebeta_verify_email(email, code, password)
         return True
 
     @http.route('/gebeta/customer/login', type='json', auth='public', methods=['POST'], csrf=False)
+    @public_input
     def login(self, email='', password=''):
         _hit(f'customer-login:{client_ip()}', 10, 600)
         return request.env['gebeta.customer.account'].gebeta_email_login(email, password)
 
     @http.route('/gebeta/customer/telegram', type='json', auth='public', methods=['POST'], csrf=False)
+    @public_input
     def telegram(self, identity=None):
         identity = identity or {}
         bot_token = os.environ.get('GEBETA_TELEGRAM_BOT_TOKEN', '')
@@ -147,11 +153,13 @@ class GebetaCustomerAccountController(http.Controller):
         return request.env['gebeta.customer.account'].gebeta_telegram_account(fields_to_check)
 
     @http.route('/gebeta/customer/me', type='json', auth='public', methods=['POST'], csrf=False)
+    @public_input
     def me(self, token=''):
         account, _session = _account(token)
         return account.gebeta_profile()
 
     @http.route('/gebeta/customer/profile/save', type='json', auth='public', methods=['POST'], csrf=False)
+    @public_input
     def save_profile(self, token='', name='', phone=''):
         account, _session = _account(token)
         name = str(name or '').strip()[:80]
@@ -162,12 +170,14 @@ class GebetaCustomerAccountController(http.Controller):
         return account.gebeta_profile()
 
     @http.route('/gebeta/customer/orders', type='json', auth='public', methods=['POST'], csrf=False)
+    @public_input
     def orders(self, token=''):
         account, _session = _account(token)
         tickets = request.env['gebeta.ticket'].sudo().search([('account_id', '=', account.id)], order='id desc', limit=50)
         return [ticket.gebeta_ticket(guest=False) for ticket in tickets]
 
     @http.route('/gebeta/customer/logout', type='json', auth='public', methods=['POST'], csrf=False)
+    @public_input
     def logout(self, token=''):
         _account(token)
         request.env['gebeta.customer.session'].sudo().search([('token_hash', '=', token_hash(token))]).write({'revoked': True})

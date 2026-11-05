@@ -37,7 +37,7 @@ export default function Mesob({ children, className = '' }) {
         ))}
       </motion.svg>
       {/* The centre stays upright while the weave turns around it */}
-      <div className="absolute inset-[19%] grid place-items-center overflow-hidden rounded-full bg-[#fff8ec] text-[#2b0a0a] shadow-inner">{children}</div>
+      <div className="absolute inset-[19%] grid place-items-center overflow-hidden rounded-full bg-white text-[#2b0a0a] shadow-inner">{children}</div>
     </div>
   )
 }

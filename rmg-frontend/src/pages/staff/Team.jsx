@@ -1,19 +1,200 @@
 import { Link } from 'react-router-dom'
-import { Check, Plus, ArrowRight } from 'lucide-react'
+import { Check, Plus, ArrowRight, Crown, UserRoundCog, UserRoundX } from 'lucide-react'
+import { useCallback, useEffect, useState } from 'react'
+import { Button } from '../../components/ui'
 import Avatar from '../../components/Avatar'
 import { useLang } from '../../lib/i18n'
 import { useStore } from '../../lib/store'
-import { demoStaffIds, kitchenStaff, waiters } from '../../lib/session'
+import { demoStaffIds, getSession, kitchenStaff, waiters } from '../../lib/session'
+import { addTeamMember, backendOn, fetchTeam, setTeamMemberActive } from '../../lib/odoo'
 import { PageHeader } from '../../components/StaffChrome'
+
+function ManagerAccess() {
+  const { t } = useLang()
+  const session = getSession()
+  const [managers, setManagers] = useState(() => demoStaffIds.filter((person) => person.roles.includes('manager') && !person.roles.includes('owner')))
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [form, setForm] = useState({ id: '', name: '', password: '' })
+  const isOwner = session.roles.includes('owner')
+
+  const load = useCallback(async () => {
+    try {
+      const people = await fetchTeam()
+      setManagers(people.filter((person) => person.roles.includes('manager') && !person.roles.includes('owner') && person.id !== session.id))
+      setError('')
+    } catch (e) {
+      setError(e.message)
+    }
+  }, [session.id])
+
+  useEffect(() => {
+    if (isOwner && backendOn) load()
+  }, [isOwner, load])
+
+  if (!isOwner) return null
+
+  const createManager = async (event) => {
+    event.preventDefault()
+    setBusy(true)
+    setError('')
+    try {
+      const people = await addTeamMember({ ...form, id: form.id.trim().toUpperCase(), roles: ['manager'] })
+      setManagers(people.filter((person) => person.roles.includes('manager') && !person.roles.includes('owner') && person.id !== session.id))
+      setForm({ id: '', name: '', password: '' })
+    } catch (e) {
+      setError(e.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const toggleManager = async (manager) => {
+    setBusy(true)
+    setError('')
+    try {
+      const people = await setTeamMemberActive(manager.id, !manager.active)
+      setManagers(people.filter((person) => person.roles.includes('manager') && !person.roles.includes('owner') && person.id !== session.id))
+    } catch (e) {
+      setError(e.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <section className="clay space-y-4 p-4 sm:p-5">
+      <div className="flex items-start gap-3">
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-success-soft text-success"><Crown size={19} aria-hidden="true" /></span>
+        <div>
+          <h2 className="font-bold">{t('owner_manager_access')}</h2>
+          <p className="text-sm text-muted-foreground">{t('owner_manager_access_desc')}</p>
+        </div>
+      </div>
+      {!backendOn && <p className="rounded-lg bg-muted p-3 text-sm text-muted-foreground">{t('owner_live_required')}</p>}
+      {backendOn && (
+        <>
+          <form onSubmit={createManager} className="grid gap-3 rounded-lg border border-border p-3 sm:grid-cols-3">
+            <label className="text-sm font-semibold">{t('team_staff_id')}
+              <input required value={form.id} onChange={(e) => setForm({ ...form, id: e.target.value })} className="clay-inset mt-1.5 h-11 w-full rounded-lg border-0 px-3 outline-none focus:ring-2 focus:ring-primary/20" />
+            </label>
+            <label className="text-sm font-semibold">{t('menu_name_en')}
+              <input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className="clay-inset mt-1.5 h-11 w-full rounded-lg border-0 px-3 outline-none focus:ring-2 focus:ring-primary/20" />
+            </label>
+            <label className="text-sm font-semibold">{t('team_temporary_password')}
+              <input required minLength={8} type="password" autoComplete="new-password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} className="clay-inset mt-1.5 h-11 w-full rounded-lg border-0 px-3 outline-none focus:ring-2 focus:ring-primary/20" />
+            </label>
+            <div className="flex justify-end sm:col-span-3">
+              <Button type="submit" size="sm" disabled={busy}><Plus size={15} aria-hidden="true" />{t('owner_add_manager')}</Button>
+            </div>
+          </form>
+          {managers.length ? (
+            <ul className="divide-y divide-border">
+              {managers.map((manager) => (
+                <li key={manager.id} className="flex flex-wrap items-center gap-3 py-3">
+                  <Avatar staffId={manager.id} name={manager.name} size={40} />
+                  <div className="min-w-0 flex-1">
+                    <p className="font-semibold">{manager.name} <span className="font-mono text-xs text-muted-foreground">{manager.id}</span></p>
+                    <p className={`text-xs font-semibold ${manager.active ? 'text-success' : 'text-muted-foreground'}`}>{t(manager.active ? 'owner_manager_active' : 'owner_manager_inactive')}</p>
+                  </div>
+                  <Button size="sm" variant="secondary" disabled={busy} onClick={() => toggleManager(manager)}>
+                    {manager.active ? <UserRoundX size={15} aria-hidden="true" /> : <UserRoundCog size={15} aria-hidden="true" />}
+                    {t(manager.active ? 'owner_deactivate_manager' : 'owner_activate_manager')}
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-sm text-muted-foreground">{t('owner_no_managers')}</p>
+          )}
+        </>
+      )}
+      {error && <p role="alert" className="text-sm font-semibold text-primary">{error}</p>}
+    </section>
+  )
+}
 
 // Each kitchen worker with the kinds of work they do; tap a chip to give or take it away
 export function StationAssign() {
   const { t, pick } = useLang()
-  const { stations: assigned, toggleStation, settings: { stations } } = useStore()
+  const { stations: assigned, toggleStation, settings, updateSetting } = useStore()
+  const { stations, categories } = settings
   const uncovered = stations.filter((st) => !kitchenStaff.some((k) => (assigned[k.id] ?? []).includes(st.id)))
+  const [adding, setAdding] = useState(false)
+  const [name, setName] = useState('')
+  const [nameAm, setNameAm] = useState('')
+  const [categoryIds, setCategoryIds] = useState([])
+  const [error, setError] = useState('')
+  const [success, setSuccess] = useState(false)
+
+  const addStation = (event) => {
+    event.preventDefault()
+    const label = name.trim()
+    if (!label) return setError(t('inv_err_name'))
+    if (!categoryIds.length) return setError(t('kw_station_category_required'))
+
+    const baseId = label.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 30) || 'station'
+    let id = baseId
+    let suffix = 2
+    while (stations.some((station) => station.id === id)) id = `${baseId}-${suffix++}`
+    updateSetting('stations', [...stations, {
+      id,
+      name: { en: label, am: nameAm.trim() || label },
+      categories: categoryIds,
+    }])
+    setName('')
+    setNameAm('')
+    setCategoryIds([])
+    setError('')
+    setSuccess(true)
+    setAdding(false)
+  }
 
   return (
     <div className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-muted-foreground">{t('kw_hint')}</p>
+        <Button type="button" size="sm" variant="secondary" onClick={() => (setAdding((value) => !value), setError(''), setSuccess(false))}>
+          <Plus size={16} aria-hidden="true" /> {t('kw_add_station')}
+        </Button>
+      </div>
+      {success && <p role="status" className="rounded-lg border border-success/25 bg-success-soft px-3 py-2 text-sm font-semibold text-success">{t('kw_station_added')}</p>}
+      {adding && (
+        <form onSubmit={addStation} className="clay grid gap-3 p-4 sm:grid-cols-2">
+          <label className="text-sm font-semibold">
+            {t('menu_name_en')}
+            <input autoFocus required value={name} onChange={(event) => (setName(event.target.value), setError(''))} className="clay-inset mt-1.5 h-11 w-full rounded-xl border-0 px-3 outline-none focus:ring-2 focus:ring-primary/20" />
+          </label>
+          <label className="text-sm font-semibold">
+            {t('menu_name_am')}
+            <input lang="am" value={nameAm} onChange={(event) => setNameAm(event.target.value)} className="clay-inset mt-1.5 h-11 w-full rounded-xl border-0 px-3 outline-none focus:ring-2 focus:ring-primary/20" />
+          </label>
+          <fieldset className="sm:col-span-2">
+            <legend className="text-sm font-semibold">{t('kw_station_categories')}</legend>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {categories.map((category) => {
+                const checked = categoryIds.includes(category.id)
+                return (
+                  <label key={category.id} className={`flex min-h-10 cursor-pointer items-center gap-2 rounded-lg border px-3 text-sm font-medium ${checked ? 'border-primary bg-success-soft text-success' : 'border-border bg-card text-foreground'}`}>
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() => setCategoryIds((current) => checked ? current.filter((id) => id !== category.id) : [...current, category.id])}
+                      className="h-4 w-4 accent-[var(--color-primary)]"
+                    />
+                    {pick(category.name)}
+                  </label>
+                )
+              })}
+            </div>
+          </fieldset>
+          {error && <p role="alert" className="text-sm font-semibold text-primary sm:col-span-2">{error}</p>}
+          <div className="flex justify-end gap-2 sm:col-span-2">
+            <Button type="button" variant="secondary" onClick={() => (setAdding(false), setError(''))}>{t('qr_cancel')}</Button>
+            <Button type="submit"><Plus size={16} aria-hidden="true" /> {t('add')}</Button>
+          </div>
+        </form>
+      )}
       {kitchenStaff.map((k) => {
         const mine = assigned[k.id] ?? []
         return (
@@ -77,6 +258,8 @@ export default function Team() {
           { label: t('unassigned'), value: tables.filter((x) => !Object.values(assignments).some((l) => l.includes(x.id))).length },
         ]}
       />
+
+      <ManagerAccess />
 
       <section>
         <div className="flex flex-wrap items-end justify-between gap-2">

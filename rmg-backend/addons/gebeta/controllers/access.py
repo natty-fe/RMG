@@ -1,17 +1,18 @@
 """Joining a table, trusted devices and PINs. See models/access.py."""
 
 from odoo import _, http
-from odoo.exceptions import AccessDenied, AccessError
+from odoo.exceptions import AccessDenied, AccessError, UserError
 from odoo.http import request
 
 from ..models.access import client_ip, same
-from .main import _branch, _staff
+from .main import _branch, _staff, public_input
 from .service import _hit, _need, _table
 
 
 class GebetaAccess(http.Controller):
     # --- Guests ----------------------------------------------------------------------------------
     @http.route('/gebeta/table/join', type='json', auth='public', methods=['POST'], csrf=False)
+    @public_input
     def join(self, branch, table, secret=None, code=None, visit=None):
         """A phone scanned the table's QR code. Answers with its visit, or `needCode` if the table
         already has an order and this phone isn't part of it."""
@@ -41,7 +42,27 @@ class GebetaAccess(http.Controller):
         _need(user, {'manager'})
         return {'device': request.env['gebeta.device'].gebeta_enrol(user.gebeta_branch_id.sudo(), name, user)}
 
+    @http.route('/gebeta/devices', type='json', auth='user', methods=['POST'], csrf=False)
+    def devices(self):
+        """The branch's trusted devices, with when each was last used."""
+        user = _staff()
+        _need(user, {'manager'})
+        return {'devices': request.env['gebeta.device'].gebeta_list(user.gebeta_branch_id.sudo())}
+
+    @http.route('/gebeta/device/revoke', type='json', auth='user', methods=['POST'], csrf=False)
+    def revoke(self, id):
+        """A lost or replaced tablet stops being trusted: PINs no longer work on it."""
+        user = _staff()
+        _need(user, {'manager'})
+        config = user.gebeta_branch_id.sudo()
+        device = request.env['gebeta.device'].sudo().search([('id', '=', int(id) if str(id).isdigit() else 0), ('config_id', '=', config.id)], limit=1)
+        if not device:
+            raise UserError(_('Unknown device.'))
+        device.active = False
+        return {'devices': request.env['gebeta.device'].gebeta_list(config)}
+
     @http.route('/gebeta/device/staff', type='json', auth='public', methods=['POST'], csrf=False)
+    @public_input
     def device_staff(self, device):
         """Who can sign in with a PIN on this device: names to tap, not IDs to type."""
         found = request.env['gebeta.device'].gebeta_find(device)
@@ -56,6 +77,7 @@ class GebetaAccess(http.Controller):
         return True
 
     @http.route('/gebeta/login/pin', type='json', auth='public', methods=['POST'], csrf=False)
+    @public_input
     def login_pin(self, staff_id='', pin='', device=''):
         """Staff switching user on a trusted device."""
         login = (staff_id or '').strip().upper()

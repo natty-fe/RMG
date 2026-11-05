@@ -5,6 +5,26 @@ import 'leaflet/dist/leaflet.css'
 // Where a map opens before it knows of any place
 const COUNTRY = { center: [9.145, 40.49], zoom: 6 }
 
+const createBaseLayer = (style) => {
+  if (style === 'satellite') {
+    return L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+      maxZoom: 19,
+      attribution: 'Imagery &copy; Esri, Maxar, Earthstar Geographics, and the GIS User Community',
+    })
+  }
+  if (style === 'dark') {
+    return L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+      maxZoom: 19,
+      subdomains: 'abcd',
+      attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
+    })
+  }
+  return L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 19,
+    attribution: '&copy; OpenStreetMap',
+  })
+}
+
 const pin = (label, active) =>
   L.divIcon({
     className: '',
@@ -13,11 +33,11 @@ const pin = (label, active) =>
     html: `<span style="display:grid;place-items:center;width:34px;height:34px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:${active ? '#a16207' : '#b91c1c'};border:3px solid #fff;box-shadow:0 3px 8px rgb(0 0 0/.4)"><span style="transform:rotate(45deg);color:#fff;font:700 13px system-ui">${label}</span></span>`,
   })
 
-function useMap(ref, onReady) {
+function useMap(ref, onReady, initialStyle = 'standard') {
   useEffect(() => {
     const map = L.map(ref.current, { scrollWheelZoom: false, attributionControl: true }).setView(COUNTRY.center, COUNTRY.zoom)
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap' }).addTo(map)
-    onReady(map)
+    const baseLayer = createBaseLayer(initialStyle).addTo(map)
+    onReady(map, baseLayer)
     // The box can change size after the map starts, as when its styles load
     const watch = new ResizeObserver(() => map.invalidateSize())
     watch.observe(ref.current)
@@ -30,20 +50,31 @@ function useMap(ref, onReady) {
 }
 
 // Restaurants on a map. Tapping a pin calls onSelect with that place's id.
-export function PlacesMap({ places, onSelect, me, className = 'h-72' }) {
+export function PlacesMap({ places, onSelect, me, className = 'h-72', mapStyle = 'standard' }) {
   const box = useRef(null)
   const map = useRef(null)
   const layer = useRef(null)
-  useMap(box, (m) => {
+  const baseLayer = useRef(null)
+  const activeStyle = useRef(mapStyle)
+  useMap(box, (m, tiles) => {
     map.current = m
+    baseLayer.current = tiles
+    activeStyle.current = mapStyle
     layer.current = L.layerGroup().addTo(m)
-  })
+  }, mapStyle)
+  useEffect(() => {
+    if (!map.current || activeStyle.current === mapStyle) return
+    baseLayer.current.remove()
+    baseLayer.current = createBaseLayer(mapStyle).addTo(map.current)
+    activeStyle.current = mapStyle
+  }, [mapStyle])
   useEffect(() => {
     layer.current.clearLayers()
     const spots = places.filter((p) => p.lat && p.lng)
     spots.forEach((p, i) => {
       const marker = L.marker([p.lat, p.lng], { icon: pin(i + 1), title: p.label, alt: p.label, keyboard: true }).addTo(layer.current)
-      marker.bindTooltip(p.label)
+      // A text node, never HTML: the name is whatever the restaurant typed
+      marker.bindTooltip(Object.assign(document.createElement('span'), { textContent: p.label }))
       if (onSelect) marker.on('click', () => onSelect(p.id))
     })
     if (me) L.circleMarker([me.lat, me.lng], { radius: 8, color: '#fff', weight: 3, fillColor: '#1d4ed8', fillOpacity: 1 }).addTo(layer.current)

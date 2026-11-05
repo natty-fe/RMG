@@ -8,18 +8,19 @@ from odoo import http
 from odoo.http import request
 
 from ..models.kitchen_stock import fingerprint
-from .main import _branch, _floor, _is_staff, _staff
+from .main import _branch, _floor, _is_staff, _staff, public_input
 from .service import _guest_tickets, _need, _table, answer
 
 
 class GebetaSync(http.Controller):
     @http.route('/gebeta/poll', type='json', auth='public', methods=['POST'], csrf=False)
+    @public_input
     def poll(self, branch=None, table=None, visit=None, tickets=None, stamps=None):
         """`who` lets a device that thinks it is signed in find out that its session has ended."""
         user = request.env.user
         staff = _is_staff(user)
         config = user.gebeta_branch_id.sudo() if staff else _branch(branch or '')
-        stamps = stamps or {}
+        stamps = stamps if isinstance(stamps, dict) else {}
         out = {'who': 'staff' if staff else 'public', 'stamps': {}}
 
         floor = _floor(config, user if staff else None)
@@ -49,6 +50,7 @@ class GebetaSync(http.Controller):
         return out
 
     @http.route('/gebeta/branches', type='json', auth='public', methods=['POST'], csrf=False)
+    @public_input
     def branches(self):
         """The public directory of restaurants."""
         found = request.env['pos.config'].sudo().search([('gebeta_key', '!=', False), ('module_pos_restaurant', '=', True), ('gebeta_listed', '=', True)], order='name')

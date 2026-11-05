@@ -7,11 +7,13 @@ import RestaurantCard from '../components/RestaurantCard'
 import GuestAccountMenu from '../components/GuestAccountMenu'
 import PublicFooter from '../components/PublicFooter'
 import { useLang } from '../lib/i18n'
-import { demoRestaurantId, liveRestaurant } from '../lib/data'
+import { liveRestaurant } from '../lib/data'
 import { demoDirectory } from '../lib/platform'
 import { PlacesMap } from '../components/Maps'
 import { backendOn } from '../lib/odoo'
 import { useStore } from '../lib/store'
+import { prefetch } from '../routes/prefetch'
+import GuestThemeToggle, { useGuestTheme } from '../components/GuestThemeToggle'
 
 // As the crow flies: a guide for choosing, not a route
 function distanceKm(a, b) {
@@ -21,9 +23,11 @@ function distanceKm(a, b) {
 }
 
 export default function Directory() {
+  const [darkTheme, toggleTheme] = useGuestTheme()
   const { t, pick } = useLang()
   const navigate = useNavigate()
   const [showMap, setShowMap] = useState(false)
+  const [satellite, setSatellite] = useState(false)
   const [me, setMe] = useState(null) // where the guest is, once they ask for what's near
   const [nearError, setNearError] = useState(false)
   const [params] = useSearchParams()
@@ -31,18 +35,20 @@ export default function Directory() {
   const [filter, setFilter] = useState('all')
 
   const query = q.trim().toLowerCase()
-  const matchesText = (pair) => Object.values(pair).some((s) => s.toLowerCase().includes(query))
-  const { menu, branches, loadBranches } = useStore()
+  const matchesRestaurant = (restaurant) => [restaurant.name, restaurant.cuisine, restaurant.city, restaurant.area, restaurant.address]
+    .filter(Boolean)
+    .some((value) => String(value).toLowerCase().includes(query))
+  const { branches, loadBranches } = useStore()
   // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the page opens
   useEffect(() => void loadBranches(), [])
+  useEffect(() => prefetch(() => import('./RestaurantOrder')), [])
   const restaurants = backendOn ? branches.map(liveRestaurant) : demoDirectory()
-  // Only the restaurant that is online has its menu here, so only it can match a dish
-  const servesDish = (r) => query && !backendOn && r.id === demoRestaurantId && menu.some((m) => m.available && matchesText(m.name))
+  const mapStyle = satellite ? 'satellite' : darkTheme ? 'dark' : 'standard'
   const away = (r) => (me && r.lat && r.lng ? distanceKm(me, r) : null)
   const list = restaurants.filter((r) => {
     if (filter === 'takeaway' && !r.takeaway) return false
     if (!query) return true
-    return matchesText(r.name) || matchesText(r.cuisine) || servesDish(r)
+    return matchesRestaurant(r)
   })
   if (me) list.sort((a, b) => (away(a) ?? Infinity) - (away(b) ?? Infinity))
   const findMe = () => {
@@ -55,11 +61,11 @@ export default function Directory() {
   }
 
   return (
-    <div className="guest min-h-dvh">
+    <div className={`guest min-h-dvh ${darkTheme ? 'guest-dark' : ''}`}>
       <header className="glass sticky top-0 z-40 rounded-none border-x-0 border-t-0">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
           <Logo />
-          <div className="flex items-center gap-2"><LangToggle /><GuestAccountMenu /></div>
+          <div className="flex items-center gap-2"><GuestThemeToggle dark={darkTheme} onToggle={toggleTheme} /><LangToggle /><GuestAccountMenu /></div>
         </div>
       </header>
 
@@ -88,17 +94,17 @@ export default function Directory() {
                 key={key}
                 onClick={() => setFilter(key)}
                 aria-pressed={filter === key}
-                className={`h-12 cursor-pointer rounded-xl border px-4 font-semibold transition-colors duration-200 ${
+                className={`guest-directory-control h-12 cursor-pointer rounded-xl border px-4 font-semibold transition-colors duration-200 ${
                   filter === key ? 'border-foreground bg-foreground text-white' : 'border-border bg-card hover:bg-muted'
                 }`}
               >
                 {label}
               </button>
             ))}
-            <button onClick={() => setShowMap(!showMap)} aria-pressed={showMap} className={`flex h-12 cursor-pointer items-center gap-1.5 rounded-xl border px-4 font-semibold ${showMap ? 'border-foreground bg-foreground text-white' : 'border-border bg-card hover:bg-muted'}`}>
+            <button onClick={() => setShowMap(!showMap)} aria-pressed={showMap} className={`guest-directory-control flex h-12 cursor-pointer items-center gap-1.5 rounded-xl border px-4 font-semibold ${showMap ? 'border-foreground bg-foreground text-white' : 'border-border bg-card hover:bg-muted'}`}>
               <MapIcon size={16} aria-hidden="true" /> {t('map_show')}
             </button>
-            <button onClick={findMe} aria-pressed={Boolean(me)} className={`flex h-12 cursor-pointer items-center gap-1.5 rounded-xl border px-4 font-semibold ${me ? 'border-foreground bg-foreground text-white' : 'border-border bg-card hover:bg-muted'}`}>
+            <button onClick={findMe} aria-pressed={Boolean(me)} className={`guest-directory-control flex h-12 cursor-pointer items-center gap-1.5 rounded-xl border px-4 font-semibold ${me ? 'border-foreground bg-foreground text-white' : 'border-border bg-card hover:bg-muted'}`}>
               <LocateFixed size={16} aria-hidden="true" /> {t('map_near')}
             </button>
           </div>
@@ -108,7 +114,30 @@ export default function Directory() {
             {t('map_near_fail')}
           </p>
         )}
-        {showMap && <PlacesMap className="mt-5 h-80" me={me} places={list.map((r) => ({ id: r.id, label: pick(r.name), lat: r.lat, lng: r.lng }))} onSelect={(id) => navigate(`/restaurants/${id}`)} />}
+        {showMap && (
+          <>
+            <div className="mt-4 flex justify-end gap-2" role="group" aria-label={t('map_style')}>
+              {[
+                ['standard', t('map_standard')],
+                ['satellite', t('map_satellite')],
+              ].map(([style, label]) => {
+                const active = style === 'satellite' ? satellite : !satellite
+                return (
+                  <button
+                    key={style}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setSatellite(style === 'satellite')}
+                    className="guest-map-style rounded-lg border border-border bg-card px-3 py-2 text-sm font-semibold text-foreground"
+                  >
+                    {label}
+                  </button>
+                )
+              })}
+            </div>
+            <PlacesMap className="mt-3 h-80" me={me} mapStyle={mapStyle} places={list.map((r) => ({ id: r.id, label: pick(r.name), lat: r.lat, lng: r.lng }))} onSelect={(id) => navigate(`/restaurants/${id}`)} />
+          </>
+        )}
 
         <motion.ul layout className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           <AnimatePresence mode="popLayout">

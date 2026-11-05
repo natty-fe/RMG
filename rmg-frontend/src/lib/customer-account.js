@@ -20,7 +20,7 @@ function remember(answer) {
 }
 
 export const registerCustomer = (values) => call('/gebeta/customer/register', values)
-export const verifyCustomerEmail = (email, code) => call('/gebeta/customer/verify-email', { email, code })
+export const verifyCustomerEmail = (email, code, password) => call('/gebeta/customer/verify-email', { email, code, password })
 export const loginCustomer = async (email, password) => remember(await call('/gebeta/customer/login', { email, password }))
 export const loginCustomerTelegram = async (identity) => remember(await call('/gebeta/customer/telegram', { identity }))
 export const beginCustomerGoogleLogin = () => {

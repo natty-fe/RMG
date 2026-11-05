@@ -19,9 +19,12 @@ ready() {
 
 $stack down -v --remove-orphans >/dev/null 2>&1
 $stack up -d db
-sleep 6
+for _ in $(seq 1 60); do
+  $stack exec -T db pg_isready -h 127.0.0.1 -U odoo -q && break
+  sleep 1
+done
 $stack run --rm odoo -- -d gebeta -i base --without-demo=all --stop-after-init --no-http || exit 1
-$stack run --rm -T -e ODOO_ADMIN_PASSWORD=test-only odoo $shell < setup.py || exit 1
+$stack run --rm -T -e ODOO_ADMIN_PASSWORD=test-only -e GEBETA_DEMO=1 odoo $shell < setup.py || exit 1
 $stack run --rm -T odoo $shell < tests/stack/second_branch.py || exit 1
 $stack run --rm -T -e THROTTLE_OFF=1 odoo $shell < tests/stack/throttle.py || exit 1
 $stack up -d odoo

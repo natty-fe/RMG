@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { CircleUserRound, LogOut } from 'lucide-react'
 import { useLang } from '../lib/i18n'
@@ -11,11 +11,23 @@ export default function GuestAccountMenu({ light = false }) {
   const [open, setOpen] = useState(false)
   const [confirm, setConfirm] = useState(false)
   const [busy, setBusy] = useState(false)
+  const rootRef = useRef(null)
 
   useEffect(() => onCustomerSession(() => setSession(customerSession())), [])
+  useEffect(() => {
+    if (!open) return undefined
+    const onPointerDown = (event) => { if (!rootRef.current?.contains(event.target)) setOpen(false) }
+    const onKeyDown = (event) => { if (event.key === 'Escape') setOpen(false) }
+    document.addEventListener('pointerdown', onPointerDown)
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown)
+      document.removeEventListener('keydown', onKeyDown)
+    }
+  }, [open])
 
   if (!session) {
-    return <Link to="/account" aria-label={t('profile')} title={t('profile')} className={`grid h-11 w-11 place-items-center rounded-lg ${light ? 'text-white hover:bg-white/15' : 'text-muted-foreground hover:bg-muted'}`}><CircleUserRound size={20} /></Link>
+    return <Link to="/account" aria-label={t('profile')} title={t('profile')} className={`guest-profile-trigger grid h-11 w-11 place-items-center rounded-full ${light ? 'text-white' : 'text-primary'}`}><span className="guest-profile-avatar grid h-9 w-9 place-items-center rounded-full"><CircleUserRound size={20} aria-hidden="true" /></span></Link>
   }
 
   const signOut = async () => {
@@ -28,10 +40,9 @@ export default function GuestAccountMenu({ light = false }) {
   }
 
   return (
-    <div className="relative">
-      <button onClick={() => (setOpen(!open), setConfirm(false))} aria-label={t('profile')} aria-expanded={open} className={`grid h-11 w-11 place-items-center rounded-lg ${light ? 'text-white hover:bg-white/15' : 'text-muted-foreground hover:bg-muted'}`}><CircleUserRound size={20} /></button>
+    <div className="relative" ref={rootRef}>
+      <button onClick={() => (setOpen(!open), setConfirm(false))} aria-label={t('profile')} aria-expanded={open} className={`guest-profile-trigger grid h-11 w-11 place-items-center rounded-full ${light ? 'text-white' : 'text-primary'}`}><span className="guest-profile-avatar grid h-9 w-9 place-items-center rounded-full"><CircleUserRound size={20} aria-hidden="true" /></span></button>
       {open && <>
-        <button aria-label={t('action_cancel')} onClick={() => setOpen(false)} className="fixed inset-0 z-40 cursor-default" />
         <div className="absolute right-0 top-12 z-50 w-64 rounded-xl border border-border bg-white p-3 text-foreground shadow-lg">
           <p className="px-2 pb-2 text-sm font-semibold">{session.name}</p>
           {!confirm ? <>

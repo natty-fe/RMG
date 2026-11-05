@@ -46,8 +46,8 @@ class GebetaCustomerAccount(models.Model):
         if not str(name or '').strip():
             raise UserError(_('Enter your name.'))
         account = self.sudo().search([('email', '=', email)], limit=1)
-        if account and account.email_verified:
-            # Avoid disclosing whether the address has an account.
+        if account and (account.email_verified or account.google_sub or account.telegram_user_id):
+            # Avoid disclosing whether the address has an account; a signed-in account is never overwritten
             return True
         context = self.env['res.users']._crypt_context()
         values = {
@@ -75,12 +75,17 @@ class GebetaCustomerAccount(models.Model):
         mail.send()
         return True
 
-    def gebeta_verify_email(self, email, code):
+    def gebeta_verify_email(self, email, code, password=None):
         email = str(email or '').strip().lower()[:254]
         account = self.sudo().search([('email', '=', email)], limit=1)
         if not account or account.email_verified or not account.email_code_expires or account.email_code_expires < fields.Datetime.now():
             raise UserError(_('That verification code is invalid or expired.'))
         if not account.email_code_hash or not self.env['res.users']._crypt_context().verify(str(code or ''), account.email_code_hash):
+            raise UserError(_('That verification code is invalid or expired.'))
+        # The code proves the address; the password proves this is who registered it last, so someone
+        # who registered the same address after its owner can't have the owner confirm their password.
+        context = self.env['res.users']._crypt_context()
+        if account.password_hash and not context.verify(str(password or ''), account.password_hash):
             raise UserError(_('That verification code is invalid or expired.'))
         account.write({'email_verified': True, 'email_code_hash': False, 'email_code_expires': False})
         return True
@@ -115,8 +120,14 @@ class GebetaCustomerAccount(models.Model):
         account = self.sudo().search([('google_sub', '=', subject)], limit=1)
         if not account:
             # Google only reaches this method after its user-info endpoint confirms the email.
-            # Link a verified email account; otherwise create a passwordless Google account.
+            # Link the account with that email; otherwise create a passwordless Google account.
             account = self.sudo().search([('email', '=', email)], limit=1)
+            if account and not account.email_verified:
+                # Anyone can register an address they don't own and pick its password. Google has
+                # now proved who owns it, so that password, name, phone, any pending code and sessions go.
+                account.write({'password_hash': False, 'email_code_hash': False, 'email_code_expires': False,
+                               'name': name or email.split('@', 1)[0], 'phone': False})
+                account.session_ids.write({'revoked': True})
             if account:
                 account.write({'google_sub': subject, 'email_verified': True})
                 if not account.name and name:

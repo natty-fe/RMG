@@ -29,16 +29,21 @@ export function consoleSignOut() {
 
 // --- The demo's copy, on this device ------------------------------------------------------------
 const DEMO = 'gebeta-demo-platform'
+export const PLATFORM_STORAGE_KEY = DEMO
+export const REPORTS_CHANGED_EVENT = 'gebeta-reports-changed'
+const notifyReportsChanged = () => window.dispatchEvent(new Event(REPORTS_CHANGED_EVENT))
 const start = () => ({
   reports: [],
   ads: [],
   added: [],
   hidden: [],
   places: {},
-  team: [
-    { id: 'P-0001', name: 'Liya', role: 'admin' },
-    { id: 'P-0002', name: 'Samuel', role: 'moderator' },
-  ],
+  team: __STAFF_AREA__
+    ? [
+        { id: 'P-0001', name: 'Liya', role: 'admin' },
+        { id: 'P-0002', name: 'Samuel', role: 'moderator' },
+      ]
+    : [],
 })
 function demo() {
   try {
@@ -56,12 +61,14 @@ function change(fn) {
 const demoReport = (fields) => {
   const report = { id: Date.now(), kind: 'issue', author: '', table: null, note: '', reply: '', repliedBy: '', forwardedBy: '', status: 'new', branch: 'Habesha Kitchen (demo)', branchId: 'habesha-kitchen', at: Date.now(), ...fields }
   change((d) => d.reports.unshift(report))
+  notifyReportsChanged()
   return report
 }
 const editReport = (id, fields) => {
   change((d) => {
     d.reports = d.reports.map((r) => (r.id === id ? { ...r, ...fields } : r))
   })
+  notifyReportsChanged()
 }
 const demoBranches = () => {
   const d = demo()
@@ -77,12 +84,32 @@ const live = (fn) => (...args) => {
 export const demoDirectory = () => demoBranches().filter((r) => r.listed)
 
 // A guest tells the restaurant's manager
-export const guestReport = async (branch, text, contact, table, visit) =>
-  backendOn ? call('/gebeta/report/guest', { branch, text, contact, table: table ?? null, visit: visit ?? null }) : demoReport({ kind: 'complaint', source: 'guest', author: contact ?? '', table, text })
+export const guestReport = async (branch, text, contact, table, visit, account) => {
+  const serviceMode = table ? 'dinein' : 'takeaway'
+  if (backendOn) {
+    const result = await call('/gebeta/report/guest', { branch, text, contact, table: table ?? null, visit: visit ?? null, account_token: account?.token ?? null })
+    notifyReportsChanged()
+    return result
+  }
+  return demoReport({
+    kind: 'complaint',
+    source: 'guest',
+    author: account?.name || contact || '',
+    account: Boolean(account?.name),
+    contact: contact ?? '',
+    serviceMode,
+    table,
+    text,
+  })
+}
 
 // Staff tell their manager; managers and owners reach the admins directly
 export async function staffReport(text) {
-  if (backendOn) return call('/gebeta/report/send', { text })
+  if (backendOn) {
+    const result = await call('/gebeta/report/send', { text })
+    notifyReportsChanged()
+    return result
+  }
   const session = getSession()
   const direct = session.roles.includes('manager')
   const source = session.roles.includes('owner') ? 'owner' : session.roles.at(-1)
@@ -91,11 +118,19 @@ export async function staffReport(text) {
 
 export const inbox = async () => (backendOn ? call('/gebeta/report/inbox') : demo().reports)
 export async function forwardReport(id, note) {
-  if (backendOn) return call('/gebeta/report/forward', { id, note })
+  if (backendOn) {
+    const result = await call('/gebeta/report/forward', { id, note })
+    notifyReportsChanged()
+    return result
+  }
   editReport(id, { status: 'forwarded', note, forwardedBy: getSession()?.name, forwardedAt: Date.now() })
 }
 export async function handleReport(id, note) {
-  if (backendOn) return call('/gebeta/report/handled', { id, note })
+  if (backendOn) {
+    const result = await call('/gebeta/report/handled', { id, note })
+    notifyReportsChanged()
+    return result
+  }
   editReport(id, { status: 'handled', note })
 }
 

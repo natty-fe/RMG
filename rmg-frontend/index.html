@@ -9,20 +9,48 @@
     <meta property="og:title" content="RMG — Order food from restaurants near you" />
     <meta property="og:description" content="Good food, ready when you arrive." />
     <meta property="og:type" content="website" />
+    <!-- Branded first paint while the application code and route chunks load. -->
+    <style>
+      html { background: #f4f6f5; color: #252b29; }
+      body { margin: 0; }
+      .boot-shell { min-height: 100vh; padding: 0 1.25rem 3rem; box-sizing: border-box; }
+      .boot-header { height: 4rem; margin: 0 -1.25rem; border-bottom: 1px solid rgb(23 63 53 / .14); background: rgb(244 246 245 / .92); }
+      .boot-content { max-width: 72rem; margin: 2.5rem auto 0; }
+      .boot-hero { min-height: 42vh; display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 2rem; padding: 2rem; border: 1px solid #dfe5e2; border-radius: 1.5rem; background: #fff; box-sizing: border-box; }
+      .boot-copy > i, .boot-photo, .boot-card, .boot-copy > b { display: block; background: #edf0ef; border-radius: .75rem; }
+      .boot-copy > i { height: .85rem; margin: 1rem 0; max-width: 75%; }
+      .boot-copy > b { height: 2.5rem; margin: .8rem 0; max-width: 88%; }
+      .boot-photo { min-height: 16rem; border-radius: 1rem; }
+      .boot-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin-top: 1.5rem; }
+      .boot-card { height: 8rem; border: 1px solid #dfe5e2; background: #fff; padding: 1.25rem; box-sizing: border-box; }
+      .boot-card:before, .boot-card:after { content: ''; display: block; height: .75rem; margin: .4rem 0 1rem; border-radius: 1rem; background: #edf0ef; }
+      @media (max-width: 640px) { .boot-hero { grid-template-columns: 1fr; min-height: 0; } .boot-photo { min-height: 11rem; } .boot-cards { grid-template-columns: 1fr; } .boot-card { height: 5rem; } }
+      @media (prefers-reduced-motion: no-preference) { .boot-copy > *, .boot-photo, .boot-card { animation: boot-pulse 1.4s ease-in-out infinite alternate; } @keyframes boot-pulse { to { opacity: .55; } } }
+      .js .boot-fallback { display: none; }
+    </style>
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/icon-192.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <!-- Fonts load without holding up the first paint; text shows in the system font until they arrive -->
     <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Karla:wght@400;500;600;700&family=Playfair+Display:wght@600;700;800&family=Noto+Sans+Ethiopic:wght@400;500;600;700&display=swap"
-      rel="stylesheet"
+      rel="preload"
+      as="style"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Ethiopic:wght@400;500;600;700&display=swap"
+      onload="this.onload=null;this.rel='stylesheet'"
     />
+    <script>document.documentElement.classList.add('js')</script>
   </head>
   <body>
     <div id="root">
+      <div class="boot-shell" role="status" aria-label="Loading RMG">
+        <span style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)">Loading RMG…</span>
+        <div class="boot-header"></div>
+        <div class="boot-content"><div class="boot-hero"><div class="boot-copy"><i></i><b></b><b></b><i></i><i></i></div><div class="boot-photo"></div></div><div class="boot-cards"><div class="boot-card"></div><div class="boot-card"></div><div class="boot-card"></div></div></div>
+      </div>
       <!-- Shown only when the app's code doesn't run (e.g. an iPhone's file preview); the app replaces it -->
-      <div style="font-family: system-ui, sans-serif; max-width: 26rem; margin: 20vh auto 0; padding: 0 1.5rem; text-align: center; color: #173f35">
+      <div class="boot-fallback" style="font-family: system-ui, sans-serif; max-width: 26rem; margin: 20vh auto 0; padding: 0 1.5rem; text-align: center; color: #173f35">
         <p style="font-size: 1.4rem; font-weight: 700">RMG · Restaurant ordering</p>
         <p>This preview can't run the app. Open this site from a web link in Safari (or another browser) to use it.</p>
       </div>

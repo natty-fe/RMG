@@ -206,7 +206,7 @@ cd rmg-backend
 # and put POSTGRES_PASSWORD=... in .env
 docker compose up -d db
 docker compose run --rm odoo -- -d gebeta -i base --without-demo=all --stop-after-init
-# ODOO_ADMIN_PASSWORD replaces Odoo's default admin/admin; GEBETA_DEMO=0 for a real restaurant
+# ODOO_ADMIN_PASSWORD replaces Odoo's default admin/admin; add -e GEBETA_DEMO=1 for the demo branch
 docker compose run --rm -T -e ODOO_ADMIN_PASSWORD=... odoo odoo shell -d gebeta --no-http < setup.py
 docker compose up -d odoo
 ```
@@ -227,7 +227,7 @@ cp .env.example .env.local     # in rmg-frontend: sets VITE_BACKEND=odoo
 npm run dev                     # /odoo/... is forwarded to http://127.0.0.1:8069
 ```
 
-Demo accounts: W-4001, W-4002 (waiters), K-1001, K-1002 (kitchen), C-2001 (cashier),
+Demo accounts (the demo branch is installed by `setup.py` only with `-e GEBETA_DEMO=1`): W-4001, W-4002 (waiters), K-1001, K-1002 (kitchen), C-2001 (cashier),
 M-3001 (manager). All use the password `gebeta-demo`. Delete `.env.local` to go back to the
 in-browser demo. The HTML files (in `html/`, made by
 `npm run build:files` in `rmg-frontend`) always run as the demo, because they open from disk
@@ -254,12 +254,15 @@ QR secret and switches receipt numbers to the gap-free series, carrying on from 
 
 ## Before going live
 
-* Install without the demo branch (`GEBETA_DEMO=0`) and create real staff with their own passwords.
+* Install without the demo branch (leave `GEBETA_DEMO` unset; `GEBETA_DEMO=1` adds it) and create
+  real staff with their own passwords.
 * Copy `deploy/nginx.conf` to the server, set your domain and certificates. It exposes only RMG's
   API, not Odoo's own login or database tools. Build the app with `VITE_BACKEND=odoo`.
 * Odoo is published on 127.0.0.1 only; keep it that way.
-* Put `GEBETA_FISCAL_KEY=` and a long random value in `.env`, and keep a copy somewhere safe:
-  without it the receipt signatures can't be checked.
+* Put `GEBETA_FISCAL_KEY=` and a long random value (e.g. `openssl rand -hex 32`) in `.env`
+  **before the first real receipt**, keep a copy somewhere safe and **never change it**: receipts
+  signed with one key can't be checked with another. Without it Odoo logs a warning at every start
+  and signs with a key it keeps in the database, which is only good enough for tests and the demo.
 * Set `workers` in `odoo.conf` for the server's size (see `odoo.conf.example`).
 * Run `deploy/backup.sh` every night from cron, copy the backups off the machine, and try
   `deploy/restore.sh` once on a spare server: an untested backup isn't a backup yet.

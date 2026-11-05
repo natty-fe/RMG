@@ -86,7 +86,7 @@ const demoState = () => ({
   drafts: {}, // tableId -> unsent lines
   assignments: { 'W-4001': ['t1', 't2', 't3', 't4'], 'W-4002': ['t5', 't6', 't7', 't8'] }, // waiter -> tables
   requests: [], // guests calling their waiter: { id, tableId, kind: 'call' | 'paid', amount, at, done }
-  stations: { 'K-1001': ['hot', 'fasting'], 'K-1002': ['drinks'] }, // kitchen worker -> kinds of work
+  stations: __STAFF_AREA__ ? { 'K-1001': ['hot', 'fasting'], 'K-1002': ['drinks'] } : {}, // kitchen worker -> kinds of work
   profiles: {}, // staffId -> { photo }
   stock: initialStock, // ingredientId -> portions left
   menu: seedMenu(), // dishes as the manager edits them
@@ -121,7 +121,12 @@ function load() {
     // Fill in anything added since the data was saved
     const saved = JSON.parse(localStorage.getItem(KEY)) ?? {}
     const fresh = initialState()
-    return { ...fresh, ...saved, settings: { ...fresh.settings, ...saved.settings }, stock: { ...fresh.stock, ...saved.stock } }
+    const seedStories = new Map(seedMenu().map((dish) => [dish.id, dish.story]))
+    const menu = saved.menu?.map((dish) => ({
+      ...dish,
+      story: dish.story ?? seedStories.get(dish.id) ?? { en: '', am: '' },
+    })) ?? fresh.menu
+    return { ...fresh, ...saved, menu, settings: { ...fresh.settings, ...saved.settings }, stock: { ...fresh.stock, ...saved.stock } }
   } catch {
     return initialState()
   }
@@ -230,6 +235,7 @@ export function StoreProvider({ children }) {
   const [visitEnded, setVisitEnded] = useState(0) // bumped when a guest's table visit stops working
   const stamps = useRef({}) // the server's version of what this tab last saw
   const pending = useRef(0) // changes on their way to the server
+  const changes = useRef(0) // bumped by every change, so a check that started before one doesn't undo it
 
   // Puts the server's floor into the store (and the tab's saved copy) without sending it back
   const takeFloor = (floor) => {
@@ -243,7 +249,7 @@ export function StoreProvider({ children }) {
 
   // Puts the server's orders, bills and calls into the store
   const takeService = (svc) => {
-    if (!svc) return
+    if (!svc || !Array.isArray(svc.tickets)) return
     const next = { ...load(), tickets: svc.tickets, bills: svc.bills, requests: svc.requests, ...(svc.tax && { tax: svc.tax }) }
     localStorage.setItem(KEY, JSON.stringify(next))
     setState(next)
@@ -269,6 +275,7 @@ export function StoreProvider({ children }) {
   // With `queue`, staff work that can't reach the server waits in the outbox instead of failing.
   const serve = async (path, params, { floor = false, stock = false, queue = false } = {}) => {
     pending.current++
+    changes.current++
     let answer
     try {
       answer = (await call(path, params)) ?? {}
@@ -303,6 +310,7 @@ export function StoreProvider({ children }) {
       const staff = getSession()
       const scope = guestScope()
       if (pending.current || document.hidden || (!staff && !scope)) return
+      const seen = changes.current
       try {
         if (staff && outbox().length) {
           const refused = await flushOutbox(staff.id)
@@ -311,7 +319,7 @@ export function StoreProvider({ children }) {
         }
         const visit = scope?.table ? visitFor(scope.branch, scope.table)?.visit : null
         const answer = await poll({ ...(!staff && { branch: scope.branch, table: visit ? scope.table : null, visit, tickets: myTickets() }), stamps: stamps.current })
-        if (stopped || pending.current) return
+        if (stopped || pending.current || changes.current !== seen) return
         setOffline(false)
         if (staff && answer.who !== 'staff') return window.dispatchEvent(new Event('gebeta-session-ended'))
         if (answer.floor) takeFloor(answer.floor)
@@ -373,6 +381,7 @@ export function StoreProvider({ children }) {
   // refused (no permission, table still busy) snaps back to how it really is.
   const pushFloor = async (changes) => {
     pending.current++
+    changes.current++
     try {
       const answer = await applyFloor(changes)
       takeFloor(answer.floor)

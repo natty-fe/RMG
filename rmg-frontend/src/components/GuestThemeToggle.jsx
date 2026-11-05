@@ -1,0 +1,31 @@
+import { Moon, Sun } from 'lucide-react'
+import { useState } from 'react'
+
+const STORAGE_KEY = 'rmg-guest-theme'
+
+export function useGuestTheme(defaultDark = window.matchMedia?.('(max-width: 640px)').matches ?? false) {
+  const [dark, setDark] = useState(() => {
+    try {
+      const saved = window.localStorage.getItem(STORAGE_KEY)
+      if (saved === 'dark' || saved === 'light') return saved === 'dark'
+    } catch { /* storage may be unavailable */ }
+    return defaultDark
+  })
+
+  const toggle = () => setDark((current) => {
+    const next = !current
+    try { window.localStorage.setItem(STORAGE_KEY, next ? 'dark' : 'light') } catch { /* storage may be unavailable */ }
+    return next
+  })
+
+  return [dark, toggle]
+}
+
+export default function GuestThemeToggle({ dark, onToggle }) {
+  const label = dark ? 'Switch to light theme' : 'Switch to dark theme'
+  return (
+    <button type="button" onClick={onToggle} aria-label={label} title={label} className="grid h-10 w-10 shrink-0 cursor-pointer place-items-center rounded-lg border border-border bg-card text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+      {dark ? <Sun size={18} aria-hidden="true" /> : <Moon size={18} aria-hidden="true" />}
+    </button>
+  )
+}

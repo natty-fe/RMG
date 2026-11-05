@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { QrCode } from 'lucide-react'
@@ -6,6 +7,7 @@ import { useLang } from '../lib/i18n'
 import { useStore } from '../lib/store'
 import { backendOn } from '../lib/odoo'
 import { demoRestaurantId } from '../lib/data'
+import { prefetch } from '../routes/prefetch'
 
 const STEPS = ['scan_step1', 'scan_step2', 'scan_step3']
 
@@ -16,6 +18,7 @@ export default function ScanMenu() {
   const { tables } = useStore()
   // With the backend a table can only be opened from its own QR code, which holds the table's secret
   const tryTables = backendOn ? [] : tables.filter((x) => x.service !== 'out')
+  useEffect(() => prefetch(() => import('./RestaurantOrder')), [])
 
   return (
     <Stage>

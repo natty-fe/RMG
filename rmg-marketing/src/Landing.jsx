@@ -12,13 +12,25 @@ import {
 import { Logo, LangToggle, Button, StatusBadge } from './components/ui'
 import { useLang, formatETB } from './lib/i18n'
 import { menu } from './lib/data'
+import restaurantSeating720 from './assets/restaurant/restaurant-seating-720.webp'
+import restaurantSeating1440 from './assets/restaurant/restaurant-seating-1440.webp'
+import restaurantInterior720 from './assets/restaurant/restaurant-interior-720.webp'
+import restaurantInterior1440 from './assets/restaurant/restaurant-interior-1440.webp'
+import restaurantLights720 from './assets/restaurant/restaurant-lights-720.webp'
+import restaurantLights1440 from './assets/restaurant/restaurant-lights-1440.webp'
+import restaurantRoof720 from './assets/restaurant/restaurant-roof-720.webp'
+import restaurantRoof1440 from './assets/restaurant/restaurant-roof-1440.webp'
+import coffeeService720 from './assets/restaurant/coffee-service-720.webp'
+import coffeeService1440 from './assets/restaurant/coffee-service-1440.webp'
 
+// WebP at a phone width and a laptop width; the single-file page carries only the smaller one
+const shot = (small, large) => (import.meta.env.MODE === 'file' ? { src: small } : { src: large, srcSet: `${small} 720w, ${large} 1440w` })
 const restaurantPhotos = [
-  '/restaurant-marketing/restaurant-seating.jpg',
-  '/restaurant-marketing/restaurant-interior.jpg',
-  '/restaurant-marketing/restaurant-lights.jpg',
-  '/restaurant-marketing/restaurant-roof.jpg',
-  '/restaurant-marketing/coffee-service.jpg',
+  shot(restaurantSeating720, restaurantSeating1440),
+  shot(restaurantInterior720, restaurantInterior1440),
+  shot(restaurantLights720, restaurantLights1440),
+  shot(restaurantRoof720, restaurantRoof1440),
+  shot(coffeeService720, coffeeService1440),
 ]
 
 const ease = [0.22, 1, 0.36, 1]
@@ -44,6 +56,18 @@ function Tibeb({ className = '' }) {
 function Nav() {
   const { t } = useLang()
   const [open, setOpen] = useState(false)
+  const navRef = useRef(null)
+  useEffect(() => {
+    if (!open) return
+    const onPointerDown = (event) => { if (!navRef.current?.contains(event.target)) setOpen(false) }
+    const onKeyDown = (event) => { if (event.key === 'Escape') setOpen(false) }
+    document.addEventListener('pointerdown', onPointerDown)
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown)
+      document.removeEventListener('keydown', onKeyDown)
+    }
+  }, [open])
   const links = [
     ['#how', t('story_title')],
     ['#taste', t('nav_dishes')],
@@ -51,7 +75,7 @@ function Nav() {
     ['#plans', t('nav_pricing')],
   ]
   return (
-    <header className="sticky top-0 z-40 glass rounded-none border-x-0 border-t-0 pt-[env(safe-area-inset-top)]">
+    <header ref={navRef} className="sticky top-0 z-40 glass rounded-none border-x-0 border-t-0 pt-[env(safe-area-inset-top)]">
       <nav className="mx-auto flex min-h-16 max-w-6xl items-center justify-between gap-2 px-3 sm:px-6">
         <Logo compact />
         <div className="hidden items-center gap-5 lg:flex">
@@ -120,7 +144,7 @@ function Hero() {
   const { t } = useLang()
   return (
     <section className="marketing-hero relative isolate overflow-hidden border-b border-border text-white">
-      <div aria-hidden="true" className="absolute inset-0 -z-20 bg-cover bg-[center_56%]" style={{ backgroundImage: `url('${restaurantPhotos[0]}')` }} />
+      <img {...restaurantPhotos[0]} sizes="100vw" alt="" aria-hidden="true" fetchPriority="high" className="absolute inset-0 -z-20 h-full w-full object-cover object-[center_56%]" />
       <div aria-hidden="true" className="absolute inset-0 -z-10 bg-gradient-to-r from-black/80 via-black/55 to-black/20" />
       <div className="mx-auto flex min-h-[min(760px,calc(100svh-4rem))] max-w-6xl items-center px-4 py-16 sm:px-6 lg:py-20">
         <div className="max-w-2xl">
@@ -473,7 +497,11 @@ function Story() {
   const ref = useRef(null)
   const { scrollYProgress } = useScroll({ target: ref, offset: ['start start', 'end end'] })
   const [step, setStep] = useState(0)
-  useMotionValueEvent(scrollYProgress, 'change', (v) => setStep(Math.min(3, Math.max(0, Math.floor(v * 4)))))
+  useMotionValueEvent(scrollYProgress, 'change', (value) => {
+    const next = Math.min(3, Math.max(0, Math.floor(value * 4)))
+    // The scroll value changes on every frame; only rerender when the active story changes.
+    setStep((current) => current === next ? current : next)
+  })
 
   const steps = [
     [QrCode, t('flow_1_t'), t('flow_1_d'), ScreenScan],
@@ -600,7 +628,7 @@ function SlideCard({ index, photo: src, alt, children }) {
     <article ref={card} className="flex h-full flex-col rounded-3xl bg-[#173f35] shadow-xl">
       <div className="h-52 rounded-t-3xl rounded-bl-[3rem] bg-black/20">
         <div ref={frame} style={{ opacity: 0 }} className="relative z-30 h-full overflow-hidden rounded-t-3xl rounded-bl-[3rem] bg-[#245d4d] shadow-[0_18px_30px_-12px_rgb(0_0_0/0.6)]">
-          <img src={src} alt={alt} className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-110" />
+          <img src={src} alt={alt} loading="lazy" decoding="async" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-110" />
         </div>
       </div>
       {children}
@@ -632,7 +660,7 @@ function Taste() {
           {features.map((feature, i) => (
             <motion.article key={feature.title} initial="hidden" whileInView="show" viewport={{ once: true, amount: 0.2 }} variants={fadeUp} className="group overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
               <div className="h-56 overflow-hidden sm:h-64">
-                <img src={feature.image} alt={feature.alt} loading="lazy" className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105" />
+                <img {...feature.image} sizes="(min-width: 768px) 33vw, 100vw" alt={feature.alt} loading="lazy" decoding="async" className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105" />
               </div>
               <div className="p-6">
                 <p className="text-xs font-bold uppercase tracking-[.16em] text-accent">0{i + 1} · {t('hero_badge')}</p>
@@ -769,7 +797,7 @@ function FinalCta() {
   const { t } = useLang()
   return (
     <section className="relative isolate overflow-hidden text-white">
-      <div aria-hidden="true" className="absolute inset-0 -z-20 bg-cover bg-[center_58%]" style={{ backgroundImage: `url('${restaurantPhotos[3]}')` }} />
+      <img {...restaurantPhotos[3]} sizes="100vw" alt="" aria-hidden="true" loading="lazy" decoding="async" className="absolute inset-0 -z-20 h-full w-full object-cover object-[center_58%]" />
       <div aria-hidden="true" className="absolute inset-0 -z-10 bg-primary/80" />
       <div className="relative mx-auto max-w-6xl px-4 py-24 sm:px-6">
         <motion.div initial="hidden" whileInView="show" viewport={{ once: false, amount: 0.2 }} variants={stagger} className="max-w-xl">
@@ -843,6 +871,12 @@ function Footer() {
 }
 
 export default function Landing() {
+  // Most owners go on to register: fetch that page's code once this one has settled
+  useEffect(() => {
+    if (navigator.connection?.saveData) return undefined
+    const id = setTimeout(() => import('./Register').catch(() => null), 2500)
+    return () => clearTimeout(id)
+  }, [])
   return (
     <>
       <Nav />

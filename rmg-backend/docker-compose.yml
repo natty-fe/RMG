@@ -26,7 +26,8 @@ services:
       HOST: db
       USER: odoo
       PASSWORD: ${POSTGRES_PASSWORD}
-      # Signs fiscal receipts. Kept out of the database, so a database change can't be re-signed
+      # Signs fiscal receipts. Kept out of the database, so a database change can't be re-signed.
+      # Set it before the first real receipt and never change it (see README, Before going live)
       GEBETA_FISCAL_KEY: ${GEBETA_FISCAL_KEY:-}
       GEBETA_TELEGRAM_BOT_TOKEN: ${GEBETA_TELEGRAM_BOT_TOKEN:-}
       GEBETA_GOOGLE_CLIENT_ID: ${GEBETA_GOOGLE_CLIENT_ID:-}

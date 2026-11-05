@@ -197,7 +197,9 @@ class GebetaReport(models.Model):
     kind = fields.Selection([('issue', 'Issue'), ('complaint', 'Complaint')], required=True, default='issue')
     source = fields.Selection([(s, s.capitalize()) for s in ('guest', 'waiter', 'kitchen', 'cashier', 'manager', 'owner')], required=True)
     author = fields.Char('From', help='The staff member, or how a guest said to reach them')
+    service_mode = fields.Selection([('dinein', 'Dine-in'), ('takeaway', 'Takeaway')])
     table_name = fields.Char('Table')
+    contact = fields.Char('Contact')
     text = fields.Char(required=True)
     status = fields.Selection(
         [('new', 'With the manager'), ('handled', 'Handled by the manager'), ('forwarded', 'Sent to the admins'), ('in_progress', 'Being looked at'), ('resolved', 'Resolved')],
@@ -213,6 +215,8 @@ class GebetaReport(models.Model):
         self.ensure_one()
         return {
             'id': self.id, 'kind': self.kind, 'source': self.source, 'author': self.author or '', 'table': self.table_name or None,
+            'serviceMode': self.service_mode or None, 'account': bool(getattr(self, 'customer_account_id', False)),
+            'contact': self.contact or '',
             'text': self.text, 'status': self.status, 'note': self.note or '', 'reply': self.reply or '', 'repliedBy': self.replied_by or '',
             'forwardedBy': self.forwarded_by or '', 'branch': self.config_id.name, 'branchId': self.config_id.gebeta_key,
             'at': ms(self.create_date), 'forwardedAt': ms(self.forwarded_at),

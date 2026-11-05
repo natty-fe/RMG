@@ -15,7 +15,7 @@ export function Logo({ to = '/', light = false, compact = false }) {
   )
 }
 
-export function LangToggle({ className = '' }) {
+export function LangToggle({ className = '', compact = false }) {
   const { lang, setLang, t } = useLang()
   const [open, setOpen] = useState(false)
   const root = useRef(null)
@@ -49,14 +49,14 @@ export function LangToggle({ className = '' }) {
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
-        className="inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-lg border border-border bg-white/60 px-3 text-sm font-semibold text-foreground hover:bg-white"
+        className={`inline-flex cursor-pointer items-center justify-center rounded-lg border border-border bg-white/60 font-semibold text-foreground hover:bg-white ${compact ? 'h-8 gap-0.5 px-1.5 text-[0.7rem]' : 'h-11 gap-2 px-3 text-sm'}`}
       >
-        <Languages size={17} aria-hidden="true" />
+        <Languages size={compact ? 13 : 17} aria-hidden="true" />
         <span>{languages.find(([code]) => code === lang)?.[2] ?? 'EN'}</span>
-        <ChevronDown size={15} aria-hidden="true" className={`transition-transform ${open ? 'rotate-180' : ''}`} />
+        <ChevronDown size={compact ? 11 : 15} aria-hidden="true" className={`transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
       {open && (
-        <div role="menu" aria-label={t('set_language')} className="absolute right-0 top-full z-[60] mt-2 min-w-48 rounded-xl border border-border bg-white p-1.5 text-foreground shadow-lg">
+        <div role="menu" aria-label={t('set_language')} className={`absolute right-0 top-full z-[60] mt-2 rounded-xl border border-border bg-white text-foreground shadow-lg ${compact ? 'min-w-36 p-1' : 'min-w-48 p-1.5'}`}>
           {languages.map(([code, label]) => (
             <button
               key={code}
@@ -64,7 +64,7 @@ export function LangToggle({ className = '' }) {
               role="menuitemradio"
               aria-checked={lang === code}
               onClick={() => { setLang(code); setOpen(false) }}
-              className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-5 rounded-lg px-3 text-left text-sm font-semibold hover:bg-muted"
+              className={`flex w-full cursor-pointer items-center justify-between rounded-lg text-left font-semibold hover:bg-muted ${compact ? 'min-h-8 gap-2 px-2 text-xs' : 'min-h-11 gap-5 px-3 text-sm'}`}
             >
               <span>{label}</span>
               {lang === code && <Check size={16} className="text-primary" aria-hidden="true" />}

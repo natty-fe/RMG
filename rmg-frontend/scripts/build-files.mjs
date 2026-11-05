@@ -97,7 +97,7 @@ for (const [name, built, images, env, cwd] of sites) {
   viteBuild(cwd, env)
   const html = finish(built, images, fontStyle)
   // The promise this build makes: nothing outside staff.html points at the staff area
-  if (name !== 'staff.html' && /staff sign|\/staff\/(apps|kitchen)|admin sign/i.test(html)) fail(`${name} mentions staff sign-in`)
+  if (name !== 'staff.html' && (/staff sign|\/staff\/(apps|kitchen)|admin sign/i.test(html) || /\b(P-000\d|[KCMO]-[1-3]\d{3})\b/.test(html))) fail(`${name} mentions staff sign-in or staff IDs`)
   writeFileSync(join(OUT, name), html)
   console.log(`html/${name}: ${(statSync(join(OUT, name)).size / 1e6).toFixed(2)} MB`)
 }

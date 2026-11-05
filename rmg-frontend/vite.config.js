@@ -29,7 +29,7 @@ function siteFile(site) {
       name: 'rmg-public-strings',
       enforce: 'pre',
       transform(code, id) {
-        if (/lib[\\/]i18n(-om)?\.jsx?$/.test(id)) return code.replace(/^\s*(staff|adm|roles)_\w*: .*\n/gm, '')
+        if (/lib[\\/]i18n(-om)?\.jsx?$/.test(id)) return code.replace(/^\s*(staff|adm|roles)_\w*: .*\r?\n/gm, '').replace(/\bfooter_staff: '[^'\n]*',[ \t]*/g, '')
       },
     },
   ].filter(Boolean)
@@ -44,6 +44,8 @@ export default defineConfig(({ mode }) => {
   return {
     test: { environment: 'jsdom' },
     plugins: [react(), tailwindcss(), ...(mode === 'file' ? [viteSingleFile(), ...siteFile(site)] : [])],
+    // False only in the customer and QR files, which must carry nothing about the staff area
+    define: { __STAFF_AREA__: JSON.stringify(mode !== 'file' || site === 'staff') },
     server: {
       proxy: {
         '/odoo': { target: process.env.GEBETA_ODOO ?? 'http://127.0.0.1:8069', changeOrigin: true, rewrite: (path) => path.replace(/^\/odoo/, '') },

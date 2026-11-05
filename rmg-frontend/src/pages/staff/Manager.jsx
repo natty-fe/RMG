@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { useEffect, useState } from 'react'
 import { TrendingUp, ReceiptText, Wallet, Clock, AlertTriangle, ChefHat, Percent, Ban, Undo2, Info } from 'lucide-react'
 import { PageHeader } from '../../components/StaffChrome'
@@ -9,8 +10,15 @@ import { formatDate, formatDateTime } from '../../lib/dates'
 
 // Chart colours (validated: lightness band, chroma, colour-blind separation, contrast on white).
 // One series = one hue; cash vs digital = the first two categorical slots in fixed order.
-const SERIES = '#2a78d6'
-const METHOD = { cash: '#2a78d6', digital: '#eb6834' }
+const SERIES = '#173f35'
+const METHOD = { cash: '#173f35', digital: '#c68b42' }
+const FLOOR_STATUS_STYLE = {
+  available: 'bg-success-soft text-success',
+  occupied: 'bg-primary/10 text-primary',
+  attention: 'bg-warning-soft text-warning',
+  cleaning: 'bg-muted text-muted-foreground',
+  out: 'bg-danger-soft text-danger',
+}
 
 // The same figures worked out from this browser's data, for the demo without a server
 function demoReport(store) {
@@ -26,11 +34,14 @@ function demoReport(store) {
     }
   const pays = closed.flatMap((b) => b.payments).filter((p) => p.status === 'confirmed')
   const sum = (m) => fromCents(pays.filter((p) => p.method === m).reduce((s, p) => s + p.amount, 0))
+  const byQuantity = Object.values(sold).sort((a, b) => a.qty - b.qty || a.id.localeCompare(b.id))
   return {
     demo: true,
     kpis: { sales, bills: closed.length, average: closed.length ? sales / closed.length : 0, tax: closed.reduce((s, b) => s + billTax(b).vat, 0), open: store.bills.filter((b) => !b.closed && b.items.length).length, rejected: store.tickets.filter((t) => ['rejected', 'cancelled'].includes(t.status)).length },
     series: [],
     best: Object.values(sold).sort((a, b) => b.revenue - a.revenue).slice(0, 10),
+    mostOrdered: byQuantity.at(-1) ?? null,
+    leastOrdered: byQuantity[0] ?? null,
     methods: { cash: sum('cash'), digital: sum('digital') },
     waiters: [],
     kitchen: null,
@@ -43,11 +54,12 @@ function demoReport(store) {
 
 function Kpi({ icon: Icon, label, value, note }) {
   return (
-    <div className="min-w-0 rounded-lg border border-border bg-card px-4 py-3">
-      <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-        <Icon size={14} aria-hidden="true" /> {label}
+    <div className="manager-kpi min-w-0 rounded-lg border border-border bg-card px-4 py-3">
+      <p className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
+        <span className="manager-kpi-icon grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-accent-soft text-primary"><Icon size={16} aria-hidden="true" /></span>
+        {label}
       </p>
-      <p className="tabular mt-1 text-2xl font-semibold leading-tight">{value}</p>
+      <p className="tabular mt-2 text-2xl font-bold leading-tight tracking-tight">{value}</p>
       {note && <p className="mt-0.5 text-xs text-muted-foreground">{note}</p>}
     </div>
   )
@@ -55,8 +67,8 @@ function Kpi({ icon: Icon, label, value, note }) {
 
 function Card({ title, children, className = '', note }) {
   return (
-    <section className={`min-w-0 clay p-4 sm:p-5 ${className}`}>
-      <h2 className="font-bold">{title}</h2>
+    <section className={`manager-panel min-w-0 clay p-4 sm:p-5 ${className}`}>
+      <h2 className="manager-panel-title font-bold">{title}</h2>
       {note && <p className="mt-0.5 text-xs text-muted-foreground">{note}</p>}
       {children}
     </section>
@@ -77,7 +89,7 @@ function SalesChart({ series, hourly }) {
 
   return (
     <div className="mt-4">
-      <div className="relative h-56">
+      <div className="relative h-48 sm:h-56">
         {/* Recessive grid and its values */}
         {ticks.map((v) => (
           <div key={v} className="absolute inset-x-0 border-t border-border/70" style={{ bottom: `${(v / top) * 100}%` }}>
@@ -145,6 +157,11 @@ function niceStep(max) {
 export default function Manager() {
   const { t, pick, lang } = useLang()
   const store = useStore()
+  const floorCounts = store.tables.reduce((counts, table) => {
+    const status = store.floorStatus(table.id)
+    counts[status] = (counts[status] ?? 0) + 1
+    return counts
+  }, {})
   const [days, setDays] = useState(1)
   const [report, setReport] = useState(null)
   const [error, setError] = useState('')
@@ -173,11 +190,10 @@ export default function Manager() {
   const topRevenue = r?.best[0]?.revenue || 1
 
   return (
-    <>
+    <div className="manager-dashboard">
       <PageHeader title={t('m_title')} desc={t('m_desc')}>
-        {/* Filters in one row above the figures */}
         {backendOn && (
-          <div role="radiogroup" aria-label={t('rp_period')} className="clay-inset inline-flex rounded-xl p-1">
+          <div role="radiogroup" aria-label={t('rp_period')} className="manager-period clay-inset inline-flex rounded-xl p-1">
             {periods.map(([d, label]) => (
               <button
                 key={d}
@@ -194,12 +210,12 @@ export default function Manager() {
       </PageHeader>
 
       {error && (
-        <p role="alert" className="mb-4 flex items-center gap-2 text-sm font-semibold text-primary">
+        <p role="alert" className="manager-message mb-4 flex items-center gap-2 text-sm font-semibold text-primary">
           <AlertTriangle size={15} aria-hidden="true" /> {error}
         </p>
       )}
       {r?.demo && (
-        <p className="mb-4 flex items-center gap-2 text-sm text-muted-foreground">
+        <p className="manager-message mb-4 flex items-center gap-2 text-sm text-muted-foreground">
           <Info size={15} aria-hidden="true" /> {t('rp_demo')}
         </p>
       )}
@@ -207,7 +223,7 @@ export default function Manager() {
 
       {r && (
         <>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+          <div className="manager-kpis grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
             <Kpi icon={TrendingUp} label={t('rp_sales')} value={money(r.kpis.sales)} />
             <Kpi icon={ReceiptText} label={t('rp_bills')} value={r.kpis.bills} />
             <Kpi icon={Wallet} label={t('rp_average')} value={money(r.kpis.average)} />
@@ -216,35 +232,61 @@ export default function Manager() {
             <Kpi icon={Ban} label={t('rp_rejected')} value={r.kpis.rejected} />
           </div>
 
-          <div className="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-3">
-            <Card title={t('rp_sales_time')} className="lg:col-span-2" note={days === 1 ? t('rp_by_hour') : t('rp_by_day')}>
+          <div className="manager-panels mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <Card title={t('rp_sales_time')} className="sm:col-span-2" note={days === 1 ? t('rp_by_hour') : t('rp_by_day')}>
               {r.series.length ? <SalesChart series={r.series} hourly={days === 1} /> : <p className="mt-4 text-sm text-muted-foreground">{t('rp_needs_backend')}</p>}
             </Card>
 
-            <Card title={t('rp_payments')}>
-              {methodTotal > 0 ? (
-                <>
-                  {/* Two categories: a split bar with a 2px gap, labelled with names and amounts */}
-                  <div className="mt-4 flex h-3 gap-[2px] overflow-hidden rounded-full" aria-hidden="true">
-                    {['cash', 'digital'].map((m) => r.methods[m] > 0 && <div key={m} style={{ width: `${(r.methods[m] / methodTotal) * 100}%`, background: METHOD[m] }} />)}
-                  </div>
-                  <ul className="mt-3 space-y-1.5 text-sm">
-                    {['cash', 'digital'].map((m) => (
-                      <li key={m} className="flex items-center gap-2">
-                        <span className="h-2.5 w-2.5 rounded-full" style={{ background: METHOD[m] }} aria-hidden="true" />
-                        <span className="flex-1">{t(m === 'cash' ? 'sh_cash' : 'sh_digital')}</span>
-                        <span className="tabular font-semibold">{money(r.methods[m])}</span>
-                        <span className="tabular w-10 text-right text-muted-foreground">{Math.round((r.methods[m] / methodTotal) * 100)}%</span>
-                      </li>
-                    ))}
-                  </ul>
-                </>
-              ) : (
-                <p className="mt-4 text-sm text-muted-foreground">{t('rp_nothing')}</p>
-              )}
+            <Card title={t('rp_occupancy')}>
+              <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1.5" aria-label={t('rp_occupancy')}>
+                {['available', 'occupied', 'attention', 'cleaning', 'out'].map((status) => (
+                  <span key={status} className="inline-flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
+                    <span className={`h-2 w-2 rounded-full ${FLOOR_STATUS_STYLE[status].split(' ')[0]}`} aria-hidden="true" />
+                    {t(`fs_${status}`)} <span className="tabular font-semibold text-foreground">{floorCounts[status] ?? 0}</span>
+                  </span>
+                ))}
+              </div>
+              <ul className="manager-table-grid mt-3 grid grid-cols-4 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+                {store.tables.map((table) => {
+                  const status = store.floorStatus(table.id)
+                  return (
+                    <li key={table.id}>
+                      <Link
+                        to={`/staff/dine-in?table=${encodeURIComponent(table.id)}`}
+                        aria-label={`${t('menu_table')} ${table.name} · ${t(`fs_${status}`)}`}
+                        title={`${t('menu_table')} ${table.name} · ${t(`fs_${status}`)}`}
+                        className={`manager-table-tile flex min-h-10 items-center justify-center rounded-lg px-2 text-sm font-bold transition-transform hover:-translate-y-0.5 ${FLOOR_STATUS_STYLE[status]}`}
+                      >
+                        {t('menu_table')} {table.name}
+                      </Link>
+                    </li>
+                  )
+                })}
+              </ul>
             </Card>
 
-            <Card title={t('rp_best')} className="lg:col-span-2" note={t('rp_cost_note')}>
+            <Card title={t('rp_item_orders')}>
+              <div className="mt-3 space-y-3">
+                {[
+                  [t('rp_most_ordered'), r.mostOrdered],
+                  [t('rp_least_ordered'), r.leastOrdered],
+                ].map(([label, item]) => (
+                  <div key={label} className="rounded-lg border border-border/70 bg-muted/40 px-3 py-2.5">
+                    <p className="text-xs font-semibold text-muted-foreground">{label}</p>
+                    {item ? (
+                      <>
+                        <p className="mt-1 truncate font-semibold" title={pick(item.name)}>{pick(item.name)}</p>
+                        <p className="mt-0.5 text-sm text-muted-foreground"><span className="tabular font-bold text-foreground">{item.qty}</span> {t('rp_sold')}</p>
+                      </>
+                    ) : (
+                      <p className="mt-1 text-sm text-muted-foreground">{t('rp_nothing')}</p>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </Card>
+
+            <Card title={t('rp_best')} className="sm:col-span-2" note={t('rp_cost_note')}>
               {r.best.length ? (
                 <div className="mt-3 overflow-x-auto">
                   <table className="w-full min-w-[480px] text-sm">
@@ -276,6 +318,29 @@ export default function Manager() {
                     </tbody>
                   </table>
                 </div>
+              ) : (
+                <p className="mt-4 text-sm text-muted-foreground">{t('rp_nothing')}</p>
+              )}
+            </Card>
+
+            <Card title={t('rp_payments')}>
+              {methodTotal > 0 ? (
+                <>
+                  {/* Two categories: a split bar with a 2px gap, labelled with names and amounts */}
+                  <div className="mt-4 flex h-3 gap-[2px] overflow-hidden rounded-full" aria-hidden="true">
+                    {['cash', 'digital'].map((m) => r.methods[m] > 0 && <div key={m} style={{ width: `${(r.methods[m] / methodTotal) * 100}%`, background: METHOD[m] }} />)}
+                  </div>
+                  <ul className="mt-3 space-y-1.5 text-sm">
+                    {['cash', 'digital'].map((m) => (
+                      <li key={m} className="flex items-center gap-2">
+                        <span className="h-2.5 w-2.5 rounded-full" style={{ background: METHOD[m] }} aria-hidden="true" />
+                        <span className="flex-1">{t(m === 'cash' ? 'sh_cash' : 'sh_digital')}</span>
+                        <span className="tabular font-semibold">{money(r.methods[m])}</span>
+                        <span className="tabular w-10 text-right text-muted-foreground">{Math.round((r.methods[m] / methodTotal) * 100)}%</span>
+                      </li>
+                    ))}
+                  </ul>
+                </>
               ) : (
                 <p className="mt-4 text-sm text-muted-foreground">{t('rp_nothing')}</p>
               )}
@@ -363,7 +428,7 @@ export default function Manager() {
             )}
 
             {backendOn && (
-              <Card title={t('rp_shifts')} className="lg:col-span-2">
+              <Card title={t('rp_shifts')} className="sm:col-span-2">
                 {r.shifts.length ? (
                   <div className="mt-3 overflow-x-auto">
                     <table className="w-full min-w-[480px] text-sm">
@@ -416,6 +481,6 @@ export default function Manager() {
           </div>
         </>
       )}
-    </>
+    </div>
   )
 }

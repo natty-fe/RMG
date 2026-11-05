@@ -167,6 +167,7 @@ class GebetaReport(models.Model):
     _inherit = 'gebeta.report'
 
     customer_id = fields.Many2one('gebeta.customer', 'Customer', index=True, ondelete='set null')
+    customer_account_id = fields.Many2one('gebeta.customer.account', 'Customer account', index=True, ondelete='set null')
     author_id = fields.Many2one('res.users', 'Raised by', index=True, ondelete='set null')
     forwarded_by_id = fields.Many2one('res.users', 'Forwarded by', index=True, ondelete='set null')
     replied_by_id = fields.Many2one('res.users', 'Answered by', index=True, ondelete='set null')

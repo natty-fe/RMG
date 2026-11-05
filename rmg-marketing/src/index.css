@@ -8,13 +8,13 @@
   --color-primary-hover: #102f29;
   --color-on-primary: #ffffff;
   --color-accent: #c68b42;
-  --color-accent-soft: #f4e8d5;
-  --color-background: #f5f1e8;
+  --color-accent-soft: #e8eee9;
+  --color-background: #f4f6f5;
   --color-foreground: #252b29;
   --color-card: #ffffff;
-  --color-muted: #eeece5;
+  --color-muted: #edf0ef;
   --color-muted-foreground: #747c76;
-  --color-border: #e6e3da;
+  --color-border: #dfe5e2;
   --color-success: #27845a;
   --color-danger: #c74747;
   --color-sidebar: #173f35;
@@ -48,7 +48,6 @@ body {
   min-width: 320px;
   overflow-x: clip;
   background: var(--color-background);
-  background-attachment: fixed;
   color: var(--color-foreground);
   font-family: var(--font-sans);
   font-size: 1rem;
@@ -62,49 +61,49 @@ header.glass {
   box-shadow: 0 1px 0 rgb(255 255 255 / 0.8);
 }
 
-/* Shared surfaces use restrained borders and depth; glass is reserved for navigation. */
+/* Flat, clearly bordered surfaces; glass is reserved for navigation. */
 @layer components {
   .glass {
-    background: rgb(245 241 232 / 0.65);
-    -webkit-backdrop-filter: blur(18px) saturate(150%);
-    backdrop-filter: blur(18px) saturate(150%);
+    background: rgb(244 246 245 / 0.72);
+    -webkit-backdrop-filter: blur(10px) saturate(135%);
+    backdrop-filter: blur(10px) saturate(135%);
     border: 1px solid rgb(255 255 255 / 0.65);
-    box-shadow: 0 8px 24px -12px rgb(23 63 53 / 0.2);
+    box-shadow: none;
   }
   .glass-strong {
-    background: rgb(255 252 248 / 0.86);
-    -webkit-backdrop-filter: blur(24px) saturate(160%);
-    backdrop-filter: blur(24px) saturate(160%);
+    background: rgb(255 255 255 / 0.88);
+    -webkit-backdrop-filter: blur(14px) saturate(140%);
+    backdrop-filter: blur(14px) saturate(140%);
     border: 1px solid rgb(255 255 255 / 0.8);
-    box-shadow: 0 24px 60px -20px rgb(90 40 20 / 0.35);
+    box-shadow: none;
   }
   .glass-dark {
     background: rgb(255 255 255 / 0.07);
-    -webkit-backdrop-filter: blur(16px);
-    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
     border: 1px solid rgb(255 255 255 / 0.12);
   }
   .clay {
     background: #ffffff;
-    border-radius: 0.75rem;
+    border-radius: 0.625rem;
     border: 1px solid var(--color-border);
-    box-shadow: 0 1px 2px rgb(37 43 41 / 0.05);
+    box-shadow: none;
   }
   .clay-sm {
     background: #ffffff;
-    border-radius: 0.75rem;
+    border-radius: 0.5rem;
     border: 1px solid var(--color-border);
-    box-shadow: 0 1px 2px rgb(37 43 41 / 0.04);
+    box-shadow: none;
   }
   .clay-shape {
-    box-shadow: 0 1px 2px rgb(37 43 41 / 0.06);
+    box-shadow: none;
   }
   .clay-inset {
     background: #ffffff;
     border: 1px solid var(--color-border);
   }
   .clay-btn {
-    box-shadow: 0 1px 2px rgb(37 43 41 / 0.08);
+    box-shadow: none;
   }
   /* Anything pressable gets a visible outline and lifts on hover, so it reads as a button */
   .clay-press {
@@ -117,9 +116,14 @@ header.glass {
   }
   .clay-btn:active,
   .clay-press:active {
-    box-shadow: none !important;
     transform: translateY(1px);
   }
+}
+
+/* Marketing pages use clean, flat panels and controls instead of raised clay surfaces. */
+[class*='shadow-'] {
+  --tw-shadow: 0 0 #0000 !important;
+  box-shadow: none !important;
 }
 
 /* Secondary buttons: outlined so they read as buttons, not cards */
@@ -137,7 +141,7 @@ header.glass {
 
 .site-footer {
   background: var(--color-footer);
-  color: #f5f1e8;
+  color: #f4f6f5;
   border-color: rgb(255 255 255 / 0.14);
 }
 .site-footer .text-muted-foreground {
@@ -145,7 +149,7 @@ header.glass {
 }
 .site-footer nav a,
 .site-footer a {
-  color: #f5f1e8;
+  color: #f4f6f5;
 }
 .site-footer nav a:hover,
 .site-footer a:hover {
@@ -287,6 +291,15 @@ html[lang='am'] .uppercase {
   outline: 3px solid var(--color-accent);
   outline-offset: 2px;
   border-radius: 6px;
+}
+
+button[aria-pressed='true'],
+button[aria-checked='true'],
+button[aria-selected='true'],
+button[aria-current='page'] {
+  background-color: var(--color-primary) !important;
+  border-color: var(--color-primary) !important;
+  color: var(--color-on-primary) !important;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -98,4 +98,21 @@ describe('server', () => {
   })
 
   it('reports health', async () => assert.equal((await fetch(`${base}/health`)).status, 200))
+
+  it('survives a malformed address', async () => {
+    assert.equal((await fetch(`${base}/%E0%A4%A`)).status, 400)
+    assert.equal((await fetch(`${base}/health`)).status, 200)
+  })
+
+  it('counts the address the proxy saw, not one the visitor made up', async () => {
+    const from = (forged, n) => post({ ...good, phone: `0911 000 0${n}0` }, { 'x-forwarded-for': `${forged}, 1.1.1.1` })
+    for (let n = 0; n < 5; n++) assert.equal((await from(`9.9.9.${n}`, n)).status, 200)
+    assert.equal((await from('9.9.9.9', 6)).status, 429)
+  })
+
+  it('sends security headers', async () => {
+    const r = await fetch(`${base}/health`)
+    assert.match(r.headers.get('content-security-policy'), /frame-ancestors 'none'/)
+    assert.ok(r.headers.get('strict-transport-security'))
+  })
 })

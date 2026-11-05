@@ -9,13 +9,24 @@
     <meta property="og:title" content="Restaurant management for Ethiopia" />
     <meta property="og:description" content="Run your whole restaurant from one place." />
     <meta property="og:type" content="website" />
+    <style>
+      html, body { min-height: 100%; margin: 0; background: #f4f6f5; color: #252b29; }
+      #root { min-height: 100vh; }
+      .boot-shell { min-height: 100vh; padding: 0 1.25rem 3rem; box-sizing: border-box; }
+      .boot-head { height: 4rem; margin: 0 -1.25rem; border-bottom: 1px solid rgb(23 63 53 / .14); background: rgb(244 246 245 / .92); }
+      .boot-hero { max-width: 72rem; min-height: 42vh; margin: 2.5rem auto 0; display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 2rem; padding: 2rem; border: 1px solid #dfe5e2; border-radius: 1.5rem; background: #fff; box-sizing: border-box; }
+      .boot-block { height: 1rem; max-width: 80%; margin: 1rem 0; border-radius: .75rem; background: #edf0ef; }
+      .boot-photo { min-height: 16rem; border-radius: 1rem; background: #edf0ef; }
+      @media (max-width: 640px) { .boot-hero { grid-template-columns: 1fr; min-height: 0; } .boot-photo { min-height: 11rem; } }
+      @media (prefers-reduced-motion: no-preference) { .boot-block, .boot-photo { animation: boot-pulse 1.4s ease-in-out infinite alternate; } @keyframes boot-pulse { to { opacity: .55; } } }
+    </style>
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Karla:wght@400;500;600;700&family=Playfair+Display:wght@600;700;800&family=Noto+Sans+Ethiopic:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Karla:wght@400;500;600;700&family=Noto+Sans+Ethiopic:wght@400;500;600;700&display=swap" rel="stylesheet" />
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><div class="boot-shell" role="status" aria-label="Loading restaurant management"><div class="boot-head"></div><div class="boot-hero"><div><div class="boot-block"></div><div class="boot-block" style="height:2.5rem;max-width:90%"></div><div class="boot-block" style="height:2.5rem;max-width:75%"></div><div class="boot-block"></div><div class="boot-block" style="height:3rem;max-width:55%"></div></div><div class="boot-photo"></div></div></div></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

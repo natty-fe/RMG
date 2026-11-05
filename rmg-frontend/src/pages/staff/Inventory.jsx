@@ -257,10 +257,9 @@ export default function Inventory() {
     // Worst first, then the emptiest shelf within a level
     .sort((a, b) => order[level(a)] - order[level(b)] || (stock[a.id] ?? 0) / fullAt(a) - (stock[b.id] ?? 0) / fullAt(b))
 
-  // Header tiles filter the list; tapping the active one shows everything again
+  // Status summaries filter the list; selecting the active status returns to all items.
   const pickLevel = (id) => {
     setShow((cur) => (cur === id ? 'all' : id))
-    listTop.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
 
   const filters = [
@@ -275,32 +274,49 @@ export default function Inventory() {
   if (!isManager) return <KitchenInventory stock={stock} ingredients={ingredients} pick={pick} pendingOrders={tickets.filter((ticket) => ticket.status === 'pending').length} />
 
   return (
-    <div className="mx-auto max-w-4xl">
+    <div className="inventory-dashboard mx-auto max-w-6xl">
       <PageHeader
         title={t('f_inventory_t')}
         desc={t('inv_sub')}
-        stats={[
-          { id: 'out', label: t('inv_out'), value: counts.out, alert: counts.out > 0 },
-          { id: 'low', label: t('inv_low'), value: counts.low },
-          { id: 'ok', label: t('inv_ok'), value: counts.ok },
-          { id: 'full', label: t('inv_full'), value: counts.full },
-        ].map((s) => ({ ...s, active: show === s.id, onClick: () => pickLevel(s.id) }))}
-      />
+      >
+        {isManager && !form && <Button onClick={() => setForm('new')}><Plus size={17} aria-hidden="true" /> {t('inv_add')}</Button>}
+      </PageHeader>
 
-      <StockReportInbox />
+      <section className="inventory-summary grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label={t('inv_stock')}>
+        {[
+          { id: 'out', icon: PackageX, value: counts.out },
+          { id: 'low', icon: AlertTriangle, value: counts.low },
+          { id: 'ok', icon: CircleCheck, value: counts.ok },
+          { id: 'full', icon: PackageCheck, value: counts.full },
+        ].map(({ id, icon: Icon, value }) => (
+          <button
+            key={id}
+            type="button"
+            onClick={() => pickLevel(id)}
+            aria-pressed={show === id}
+            className={`inventory-summary-card group flex min-h-24 items-center gap-3 rounded-xl border bg-card p-4 text-left transition hover:-translate-y-0.5 ${
+              show === id ? 'border-primary ring-2 ring-primary/15' : 'border-border'
+            }`}
+          >
+            <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl ${levels[id].badge}`}>
+              <Icon size={20} aria-hidden="true" />
+            </span>
+            <span className="min-w-0">
+              <span className="block truncate text-sm font-medium text-muted-foreground">{t(`inv_${id}`)}</span>
+              <span className={`tabular block text-2xl font-bold leading-tight ${levels[id].num}`}>{value}</span>
+            </span>
+          </button>
+        ))}
+      </section>
 
       {need > 0 && show !== 'need' && (
-        <div role="status" className="clay-sm flex flex-wrap items-center gap-3 bg-warning-soft p-4">
-          <AlertTriangle size={20} className="shrink-0 text-warning" aria-hidden="true" />
+        <div role="status" className="inventory-alert mt-4 flex flex-wrap items-center gap-3 rounded-xl border border-warning/25 bg-warning-soft p-4">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-white/70 text-warning"><AlertTriangle size={20} aria-hidden="true" /></span>
           <p className="min-w-0 flex-1 font-bold text-warning">
             <span className="tabular">{need}</span> {t(need === 1 ? 'inv_alert_one' : 'inv_alert')}{' '}
-            <span className="font-semibold">
-              ({counts.out} {t('inv_out')} · {counts.low} {t('inv_low')})
-            </span>
+            <span className="font-semibold">({counts.out} {t('inv_out')} · {counts.low} {t('inv_low')})</span>
           </p>
-          <Button size="sm" variant="secondary" onClick={() => setShow('need')}>
-            {t('inv_need')}
-          </Button>
+          <Button size="sm" variant="secondary" onClick={() => setShow('need')}>{t('inv_need')}</Button>
         </div>
       )}
 
@@ -312,46 +328,47 @@ export default function Inventory() {
         )}
       </AnimatePresence>
 
-      <div className="mt-5 flex flex-wrap gap-3">
-        <label className="relative block min-w-56 flex-1">
+      <StockReportInbox />
+
+      <section className="inventory-controls mt-6 rounded-xl border border-border bg-card p-3 sm:p-4" aria-label={t('inv_stock')}>
+        <div className="flex flex-wrap items-center gap-3">
+          <label className="relative block min-w-56 flex-1">
           <span className="sr-only">{t('inv_search')}</span>
           <Search size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
           <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('inv_search')} className={`${field} pl-11`} />
-        </label>
-        {isManager && !form && (
-          <Button onClick={() => setForm('new')}>
-            <Plus size={17} aria-hidden="true" /> {t('inv_add')}
-          </Button>
-        )}
-      </div>
+          </label>
+          <p className="px-1 text-sm text-muted-foreground">{list.length} / {ingredients.length} {t('inv_items_tracked')}</p>
+        </div>
 
-      <div ref={listTop} role="group" aria-label={t('inv_stock')} className="mt-4 flex scroll-mt-6 flex-wrap gap-2">
-        {filters.map(([id, n]) => (
+        <div ref={listTop} role="group" aria-label={t('inv_stock')} className="mt-3 flex scroll-mt-6 gap-2 overflow-x-auto pb-1">
+          {filters.map(([id, n]) => (
           <button
             key={id}
+            type="button"
             onClick={() => setShow(id)}
             aria-pressed={show === id}
-            className={`inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full px-4 text-sm font-bold transition-colors duration-200 ${
+            className={`inline-flex min-h-10 shrink-0 cursor-pointer items-center gap-2 rounded-lg border px-3 text-sm font-semibold transition-colors duration-200 ${
               show === id ? 'bg-foreground text-white' : 'clay-sm clay-press text-foreground'
             }`}
           >
             {levels[id] && <span className={`h-2.5 w-2.5 rounded-full ${levels[id].bar}`} aria-hidden="true" />}
             {t(`inv_${id}`)}
-            <span className={`tabular rounded-full px-2 py-0.5 text-xs ${show === id ? 'bg-white/20' : 'bg-muted'}`}>{n}</span>
+            <span className={`tabular rounded-md px-1.5 py-0.5 text-xs ${show === id ? 'bg-white/20' : 'bg-muted'}`}>{n}</span>
           </button>
-        ))}
-      </div>
+          ))}
+        </div>
+      </section>
 
-      {list.length === 0 && <p className="clay mt-5 p-6 text-center font-semibold text-muted-foreground">{t('inv_none')}</p>}
+      {list.length === 0 && <p className="clay mt-5 p-8 text-center font-semibold text-muted-foreground">{t('inv_none')}</p>}
 
-      <ul className="mt-5 space-y-3">
+      <ul className="inventory-list mt-4 grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
         {list.map((i) => {
           const n = stock[i.id] ?? 0
           const full = fullAt(i)
           const lv = level(i)
           const users = usedBy(menu, i.id)
           return (
-            <motion.li layout key={i.id} className="clay relative overflow-hidden p-4 pl-6">
+            <motion.li layout key={i.id} className="inventory-item clay relative overflow-hidden rounded-xl p-4 pl-6 sm:p-5 sm:pl-7">
               <span className={`absolute inset-y-0 left-0 w-1.5 ${levels[lv].bar}`} aria-hidden="true" />
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <p className="text-lg font-bold">{pick(i.name)}</p>
@@ -380,41 +397,41 @@ export default function Inventory() {
               </p>
               <p className="mt-1 text-sm text-muted-foreground">{users.length ? `${t('inv_used_in')}: ${users.map(pick).join(', ')}` : t('inv_unused')}</p>
 
-              <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-border pt-3">
-                <span className="clay-sm inline-flex items-center rounded-2xl">
+              <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-border pt-3">
+                <span className="inventory-count-control clay-sm inline-flex items-center rounded-xl">
                   <button
                     onClick={() => setStock(i.id, n - 1)}
                     disabled={n === 0}
                     aria-label={`− ${pick(i.name)}`}
-                    className="clay-press grid h-11 w-11 cursor-pointer place-items-center rounded-2xl disabled:cursor-not-allowed disabled:opacity-40"
+                    className="clay-press grid h-11 w-11 cursor-pointer place-items-center rounded-xl disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     <Minus size={16} />
                   </button>
                   {/* Type the counted amount straight in after a stock check */}
                   <CountField value={n} onCount={(v) => setStock(i.id, v)} label={`${t('inv_count')} · ${pick(i.name)}`} />
-                  <button onClick={() => setStock(i.id, n + 1)} aria-label={`+ ${pick(i.name)}`} className="clay-press grid h-11 w-11 cursor-pointer place-items-center rounded-2xl">
+                  <button onClick={() => setStock(i.id, n + 1)} aria-label={`+ ${pick(i.name)}`} className="clay-press grid h-11 w-11 cursor-pointer place-items-center rounded-xl">
                     <Plus size={16} />
                   </button>
                 </span>
                 {n < full && (
-                  <button onClick={() => setStock(i.id, full)} className="clay-btn flex min-h-11 cursor-pointer items-center gap-1.5 rounded-2xl bg-success px-3 text-sm font-bold text-white">
+                  <button onClick={() => setStock(i.id, full)} className="clay-btn flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl bg-success px-3 text-sm font-bold text-white">
                     <PackagePlus size={16} aria-hidden="true" /> {t('inv_restock')}
                   </button>
                 )}
                 {n > 0 && (
-                  <button onClick={() => setStock(i.id, 0)} className="clay-sm clay-press flex min-h-11 cursor-pointer items-center gap-1.5 rounded-2xl px-3 text-sm font-bold text-primary">
+                  <button onClick={() => setStock(i.id, 0)} className="clay-sm clay-press flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl px-3 text-sm font-bold text-primary">
                     <PackageX size={16} aria-hidden="true" /> {t('inv_mark_out')}
                   </button>
                 )}
                 {isManager && (
                   <span className="ml-auto flex gap-2">
-                    <button onClick={() => setForm(i)} aria-label={`${t('edit')} ${pick(i.name)}`} className="clay-sm clay-press grid h-11 w-11 cursor-pointer place-items-center rounded-2xl text-muted-foreground">
+                    <button onClick={() => setForm(i)} aria-label={`${t('edit')} ${pick(i.name)}`} className="clay-sm clay-press grid h-11 w-11 cursor-pointer place-items-center rounded-xl text-muted-foreground">
                       <Pencil size={16} />
                     </button>
                     <button
                       onClick={() => setConfirm(i.id)}
                       aria-label={`${t('remove')} ${pick(i.name)}`}
-                      className="clay-sm clay-press grid h-11 w-11 cursor-pointer place-items-center rounded-2xl text-muted-foreground"
+                      className="clay-sm clay-press grid h-11 w-11 cursor-pointer place-items-center rounded-xl text-muted-foreground"
                     >
                       <Trash2 size={16} />
                     </button>
@@ -422,7 +439,7 @@ export default function Inventory() {
                 )}
               </div>
               {confirm === i.id && (
-                <div className="mt-3 rounded-2xl bg-muted p-3">
+                <div className="mt-3 rounded-xl bg-muted p-3">
                   {blocked[i.id] ? (
                     <p className="flex gap-2 text-sm font-semibold text-primary" role="alert">
                       <AlertTriangle size={16} className="mt-0.5 shrink-0" aria-hidden="true" /> {t('inv_in_use')} {blocked[i.id].map(pick).join(', ')}

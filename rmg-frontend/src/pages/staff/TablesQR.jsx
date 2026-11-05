@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import QRCode from 'qrcode'
-import { Plus, Minus, Printer, Download, Pencil, Trash2, X, ExternalLink, QrCode as QrIcon, Check, Globe } from 'lucide-react'
+import { Printer, Download, Pencil, Trash2, X, ExternalLink, QrCode as QrIcon, Check, Globe } from 'lucide-react'
 import { Button, Logo } from '../../components/ui'
 import { useLang } from '../../lib/i18n'
 import { useStore, areaName } from '../../lib/store'
@@ -139,18 +139,6 @@ function TableForm({ editing, onDone }) {
           />
         </div>
       </div>
-      <div className="flex items-center justify-between gap-3">
-        <span className="text-sm font-bold capitalize">{t('seats')}</span>
-        <span className="clay-sm inline-flex items-center rounded-2xl">
-          <button type="button" onClick={() => set('seats', Math.max(1, form.seats - 1))} aria-label="−" className="clay-press grid h-11 w-11 cursor-pointer place-items-center rounded-2xl">
-            <Minus size={16} />
-          </button>
-          <span className="tabular w-8 text-center font-bold">{form.seats}</span>
-          <button type="button" onClick={() => set('seats', Math.min(20, form.seats + 1))} aria-label="+" className="clay-press grid h-11 w-11 cursor-pointer place-items-center rounded-2xl">
-            <Plus size={16} />
-          </button>
-        </span>
-      </div>
       <div className="flex gap-2 pt-1">
         {editing && (
           <Button type="button" variant="secondary" className="flex-1" onClick={() => onDone(null)}>
@@ -257,7 +245,7 @@ export default function TablesQR({ embedded = false }) {
                       {t('menu_table')} {table.name}
                     </p>
                     <p className="text-sm text-muted-foreground">
-                      {areaName(areas.find((a) => a.id === table.area), t, pick)} · {table.seats} {t('seats')} · {t(`shape_${table.shape}`)}
+                      {areaName(areas.find((a) => a.id === table.area), t, pick)} · {t(`shape_${table.shape}`)}
                     </p>
                   </div>
                 </div>

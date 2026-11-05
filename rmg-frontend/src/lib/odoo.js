@@ -26,6 +26,8 @@ export class BackendError extends Error {
   }
 }
 
+const TIMEOUT_MS = 20000
+
 // One JSON call to a /gebeta/... route. Odoo wraps answers as JSON-RPC: { result } or { error }.
 export async function call(path, params = {}) {
   let res
@@ -35,12 +37,20 @@ export async function call(path, params = {}) {
       credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ jsonrpc: '2.0', method: 'call', params }),
+      // A weak connection can leave a request hanging with no answer; treat that as being offline
+      signal: AbortSignal.timeout(TIMEOUT_MS),
     })
   } catch {
     throw new BackendError('The server can’t be reached. Check the connection.', { code: 'offline' })
   }
   if (!res.ok) throw new BackendError(`Server error (${res.status})`, { status: res.status })
-  const body = await res.json()
+  let body
+  try {
+    body = await res.json()
+  } catch {
+    // A page instead of an answer: usually a proxy in the way
+    throw new BackendError('The server sent something unexpected. Try again.', { code: 'server', status: res.status })
+  }
   if (body.error) {
     const data = body.error.data ?? {}
     const expired = data.name === 'odoo.http.SessionExpiredException'
@@ -67,6 +77,10 @@ export const me = () => call('/gebeta/me')
 export const submitStockReport = (payload) => call('/gebeta/stock/report', payload)
 export const fetchStockReports = () => call('/gebeta/stock/reports', { state: 'open' })
 export const resolveStockReport = (report) => call('/gebeta/stock/report/resolve', { report })
+export const fetchTeam = () => call('/gebeta/team/list')
+export const addTeamMember = (person) => call('/gebeta/team/add', { person })
+export const updateTeamMember = (id, values) => call('/gebeta/team/update', { id, values })
+export const setTeamMemberActive = (id, active) => call('/gebeta/team/active', { id, active })
 
 // --- The floor (areas, tables, waiter assignments) -----------------------------------------
 

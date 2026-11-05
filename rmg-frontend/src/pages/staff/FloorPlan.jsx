@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
-  X, Plus, Minus, RotateCw, Trash2, Ban, Sparkles, CircleCheck, ChevronLeft, ChevronRight, ArrowUpDown, ArrowUp, ArrowDown,
-  HandCoins, Smartphone, Pencil, PlusCircle, MoveRight, Merge, AlertTriangle,
+  X, Plus, RotateCw, Trash2, Ban, Sparkles, CircleCheck, ChevronLeft, ChevronRight, ArrowUpDown, ArrowUp, ArrowDown,
+  HandCoins, Smartphone, Pencil, MoveRight, Merge, AlertTriangle,
 } from 'lucide-react'
 import { Button } from '../../components/ui'
 import Avatar from '../../components/Avatar'
@@ -59,7 +59,7 @@ function PlaceSetting({ served, size }) {
 }
 
 // Where each chair and place setting goes, and how big the settings are. Settings are sized from
-// the table and sit against its edge, so the name in the middle never covers a plate.
+// the saved table configuration and sit against its edge, so the name never covers a plate.
 // `deg` turns a setting so its guest edge faces out.
 function seatLayout(t) {
   const n = t.seats
@@ -121,14 +121,12 @@ function FloorTable({ t, info, editing, selected, bad, onPointerDown, onResizeDo
   const compact = Math.min(t.w, t.h) < 150
   const ring = assigning ? (mine ? 'ring-4 ring-foreground' : '') : bad ? 'ring-4 ring-red-600' : selected ? 'ring-4 ring-blue-600 outline-2 outline-dashed outline-offset-8 outline-blue-600' : floorStyle[status].ring
   const label = `${tr('menu_table')} ${t.name}, ${assigning ? (waiterName(waiterId) ?? tr('unassigned')) : tr(`fs_${status}`)}`
-  // Under the number: who serves it while assigning, else what the guests are up to, else the seat count
+  // Under the number: who serves it while assigning, else the table's current status
   const caption = assigning
     ? (waiterName(waiterId) ?? tr('unassigned'))
     : order !== 'free' && status !== 'out'
       ? tr(`tstat_${order}`)
-      : status === 'available'
-        ? `${t.seats} ${tr('seats')}`
-        : tr(`fs_${status}`)
+      : tr(`fs_${status}`)
 
   return (
     <div
@@ -442,7 +440,7 @@ function ShapeIcon({ shape }) {
   )
 }
 
-// Add a table (number, shape, seats, area) or change an existing one; the number is fixed once made
+// Add or change a table's number, shape and area; the number is fixed once made
 export function TableFormModal({ editing, defaultArea, onClose, onSaved }) {
   const { t, pick } = useLang()
   const { tables, areas, saveTable, saveLayout } = useStore()
@@ -505,18 +503,6 @@ export function TableFormModal({ editing, defaultArea, onClose, onSaved }) {
               </button>
             ))}
           </div>
-        </div>
-        <div className="flex items-center justify-between gap-3">
-          <span className="text-sm font-bold">{t('fp_capacity')}</span>
-          <span className="clay-sm inline-flex items-center rounded-2xl">
-            <button type="button" onClick={() => set('seats', Math.max(1, form.seats - 1))} aria-label="−" className="clay-press grid h-11 w-11 cursor-pointer place-items-center rounded-2xl">
-              <Minus size={16} />
-            </button>
-            <span className="tabular w-8 text-center font-bold">{form.seats}</span>
-            <button type="button" onClick={() => set('seats', Math.min(20, form.seats + 1))} aria-label="+" className="clay-press grid h-11 w-11 cursor-pointer place-items-center rounded-2xl">
-              <Plus size={16} />
-            </button>
-          </span>
         </div>
         <label className="block">
           <span className="text-sm font-bold">{t('fp_area')}</span>
@@ -648,7 +634,7 @@ export function QuickActionModal({ mode, tables, onClose, onOpen }) {
   const areaOf = (x) => areaName(areas.find((a) => a.id === x.area), t, pick)
   const option = (x) => (
     <option key={x.id} value={x.id}>
-      {t('menu_table')} {x.name} · {areaOf(x)} · {x.seats} {t('seats')}
+      {t('menu_table')} {x.name} · {areaOf(x)}
     </option>
   )
   const title = { new: t('fp_new_order'), move: t('fp_move'), merge: t('fp_merge') }[mode]
@@ -762,9 +748,6 @@ export function ManagerPanel({ counts, total, filters, setFilters, areaOptions, 
       <section className="clay p-4">
         <h2 className="mb-3 font-bold">{t('fp_quick')}</h2>
         <div className="grid gap-2">
-          <Button onClick={() => onQuick('new')} disabled={locked} className="justify-start">
-            <PlusCircle size={18} aria-hidden="true" /> {t('fp_new_order')}
-          </Button>
           <Button variant="secondary" onClick={() => onQuick('move')} disabled={locked} className="justify-start">
             <MoveRight size={18} aria-hidden="true" /> {t('fp_move')}
           </Button>
@@ -826,7 +809,6 @@ export function TableList({ rows, info, areaLabel, onOpen, onEdit, canManage = f
     name: (x) => x.name,
     area: (x) => areaLabel(x.area),
     shape: (x) => x.shape,
-    seats: (x) => x.seats,
     status: (x) => floorStatuses.indexOf(info(x.id).status),
   }
   // Work out each row's sort value once, not on every comparison
@@ -946,7 +928,6 @@ export function TableList({ rows, info, areaLabel, onOpen, onEdit, canManage = f
               {head('name', t('menu_table'))}
               {head('area', t('fp_area'))}
               {head('shape', t('fp_type'))}
-              {head('seats', t('fp_capacity'))}
               {head('status', t('fp_status'))}
               <th scope="col" className="px-3 py-2 font-bold">
                 {t('fp_waiter')}
@@ -978,7 +959,6 @@ export function TableList({ rows, info, areaLabel, onOpen, onEdit, canManage = f
                   </td>
                   <td className="px-3 py-1.5">{areaLabel(x.area)}</td>
                   <td className="px-3 py-1.5">{t(`shape_${x.shape}`)}</td>
-                  <td className="tabular px-3 py-1.5">{x.seats}</td>
                   <td className="px-3 py-1.5">
                     <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-bold ${floorStyle[i.status].soft}`}>
                       <span className={`h-2 w-2 rounded-full ${floorStyle[i.status].dot}`} aria-hidden="true" />

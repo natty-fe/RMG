@@ -4,9 +4,13 @@ import { backendOn, login, loginPin, logout, STORE_KEY } from './odoo'
 // Staff directory. In demo mode it is the fixed list below and anyone can sign in by ID.
 // With the Odoo backend, Odoo checks the staff ID and password and decides the person's roles
 // and branch; the browser only keeps a copy of the answer for display.
-const demoStaff = {
+// The customer and QR files keep only the waiters, whose names a guest at a table sees.
+const demoWaiters = {
   'W-4001': { name: 'Dawit', roles: ['waiter'], branch: 'Habesha Kitchen (demo)' },
   'W-4002': { name: 'Meron', roles: ['waiter'], branch: 'Habesha Kitchen (demo)' },
+}
+const demoStaff = !__STAFF_AREA__ ? demoWaiters : {
+  ...demoWaiters,
   'K-1001': { name: 'Abebe', roles: ['kitchen'], branch: 'Habesha Kitchen (demo)' },
   'K-1002': { name: 'Tigist', roles: ['kitchen'], branch: 'Habesha Kitchen (demo)' },
   'C-2001': { name: 'Selam', roles: ['cashier'], branch: 'Habesha Kitchen (demo)' },
