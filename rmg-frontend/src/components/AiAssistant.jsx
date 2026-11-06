@@ -6,6 +6,15 @@ import { askAssistant, aiAvailable } from '../lib/manager-ai'
 
 const BRIEFING_KEY = 'rmg-ai-briefing'
 
+// Which AI answered, shown under each answer
+const PROVIDER_NAMES = { groq: 'Groq', gemini: 'Gemini', openrouter: 'OpenRouter', anthropic: 'Claude' }
+const answeredBy = ({ provider, model }) => (provider ? [PROVIDER_NAMES[provider] ?? provider, model].filter(Boolean).join(' · ') : '')
+
+function By({ label }) {
+  const { t } = useLang()
+  return label ? <p className="mt-1.5 text-[11px] text-muted-foreground">{t('ai_by')} {label}</p> : null
+}
+
 // The assistant's answers use "- " bullets and **bold**. Rendered as React elements, never as HTML.
 function Formatted({ text }) {
   const inline = (line, key) =>
@@ -69,8 +78,8 @@ function Ask({ getSnapshot }) {
     const history = chat
     setChat((c) => [...c, { role: 'user', content: q }])
     try {
-      const { text: answer } = await askAssistant({ mode: 'ask', lang, snapshot: getSnapshot(), question: q, history })
-      setChat((c) => [...c, { role: 'assistant', content: answer }])
+      const reply = await askAssistant({ mode: 'ask', lang, snapshot: getSnapshot(), question: q, history: history.map(({ role, content }) => ({ role, content })) })
+      setChat((c) => [...c, { role: 'assistant', content: reply.text, by: answeredBy(reply) }])
     } catch (e) {
       setError(e.code ?? 'server')
       setChat((c) => c.slice(0, -1))
@@ -96,7 +105,12 @@ function Ask({ getSnapshot }) {
         <ol className="max-h-[26rem] space-y-3 overflow-y-auto pr-1" aria-live="polite">
           {chat.map((m, i) => (
             <li key={i} className={m.role === 'user' ? 'ml-auto max-w-[85%] rounded-2xl rounded-br-md bg-primary px-3.5 py-2 text-sm text-white' : 'max-w-[92%] rounded-2xl rounded-bl-md border border-border bg-[#f8faf9] px-3.5 py-2'}>
-              {m.role === 'user' ? m.content : <Formatted text={m.content} />}
+              {m.role === 'user' ? m.content : (
+                <>
+                  <Formatted text={m.content} />
+                  <By label={m.by} />
+                </>
+              )}
             </li>
           ))}
           <li ref={end} aria-hidden="true" />
@@ -141,8 +155,8 @@ function Briefing({ getSnapshot }) {
     setBusy(true)
     setError(null)
     try {
-      const { text } = await askAssistant({ mode: 'briefing', lang, snapshot: getSnapshot() })
-      const next = { day: today, lang, text, at: Date.now() }
+      const reply = await askAssistant({ mode: 'briefing', lang, snapshot: getSnapshot() })
+      const next = { day: today, lang, text: reply.text, by: answeredBy(reply), at: Date.now() }
       setSaved(next)
       localStorage.setItem(BRIEFING_KEY, JSON.stringify(next))
     } catch (e) {
@@ -156,6 +170,7 @@ function Briefing({ getSnapshot }) {
       {saved ? (
         <div className="rounded-xl border border-border bg-[#f8faf9] p-4">
           <Formatted text={saved.text} />
+          <By label={saved.by} />
         </div>
       ) : (
         !busy && <p className="text-sm text-muted-foreground">{t('ai_briefing_intro')}</p>
@@ -180,8 +195,8 @@ function StockHelp({ getSnapshot }) {
     setBusy(true)
     setError(null)
     try {
-      const { stock } = await askAssistant({ mode: 'stock', lang, snapshot: getSnapshot() })
-      setResult(stock)
+      const reply = await askAssistant({ mode: 'stock', lang, snapshot: getSnapshot() })
+      setResult({ ...reply.stock, by: answeredBy(reply) })
     } catch (e) {
       setError(e.code ?? 'server')
     } finally {
@@ -194,6 +209,7 @@ function StockHelp({ getSnapshot }) {
       {result && (
         <>
           <p className="text-sm">{result.summary}</p>
+          <By label={result.by} />
           {result.items.length === 0 ? (
             <p className="mt-3 text-sm text-muted-foreground">{t('po_nothing_low')}</p>
           ) : (

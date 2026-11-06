@@ -1,14 +1,22 @@
 // RMG manager assistant: answers a manager's questions about their restaurant, writes the daily
-// briefing, and suggests what to restock. Runs as a Supabase Edge Function so the Anthropic API key
-// never reaches a browser.
+// briefing, and suggests what to restock. Runs as a Supabase Edge Function so no AI key ever reaches
+// a browser.
 //
 // Request (POST, JSON):
 //   { mode: "ask" | "briefing" | "stock", lang: "en" | "am" | "om",
 //     snapshot: {...restaurant figures...}, question?: string, history?: [{ role, content }] }
-// Answer: { text } for ask/briefing, { stock: { summary, items[] } } for stock, or { error }.
+// Answer: { text, provider, model } for ask/briefing, { stock: { summary, items[] }, provider, model }
+// for stock, or { error }.
 //
-// Secrets (set once):  npx supabase secrets set ANTHROPIC_API_KEY=sk-ant-...
-// Deploy:              npx supabase functions deploy manager-ai --no-verify-jwt
+// AI providers, used interchangeably: any provider whose key is set takes part, tried in the order of
+// AI_PROVIDERS; if one fails (no credit, rate limit, outage) the next one answers.
+//   Secrets (set the ones you have):
+//     npx supabase secrets set GROQ_API_KEY=... GEMINI_API_KEY=... OPENROUTER_API_KEY=... ANTHROPIC_API_KEY=...
+//   Optional:
+//     AI_PROVIDERS=groq,gemini,openrouter,anthropic        (order to try)
+//     GROQ_MODEL, GEMINI_MODEL, OPENROUTER_MODEL, ANTHROPIC_MODEL   (override the default models)
+//   Deploy:
+//     npx supabase functions deploy manager-ai --no-verify-jwt
 //
 // While RMG runs as the public demo, anyone can call this, so it is rate-limited per address and per
 // day (table ai_requests). Once staff sign in through Supabase (roadmap stage 0), it must also check
@@ -16,11 +24,11 @@
 import Anthropic from 'npm:@anthropic-ai/sdk'
 import { createClient } from 'npm:@supabase/supabase-js@2'
 
-const MODEL = 'claude-opus-5-5'
 const MAX_SNAPSHOT = 80_000 // characters of JSON
 const MAX_QUESTION = 1_000
 const PER_ADDRESS_PER_HOUR = 30
 const ALL_PER_DAY = 1_500
+const TIMEOUT_MS = 60_000
 
 const ALLOWED_ORIGINS = [/^https:\/\/rmg-psi\.vercel\.app$/, /^https:\/\/rmg-[a-z0-9-]+\.vercel\.app$/, /^http:\/\/localhost(:\d+)?$/, /^http:\/\/127\.0\.0\.1(:\d+)?$/]
 const cors = (origin: string | null) => ({
@@ -32,7 +40,9 @@ const cors = (origin: string | null) => ({
 
 const LANGUAGE = { en: 'English', am: 'Amharic (አማርኛ, Ethiopic script)', om: 'Afaan Oromo (Latin script)' } as const
 
-// Stable instructions: the first, cached part of every request
+/* ------------------------------------------------------------------ prompts */
+
+// Stable instructions: the first part of every request (cached by providers that cache prompts)
 const SYSTEM = `You are the RMG assistant for a restaurant manager in Ethiopia. RMG is the restaurant's management system: dine-in table ordering by QR code, a kitchen queue, bills and payments (cash and digital: telebirr, CBE Birr, bank), stock with recipes, staff, and reports.
 
 You are given a JSON snapshot of the restaurant's own data. Rules:
@@ -51,7 +61,7 @@ const BRIEFING = `Write today's briefing for the manager from the snapshot:
 4. Up to three concrete actions for today.
 Keep it under 180 words.`
 
-const STOCK = `From the snapshot, suggest what to restock. For each ingredient that is out, low, or will run out soon at the current rate of sales (use recipes and best sellers), give how much to buy to get back to its "full" level, in the ingredient's own unit. Most urgent first. Skip ingredients that are fine. Write "summary" and each "reason" in the requested language; keep ingredient ids exactly as in the snapshot.`
+const STOCK = `From the snapshot, suggest what to restock. For each ingredient that is out, low, or will run out soon at the current rate of sales (use recipes and best sellers), give how much to buy to get back to its "full_at" level, in the ingredient's own unit. Most urgent first. Skip ingredients that are fine. Write "summary" and each "reason" in the requested language; keep ingredient ids exactly as in the snapshot.`
 
 const STOCK_SCHEMA = {
   type: 'object',
@@ -78,6 +88,137 @@ const STOCK_SCHEMA = {
   required: ['summary', 'items'],
   additionalProperties: false,
 }
+
+// Providers without schema-constrained output get the shape spelled out and are checked after
+const STOCK_JSON_RULE = `Reply with only a JSON object, no other text, in exactly this shape:
+{"summary": string, "items": [{"ingredient_id": string, "name": string, "have": number, "suggest": number, "unit": string, "urgency": "now" | "soon" | "later", "reason": string}]}`
+
+/* ---------------------------------------------------------------- providers */
+
+type Turn = { role: 'user' | 'assistant'; content: string }
+type Job = { mode: 'ask' | 'briefing' | 'stock'; snapshot: string; turns: Turn[] } // turns end with the task
+type Answer = { text: string; model: string }
+
+class ProviderError extends Error {
+  constructor(public provider: string, public status: number, message: string) {
+    super(message)
+  }
+}
+
+// Groq, Gemini and OpenRouter all speak the same "chat completions" format
+const OPENAI_COMPATIBLE = {
+  groq: { url: 'https://api.groq.com/openai/v1/chat/completions', key: 'GROQ_API_KEY', model: 'GROQ_MODEL', defaultModel: 'llama-3.3-70b-versatile' },
+  gemini: { url: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', key: 'GEMINI_API_KEY', model: 'GEMINI_MODEL', defaultModel: 'gemini-2.5-flash' },
+  openrouter: { url: 'https://openrouter.ai/api/v1/chat/completions', key: 'OPENROUTER_API_KEY', model: 'OPENROUTER_MODEL', defaultModel: 'meta-llama/llama-3.3-70b-instruct' },
+} as const
+type CompatibleName = keyof typeof OPENAI_COMPATIBLE
+
+async function callCompatible(name: CompatibleName, job: Job): Promise<Answer> {
+  const p = OPENAI_COMPATIBLE[name]
+  const model = Deno.env.get(p.model) || p.defaultModel
+  const [first, ...rest] = job.turns
+  const messages = [
+    { role: 'system', content: job.mode === 'stock' ? `${SYSTEM}\n\n${STOCK_JSON_RULE}` : SYSTEM },
+    { role: 'user', content: `Restaurant snapshot (JSON):\n${job.snapshot}\n\n${first.content}` },
+    ...rest,
+  ]
+  const res = await fetch(p.url, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${Deno.env.get(p.key)}`,
+      // OpenRouter asks apps to name themselves
+      ...(name === 'openrouter' && { 'HTTP-Referer': 'https://rmg-psi.vercel.app', 'X-Title': 'RMG manager assistant' }),
+    },
+    body: JSON.stringify({
+      model,
+      messages,
+      temperature: 0.3,
+      max_tokens: 4_000,
+      ...(job.mode === 'stock' && { response_format: { type: 'json_object' } }),
+    }),
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  })
+  if (!res.ok) throw new ProviderError(name, res.status, (await res.text()).slice(0, 300))
+  const body = await res.json()
+  const text = String(body?.choices?.[0]?.message?.content ?? '').trim()
+  if (!text) throw new ProviderError(name, 502, 'empty answer')
+  return { text, model: body?.model ?? model }
+}
+
+async function callAnthropic(job: Job): Promise<Answer> {
+  const model = Deno.env.get('ANTHROPIC_MODEL') || 'claude-opus-5-5'
+  const client = new Anthropic({ timeout: TIMEOUT_MS, maxRetries: 0 })
+  const [first, ...rest] = job.turns
+  // Snapshot first, cached with the instructions, so follow-up questions reuse it
+  const messages: Anthropic.Beta.BetaMessageParam[] = [
+    { role: 'user', content: [{ type: 'text', text: `Restaurant snapshot (JSON):\n${job.snapshot}`, cache_control: { type: 'ephemeral' } }, { type: 'text', text: first.content }] },
+    ...rest,
+  ]
+  try {
+    const response = await client.beta.messages.create({
+      model,
+      max_tokens: 16_000,
+      // If a request is declined by a safety check, the API retries it on a suitable model
+      betas: ['server-side-fallback-2026-07-01'],
+      fallbacks: 'default',
+      output_config: job.mode === 'stock' ? { effort: 'medium', format: { type: 'json_schema', schema: STOCK_SCHEMA } } : { effort: 'medium' },
+      system: [{ type: 'text', text: SYSTEM, cache_control: { type: 'ephemeral' } }],
+      messages,
+    })
+    if (response.stop_reason === 'refusal') throw new ProviderError('anthropic', 422, 'refused')
+    const text = response.content.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('').trim()
+    return { text, model: response.model }
+  } catch (error) {
+    if (error instanceof ProviderError) throw error
+    if (error instanceof Anthropic.APIError) throw new ProviderError('anthropic', error.status ?? 500, error.message)
+    throw new ProviderError('anthropic', 500, String(error))
+  }
+}
+
+const PROVIDERS = {
+  groq: { key: 'GROQ_API_KEY', run: (job: Job) => callCompatible('groq', job) },
+  gemini: { key: 'GEMINI_API_KEY', run: (job: Job) => callCompatible('gemini', job) },
+  openrouter: { key: 'OPENROUTER_API_KEY', run: (job: Job) => callCompatible('openrouter', job) },
+  anthropic: { key: 'ANTHROPIC_API_KEY', run: callAnthropic },
+} as const
+type ProviderName = keyof typeof PROVIDERS
+
+// The providers that have a key, in the configured order
+function activeProviders(): ProviderName[] {
+  const order = (Deno.env.get('AI_PROVIDERS') || 'groq,gemini,openrouter,anthropic').split(',').map((s) => s.trim().toLowerCase())
+  return order.filter((n): n is ProviderName => n in PROVIDERS && Boolean(Deno.env.get(PROVIDERS[n as ProviderName].key)))
+}
+
+/* ------------------------------------------------------------- stock check */
+
+// Models without a strict schema can return extra text or odd fields: keep only well-formed items
+function parseStock(text: string) {
+  const start = text.indexOf('{')
+  const end = text.lastIndexOf('}')
+  if (start < 0 || end <= start) return null
+  let data
+  try {
+    data = JSON.parse(text.slice(start, end + 1))
+  } catch {
+    return null
+  }
+  if (typeof data?.summary !== 'string' || !Array.isArray(data?.items)) return null
+  const items = data.items
+    .filter((i: Record<string, unknown>) => i && typeof i.ingredient_id === 'string' && typeof i.name === 'string')
+    .map((i: Record<string, unknown>) => ({
+      ingredient_id: String(i.ingredient_id),
+      name: String(i.name),
+      have: Number(i.have) || 0,
+      suggest: Math.max(0, Number(i.suggest) || 0),
+      unit: String(i.unit ?? 'portions'),
+      urgency: ['now', 'soon', 'later'].includes(String(i.urgency)) ? String(i.urgency) : 'later',
+      reason: String(i.reason ?? ''),
+    }))
+  return { summary: data.summary, items }
+}
+
+/* ------------------------------------------------------------------ request */
 
 const json = (body: unknown, status: number, origin: string | null) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors(origin), 'Content-Type': 'application/json' } })
@@ -111,62 +252,50 @@ Deno.serve(async (req) => {
   } catch {
     return json({ error: 'bad_request' }, 400, origin)
   }
-  const mode = body.mode
+  const mode = body.mode as Job['mode']
   const lang = (body.lang && body.lang in LANGUAGE ? body.lang : 'en') as keyof typeof LANGUAGE
   const snapshot = JSON.stringify(body.snapshot ?? {})
   const question = String(body.question ?? '').trim().slice(0, MAX_QUESTION)
-  if (!['ask', 'briefing', 'stock'].includes(mode ?? '')) return json({ error: 'bad_request' }, 400, origin)
+  if (!['ask', 'briefing', 'stock'].includes(mode)) return json({ error: 'bad_request' }, 400, origin)
   if (snapshot.length > MAX_SNAPSHOT) return json({ error: 'too_large' }, 413, origin)
   if (mode === 'ask' && !question) return json({ error: 'bad_request' }, 400, origin)
 
-  if (!Deno.env.get('ANTHROPIC_API_KEY')) return json({ error: 'not_configured' }, 503, origin)
+  const providers = activeProviders()
+  if (!providers.length) return json({ error: 'not_configured' }, 503, origin)
   try {
     if (!(await withinLimits(addressOf(req)))) return json({ error: 'too_many' }, 429, origin)
   } catch {
     return json({ error: 'server' }, 500, origin)
   }
 
-  // Earlier turns of an "ask" conversation: text only, last 8 messages
-  const history: Anthropic.Beta.BetaMessageParam[] = (Array.isArray(body.history) ? body.history : [])
+  // Earlier turns of an "ask" conversation: text only, last 8, starting with the manager
+  const history: Turn[] = (Array.isArray(body.history) ? body.history : [])
     .filter((m) => (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string')
     .slice(-8)
-    .map((m) => ({ role: m.role as 'user' | 'assistant', content: m.content.slice(0, 4_000) }))
-  // A conversation must start with the user
+    .map((m) => ({ role: m.role as Turn['role'], content: m.content.slice(0, 4_000) }))
   while (history.length && history[0].role !== 'user') history.shift()
-
   const task = mode === 'briefing' ? BRIEFING : mode === 'stock' ? STOCK : question
-  // Snapshot first (cached with the instructions, so follow-up questions reuse it), then the task
-  const snapshotBlock: Anthropic.Beta.BetaTextBlockParam = { type: 'text', text: `Restaurant snapshot (JSON):\n${snapshot}`, cache_control: { type: 'ephemeral' } }
-  const messages: Anthropic.Beta.BetaMessageParam[] = history.length
-    ? [{ role: 'user', content: [snapshotBlock, { type: 'text', text: history[0].content }] }, ...history.slice(1), { role: 'user', content: `${task}\n\nAnswer in ${LANGUAGE[lang]}.` }]
-    : [{ role: 'user', content: [snapshotBlock, { type: 'text', text: `${task}\n\nAnswer in ${LANGUAGE[lang]}.` }] }]
+  const job: Job = { mode, snapshot, turns: [...history, { role: 'user', content: `${task}\n\nAnswer in ${LANGUAGE[lang]}.` }] }
 
-  const client = new Anthropic()
-  try {
-    const response = await client.beta.messages.create({
-      model: MODEL,
-      max_tokens: 16_000,
-      // If a request is declined by a safety check, the API retries it on a suitable model
-      betas: ['server-side-fallback-2026-07-01'],
-      fallbacks: 'default',
-      output_config: mode === 'stock' ? { effort: 'medium', format: { type: 'json_schema', schema: STOCK_SCHEMA } } : { effort: 'medium' },
-      system: [{ type: 'text', text: SYSTEM, cache_control: { type: 'ephemeral' } }],
-      messages,
-    })
-    if (response.stop_reason === 'refusal') return json({ error: 'refused' }, 200, origin)
-    const text = response.content.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('').trim()
-    if (mode === 'stock') {
-      try {
-        return json({ stock: JSON.parse(text) }, 200, origin)
-      } catch {
-        return json({ error: 'server' }, 502, origin)
+  // Try each provider in turn until one gives a usable answer
+  const failures: string[] = []
+  for (const name of providers) {
+    try {
+      const { text, model } = await PROVIDERS[name].run(job)
+      if (mode === 'stock') {
+        const stock = parseStock(text)
+        if (!stock) throw new ProviderError(name, 502, 'unreadable stock answer')
+        return json({ stock, provider: name, model }, 200, origin)
       }
+      return json({ text, provider: name, model }, 200, origin)
+    } catch (error) {
+      const e = error instanceof ProviderError ? error : new ProviderError(name, 500, String(error))
+      failures.push(`${name}:${e.status}`)
+      console.error(`manager-ai ${name} failed (${e.status}): ${e.message}`)
     }
-    return json({ text }, 200, origin)
-  } catch (error) {
-    if (error instanceof Anthropic.RateLimitError) return json({ error: 'busy' }, 429, origin)
-    if (error instanceof Anthropic.AuthenticationError) return json({ error: 'not_configured' }, 503, origin)
-    if (error instanceof Anthropic.APIError) return json({ error: 'server', status: error.status }, 502, origin)
-    return json({ error: 'server' }, 500, origin)
   }
+  // Every provider failed: report the most telling reason
+  const statuses = failures.map((f) => Number(f.split(':')[1]))
+  const code = statuses.every((s) => s === 429) ? 'busy' : statuses.every((s) => s === 401 || s === 403) ? 'not_configured' : statuses.includes(422) && statuses.length === 1 ? 'refused' : 'server'
+  return json({ error: code, tried: failures }, 502, origin)
 })
