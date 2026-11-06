@@ -13,6 +13,7 @@ import { getSession, waiters } from '../../lib/session'
 import Cashier, { BillDetail } from './Cashier'
 import { PageHeader } from '../../components/StaffChrome'
 import Avatar from '../../components/Avatar'
+import { BoardToolbar, OrderCards, orderTone } from './WaiterBoard'
 
 const statusStyle = {
   free: { card: 'bg-card border-white', ring: '', chip: 'bg-white text-muted-foreground', dot: 'bg-stone-300', text: 'text-muted-foreground' },
@@ -512,7 +513,9 @@ export default function DineIn() {
   const [areaPick, setArea] = useState(kept?.area ?? null)
   const area = usedAreas.some((a) => a.id === areaPick) ? areaPick : usedAreas[0]?.id
   const [listArea, setListArea] = useState('all')
-  const [mode, setMode] = useState('floor') // 'floor' plan of one area, or 'list' of every table
+  // 'floor' plan of one area, 'list' of every table, or (the waiter's board) 'cards'
+  const [mode, setMode] = useState(isWaiter ? 'cards' : 'floor')
+  const [orderFilter, setOrderFilter] = useState('all') // the waiter's board: tables at one order status
   const [query, setQuery] = useState('')
   const [q, setQ] = useState('')
   const [filters, setFilters] = useState({ status: 'all', shape: 'all' })
@@ -621,15 +624,17 @@ export default function DineIn() {
   // A waiter is also the cashier for their tables, so their bills are a tab here, not a separate sign-in.
   // The tab lives in the address (?view=bills) so the dock can open it directly.
   const view = params.get('view') === 'bills' ? 'bills' : 'floor'
-  const setView = (v) => setParams(v === 'bills' ? { view: 'bills' } : {}, { replace: true })
   const ids = visibleTables.map((x) => x.id)
   const calls = requests.filter((r) => !r.done && ids.includes(r.tableId)).length
   const ready = ids.filter((id) => tableStatus(id) === 'ready').length
+  const atStatus = (status) => ids.filter((id) => tableStatus(id) === status).length
+  // The waiter's numbers: shown in the strip, and again on the filter tabs that stay in view
+  const boardCounts = Object.fromEntries([['all', ids.length], ...['ordering', 'kitchen', 'ready', 'bill'].map((status) => [status, atStatus(status)])])
   const stats = isWaiter
     ? [
-        { label: t('dine_tables'), value: ids.length },
+        { label: t('dine_tables'), value: ids.length, icon: LayoutGrid },
+        ...['ordering', 'kitchen', 'ready', 'bill'].map((status) => ({ label: t(`tstat_${status}`), value: boardCounts[status], tone: orderTone[status] })),
         { label: t('stat_calling'), value: calls, alert: calls > 0 },
-        { label: t('tstat_ready'), value: ready, alert: ready > 0 },
       ]
     : [
         { label: t('dine_tables'), value: ids.length },
@@ -641,33 +646,10 @@ export default function DineIn() {
     const b = openBillFor(id)
     return b && billDue(b) > confirmedPaid(b)
   }).length
-  const tabs = isWaiter && (
-    <div role="tablist" className="clay-inset mt-4 inline-flex rounded-2xl p-1">
-      {[
-        ['floor', t('dine_tables'), LayoutGrid],
-        ['bills', t('c_title'), Receipt],
-      ].map(([id, label, Icon]) => (
-        <button
-          key={id}
-          role="tab"
-          aria-selected={view === id}
-          onClick={() => setView(id)}
-          className={`dine-view-tab relative flex min-h-11 cursor-pointer items-center gap-2 rounded-xl px-5 text-sm font-bold ${view === id ? 'text-foreground' : 'text-muted-foreground'}`}
-        >
-          {view === id && <motion.span layoutId="dine-view" className="dine-view-indicator absolute inset-0 rounded-xl" transition={{ type: 'spring', stiffness: 400, damping: 32 }} />}
-          <Icon size={16} className="relative z-10" aria-hidden="true" />
-          <span className="relative z-10">{label}</span>
-          {id === 'bills' && unpaid > 0 && <span className="relative z-10 grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1.5 text-xs text-white">{unpaid}</span>}
-        </button>
-      ))}
-    </div>
-  )
-
   if (isWaiter && view === 'bills') {
     return (
       <>
-        <PageHeader title={t('c_title')} desc={t('dine_bills_desc')} stats={[...stats.slice(0, 1), { label: t('stat_bills_due'), value: unpaid, alert: unpaid > 0 }]} />
-          {tabs}
+        <PageHeader title={t('c_title')} desc={t('dine_bills_desc')} stats={[{ label: t('stat_bills_due'), value: unpaid, icon: Receipt }, { label: t('dine_tables'), value: ids.length }]} />
         <div className="mt-5">
           <Cashier tableIds={ids} embedded />
         </div>
@@ -686,6 +668,10 @@ export default function DineIn() {
   const listRows = visibleTables.filter((x) => (listArea === 'all' || x.area === listArea) && passes(x))
   const matches = q ? visibleTables.filter(found) : []
   const areaFree = areaTables.filter((x) => floorStatus(x.id) === 'available').length
+  // The waiter's board: their own tables first
+  const boardTables = visibleTables
+    .filter((x) => found(x) && (orderFilter === 'all' || tableStatus(x.id) === orderFilter))
+    .sort((a, b) => Number(assignedTables.includes(b.id)) - Number(assignedTables.includes(a.id)))
 
   const toolBtn = (active) =>
     `relative flex min-h-11 cursor-pointer items-center gap-2 rounded-xl px-4 text-sm font-bold ${active ? 'text-foreground' : 'text-muted-foreground hover:text-foreground'}`
@@ -694,7 +680,10 @@ export default function DineIn() {
     <>
       <PageHeader title={t('app_dinein')} desc={isWaiter ? `${t('dine_desc_waiter')} ${t('my_tables')}: ${visibleTables.map((x) => x.name).join(', ') || '—'}` : t('dine_desc_mgr')} stats={stats} />
 
-      {/* Search, plan or list, and the manager's tools */}
+      {/* Search, plan or list, and the manager's tools; the waiter's board has its own */}
+      {isWaiter ? (
+        <BoardToolbar filter={orderFilter} setFilter={setOrderFilter} counts={boardCounts} query={query} setQuery={setQuery} mode={mode} setMode={setMode} onNew={() => setModal({ kind: 'quick', mode: 'new' })} />
+      ) : (
       <div className="flex flex-wrap items-center gap-2">
         <label className="relative block min-w-56 flex-1">
           <span className="sr-only">{t('fp_search')}</span>
@@ -742,19 +731,15 @@ export default function DineIn() {
         )}
       </div>
 
-      {isWaiter ? (
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-          {tabs}
-          <Button onClick={() => setModal({ kind: 'quick', mode: 'new' })}>
-            <PlusCircle size={17} aria-hidden="true" /> {t('fp_new_order')}
-          </Button>
-        </div>
-      ) : (
-        tabs
       )}
 
       <AnimatePresence>{assigning && <AssignBar activeWaiter={activeWaiter} setActiveWaiter={setActiveWaiter} onDone={() => setAssigning(false)} />}</AnimatePresence>
 
+      {isWaiter && mode === 'cards' ? (
+        <div className="mt-4">
+          <OrderCards tables={boardTables} info={info} orders={liveTicketsFor} areaLabel={areaLabel} mine={(id) => assignedTables.includes(id)} onOpen={open} />
+        </div>
+      ) : (
       <div className={`mt-4 ${isManager ? 'grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_280px]' : ''}`}>
         <div className="min-w-0">
           {q && (
@@ -857,6 +842,7 @@ export default function DineIn() {
           />
         )}
       </div>
+      )}
 
       <AnimatePresence>
         {modal?.kind === 'add' && <TableFormModal key="add" defaultArea={area ?? areas[0]?.id} onClose={() => setModal(null)} onSaved={(_, a) => mode === 'floor' && !editing && setArea(a)} />}

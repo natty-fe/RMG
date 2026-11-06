@@ -81,7 +81,6 @@ def table(floor, key):
 def reset_stock(manager):
     """Puts every ingredient back to the demo branch's starting stock, so each check starts the same
     (orders now take real ingredients out of stock)."""
-    import json
     from pathlib import Path
     data = Path(__file__).resolve().parent.parent / 'addons' / 'gebeta_demo' / 'data' / 'ingredients.json'
     want = {i['id']: i['stock'] for i in json.loads(data.read_text(encoding='utf-8'))}

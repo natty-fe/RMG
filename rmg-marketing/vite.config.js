@@ -1,10 +1,9 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
-import { viteSingleFile } from 'vite-plugin-singlefile'
 
 // The hero photo is the page's largest paint, but it is only found once the script has run:
-// tell the browser about it from the HTML. (The single-file page has it inline already.)
+// tell the browser about it from the HTML.
 function preloadHero() {
   const hero = (bundle, w) => Object.values(bundle).find((f) => f.type === 'asset' && f.originalFileNames?.some((n) => n.endsWith(`restaurant-seating-${w}.webp`)))
   return {
@@ -21,7 +20,7 @@ function preloadHero() {
   }
 }
 
-// The single-file page is opened on phones from disk: it carries each photo once, at phone width
+// The page opened from disk is mostly read on phones: it carries each photo once, at phone width
 const phoneWidthOnly = {
   name: 'rmg-phone-width-only',
   enforce: 'pre',
@@ -30,10 +29,39 @@ const phoneWidthOnly = {
   },
 }
 
+// Pages opened from disk can't load module scripts, so the page gets one classic script. Photos keep
+// their names, so the page shares the images/ folder with the other three.
+const fileBuild = {
+  outDir: 'dist-file',
+  assetsInlineLimit: 0,
+  modulePreload: false,
+  chunkSizeWarningLimit: 5000,
+  cssCodeSplit: false,
+  rolldownOptions: {
+    // The lazy pages are inlined; the import.meta left in their loader is never read
+    onLog: (level, log, handler) => log.code !== 'EMPTY_IMPORT_META' && handler(level, log),
+    output: {
+      format: 'iife',
+      entryFileNames: 'js/marketing.js',
+      assetFileNames: ({ names }) => {
+        const file = names?.[0] ?? ''
+        if (file.endsWith('.css')) return 'css/marketing.css'
+        if (/\.(woff2?|ttf)$/.test(file)) return 'fonts/[name][extname]'
+        return 'images/[name][extname]'
+      },
+    },
+  },
+}
+
 // In development the registration form reaches this site's own server: npm run server
 // The file mode makes html/marketing.html, built by rmg-frontend's `npm run build:files`
 export default defineConfig(({ mode }) => ({
-  plugins: [react(), tailwindcss(), ...(mode === 'file' ? [viteSingleFile(), phoneWidthOnly] : [preloadHero()])],
+  plugins: [react(), tailwindcss(), ...(mode === 'file' ? [phoneWidthOnly] : [preloadHero()])],
   server: { port: 5180, proxy: { '/api': 'http://127.0.0.1:8787' } },
-  ...(mode === 'file' && { base: './', build: { outDir: 'dist-file' } }),
+  ...(mode === 'file' && { base: './', publicDir: false, experimental: { renderBuiltUrl: fileUrl }, build: fileBuild }),
 }))
+
+// Every page sits in html/ itself, so the script names its photos from there
+function fileUrl(filename, { hostType }) {
+  if (hostType === 'js') return `./${filename}`
+}

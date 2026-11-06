@@ -25,6 +25,8 @@ from odoo.exceptions import UserError
 
 KEY = re.compile(r'^[a-z0-9][a-z0-9-]{0,59}$')
 DATA_URL = re.compile(r'^data:image/(png|jpe?g|webp);base64,(.+)$', re.S)
+# The kinds of ingredient: the shelves staff check the stock by
+KINDS = [('drinks', 'Drinks'), ('produce', 'Vegetables and fruit'), ('meat', 'Meat and fish'), ('dairy', 'Dairy and eggs'), ('other', 'Other')]
 
 
 def needs_for(menu, plate):
@@ -54,6 +56,8 @@ class ProductProduct(models.Model):
     gebeta_name_am = fields.Char('Name in Amharic')
     gebeta_low = fields.Float('Low at (portions)')
     gebeta_full = fields.Float('Full at (portions)')
+    # Which shelf it sits on, so staff check the stock a kind at a time
+    gebeta_kind = fields.Selection(KINDS, 'Kind of ingredient', default='other')
 
     gebeta_gallery_ids = fields.Many2many('ir.attachment', 'gebeta_product_gallery_rel', 'product_id', 'attachment_id', 'Dish gallery')
 
@@ -152,7 +156,7 @@ class ProductProduct(models.Model):
 
     def gebeta_ingredient(self):
         self.ensure_one()
-        return {'id': self.gebeta_ingredient_key, 'name': {'en': self.name, 'am': self.gebeta_name_am or self.name}, 'low': self.gebeta_low, 'full': self.gebeta_full}
+        return {'id': self.gebeta_ingredient_key, 'name': {'en': self.name, 'am': self.gebeta_name_am or self.name}, 'low': self.gebeta_low, 'full': self.gebeta_full, 'kind': self.gebeta_kind or 'other'}
 
     @api.model
     def gebeta_stock_levels(self, config):
@@ -174,7 +178,10 @@ class ProductProduct(models.Model):
             raise UserError(_('“Full at” must be more than “low at”.'))
         Product = self.sudo().with_context(active_test=False)
         product = Product.search([('gebeta_ingredient_key', '=', key), ('gebeta_branch_id', '=', config.id)], limit=1)
-        vals = {'name': name['en'].strip()[:80], 'gebeta_name_am': (name.get('am') or '').strip()[:80] or False, 'gebeta_low': low, 'gebeta_full': full, 'active': True}
+        kind = ing.get('kind') or 'other'
+        if kind not in dict(KINDS):
+            raise UserError(_('Unknown kind of ingredient.'))
+        vals = {'name': name['en'].strip()[:80], 'gebeta_name_am': (name.get('am') or '').strip()[:80] or False, 'gebeta_low': low, 'gebeta_full': full, 'gebeta_kind': kind, 'active': True}
         if product:
             product.write(vals)
         else:

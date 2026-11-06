@@ -1,0 +1,52 @@
+// Puts the four pages from html/ online as four separate Vercel projects, so the public sites hold
+// none of the staff area's files. Run `npm run build:files` in rmg-frontend first, then:
+//   node scripts/deploy-vercel.mjs            all four
+//   node scripts/deploy-vercel.mjs customer   just one (customer, qr, staff, marketing)
+// Needs the Vercel CLI signed in (`npx vercel login`). Each folder name becomes the project name.
+import { spawnSync } from 'node:child_process'
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+
+const HTML = resolve('html')
+const OUT = resolve('.vercel-deploy')
+const SITES = {
+  customer: { page: 'customer', project: 'rmg-customer' },
+  qr: { page: 'qr-menu', project: 'rmg-qr' },
+  staff: { page: 'staff', project: 'rmg-staff' },
+  marketing: { page: 'marketing', project: 'rmg-marketing' },
+}
+
+const HEADERS = [
+  { key: 'X-Content-Type-Options', value: 'nosniff' },
+  { key: 'X-Frame-Options', value: 'DENY' },
+  { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+  { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(self)' },
+]
+
+const wanted = process.argv.slice(2)
+for (const name of wanted) if (!SITES[name]) throw new Error(`unknown site ${name}; use ${Object.keys(SITES).join(', ')}`)
+
+for (const [name, { page, project }] of Object.entries(SITES)) {
+  if (wanted.length && !wanted.includes(name)) continue
+  const own = [`${page}.html`, `css/${page}.css`, `js/${page}.js`]
+  for (const file of own) if (!existsSync(join(HTML, file))) throw new Error(`html/${file} is missing; run npm run build:files in rmg-frontend`)
+
+  const dir = join(OUT, project)
+  // Keep .vercel (the link to the project) between runs; replace everything else
+  if (existsSync(dir)) for (const entry of ['index.html', 'css', 'js', 'fonts', 'images', 'vercel.json']) rmSync(join(dir, entry), { recursive: true, force: true })
+  mkdirSync(join(dir, 'css'), { recursive: true })
+  mkdirSync(join(dir, 'js'), { recursive: true })
+  writeFileSync(join(dir, 'index.html'), readFileSync(join(HTML, `${page}.html`)))
+  cpSync(join(HTML, `css/${page}.css`), join(dir, `css/${page}.css`))
+  cpSync(join(HTML, 'css/fonts.css'), join(dir, 'css/fonts.css'))
+  cpSync(join(HTML, `js/${page}.js`), join(dir, `js/${page}.js`))
+  cpSync(join(HTML, 'fonts'), join(dir, 'fonts'), { recursive: true })
+  cpSync(join(HTML, 'images'), join(dir, 'images'), { recursive: true })
+  // The staff site stays out of search engines
+  const staffOnly = name === 'staff' ? [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }] : []
+  writeFileSync(join(dir, 'vercel.json'), JSON.stringify({ cleanUrls: true, headers: [{ source: '/(.*)', headers: [...HEADERS, ...staffOnly] }] }, null, 2))
+
+  console.log(`\n== ${project} ==`)
+  const { status } = spawnSync('npx', ['vercel', 'deploy', '--prod', '--yes'], { cwd: dir, stdio: 'inherit', shell: true })
+  if (status !== 0) process.exit(status ?? 1)
+}

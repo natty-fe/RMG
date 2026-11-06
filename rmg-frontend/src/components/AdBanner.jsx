@@ -41,7 +41,7 @@ export default function AdBanner() {
           )
           return (
             <div key={ad.id ?? n} className={`[grid-area:1/1] ${n === shown ? '' : 'invisible'}`} aria-hidden={n === shown ? undefined : true}>
-              {!ad.link ? <div className={box}>{inner}</div> : ad.link.startsWith('/') ? <Link to={ad.link} className={box}>{inner}</Link> : <a href={ad.link} target="_blank" rel="noopener noreferrer sponsored" className={box}>{inner}</a>}
+              {!ad.link ? <div className={box}>{inner}</div> : ad.link.startsWith('/') ? <Link to={ad.link} className={box}>{inner}</Link> : <a href={ad.link} rel="sponsored" className={box}>{inner}</a>}
             </div>
           )
         })}

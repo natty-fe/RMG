@@ -2,7 +2,7 @@
 
 * Anyone may read the menu, the ingredients and how much of each is left (guests see what's sold out).
 * Managers edit dishes (with photos) and ingredients.
-* Managers adjust stock; kitchen staff submit physical counts and issue reports for managers.
+* Managers adjust stock; kitchen staff and baristas submit physical counts and issue reports for managers.
 Every change answers with the whole catalogue, so the app simply replaces its copy.
 """
 
@@ -75,7 +75,7 @@ class GebetaMenuStock(http.Controller):
 
     @http.route('/gebeta/stock/report', type='json', auth='user', methods=['POST'], csrf=False)
     def report_stock(self, ingredient, kind, counted=None, note=''):
-        config = self._branch_for({'kitchen', 'manager'})
+        config = self._branch_for({'kitchen', 'barista', 'manager'})
         product = request.env['product.product'].gebeta_ingredient_of(config, ingredient)
         if not product:
             raise UserError(_('Unknown ingredient.'))

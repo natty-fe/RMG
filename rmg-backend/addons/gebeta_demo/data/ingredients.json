@@ -7,7 +7,8 @@
   },
   "low": 10,
   "full": 60,
-  "stock": 60
+  "stock": 60,
+  "kind": "other"
  },
  {
   "id": "chicken",
@@ -17,7 +18,8 @@
   },
   "low": 4,
   "full": 16,
-  "stock": 12
+  "stock": 12,
+  "kind": "meat"
  },
  {
   "id": "egg",
@@ -27,7 +29,8 @@
   },
   "low": 4,
   "full": 16,
-  "stock": 3
+  "stock": 3,
+  "kind": "dairy"
  },
  {
   "id": "beef",
@@ -37,7 +40,8 @@
   },
   "low": 5,
   "full": 20,
-  "stock": 20
+  "stock": 20,
+  "kind": "meat"
  },
  {
   "id": "berbere",
@@ -47,7 +51,8 @@
   },
   "low": 8,
   "full": 40,
-  "stock": 40
+  "stock": 40,
+  "kind": "other"
  },
  {
   "id": "onion",
@@ -57,7 +62,8 @@
   },
   "low": 8,
   "full": 40,
-  "stock": 40
+  "stock": 40,
+  "kind": "produce"
  },
  {
   "id": "rosemary",
@@ -67,7 +73,8 @@
   },
   "low": 5,
   "full": 30,
-  "stock": 30
+  "stock": 30,
+  "kind": "produce"
  },
  {
   "id": "green-pepper",
@@ -77,7 +84,8 @@
   },
   "low": 5,
   "full": 25,
-  "stock": 25
+  "stock": 25,
+  "kind": "produce"
  },
  {
   "id": "awaze",
@@ -87,7 +95,8 @@
   },
   "low": 4,
   "full": 16,
-  "stock": 15
+  "stock": 15,
+  "kind": "other"
  },
  {
   "id": "mitmita",
@@ -97,7 +106,8 @@
   },
   "low": 4,
   "full": 20,
-  "stock": 20
+  "stock": 20,
+  "kind": "other"
  },
  {
   "id": "niter-kibbeh",
@@ -107,7 +117,8 @@
   },
   "low": 5,
   "full": 25,
-  "stock": 25
+  "stock": 25,
+  "kind": "dairy"
  },
  {
   "id": "ayib",
@@ -117,7 +128,8 @@
   },
   "low": 4,
   "full": 16,
-  "stock": 10
+  "stock": 10,
+  "kind": "dairy"
  },
  {
   "id": "gomen",
@@ -127,7 +139,8 @@
   },
   "low": 4,
   "full": 16,
-  "stock": 15
+  "stock": 15,
+  "kind": "produce"
  },
  {
   "id": "shiro",
@@ -137,7 +150,8 @@
   },
   "low": 5,
   "full": 20,
-  "stock": 20
+  "stock": 20,
+  "kind": "other"
  },
  {
   "id": "lentils",
@@ -147,7 +161,8 @@
   },
   "low": 5,
   "full": 20,
-  "stock": 20
+  "stock": 20,
+  "kind": "other"
  },
  {
   "id": "vegetables",
@@ -157,7 +172,8 @@
   },
   "low": 5,
   "full": 20,
-  "stock": 20
+  "stock": 20,
+  "kind": "produce"
  },
  {
   "id": "tomato",
@@ -167,7 +183,8 @@
   },
   "low": 4,
   "full": 16,
-  "stock": 15
+  "stock": 15,
+  "kind": "produce"
  },
  {
   "id": "coffee",
@@ -177,7 +194,8 @@
   },
   "low": 10,
   "full": 50,
-  "stock": 50
+  "stock": 50,
+  "kind": "drinks"
  },
  {
   "id": "milk",
@@ -187,7 +205,8 @@
   },
   "low": 5,
   "full": 20,
-  "stock": 20
+  "stock": 20,
+  "kind": "dairy"
  },
  {
   "id": "avocado",
@@ -197,7 +216,8 @@
   },
   "low": 3,
   "full": 12,
-  "stock": 4
+  "stock": 4,
+  "kind": "produce"
  },
  {
   "id": "mango",
@@ -207,7 +227,8 @@
   },
   "low": 3,
   "full": 12,
-  "stock": 8
+  "stock": 8,
+  "kind": "produce"
  },
  {
   "id": "papaya",
@@ -217,7 +238,8 @@
   },
   "low": 3,
   "full": 12,
-  "stock": 8
+  "stock": 8,
+  "kind": "produce"
  },
  {
   "id": "garlic",
@@ -227,7 +249,8 @@
   },
   "low": 5,
   "full": 30,
-  "stock": 30
+  "stock": 30,
+  "kind": "produce"
  },
  {
   "id": "ginger",
@@ -237,7 +260,8 @@
   },
   "low": 5,
   "full": 25,
-  "stock": 25
+  "stock": 25,
+  "kind": "produce"
  },
  {
   "id": "kocho",
@@ -247,7 +271,8 @@
   },
   "low": 4,
   "full": 16,
-  "stock": 12
+  "stock": 12,
+  "kind": "produce"
  },
  {
   "id": "chili",
@@ -257,7 +282,8 @@
   },
   "low": 4,
   "full": 20,
-  "stock": 20
+  "stock": 20,
+  "kind": "produce"
  },
  {
   "id": "bun",
@@ -267,7 +293,8 @@
   },
   "low": 6,
   "full": 24,
-  "stock": 24
+  "stock": 24,
+  "kind": "other"
  },
  {
   "id": "bread",
@@ -277,7 +304,8 @@
   },
   "low": 6,
   "full": 24,
-  "stock": 20
+  "stock": 20,
+  "kind": "other"
  },
  {
   "id": "dough",
@@ -287,7 +315,8 @@
   },
   "low": 4,
   "full": 16,
-  "stock": 14
+  "stock": 14,
+  "kind": "other"
  },
  {
   "id": "pasta",
@@ -297,7 +326,8 @@
   },
   "low": 5,
   "full": 25,
-  "stock": 25
+  "stock": 25,
+  "kind": "other"
  },
  {
   "id": "cheese",
@@ -307,7 +337,8 @@
   },
   "low": 6,
   "full": 30,
-  "stock": 30
+  "stock": 30,
+  "kind": "dairy"
  },
  {
   "id": "lettuce",
@@ -317,7 +348,8 @@
   },
   "low": 5,
   "full": 20,
-  "stock": 20
+  "stock": 20,
+  "kind": "produce"
  },
  {
   "id": "sliced-tomato",
@@ -327,7 +359,8 @@
   },
   "low": 6,
   "full": 30,
-  "stock": 30
+  "stock": 30,
+  "kind": "produce"
  },
  {
   "id": "pickles",
@@ -337,7 +370,8 @@
   },
   "low": 4,
   "full": 16,
-  "stock": 15
+  "stock": 15,
+  "kind": "other"
  },
  {
   "id": "basil",
@@ -347,7 +381,8 @@
   },
   "low": 4,
   "full": 16,
-  "stock": 12
+  "stock": 12,
+  "kind": "produce"
  },
  {
   "id": "olives",
@@ -357,7 +392,8 @@
   },
   "low": 4,
   "full": 16,
-  "stock": 15
+  "stock": 15,
+  "kind": "produce"
  },
  {
   "id": "mushrooms",
@@ -367,7 +403,8 @@
   },
   "low": 4,
   "full": 16,
-  "stock": 12
+  "stock": 12,
+  "kind": "produce"
  },
  {
   "id": "potatoes",
@@ -377,7 +414,8 @@
   },
   "low": 8,
   "full": 40,
-  "stock": 40
+  "stock": 40,
+  "kind": "produce"
  },
  {
   "id": "lemon",
@@ -387,7 +425,8 @@
   },
   "low": 6,
   "full": 25,
-  "stock": 25
+  "stock": 25,
+  "kind": "produce"
  },
  {
   "id": "mint",
@@ -397,6 +436,7 @@
   },
   "low": 4,
   "full": 16,
-  "stock": 15
+  "stock": 15,
+  "kind": "produce"
  }
 ]

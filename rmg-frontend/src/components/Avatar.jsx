@@ -6,6 +6,7 @@ import { demoStaffIds } from '../lib/session'
 const roleBg = {
   waiter: ['#0284c7', '#22d3ee'],
   kitchen: ['#f59e0b', '#ea580c'],
+  barista: ['#92400e', '#d97706'],
   cashier: ['#059669', '#14b8a6'],
   manager: ['#be123c', '#a21caf'],
 }
@@ -18,6 +19,15 @@ function Outfit({ role, skin }) {
         <path d="M14 96c2-17 15-27 34-27s32 10 34 27z" fill="#ffffff" />
         <path d="M40 70 L48 80 L56 70z" fill="#dc2626" />
         {[78, 86].map((y) => [42, 54].map((x) => <circle key={`${x}${y}`} cx={x} cy={y} r="1.8" fill="#cbd5e1" />))}
+      </>
+    )
+  if (role === 'barista')
+    return (
+      <>
+        <path d="M14 96c2-17 15-27 34-27s32 10 34 27z" fill="#292524" />
+        <path d="M34 74h28v22H34z" fill="#78350f" />
+        <path d="M34 74 L30 70 M62 74 L66 70" stroke="#78350f" strokeWidth="3" strokeLinecap="round" />
+        <rect x="42" y="82" width="12" height="7" rx="1.5" fill="#fef3c7" />
       </>
     )
   if (role === 'waiter')

@@ -139,7 +139,7 @@ then depends on the internet except receipt registration, which has its 72-hour 
 The app's front page (`/`) is for guests at home: it leads to a restaurant, its menu and a takeaway
 order. Accounts are optional. `/account` lets customers verify an email address and sign in, manage
 their name and phone, view their account-linked orders and sign out. Scanning a table's QR code opens
-a welcome screen that leads to that table's menu.
+that table's menu.
 
 **Customer account setup.** Configure an outgoing mail server in Odoo for email verification codes.
 For Telegram, create a bot with BotFather and register the website domain with that bot. Set
@@ -195,6 +195,7 @@ withholding receipts, and the real Ministry connection.
 | `tests/mistake_check.py` | End-to-end check of fixing payment mistakes |
 | `tests/stock_check.py` | End-to-end check of the menu, recipes, photos and stock |
 | `tests/extras_check.py` | End-to-end check of taking an extra more than once |
+| `tests/barista_check.py` | End-to-end check of the barista: sign-in, the drinks queue and reporting |
 | `tests/purchase_check.py` | End-to-end check of suppliers, purchase orders and goods arriving |
 | `tests/report_check.py` | End-to-end check that the reports' figures are exact |
 
@@ -227,7 +228,7 @@ cp .env.example .env.local     # in rmg-frontend: sets VITE_BACKEND=odoo
 npm run dev                     # /odoo/... is forwarded to http://127.0.0.1:8069
 ```
 
-Demo accounts (the demo branch is installed by `setup.py` only with `-e GEBETA_DEMO=1`): W-4001, W-4002 (waiters), K-1001, K-1002 (kitchen), C-2001 (cashier),
+Demo accounts (the demo branch is installed by `setup.py` only with `-e GEBETA_DEMO=1`): W-4001, W-4002 (waiters), K-1001, K-1002 (kitchen), B-5001 (barista), C-2001 (cashier),
 M-3001 (manager). All use the password `gebeta-demo`. Delete `.env.local` to go back to the
 in-browser demo. The HTML files (in `html/`, made by
 `npm run build:files` in `rmg-frontend`) always run as the demo, because they open from disk

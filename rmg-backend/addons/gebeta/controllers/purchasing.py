@@ -35,7 +35,7 @@ class GebetaPurchasing(http.Controller):
 
     @http.route('/gebeta/purchasing', type='json', auth='user', methods=['POST'], csrf=False)
     def state(self):
-        return self._answer(self._branch({'kitchen', 'manager'}))
+        return self._answer(self._branch({'kitchen', 'barista', 'manager'}))
 
     @http.route('/gebeta/supplier/save', type='json', auth='user', methods=['POST'], csrf=False)
     def save_supplier(self, supplier):

@@ -15,52 +15,18 @@ import { useDialog } from '../../lib/useDialog'
 // The five floor states and their colours, shared by tables, the legend, the panel and the list
 export const floorStatuses = ['available', 'occupied', 'attention', 'cleaning', 'out']
 export const floorStyle = {
-  available: { dot: 'bg-emerald-500', ring: '', soft: 'bg-emerald-50 text-emerald-700', hex: '#10b981' },
-  occupied: { dot: 'bg-blue-500', ring: 'ring-4 ring-blue-500', soft: 'bg-blue-50 text-blue-700', hex: '#3b82f6' },
-  attention: { dot: 'bg-red-500', ring: 'ring-4 ring-red-500', soft: 'bg-red-50 text-red-700', hex: '#ef4444' },
-  cleaning: { dot: 'bg-yellow-400', ring: 'ring-4 ring-yellow-400', soft: 'bg-yellow-50 text-yellow-800', hex: '#facc15' },
-  out: { dot: 'bg-stone-400', ring: '', soft: 'bg-stone-100 text-stone-600', hex: '#a8a29e' },
+  available: { dot: 'bg-emerald-500', soft: 'bg-emerald-50 text-emerald-700', hex: '#10b981', fill: '#ecfdf5', edge: '#34d399' },
+  occupied: { dot: 'bg-blue-500', soft: 'bg-blue-50 text-blue-700', hex: '#3b82f6', fill: '#eff6ff', edge: '#60a5fa' },
+  attention: { dot: 'bg-red-500', soft: 'bg-red-50 text-red-700', hex: '#ef4444', fill: '#fef2f2', edge: '#f87171' },
+  cleaning: { dot: 'bg-yellow-400', soft: 'bg-yellow-50 text-yellow-800', hex: '#facc15', fill: '#fefce8', edge: '#facc15' },
+  out: { dot: 'bg-stone-400', soft: 'bg-stone-100 text-stone-600', hex: '#a8a29e', fill: '#f5f5f4', edge: '#a8a29e' },
 }
 export const shapes = ['round', 'square', 'long', 'booth']
 
 const waiterName = (id) => waiters.find((w) => w.id === id)?.name
 
-// Light oak seen from above, so it stands out on the darker floor
-const wood = {
-  background:
-    'repeating-linear-gradient(97deg, rgb(255 255 255 / 0.08) 0 2px, transparent 2px 12px), radial-gradient(circle at 30% 25%, #e8c093, #c08a55 62%, #93603a)',
-}
-
-// A dark matte plate on a burlap runner with fork, knife and spoon. The guest sits at the bottom edge.
-function PlaceSetting({ served, size }) {
-  return (
-    <svg viewBox="0 0 44 34" width={size} height={(size * 34) / 44} aria-hidden="true" className="drop-shadow-[0_1px_1.5px_rgb(0_0_0/0.35)]">
-      <rect x="2" y="3" width="40" height="28" rx="1.5" fill="#caa570" stroke="#a6814b" strokeWidth="1.5" strokeDasharray="1 1.2" />
-      <path d="M4 8.5H40M4 13.5H40M4 18.5H40M4 23.5H40M4 28H40" stroke="#9c7743" strokeOpacity="0.3" strokeWidth="0.6" />
-      <circle cx="22" cy="17" r="10.6" fill="#2b2928" />
-      <circle cx="22" cy="17" r="8.4" fill="none" stroke="#3f3b38" strokeWidth="0.8" />
-      {served && (
-        <g>
-          <circle cx="22" cy="17" r="7.2" fill="#dcbf8f" />
-          <circle cx="22" cy="17" r="3.3" fill="#9a3d12" />
-          <circle cx="18.5" cy="13.8" r="1.3" fill="#5f7d2e" />
-          <circle cx="25.8" cy="20.2" r="1.3" fill="#c2771c" />
-        </g>
-      )}
-      <g stroke="#e4e1dc" strokeLinecap="round" fill="none">
-        <path d="M7.5 9v18" strokeWidth="1.2" />
-        <path d="M6 8.5v4.2M7.5 8.5v4.2M9 8.5v4.2" strokeWidth="0.7" />
-        <path d="M35.2 8c1.8 2.2 1.8 6 0 8.2V27" strokeWidth="1.3" />
-        <path d="M39.4 12.2V27" strokeWidth="1" />
-      </g>
-      <ellipse cx="39.4" cy="10" rx="1.7" ry="2.5" fill="#e4e1dc" />
-    </svg>
-  )
-}
-
-// Where each chair and place setting goes, and how big the settings are. Settings are sized from
-// the saved table configuration and sit against its edge, so the name never covers a plate.
-// `deg` turns a setting so its guest edge faces out.
+// Where each seat marker goes around the table, and how wide the markers are. `deg` turns a
+// marker to lie along the table's edge.
 function seatLayout(t) {
   const n = t.seats
   const round = t.shape === 'round'
@@ -68,16 +34,14 @@ function seatLayout(t) {
   const per = Object.fromEntries(sides.map((s) => [s, 0]))
   for (let i = 0; i < n; i++) per[sides[i % sides.length]]++
   const sideLen = (s) => (s === 'top' || s === 'bottom' ? t.w : t.h)
-  const span = round ? (Math.PI * t.w * 0.7) / n : Math.min(...sides.filter((s) => per[s]).map((s) => sideLen(s) / per[s]))
-  const size = Math.max(22, Math.min(40, span * 0.8, Math.min(t.w, t.h) * 0.3))
-  const inset = (size * 34) / 44 / 2 + 4
+  const span = round ? (Math.PI * t.w) / n : Math.min(...sides.filter((s) => per[s]).map((s) => sideLen(s) / per[s]))
+  const size = Math.max(18, Math.min(34, span * 0.6))
 
   if (round) {
     const r = t.w / 2
     const spots = Array.from({ length: n }, (_, i) => {
       const a = (i / n) * Math.PI * 2 - Math.PI / 2
-      const at = (d) => [r + Math.cos(a) * d, r + Math.sin(a) * d]
-      return { chair: at(r + 15), place: at(r - inset), deg: (a * 180) / Math.PI - 90 }
+      return { chair: [r + Math.cos(a) * (r + 12), r + Math.sin(a) * (r + 12)], deg: (a * 180) / Math.PI - 90 }
     })
     return { size, spots }
   }
@@ -86,40 +50,37 @@ function seatLayout(t) {
     return Array.from({ length: k }, (_, i) => {
       const along = ((i + 1) / (k + 1)) * sideLen(s)
       return {
-        top: { chair: [along, -15], place: [along, inset], deg: 180 },
-        bottom: { chair: [along, t.h + 15], place: [along, t.h - inset], deg: 0 },
-        left: { chair: [-15, along], place: [inset, along], deg: 90 },
-        right: { chair: [t.w + 15, along], place: [t.w - inset, along], deg: -90 },
+        top: { chair: [along, -12], deg: 0 },
+        bottom: { chair: [along, t.h + 12], deg: 0 },
+        left: { chair: [-12, along], deg: 90 },
+        right: { chair: [t.w + 12, along], deg: 90 },
       }[s]
     })
   })
   return { size, spots }
 }
 
-// Leather benches along a booth's long sides
+// A booth's benches along its long sides
 function Benches({ t }) {
   const across = t.w >= t.h
-  const len = (across ? t.w : t.h) + 8
-  const bench = 'absolute rounded-xl bg-[linear-gradient(180deg,#2f5d46,#1e3f2f)] shadow-[0_4px_8px_rgb(0_0_0/0.35),inset_0_2px_3px_rgb(255_255_255/0.18)]'
-  const tufts = 'bg-[repeating-linear-gradient(90deg,transparent_0_26px,rgb(0_0_0/0.25)_26px_28px)]'
+  const len = (across ? t.w : t.h) - 8
   const style = (first) =>
     across
-      ? { left: -4, width: len, height: 30, top: first ? -36 : t.h + 6 }
-      : { top: -4, height: len, width: 30, left: first ? -36 : t.w + 6 }
-  return [true, false].map((first) => (
-    <span key={String(first)} aria-hidden="true" className={`${bench} ${across ? tufts : ''}`} style={style(first)} />
-  ))
+      ? { left: 4, width: len, height: 14, top: first ? -22 : t.h + 8 }
+      : { top: 4, height: len, width: 14, left: first ? -22 : t.w + 8 }
+  return [true, false].map((first) => <span key={String(first)} aria-hidden="true" className="absolute rounded-full bg-stone-300" style={style(first)} />)
 }
 
 function FloorTable({ t, info, editing, selected, bad, onPointerDown, onResizeDown, onClick, onKeyDown }) {
   const { t: tr, lang } = useLang()
   const { order, status, amount, waiterId, showWaiter, calling, dim, assigning, mine } = info
   const round = t.shape === 'round'
-  const radius = round ? '9999px' : t.shape === 'booth' ? '14px' : '22px'
-  const { size: setting, spots } = seatLayout(t)
+  const radius = round ? '9999px' : t.shape === 'booth' ? '14px' : '18px'
+  const { size: seat, spots } = seatLayout(t)
+  const look = floorStyle[status]
   // Small tables only have room for the number; the full status is in the button's label and the panel
   const compact = Math.min(t.w, t.h) < 150
-  const ring = assigning ? (mine ? 'ring-4 ring-foreground' : '') : bad ? 'ring-4 ring-red-600' : selected ? 'ring-4 ring-blue-600 outline-2 outline-dashed outline-offset-8 outline-blue-600' : floorStyle[status].ring
+  const ring = assigning ? (mine ? 'ring-4 ring-foreground' : '') : bad ? 'ring-4 ring-red-600' : selected ? 'ring-4 ring-blue-600 outline-2 outline-dashed outline-offset-8 outline-blue-600' : ''
   const label = `${tr('menu_table')} ${t.name}, ${assigning ? (waiterName(waiterId) ?? tr('unassigned')) : tr(`fs_${status}`)}`
   // Under the number: who serves it while assigning, else the table's current status
   const caption = assigning
@@ -140,8 +101,8 @@ function FloorTable({ t, info, editing, selected, bad, onPointerDown, onResizeDo
           <span
             key={i}
             aria-hidden="true"
-            className="absolute h-[15px] rounded-lg bg-gradient-to-b from-[#f1e2cf] to-[#bf9a72] shadow-[0_3px_6px_rgb(0_0_0/0.35)]"
-            style={{ left: s.chair[0], top: s.chair[1], width: setting * 0.95, transform: `translate(-50%, -50%) rotate(${s.deg}deg)` }}
+            className="absolute h-2.5 rounded-full bg-stone-300"
+            style={{ left: s.chair[0], top: s.chair[1], width: seat, transform: `translate(-50%, -50%) rotate(${s.deg}deg)` }}
           />
         ))
       )}
@@ -153,26 +114,15 @@ function FloorTable({ t, info, editing, selected, bad, onPointerDown, onResizeDo
         onKeyDown={onKeyDown}
         aria-label={label}
         aria-pressed={editing ? selected : assigning ? mine : undefined}
-        style={{ ...wood, borderRadius: radius }}
-        className={`absolute inset-0 flex items-center justify-center shadow-[0_16px_26px_-10px_rgb(0_0_0/0.65),inset_0_2px_6px_rgb(255_255_255/0.3),inset_0_-4px_10px_rgb(0_0_0/0.25)] transition-shadow duration-200 focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-blue-600 ${
-          editing ? 'cursor-grab touch-none active:cursor-grabbing' : 'cursor-pointer hover:brightness-105'
+        // A flat top-down shape in the status colour: fill and edge say how the table is doing
+        style={{ borderRadius: radius, background: look.fill, borderColor: look.edge, borderStyle: status === 'out' ? 'dashed' : 'solid' }}
+        className={`absolute inset-0 flex flex-col items-center justify-center border-2 text-foreground transition-colors duration-200 focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-blue-600 ${
+          editing ? 'cursor-grab touch-none active:cursor-grabbing' : 'cursor-pointer hover:brightness-[0.97]'
         } ${ring}`}
       >
-        {spots.map((s, i) => (
-          <span key={i} className="absolute" style={{ left: s.place[0], top: s.place[1], transform: `translate(-50%, -50%) rotate(${s.deg}deg)` }}>
-            <PlaceSetting size={setting} served={!assigning && order !== 'free'} />
-          </span>
-        ))}
-
-        {/* Name chip in the middle of the table */}
-        <span className={`pointer-events-none relative z-[1] flex flex-col items-center rounded-md bg-white text-foreground ring-1 ring-black/10 ${compact ? 'px-1.5 py-0.5' : 'min-w-[3.75rem] px-2 py-1'}`}>
-          <span className="flex items-center gap-1.5">
-            <span className={`h-2 w-2 rounded-full ${floorStyle[status].dot}`} aria-hidden="true" />
-            <span className={`font-semibold leading-tight ${compact ? 'text-sm' : 'text-base'}`}>{t.name}</span>
-          </span>
-          {!compact && <span className="whitespace-nowrap text-[10px] font-medium text-muted-foreground">{caption}</span>}
-          {!compact && !assigning && amount > 0 && <span className="tabular text-[11px] font-semibold text-foreground">{formatETB(amount, lang)}</span>}
-        </span>
+        <span className={`pointer-events-none font-semibold leading-none ${compact ? 'text-lg' : 'text-2xl'}`}>{t.name}</span>
+        {!compact && <span className="pointer-events-none mt-1 whitespace-nowrap text-xs font-medium text-muted-foreground">{caption}</span>}
+        {!compact && !assigning && amount > 0 && <span className="tabular pointer-events-none mt-0.5 text-xs font-semibold">{formatETB(amount, lang)}</span>}
       </button>
 
       {!assigning && !editing && status === 'attention' && (
@@ -213,15 +163,10 @@ function FloorTable({ t, info, editing, selected, bad, onPointerDown, onResizeDo
 }
 
 // What the floor itself looks like in each area
+const grid = 'radial-gradient(circle, rgb(0 0 0 / 0.09) 1px, transparent 1.5px)'
 const floors = {
-  hall: {
-    backgroundColor: '#f1ebe1',
-    backgroundImage: 'repeating-linear-gradient(0deg, rgb(120 90 60 / 0.12) 0 1px, transparent 1px 44px)',
-  },
-  terrace: {
-    backgroundColor: '#eef1ec',
-    backgroundImage: 'repeating-linear-gradient(0deg, rgb(90 110 90 / 0.12) 0 1px, transparent 1px 80px), repeating-linear-gradient(90deg, rgb(90 110 90 / 0.12) 0 1px, transparent 1px 80px)',
-  },
+  hall: { backgroundColor: '#fafaf9', backgroundImage: grid, backgroundSize: '40px 40px' },
+  terrace: { backgroundColor: '#f6faf7', backgroundImage: grid, backgroundSize: '40px 40px' },
 }
 
 // One area's floor, scaled to the screen. Only this area's tables are drawn.
@@ -287,30 +232,15 @@ export function FloorCanvas({ areaId, items, info, editing, selectedId, badId, o
     <div ref={box} className="overflow-x-auto overscroll-x-contain rounded-[1.5rem]">
       <div style={{ width: FLOOR_W * scale, height: height * scale }} className="relative">
         <div
-          className="absolute left-0 top-0 origin-top-left overflow-hidden rounded-[1.5rem] border-[6px] border-[#d8d2c8]"
+          className="absolute left-0 top-0 origin-top-left overflow-hidden rounded-[1.5rem] border-2 border-border"
           style={{ width: FLOOR_W, height, transform: `scale(${scale})`, ...(floors[areaId] ?? floors.hall) }}
           onPointerDown={() => editing && onSelect(null)}
         >
-          {/* A gap in the wall for the door, and plants along the terrace edge */}
-          <span className="absolute -bottom-[6px] left-1/2 h-[6px] w-40 -translate-x-1/2 bg-white" aria-hidden="true" />
+          {/* A gap in the wall for the door */}
+          <span className="absolute -bottom-[2px] left-1/2 h-[2px] w-40 -translate-x-1/2 bg-white" aria-hidden="true" />
           <span className="absolute bottom-5 left-1/2 -translate-x-1/2 rounded-md border border-border bg-white px-3 py-1 text-[11px] font-semibold uppercase tracking-widest text-muted-foreground" aria-hidden="true">
             {t('fp_entrance')}
           </span>
-          {areaId === 'terrace' &&
-            [
-              [26, 26],
-              [FLOOR_W - 26, 26],
-              [26, height - 26],
-              [FLOOR_W - 26, height - 26],
-            ].map(([x, y]) => (
-              <span
-                key={`${x}-${y}`}
-                aria-hidden="true"
-                className="absolute h-16 w-16 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(circle,#8fb07a_0,#6f9459_55%,#5b7d48_70%,transparent_71%)]"
-                style={{ left: x, top: y }}
-              />
-            ))}
-
           {items.map((table) => (
             <FloorTable
               key={table.id}

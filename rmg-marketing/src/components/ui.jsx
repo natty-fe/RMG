@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { Check, ChevronDown, Languages, UtensilsCrossed } from 'lucide-react'
 import { useLang } from '../lib/i18n'
 
-export function Logo({ to = '/', light = false, compact = false }) {
+export function Logo({ to = '/' }) {
   const { t } = useLang()
   return (
     <Link to={to} className="flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center gap-2" aria-label={t('nav_home')}>

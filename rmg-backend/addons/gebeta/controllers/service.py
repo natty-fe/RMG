@@ -8,7 +8,7 @@ Who may do what:
 * guests: place an order (at a table they have joined, or takeaway), cancel their own order while the
   kitchen hasn't accepted it, call the waiter, and say they've paid by phone, within what the
   branch's manager allows and within the rate limits;
-* kitchen: accept, reject, start and finish tickets;
+* kitchen and barista: accept, reject, start and finish tickets;
 * waiters, cashiers and managers: send orders, take and confirm payments, void unchecked phone
   payments, mark food served, clear, move, merge and split tables;
 * managers: discounts and comps, with a reason.
@@ -26,7 +26,7 @@ from ..models.service import KITCHEN_MOVES, LIVE, MOVES
 from .main import _branch, _is_staff, _staff, public_input
 
 TAKES_PAYMENT = {'waiter', 'cashier', 'manager'}
-SERVES = {'waiter', 'cashier', 'manager', 'kitchen'}
+SERVES = {'waiter', 'cashier', 'manager', 'kitchen', 'barista'}
 KEY = re.compile(r'^[\w|:.\-"\s]{1,160}$')
 REF = re.compile(r'^[A-Za-z0-9_-]{4,40}$')  # a telebirr or bank transaction number
 MAX_LINES = 30  # different dishes in one order
@@ -367,7 +367,7 @@ class GebetaService(http.Controller):
         if status not in MOVES.get(t.status, set()):
             raise UserError(_('This ticket is already %s.', t.status))
         roles = _roles(user)
-        if status in KITCHEN_MOVES and not roles & {'kitchen', 'manager'}:
+        if status in KITCHEN_MOVES and not roles & {'kitchen', 'barista', 'manager'}:
             raise AccessError(_('Only the kitchen can do this.'))
         if status == 'cancelled' and 'manager' not in roles:
             raise AccessError(_('Only a manager can cancel an order.'))

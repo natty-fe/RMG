@@ -1,16 +1,6 @@
-import { ConciergeBell, ChefHat, Wallet, Crown, LayoutGrid, Receipt, Settings, Boxes, Utensils, QrCode, BarChart3 } from 'lucide-react'
-
-// Every role shares one brand colour; the icon and line sketch tell you whose screen it is
-const brand = 'from-[#2b0a0a] to-[#5c2316]'
-export const roleTheme = {
-  waiter: { icon: ConciergeBell, grad: brand, sketch: 'waiter' },
-  kitchen: { icon: ChefHat, grad: brand, sketch: 'kitchen' },
-  cashier: { icon: Wallet, grad: brand, sketch: 'cashier' },
-  manager: { icon: Crown, grad: brand, sketch: 'manager' },
-}
+import { ChefHat, Coffee, LayoutGrid, Receipt, Settings, Boxes, Utensils, QrCode, BarChart3 } from 'lucide-react'
 
 export const mainRole = (session) => session.roles[0]
-export const themeFor = (session) => roleTheme[mainRole(session)] ?? roleTheme.manager
 
 // The bottom dock: each role's everyday tools in one place (phones and tablets)
 export function dockFor(session) {
@@ -28,6 +18,12 @@ export function dockFor(session) {
       { to: '/staff/inventory', label: 'inv_stock', icon: Boxes },
       settings,
     ]
+  if (role === 'barista')
+    return [
+      { to: '/staff/kitchen', label: 'b_title', icon: Coffee },
+      { to: '/staff/inventory', label: 'inv_stock', icon: Boxes },
+      settings,
+    ]
   if (role === 'cashier') return [{ to: '/staff/cashier', label: 'c_title', icon: Receipt }, settings]
   return [
     { to: '/staff/dine-in', label: 'app_dinein', icon: Utensils },
@@ -36,4 +32,12 @@ export function dockFor(session) {
     { to: '/staff/manager', label: 'app_reports', icon: BarChart3 },
     { to: '/staff/apps', label: 'nav_apps', icon: LayoutGrid },
   ]
+}
+
+// The kinds of work someone in the kitchen or at the bar takes. A barista nobody has set up makes the
+// drinks, so drinks orders always reach someone.
+export function stationsFor(worker, assigned, stations) {
+  const own = assigned[worker.id] ?? []
+  if (own.length || !worker.roles?.includes('barista')) return own
+  return stations.filter((s) => s.categories.includes('drinks')).map((s) => s.id)
 }

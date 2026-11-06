@@ -49,6 +49,18 @@ export function usedBy(menu, ingId) {
   return names.filter((n, i) => names.findIndex((m) => m.en === n.en) === i)
 }
 
+// The kinds of ingredient, so the stock can be checked a shelf at a time
+export const ingredientKinds = ['drinks', 'produce', 'meat', 'dairy', 'other']
+export const kindOf = (ing) => (ingredientKinds.includes(ing.kind) ? ing.kind : 'other')
+
+// Who keeps an eye on an ingredient: the bar (what drinks are made from) and/or the kitchen (what the
+// food is made from). One no dish uses yet goes by its kind.
+export function stockFor(menu, ing) {
+  const users = menu.filter((m) => (m.recipe ?? []).some((r) => r.ing === ing.id) || (m.upgrades ?? []).some((u) => u.ing === ing.id))
+  if (!users.length) return kindOf(ing) === 'drinks' ? { bar: true, kitchen: false } : { bar: false, kitchen: true }
+  return { bar: kindOf(ing) === 'drinks' || users.some((m) => m.category === 'drinks'), kitchen: users.some((m) => m.category !== 'drinks') }
+}
+
 // Portions that count as a full shelf. Older saved ingredients have no `full`, so fall back to four times the low mark.
 export const fullAt = (ing) => Math.max(ing.full ?? ing.low * 4, ing.low + 1)
 

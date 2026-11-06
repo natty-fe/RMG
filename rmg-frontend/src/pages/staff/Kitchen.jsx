@@ -6,6 +6,7 @@ import { useLang } from '../../lib/i18n'
 import { useStore } from '../../lib/store'
 import { getSession } from '../../lib/session'
 import { stationOf } from '../../lib/data'
+import { stationsFor } from '../../lib/roles'
 import { PageHeader } from '../../components/StaffChrome'
 import { buzz, read } from '../../lib/prefs'
 import { ding } from '../../lib/sound'
@@ -109,11 +110,14 @@ export default function Kitchen() {
   const { t, pick, lang } = useLang()
   const { tickets, moveTicket, stations: assigned, menu, offline, settings: { stations } } = useStore()
   const session = getSession()
-  // Only kitchen workers act on tickets; a manager watches the status
-  const isCook = session.roles.includes('kitchen')
+  // Only kitchen workers and baristas act on tickets; a manager watches the status
+  const isBarista = session.roles.includes('barista')
+  const isCook = session.roles.includes('kitchen') || isBarista
   const readOnly = !isCook
-  // A cook with no stations yet sees everything: no order may go unseen because nobody set them up
-  const myStations = isCook && assigned[session.id]?.length ? assigned[session.id] : null
+  // A cook with no stations yet sees everything: no order may go unseen because nobody set them up.
+  // A barista starts on the drinks.
+  const own = isCook ? stationsFor(session, assigned, stations) : []
+  const myStations = own.length ? own : null
   const [tab, setTab] = useState('pending')
   const [assigning, setAssigning] = useState(false)
   const [filter, setFilter] = useState('all')
@@ -154,8 +158,8 @@ export default function Kitchen() {
   return (
     <>
       <PageHeader
-        title={t('k_title')}
-        desc={isCook ? t('k_desc_cook') : t('k_desc_mgr')}
+        title={t(isBarista ? 'b_title' : 'k_title')}
+        desc={isBarista ? t('b_desc') : isCook ? t('k_desc_cook') : t('k_desc_mgr')}
         stats={[
           { label: t('k_pending'), value: count(['pending']), alert: count(['pending']) > 0 },
           { label: t('stat_cooking'), value: count(['accepted', 'preparing']) },

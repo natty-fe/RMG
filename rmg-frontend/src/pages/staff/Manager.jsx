@@ -1,23 +1,36 @@
 import { Link } from 'react-router-dom'
-import { useEffect, useState } from 'react'
-import { TrendingUp, ReceiptText, Wallet, Clock, AlertTriangle, ChefHat, Percent, Ban, Undo2, Info } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import { TrendingUp, ReceiptText, Clock, AlertTriangle, ChefHat, Ban, Undo2, Info, CalendarDays, ChevronRight, ShoppingBag, UtensilsCrossed, Timer, Users, Wallet } from 'lucide-react'
 import { PageHeader } from '../../components/StaffChrome'
 import { useLang, formatETB } from '../../lib/i18n'
-import { useStore, billDue, billTax, fromCents } from '../../lib/store'
+import { useStore, billDue, billTax, fromCents, areaName } from '../../lib/store'
 import { stockLevel } from '../../lib/stock'
+import { getSession } from '../../lib/session'
 import { backendOn, call } from '../../lib/odoo'
 import { formatDate, formatDateTime } from '../../lib/dates'
 
-// Chart colours (validated: lightness band, chroma, colour-blind separation, contrast on white).
-// One series = one hue; cash vs digital = the first two categorical slots in fixed order.
-const SERIES = '#173f35'
-const METHOD = { cash: '#173f35', digital: '#c68b42' }
-const FLOOR_STATUS_STYLE = {
-  available: 'bg-success-soft text-success',
-  occupied: 'bg-primary/10 text-primary',
-  attention: 'bg-warning-soft text-warning',
-  cleaning: 'bg-muted text-muted-foreground',
-  out: 'bg-danger-soft text-danger',
+// Brand colours only: green for the main series, gold for the second
+const GREEN = '#173f35'
+const GOLD = '#c68b42'
+const METHOD = { cash: GREEN, digital: GOLD }
+
+// Table tiles: the status shows as colour, a word in the label, and a legend
+const TILE = {
+  available: 'border-success/30 bg-success-soft text-success',
+  occupied: 'border-accent/50 bg-accent/15 text-[#7a4f18]',
+  attention: 'border-warning/40 bg-warning-soft text-warning',
+  cleaning: 'border-dashed border-border bg-muted text-muted-foreground',
+  out: 'border-danger/30 bg-danger-soft text-danger',
+}
+const DOT = { available: 'bg-success', occupied: 'bg-accent', attention: 'bg-warning', cleaning: 'bg-muted-foreground/50', out: 'bg-danger' }
+const STATUS_PILL = {
+  pending: 'bg-warning-soft text-warning',
+  accepted: 'bg-info-soft text-info',
+  preparing: 'bg-info-soft text-info',
+  ready: 'bg-success-soft text-success',
+  completed: 'bg-muted text-muted-foreground',
+  rejected: 'bg-danger-soft text-danger',
+  cancelled: 'bg-danger-soft text-danger',
 }
 
 // The same figures worked out from this browser's data, for the demo without a server
@@ -52,83 +65,144 @@ function demoReport(store) {
   }
 }
 
-function Kpi({ icon: Icon, label, value, note }) {
+// A white card with a title row; `action` sits at the right of the title (a link or a control)
+function Panel({ title, note, action, children, className = '' }) {
   return (
-    <div className="manager-kpi min-w-0 rounded-lg border border-border bg-card px-4 py-3">
-      <p className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
-        <span className="manager-kpi-icon grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-accent-soft text-primary"><Icon size={16} aria-hidden="true" /></span>
-        {label}
-      </p>
-      <p className="tabular mt-2 text-2xl font-bold leading-tight tracking-tight">{value}</p>
-      {note && <p className="mt-0.5 text-xs text-muted-foreground">{note}</p>}
-    </div>
-  )
-}
-
-function Card({ title, children, className = '', note }) {
-  return (
-    <section className={`manager-panel min-w-0 clay p-4 sm:p-5 ${className}`}>
-      <h2 className="manager-panel-title font-bold">{title}</h2>
-      {note && <p className="mt-0.5 text-xs text-muted-foreground">{note}</p>}
+    <section className={`min-w-0 rounded-[1rem] border border-border bg-card p-4 shadow-[0_1px_3px_rgb(23_63_53/0.05)] sm:p-5 ${className}`}>
+      <div className="flex min-h-9 items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="truncate text-[0.95rem] font-semibold tracking-tight">{title}</h2>
+          {note && <p className="mt-0.5 text-xs text-muted-foreground">{note}</p>}
+        </div>
+        {action}
+      </div>
       {children}
     </section>
   )
 }
 
-// Sales over time: one series, so one colour and no legend; every bar shows its figures on hover
-// (and to keyboard and screen-reader users through the table below the chart)
+function PanelLink({ to, children }) {
+  return (
+    <Link to={to} className="inline-flex min-h-9 shrink-0 items-center gap-0.5 rounded-lg px-2 text-xs font-semibold text-primary hover:bg-muted">
+      {children} <ChevronRight size={14} aria-hidden="true" />
+    </Link>
+  )
+}
+
+// A tiny trend line for a KPI card. Decorative: the full figures are in the sales chart.
+function Spark({ values, color }) {
+  if (values.length < 2) return null
+  const max = Math.max(...values, 1)
+  const pts = values.map((v, i) => `${(i / (values.length - 1)) * 100},${30 - (v / max) * 26 - 2}`).join(' ')
+  return (
+    <svg viewBox="0 0 100 30" preserveAspectRatio="none" className="h-8 w-20 shrink-0" aria-hidden="true">
+      <polyline points={pts} fill="none" stroke={color} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+    </svg>
+  )
+}
+
+const TONES = {
+  green: 'bg-accent-soft text-primary',
+  gold: 'bg-accent/15 text-[#7a4f18]',
+  info: 'bg-info-soft text-info',
+  danger: 'bg-danger-soft text-danger',
+}
+
+function StatCard({ icon: Icon, tone, label, value, note, spark, sparkColor = GREEN, link }) {
+  return (
+    <div className="min-w-0 rounded-[1rem] border border-border bg-card p-4 shadow-[0_1px_3px_rgb(23_63_53/0.05)]">
+      <div className="flex min-w-0 items-center gap-3">
+        <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-full ${TONES[tone]}`}>
+          <Icon size={20} aria-hidden="true" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-xs font-medium text-muted-foreground">{label}</p>
+          <p className="tabular mt-0.5 truncate text-xl font-bold leading-tight tracking-tight" title={String(value)}>{value}</p>
+        </div>
+      </div>
+      <div className="mt-2 flex min-h-8 items-end justify-between gap-3">
+        {link ? (
+          <Link to={link.to} className="inline-flex items-center gap-0.5 text-xs font-semibold text-danger hover:underline">
+            {link.label} <ChevronRight size={13} aria-hidden="true" />
+          </Link>
+        ) : (
+          <p className="min-w-0 truncate text-xs text-muted-foreground" title={note}>{note}</p>
+        )}
+        {spark && <Spark values={spark} color={sparkColor} />}
+      </div>
+    </div>
+  )
+}
+
+// Sales over time as a filled line. Hover or focus a point for its figures; screen readers get the table.
 function SalesChart({ series, hourly }) {
   const { t, lang } = useLang()
   const [hover, setHover] = useState(null)
   const max = Math.max(1, ...series.map((s) => s.sales))
-  const step = max > 0 ? niceStep(max) : 1
+  const step = niceStep(max)
   const top = Math.ceil(max / step) * step
   const ticks = [0, 1, 2, 3].map((n) => (top / 3) * n)
   const label = (s) => (hourly ? s.label : formatDate(s.key, lang, { day: 'numeric', month: 'short' }))
-  const every = Math.ceil(series.length / 8) // a label every few bars, never on all of them
+  const every = Math.ceil(series.length / 7)
+  const x = (i) => (series.length === 1 ? 50 : (i / (series.length - 1)) * 100)
+  const y = (v) => 100 - (v / top) * 100
+  const line = series.map((s, i) => `${i ? 'L' : 'M'}${x(i)},${y(s.sales)}`).join(' ')
 
   return (
     <div className="mt-4">
-      <div className="relative h-48 sm:h-56">
-        {/* Recessive grid and its values */}
+      <div className="relative ml-9 h-52">
         {ticks.map((v) => (
-          <div key={v} className="absolute inset-x-0 border-t border-border/70" style={{ bottom: `${(v / top) * 100}%` }}>
-            <span className="tabular absolute -top-2.5 left-0 bg-card pr-1 text-[10px] text-muted-foreground">{v >= 1000 ? `${Math.round(v / 100) / 10}k` : Math.round(v)}</span>
+          <div key={v} className="absolute inset-x-0 border-t border-dashed border-border" style={{ bottom: `${(v / top) * 100}%` }}>
+            <span className="tabular absolute -left-9 -top-2 w-8 text-right text-[10px] text-muted-foreground">{v >= 1000 ? `${Math.round(v / 100) / 10}k` : Math.round(v)}</span>
           </div>
         ))}
-        <ul className="absolute inset-0 left-8 flex items-end gap-[2px]">
+        <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 h-full w-full overflow-visible" aria-hidden="true">
+          <defs>
+            <linearGradient id="manager-sales-fill" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor={GOLD} stopOpacity="0.35" />
+              <stop offset="100%" stopColor={GOLD} stopOpacity="0.02" />
+            </linearGradient>
+          </defs>
+          <path d={`${line} L${x(series.length - 1)},100 L${x(0)},100 Z`} fill="url(#manager-sales-fill)" />
+          <path d={line} fill="none" stroke={GOLD} strokeWidth="2.25" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+        </svg>
+        <ul className="absolute inset-0">
           {series.map((s, i) => (
             <li
               key={s.key}
-              className="relative flex h-full flex-1 cursor-default items-end"
+              tabIndex={0}
+              aria-label={`${label(s)}: ${formatETB(s.sales, lang)}, ${s.bills} ${t('rp_bills_n')}`}
               onMouseEnter={() => setHover(i)}
               onMouseLeave={() => setHover(null)}
               onFocus={() => setHover(i)}
               onBlur={() => setHover(null)}
-              tabIndex={0}
-              aria-label={`${label(s)}: ${formatETB(s.sales, lang)}, ${s.bills} ${t('rp_bills_n')}`}
+              className="absolute top-0 h-full -translate-x-1/2 cursor-default outline-none"
+              style={{ left: `${x(i)}%`, width: `${Math.max(100 / series.length, 2)}%` }}
             >
-              <div className="w-full rounded-t-[4px]" style={{ height: `${(s.sales / top) * 100}%`, minHeight: s.sales ? 2 : 0, background: SERIES, opacity: hover === null || hover === i ? 1 : 0.55 }} />
+              <span
+                className={`absolute left-1/2 -translate-x-1/2 translate-y-1/2 rounded-full border-2 border-white transition-all ${hover === i ? 'h-3.5 w-3.5' : 'h-2 w-2'}`}
+                style={{ bottom: `${(s.sales / top) * 100}%`, background: GOLD }}
+              />
               {hover === i && (
-                <div role="tooltip" className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-2 -translate-x-1/2 whitespace-nowrap rounded-lg border border-border bg-card px-2.5 py-1.5 text-xs">
+                <div role="tooltip" className="pointer-events-none absolute left-1/2 z-10 -translate-x-1/2 whitespace-nowrap rounded-lg border border-border bg-card px-2.5 py-1.5 text-xs shadow-md" style={{ bottom: `calc(${(s.sales / top) * 100}% + 0.9rem)` }}>
                   <p className="font-semibold">{label(s)}</p>
                   <p className="tabular">{formatETB(s.sales, lang)}</p>
-                  <p className="tabular text-muted-foreground">
-                    {s.bills} {t('rp_bills_n')}
-                  </p>
+                  <p className="tabular text-muted-foreground">{s.bills} {t('rp_bills_n')}</p>
                 </div>
               )}
             </li>
           ))}
         </ul>
       </div>
-      <ul className="ml-8 mt-1 flex gap-[2px]" aria-hidden="true">
-        {series.map((s, i) => (
-          <li key={s.key} className="flex-1 truncate text-center text-[10px] text-muted-foreground">
-            {i % every === 0 ? label(s) : ''}
-          </li>
-        ))}
-      </ul>
+      <div className="relative ml-9 mt-1.5 h-4" aria-hidden="true">
+        {series.map((s, i) =>
+          i % every === 0 ? (
+            <span key={s.key} className="absolute -translate-x-1/2 whitespace-nowrap text-[10px] text-muted-foreground" style={{ left: `${x(i)}%` }}>
+              {label(s)}
+            </span>
+          ) : null,
+        )}
+      </div>
       <table className="sr-only">
         <caption>{t('rp_sales_time')}</caption>
         <tbody>
@@ -136,9 +210,7 @@ function SalesChart({ series, hourly }) {
             <tr key={s.key}>
               <th scope="row">{label(s)}</th>
               <td>{formatETB(s.sales, lang)}</td>
-              <td>
-                {s.bills} {t('rp_bills_n')}
-              </td>
+              <td>{s.bills} {t('rp_bills_n')}</td>
             </tr>
           ))}
         </tbody>
@@ -154,14 +226,130 @@ function niceStep(max) {
   return [1, 2, 5, 10].map((m) => m * p).find((s) => s >= raw)
 }
 
-export default function Manager() {
+// Every table in the chosen area, as a small table with chairs, linked to its order
+function Occupancy() {
+  const { t, pick } = useLang()
+  const store = useStore()
+  const [area, setArea] = useState('all')
+  const shown = store.tables.filter((tb) => area === 'all' || tb.area === area)
+  const counts = store.tables.reduce((c, tb) => {
+    const s = store.floorStatus(tb.id)
+    c[s] = (c[s] ?? 0) + 1
+    return c
+  }, {})
+  return (
+    <Panel
+      title={t('rp_occupancy')}
+      className="lg:col-span-4"
+      action={
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-success-soft px-2.5 py-1 text-xs font-semibold text-success">
+          <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-success" aria-hidden="true" /> {t('m_live')}
+        </span>
+      }
+    >
+      {store.areas.length > 1 && (
+        <div className="mt-3 flex flex-wrap gap-1.5" role="group" aria-label={t('rp_occupancy')}>
+          {[{ id: 'all' }, ...store.areas].map((a) => (
+            <button
+              key={a.id}
+              type="button"
+              aria-pressed={area === a.id}
+              onClick={() => setArea(a.id)}
+              className="min-h-8 cursor-pointer rounded-lg border border-border bg-card px-3 text-xs font-semibold text-muted-foreground hover:bg-muted hover:text-foreground"
+            >
+              {a.id === 'all' ? t('m_all_areas') : areaName(a, t, pick)}
+            </button>
+          ))}
+        </div>
+      )}
+      <ul className="mt-3 grid grid-cols-4 gap-x-2 gap-y-3 rounded-xl border border-border/70 bg-muted/30 p-3">
+        {shown.map((table) => {
+          const status = store.floorStatus(table.id)
+          const name = `${t('menu_table')} ${table.name} · ${t(`fs_${status}`)}`
+          return (
+            <li key={table.id}>
+              <Link to={`/staff/dine-in?table=${encodeURIComponent(table.id)}`} aria-label={name} title={name} className="group flex flex-col items-center gap-[3px]">
+                <span className={`h-1 w-5 rounded-full ${DOT[status]} opacity-60`} aria-hidden="true" />
+                <span className={`grid h-10 w-full max-w-14 place-items-center rounded-lg border text-xs font-bold transition-transform group-hover:-translate-y-0.5 ${TILE[status]}`}>T{table.name}</span>
+                <span className={`h-1 w-5 rounded-full ${DOT[status]} opacity-60`} aria-hidden="true" />
+              </Link>
+            </li>
+          )
+        })}
+      </ul>
+      <ul className="mt-3 flex flex-wrap gap-x-3 gap-y-1">
+        {['available', 'occupied', 'attention', 'cleaning', 'out'].map((s) => (
+          <li key={s} className="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground">
+            <span className={`h-2 w-2 rounded-full ${DOT[s]}`} aria-hidden="true" />
+            {t(`fs_${s}`)} <span className="tabular font-semibold text-foreground">{counts[s] ?? 0}</span>
+          </li>
+        ))}
+      </ul>
+    </Panel>
+  )
+}
+
+const minutesAgo = (at) => Math.max(0, Math.floor((Date.now() - at) / 60000))
+
+// A dish's photo from the menu, or a plain plate when there is none
+function Thumb({ name }) {
+  const { menu } = useStore()
+  const base = name?.en?.replace(/\s*\(.*\)$/, '')
+  const src = menu.find((d) => d.name?.en === base)?.photo
+  return src ? (
+    <img src={src} alt="" loading="lazy" className="h-10 w-10 shrink-0 rounded-lg object-cover" />
+  ) : (
+    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-accent-soft text-primary" aria-hidden="true">
+      <UtensilsCrossed size={16} />
+    </span>
+  )
+}
+
+function RecentOrders() {
+  const { t, pick, lang } = useLang()
+  const { tickets, bills } = useStore()
+  const recent = useMemo(() => [...tickets].sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0)).slice(0, 5), [tickets])
+  const totalOf = (ticket) => bills.flatMap((b) => b.items).filter((i) => i.id?.startsWith(`${ticket.id}-`)).reduce((s, i) => s + i.price, 0)
+  return (
+    <Panel title={t('m_recent')} className="lg:col-span-3">
+      {recent.length === 0 ? (
+        <p className="mt-4 text-sm text-muted-foreground">{t('m_no_orders')}</p>
+      ) : (
+        <ul className="mt-2 divide-y divide-border/70">
+          {recent.map((ticket) => {
+            const ago = ticket.createdAt ? minutesAgo(ticket.createdAt) : null
+            const where = ticket.type === 'dinein' && ticket.table ? `${t('menu_table')} ${ticket.table.slice(1)}` : t('dir_takeaway')
+            const total = totalOf(ticket)
+            return (
+              <li key={ticket.id} className="flex items-center gap-3 py-2.5">
+                <Thumb name={ticket.items[0]?.name} />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-semibold" title={ticket.items.map((i) => `${i.qty}× ${pick(i.name)}`).join(', ')}>
+                    #{ticket.id}
+                  </p>
+                  <p className="truncate text-xs text-muted-foreground">
+                    {where}
+                    {ago !== null && ` · ${ago === 0 ? t('m_just_now') : `${ago} ${t('minutes')} ${t('m_ago')}`}`}
+                  </p>
+                </div>
+                <div className="flex shrink-0 flex-col items-end gap-0.5">
+                  {total > 0 && <p className="tabular text-sm font-semibold">{formatETB(total, lang)}</p>}
+                  <span className={`whitespace-nowrap rounded-md px-1.5 py-px text-[10px] font-semibold ${STATUS_PILL[ticket.status] ?? 'bg-muted text-muted-foreground'}`}>{t(`status_${ticket.status}`)}</span>
+                </div>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </Panel>
+  )
+}
+
+// `home`: shown as the manager's landing page, with `extra` (the app shortcuts) at the bottom
+export default function Manager({ home = false, extra = null }) {
   const { t, pick, lang } = useLang()
   const store = useStore()
-  const floorCounts = store.tables.reduce((counts, table) => {
-    const status = store.floorStatus(table.id)
-    counts[status] = (counts[status] ?? 0) + 1
-    return counts
-  }, {})
+  const session = getSession()
   const [days, setDays] = useState(1)
   const [report, setReport] = useState(null)
   const [error, setError] = useState('')
@@ -187,35 +375,41 @@ export default function Manager() {
   ]
   const money = (v) => formatETB(v ?? 0, lang)
   const methodTotal = r ? r.methods.cash + r.methods.digital : 0
-  const topRevenue = r?.best[0]?.revenue || 1
+  const topQty = Math.max(1, ...(r?.best ?? []).map((b) => b.qty))
+  const sparkSales = r?.series?.map((s) => s.sales) ?? []
+  const sparkBills = r?.series?.map((s) => s.bills) ?? []
+  const firstName = session?.name?.split(' ')[0]
+  const topWaiter = Math.max(1, ...(r?.waiters ?? []).map((w) => w.sales))
+
+  const periodPicker = backendOn && (
+    <select
+      value={days}
+      onChange={(e) => setDays(Number(e.target.value))}
+      aria-label={t('rp_period')}
+      className="min-h-9 cursor-pointer rounded-lg border border-border bg-card px-2.5 text-xs font-semibold"
+    >
+      {periods.map(([d, label]) => (
+        <option key={d} value={d}>{label}</option>
+      ))}
+    </select>
+  )
 
   return (
     <div className="manager-dashboard">
-      <PageHeader title={t('m_title')} desc={t('m_desc')}>
-        {backendOn && (
-          <div role="radiogroup" aria-label={t('rp_period')} className="manager-period clay-inset inline-flex rounded-xl p-1">
-            {periods.map(([d, label]) => (
-              <button
-                key={d}
-                role="radio"
-                aria-checked={days === d}
-                onClick={() => setDays(d)}
-                className={`min-h-10 cursor-pointer rounded-lg px-3 text-sm font-semibold ${days === d ? 'bg-foreground text-white' : 'text-muted-foreground hover:text-foreground'}`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-        )}
+      <PageHeader title={home ? t('m_dashboard') : t('m_title')} desc={`${t('apps_hello')}${firstName ? `, ${firstName}` : ''}. ${t('m_today_note')}`}>
+        <span className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-border bg-card px-3 text-sm font-semibold">
+          {formatDate(new Date(), lang, { day: 'numeric', month: 'long', year: 'numeric' })}
+          <CalendarDays size={16} className="text-muted-foreground" aria-hidden="true" />
+        </span>
       </PageHeader>
 
       {error && (
-        <p role="alert" className="manager-message mb-4 flex items-center gap-2 text-sm font-semibold text-primary">
+        <p role="alert" className="mb-4 flex items-center gap-2 rounded-xl border border-danger/30 bg-danger-soft px-3 py-2 text-sm font-semibold text-danger">
           <AlertTriangle size={15} aria-hidden="true" /> {error}
         </p>
       )}
       {r?.demo && (
-        <p className="manager-message mb-4 flex items-center gap-2 text-sm text-muted-foreground">
+        <p className="mb-4 flex items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 text-sm text-muted-foreground">
           <Info size={15} aria-hidden="true" /> {t('rp_demo')}
         </p>
       )}
@@ -223,107 +417,26 @@ export default function Manager() {
 
       {r && (
         <>
-          <div className="manager-kpis grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-            <Kpi icon={TrendingUp} label={t('rp_sales')} value={money(r.kpis.sales)} />
-            <Kpi icon={ReceiptText} label={t('rp_bills')} value={r.kpis.bills} />
-            <Kpi icon={Wallet} label={t('rp_average')} value={money(r.kpis.average)} />
-            <Kpi icon={Percent} label={t('vat_line')} value={money(r.kpis.tax)} />
-            <Kpi icon={Clock} label={t('rp_open')} value={r.kpis.open} note={t('rp_open_note')} />
-            <Kpi icon={Ban} label={t('rp_rejected')} value={r.kpis.rejected} />
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <StatCard icon={TrendingUp} tone="gold" label={t('rp_sales')} value={money(r.kpis.sales)} note={`${t('rp_average')}: ${money(r.kpis.average)}`} spark={sparkSales} sparkColor={GOLD} />
+            <StatCard icon={ShoppingBag} tone="green" label={t('m_orders')} value={r.kpis.bills} note={`${t('rp_rejected')}: ${r.kpis.rejected}`} spark={sparkBills} />
+            <StatCard icon={Clock} tone="info" label={t('rp_open')} value={r.kpis.open} note={t('rp_open_note')} />
+            <StatCard icon={AlertTriangle} tone="danger" label={t('m_alerts')} value={r.low.length} link={r.low.length ? { to: '/staff/inventory', label: t('m_view_alerts') } : null} note={t('po_nothing_low')} />
           </div>
 
-          <div className="manager-panels mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            <Card title={t('rp_sales_time')} className="sm:col-span-2" note={days === 1 ? t('rp_by_hour') : t('rp_by_day')}>
+          <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-12">
+            <Panel title={t('rp_sales_time')} note={days === 1 ? t('rp_by_hour') : t('rp_by_day')} className="md:col-span-2 lg:col-span-5" action={periodPicker}>
+              <div className="mt-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                <p className="tabular text-2xl font-bold tracking-tight">{money(r.kpis.sales)}</p>
+                <p className="tabular text-xs text-muted-foreground">{t('vat_line')}: {money(r.kpis.tax)}</p>
+              </div>
               {r.series.length ? <SalesChart series={r.series} hourly={days === 1} /> : <p className="mt-4 text-sm text-muted-foreground">{t('rp_needs_backend')}</p>}
-            </Card>
+            </Panel>
 
-            <Card title={t('rp_occupancy')}>
-              <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1.5" aria-label={t('rp_occupancy')}>
-                {['available', 'occupied', 'attention', 'cleaning', 'out'].map((status) => (
-                  <span key={status} className="inline-flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
-                    <span className={`h-2 w-2 rounded-full ${FLOOR_STATUS_STYLE[status].split(' ')[0]}`} aria-hidden="true" />
-                    {t(`fs_${status}`)} <span className="tabular font-semibold text-foreground">{floorCounts[status] ?? 0}</span>
-                  </span>
-                ))}
-              </div>
-              <ul className="manager-table-grid mt-3 grid grid-cols-4 gap-2 sm:grid-cols-3 lg:grid-cols-4">
-                {store.tables.map((table) => {
-                  const status = store.floorStatus(table.id)
-                  return (
-                    <li key={table.id}>
-                      <Link
-                        to={`/staff/dine-in?table=${encodeURIComponent(table.id)}`}
-                        aria-label={`${t('menu_table')} ${table.name} · ${t(`fs_${status}`)}`}
-                        title={`${t('menu_table')} ${table.name} · ${t(`fs_${status}`)}`}
-                        className={`manager-table-tile flex min-h-10 items-center justify-center rounded-lg px-2 text-sm font-bold transition-transform hover:-translate-y-0.5 ${FLOOR_STATUS_STYLE[status]}`}
-                      >
-                        {t('menu_table')} {table.name}
-                      </Link>
-                    </li>
-                  )
-                })}
-              </ul>
-            </Card>
+            <Occupancy />
+            <RecentOrders />
 
-            <Card title={t('rp_item_orders')}>
-              <div className="mt-3 space-y-3">
-                {[
-                  [t('rp_most_ordered'), r.mostOrdered],
-                  [t('rp_least_ordered'), r.leastOrdered],
-                ].map(([label, item]) => (
-                  <div key={label} className="rounded-lg border border-border/70 bg-muted/40 px-3 py-2.5">
-                    <p className="text-xs font-semibold text-muted-foreground">{label}</p>
-                    {item ? (
-                      <>
-                        <p className="mt-1 truncate font-semibold" title={pick(item.name)}>{pick(item.name)}</p>
-                        <p className="mt-0.5 text-sm text-muted-foreground"><span className="tabular font-bold text-foreground">{item.qty}</span> {t('rp_sold')}</p>
-                      </>
-                    ) : (
-                      <p className="mt-1 text-sm text-muted-foreground">{t('rp_nothing')}</p>
-                    )}
-                  </div>
-                ))}
-              </div>
-            </Card>
-
-            <Card title={t('rp_best')} className="sm:col-span-2" note={t('rp_cost_note')}>
-              {r.best.length ? (
-                <div className="mt-3 overflow-x-auto">
-                  <table className="w-full min-w-[480px] text-sm">
-                    <thead className="text-left text-xs text-muted-foreground">
-                      <tr>
-                        <th className="py-1.5 font-semibold">{t('rp_dish')}</th>
-                        <th className="py-1.5 text-right font-semibold">{t('rp_sold')}</th>
-                        <th className="py-1.5 font-semibold">
-                          <span className="sr-only">{t('rp_revenue')}</span>
-                        </th>
-                        <th className="py-1.5 text-right font-semibold">{t('rp_revenue')}</th>
-                        <th className="py-1.5 text-right font-semibold">{t('rp_food_cost')}</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {r.best.map((b) => (
-                        <tr key={b.id} className="border-t border-border/70">
-                          <td className="py-2 font-medium">{pick(b.name)}</td>
-                          <td className="tabular py-2 text-right">{b.qty}</td>
-                          <td className="w-1/4 py-2 pl-3" aria-hidden="true">
-                            <div className="h-2 rounded-r-[4px]" style={{ width: `${(b.revenue / topRevenue) * 100}%`, background: SERIES }} />
-                          </td>
-                          <td className="tabular py-2 text-right font-semibold">{money(b.revenue)}</td>
-                          <td className="tabular py-2 text-right text-muted-foreground">
-                            {b.costComplete ? `${money(b.foodCost)} · ${Math.round((b.foodCost / b.revenue) * 100)}%` : '—'}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              ) : (
-                <p className="mt-4 text-sm text-muted-foreground">{t('rp_nothing')}</p>
-              )}
-            </Card>
-
-            <Card title={t('rp_payments')}>
+            <Panel title={t('rp_payments')} className="lg:col-span-4">
               {methodTotal > 0 ? (
                 <>
                   {/* Two categories: a split bar with a 2px gap, labelled with names and amounts */}
@@ -344,70 +457,125 @@ export default function Manager() {
               ) : (
                 <p className="mt-4 text-sm text-muted-foreground">{t('rp_nothing')}</p>
               )}
-            </Card>
-
-            <Card title={t('rp_low')}>
-              <ul className="mt-3 space-y-2">
-                {r.low.length === 0 && <li className="text-sm text-muted-foreground">{t('po_nothing_low')}</li>}
-                {r.low.map((l) => (
-                  <li key={l.ingredient} className="flex items-center gap-2 text-sm">
-                    <AlertTriangle size={16} className="shrink-0 text-warning" aria-hidden="true" />
-                    <span className="flex-1 font-medium">{pick(l.name)}</span>
-                    <span className="tabular text-muted-foreground">
-                      {l.onHand} {t('rp_left')}
-                      {l.coming > 0 && ` · +${l.coming} ${t('rp_coming')}`}
-                    </span>
-                  </li>
+              <div className="mt-4 grid grid-cols-2 gap-2 border-t border-border/70 pt-4">
+                {[
+                  [t('rp_most_ordered'), r.mostOrdered],
+                  [t('rp_least_ordered'), r.leastOrdered],
+                ].map(([label, item]) => (
+                  <div key={label} className="min-w-0 rounded-lg bg-muted/50 px-3 py-2.5">
+                    <p className="text-[11px] font-semibold text-muted-foreground">{label}</p>
+                    {item ? (
+                      <>
+                        <p className="mt-1 truncate text-sm font-semibold" title={pick(item.name)}>{pick(item.name)}</p>
+                        <p className="text-xs text-muted-foreground"><span className="tabular font-bold text-foreground">{item.qty}</span> {t('rp_sold')}</p>
+                      </>
+                    ) : (
+                      <p className="mt-1 text-xs text-muted-foreground">{t('rp_nothing')}</p>
+                    )}
+                  </div>
                 ))}
-              </ul>
-            </Card>
+              </div>
+            </Panel>
 
-            {r.kitchen && (
-              <Card title={t('rp_kitchen')}>
-                <dl className="mt-3 space-y-1.5 text-sm">
-                  <div className="flex justify-between">
-                    <dt className="flex items-center gap-1.5 text-muted-foreground">
-                      <ChefHat size={14} aria-hidden="true" /> {t('rp_avg_ready')}
-                    </dt>
-                    <dd className="tabular font-semibold">{r.kitchen.avgReadyMinutes == null ? '—' : `${r.kitchen.avgReadyMinutes} ${t('minutes')}`}</dd>
-                  </div>
-                  <div className="flex justify-between">
-                    <dt className="text-muted-foreground">{t('rp_slowest')}</dt>
-                    <dd className="tabular">{r.kitchen.slowest == null ? '—' : `${r.kitchen.slowest} ${t('minutes')}`}</dd>
-                  </div>
-                  <div className="flex justify-between">
-                    <dt className="text-muted-foreground">{t('rp_tickets')}</dt>
-                    <dd className="tabular">{r.kitchen.tickets}</dd>
-                  </div>
-                  <div className="flex justify-between">
-                    <dt className="text-muted-foreground">{t('rp_rejected_k')}</dt>
-                    <dd className="tabular">
-                      {r.kitchen.rejected} · {r.kitchen.cancelled}
-                    </dd>
-                  </div>
-                </dl>
-                {r.kitchen.timed < r.kitchen.tickets && <p className="mt-2 text-xs text-muted-foreground">{t('rp_timed_note')}</p>}
-              </Card>
-            )}
-
-            {backendOn && (
-              <Card title={t('rp_waiters')} className={r.kitchen ? '' : 'lg:col-span-1'}>
-                <ul className="mt-3 space-y-2 text-sm">
-                  {r.waiters.length === 0 && <li className="text-muted-foreground">{t('rp_nothing')}</li>}
-                  {r.waiters.map((w) => (
-                    <li key={w.id} className="flex justify-between gap-2">
-                      <span className="font-medium">{w.name}</span>
-                      <span className="tabular text-muted-foreground">
-                        {w.bills} {t('rp_bills_n')} · <span className="font-semibold text-foreground">{money(w.sales)}</span>
-                      </span>
+            <Panel title={t('rp_best')} note={t('rp_cost_note')} className="lg:col-span-4">
+              {r.best.length ? (
+                <ul className="mt-3 space-y-3">
+                  {r.best.slice(0, 5).map((b) => (
+                    <li key={b.id} className="flex items-center gap-3">
+                      <Thumb name={b.name} />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-baseline justify-between gap-2">
+                          <p className="truncate text-sm font-semibold">{pick(b.name)}</p>
+                          <p className="tabular shrink-0 text-sm font-semibold">{money(b.revenue)}</p>
+                        </div>
+                        <div className="mt-1 flex items-center gap-2">
+                          <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted" aria-hidden="true">
+                            <div className="h-full rounded-full" style={{ width: `${(b.qty / topQty) * 100}%`, background: GOLD }} />
+                          </div>
+                          <span className="tabular shrink-0 text-[11px] text-muted-foreground">
+                            {b.qty} {t('rp_sold')}
+                            {b.costComplete && ` · ${t('rp_food_cost')} ${Math.round((b.foodCost / b.revenue) * 100)}%`}
+                          </span>
+                        </div>
+                      </div>
                     </li>
                   ))}
                 </ul>
-              </Card>
+              ) : (
+                <p className="mt-4 text-sm text-muted-foreground">{t('rp_nothing')}</p>
+              )}
+            </Panel>
+
+            <Panel title={t('rp_low')} className="lg:col-span-4" action={r.low.length > 0 && <PanelLink to="/staff/inventory">{t('m_view_all')}</PanelLink>}>
+              <ul className="mt-2 divide-y divide-border/70">
+                {r.low.length === 0 && <li className="py-2 text-sm text-muted-foreground">{t('po_nothing_low')}</li>}
+                {r.low.slice(0, 6).map((l) => (
+                  <li key={l.ingredient} className="flex items-center gap-3 py-2.5">
+                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-warning-soft text-warning" aria-hidden="true">
+                      <AlertTriangle size={16} />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-semibold">{pick(l.name)}</p>
+                      <p className="tabular text-xs text-muted-foreground">
+                        {l.onHand} {t('rp_left')}
+                        {l.coming > 0 && ` · +${l.coming} ${t('rp_coming')}`}
+                      </p>
+                    </div>
+                    <Link to="/staff/purchasing" className="shrink-0 text-xs font-semibold text-danger hover:underline">
+                      {t('m_reorder')}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </Panel>
+
+            {(r.kitchen || backendOn) && (
+              <Panel title={t('m_team')} className="md:col-span-2 lg:col-span-12">
+                <div className="mt-3 grid grid-cols-1 gap-5 lg:grid-cols-2">
+                  {r.kitchen ? (
+                    <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                      {[
+                        [Timer, t('rp_avg_ready'), r.kitchen.avgReadyMinutes == null ? '—' : `${r.kitchen.avgReadyMinutes} ${t('minutes')}`, 'green'],
+                        [ChefHat, t('rp_slowest'), r.kitchen.slowest == null ? '—' : `${r.kitchen.slowest} ${t('minutes')}`, 'gold'],
+                        [ReceiptText, t('rp_tickets'), r.kitchen.tickets, 'info'],
+                        [Ban, t('rp_rejected_k'), `${r.kitchen.rejected} · ${r.kitchen.cancelled}`, 'danger'],
+                      ].map(([Icon, label, value, tone]) => (
+                        <li key={label} className="flex min-w-0 items-center gap-2.5 rounded-xl border border-border/70 p-3">
+                          <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-full ${TONES[tone]}`}><Icon size={16} aria-hidden="true" /></span>
+                          <span className="min-w-0">
+                            <span className="block truncate text-[11px] text-muted-foreground">{label}</span>
+                            <span className="tabular block text-base font-bold">{value}</span>
+                          </span>
+                        </li>
+                      ))}
+                      {r.kitchen.timed < r.kitchen.tickets && <li className="col-span-full text-xs text-muted-foreground">{t('rp_timed_note')}</li>}
+                    </ul>
+                  ) : (
+                    <p className="text-sm text-muted-foreground">{t('rp_nothing')}</p>
+                  )}
+                  <div className="min-w-0">
+                    <p className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground"><Users size={14} aria-hidden="true" /> {t('rp_waiters')}</p>
+                    <ul className="mt-2 space-y-2.5">
+                      {r.waiters.length === 0 && <li className="text-sm text-muted-foreground">{t('rp_nothing')}</li>}
+                      {r.waiters.map((w) => (
+                        <li key={w.id} className="grid grid-cols-[minmax(0,9rem)_1fr_auto] items-center gap-3 text-sm">
+                          <span className="truncate font-medium">{w.name}</span>
+                          <span className="h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden="true">
+                            <span className="block h-full rounded-full" style={{ width: `${(w.sales / topWaiter) * 100}%`, background: GREEN }} />
+                          </span>
+                          <span className="tabular text-right text-xs text-muted-foreground">
+                            {w.bills} {t('rp_bills_n')} · <span className="font-semibold text-foreground">{money(w.sales)}</span>
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
+              </Panel>
             )}
 
             {backendOn && (
-              <Card title={t('rp_corrections')} note={t('rp_corrections_note')}>
+              <Panel title={t('rp_corrections')} note={t('rp_corrections_note')} className="lg:col-span-6">
                 <ul className="mt-3 space-y-2 text-sm">
                   {r.corrections.length === 0 && <li className="text-muted-foreground">{t('rp_nothing')}</li>}
                   {r.corrections.map((c, i) => (
@@ -424,14 +592,14 @@ export default function Manager() {
                     </li>
                   ))}
                 </ul>
-              </Card>
+              </Panel>
             )}
 
             {backendOn && (
-              <Card title={t('rp_shifts')} className="sm:col-span-2">
+              <Panel title={t('rp_shifts')} className="lg:col-span-6">
                 {r.shifts.length ? (
                   <div className="mt-3 overflow-x-auto">
-                    <table className="w-full min-w-[480px] text-sm">
+                    <table className="w-full min-w-[420px] text-sm">
                       <thead className="text-left text-xs text-muted-foreground">
                         <tr>
                           <th className="py-1.5 font-semibold">{t('c_shift')}</th>
@@ -445,14 +613,12 @@ export default function Manager() {
                           <tr key={s.id} className="border-t border-border/70">
                             <td className="py-2">
                               <span className="font-mono font-semibold">{s.id}</span>
-                              <span className="block text-xs text-muted-foreground">
-                                {s.by} · {formatDateTime(s.closedAt, lang)}
-                              </span>
+                              <span className="block text-xs text-muted-foreground">{s.by} · {formatDateTime(s.closedAt, lang)}</span>
                             </td>
                             <td className="py-2 text-right">{money(s.expected)}</td>
                             <td className="py-2 text-right">{money(s.counted)}</td>
                             {/* Shortages show with a minus sign and a word, not by colour alone */}
-                            <td className={`py-2 text-right font-semibold ${s.difference < 0 ? 'text-primary' : ''}`}>
+                            <td className={`py-2 text-right font-semibold ${s.difference < 0 ? 'text-danger' : ''}`}>
                               {s.difference === 0 ? t('sh_matches') : `${s.difference > 0 ? '+' : ''}${money(s.difference)} ${s.difference < 0 ? t('sh_short') : t('sh_over')}`}
                             </td>
                           </tr>
@@ -463,24 +629,25 @@ export default function Manager() {
                 ) : (
                   <p className="mt-4 text-sm text-muted-foreground">{t('sh_no_history')}</p>
                 )}
-              </Card>
+              </Panel>
             )}
 
             {r.branches.length > 1 && (
-              <Card title={t('m_branches')}>
+              <Panel title={t('m_branches')} className="lg:col-span-4">
                 <ul className="mt-3 space-y-2 text-sm">
                   {r.branches.map((b) => (
-                    <li key={b.id} className="flex justify-between">
-                      <span className="font-medium">{b.name}</span>
+                    <li key={b.id} className="flex items-center justify-between gap-2">
+                      <span className="flex items-center gap-2 font-medium"><Wallet size={14} className="text-muted-foreground" aria-hidden="true" />{b.name}</span>
                       <span className="tabular font-semibold">{money(b.sales)}</span>
                     </li>
                   ))}
                 </ul>
-              </Card>
+              </Panel>
             )}
           </div>
         </>
       )}
+      {extra && <div className="mt-4">{extra}</div>}
     </div>
   )
 }

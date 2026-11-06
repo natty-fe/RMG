@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
-  motion, AnimatePresence, useAnimate, useInView, useMotionValueEvent, useReducedMotion, useScroll,
+  motion, AnimatePresence, useMotionValueEvent, useReducedMotion, useScroll,
 } from 'framer-motion'
 import {
   QrCode, ChefHat, SplitSquareHorizontal, Wallet, Building2, Calculator, Boxes, BarChart3,
@@ -23,7 +23,7 @@ import restaurantRoof1440 from './assets/restaurant/restaurant-roof-1440.webp'
 import coffeeService720 from './assets/restaurant/coffee-service-720.webp'
 import coffeeService1440 from './assets/restaurant/coffee-service-1440.webp'
 
-// WebP at a phone width and a laptop width; the single-file page carries only the smaller one
+// WebP at a phone width and a laptop width; the page built for disk carries only the smaller one
 const shot = (small, large) => (import.meta.env.MODE === 'file' ? { src: small } : { src: large, srcSet: `${small} 720w, ${large} 1440w` })
 const restaurantPhotos = [
   shot(restaurantSeating720, restaurantSeating1440),
@@ -77,7 +77,7 @@ function Nav() {
   return (
     <header ref={navRef} className="sticky top-0 z-40 glass rounded-none border-x-0 border-t-0 pt-[env(safe-area-inset-top)]">
       <nav className="mx-auto flex min-h-16 max-w-6xl items-center justify-between gap-2 px-3 sm:px-6">
-        <Logo compact />
+        <Logo />
         <div className="hidden items-center gap-5 lg:flex">
           {links.map(([href, label]) => (
             <a key={href} href={href} onClick={jump} className="text-sm font-semibold text-muted-foreground transition-colors hover:text-foreground">
@@ -529,7 +529,7 @@ function Story() {
       <section id="how" className="scroll-mt-16 bg-foreground pb-20 text-white">
         {heading}
         <ol className="mx-auto mt-10 grid max-w-6xl gap-10 px-4 sm:px-6 md:grid-cols-2">
-          {steps.map(([Icon, title, desc, Screen], i) => (
+          {steps.map(([, title, desc, Screen], i) => (
             <li key={title} className="flex flex-col items-center gap-5 text-center">
               <Phone><Screen /></Phone>
               <div><p className="font-display text-sm font-bold text-accent">0{i + 1}</p><h3 className="text-xl font-bold">{title}</h3><p className="mt-1 text-white/70">{desc}</p></div>
@@ -595,44 +595,6 @@ function Story() {
         </div>
       </section>
     </div>
-  )
-}
-/* ---------------- Restaurant owner showcase ---------------- */
-
-// Photos slide in from the sides of the screen into their cards: cards on the left come from the left edge,
-// cards on the right from the right edge, middle ones take turns. The card (which never moves) watches the
-// scroll, so it replays every time the card comes back into view without flickering.
-const slideDelays = [0, 0.12, 0.24]
-function SlideCard({ index, photo: src, alt, children }) {
-  const card = useRef(null)
-  const [frame, run] = useAnimate()
-  const inView = useInView(card, { amount: 0.4 })
-  const reduce = useReducedMotion()
-
-  useEffect(() => {
-    const el = frame.current
-    if (reduce) return void run(el, { opacity: 1, x: 0, rotate: 0 }, { duration: 0 })
-    if (!inView) return void run(el, { opacity: 0 }, { duration: 0 })
-    const r = card.current.getBoundingClientRect()
-    const mid = r.left + r.width / 2 - window.innerWidth / 2
-    const fromLeft = Math.abs(mid) < r.width / 4 ? index % 2 === 0 : mid < 0
-    // Start just past the edge of the screen on that side
-    const x = fromLeft ? -(r.right + 40) : window.innerWidth - r.left + 40
-    const delay = slideDelays[index % slideDelays.length]
-    run(el, { x, rotate: fromLeft ? -6 : 6, opacity: 1 }, { duration: 0 })
-    run(el, { x: 0, rotate: 0 }, { type: 'spring', stiffness: 140, damping: 19, mass: 1, delay })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [inView, reduce])
-
-  return (
-    <article ref={card} className="flex h-full flex-col rounded-3xl bg-[#173f35] shadow-xl">
-      <div className="h-52 rounded-t-3xl rounded-bl-[3rem] bg-black/20">
-        <div ref={frame} style={{ opacity: 0 }} className="relative z-30 h-full overflow-hidden rounded-t-3xl rounded-bl-[3rem] bg-[#245d4d] shadow-[0_18px_30px_-12px_rgb(0_0_0/0.6)]">
-          <img src={src} alt={alt} loading="lazy" decoding="async" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-110" />
-        </div>
-      </div>
-      {children}
-    </article>
   )
 }
 
@@ -849,7 +811,7 @@ function Footer() {
                 <Mail size={17} className="text-accent" aria-hidden="true" />
                 <span className="min-w-0 flex-1 truncate">{email || t('footer_email_support')}</span><ArrowUpRight size={15} aria-hidden="true" />
               </a>
-              <a href={telegram || '/help'} target={telegram ? '_blank' : undefined} rel={telegram ? 'noreferrer' : undefined} className="inline-flex min-h-11 items-center gap-3 rounded-xl border border-white/10 bg-white/[.04] px-3 text-sm hover:border-accent/50 hover:bg-white/[.08]">
+              <a href={telegram || '/help'} className="inline-flex min-h-11 items-center gap-3 rounded-xl border border-white/10 bg-white/[.04] px-3 text-sm hover:border-accent/50 hover:bg-white/[.08]">
                 <Send size={17} className="text-accent" aria-hidden="true" />
                 <span className="min-w-0 flex-1 truncate">{telegram ? t('footer_telegram') : t('footer_telegram_support')}</span><ArrowUpRight size={15} aria-hidden="true" />
               </a>
@@ -859,7 +821,7 @@ function Footer() {
             <h2 className="mb-3 text-sm font-bold uppercase tracking-[.12em] text-accent">{t('footer_follow')}</h2>
             <p className="mb-4 text-sm leading-6 text-muted-foreground">{t('footer_follow_sub')}</p>
             <div className="flex flex-wrap gap-2">
-              {[[Camera, 'Instagram', instagram], [Music2, 'TikTok', tiktok]].map(([Icon, label, href]) => href ? <a key={label} href={href} target="_blank" rel="noreferrer" aria-label={label} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-white/10 bg-white/[.04] px-3 text-sm font-semibold hover:border-accent/50 hover:bg-white/[.08]"><Icon size={17} className="text-accent" aria-hidden="true" />{label}<ArrowUpRight size={14} aria-hidden="true" /></a> : <span key={label} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-white/10 bg-white/[.04] px-3 text-sm text-muted-foreground"><Icon size={17} className="text-accent" aria-hidden="true" />{label}</span>)}
+              {[[Camera, 'Instagram', instagram], [Music2, 'TikTok', tiktok]].map(([Icon, label, href]) => href ? <a key={label} href={href} aria-label={label} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-white/10 bg-white/[.04] px-3 text-sm font-semibold hover:border-accent/50 hover:bg-white/[.08]"><Icon size={17} className="text-accent" aria-hidden="true" />{label}<ArrowUpRight size={14} aria-hidden="true" /></a> : <span key={label} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-white/10 bg-white/[.04] px-3 text-sm text-muted-foreground"><Icon size={17} className="text-accent" aria-hidden="true" />{label}</span>)}
             </div>
             <div className="mt-5"><LangToggle /></div>
           </div>

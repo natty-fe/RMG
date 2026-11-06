@@ -1,12 +1,12 @@
 // Talking to RMG's Odoo backend (the `gebeta` Odoo module, see odoo/addons/gebeta).
 //
 // The backend is switched on with VITE_BACKEND=odoo (see .env.example). Without it the app runs
-// as the in-browser demo it always was, so the single-file builds keep working offline.
+// as the in-browser demo it always was, so the pages built for disk keep working offline.
 //
 // Requests go to /odoo/..., which Vite (and the production web server) forwards to Odoo, so the
 // browser sees one site and Odoo's session cookie works without cross-site rules.
 
-// The single-file builds open from disk with no server behind them, so they always run as the demo
+// The pages built by build:files open from disk with no server behind them, so they always run as the demo
 export const backendOn = import.meta.env.VITE_BACKEND === 'odoo' && import.meta.env.MODE !== 'file'
 const base = import.meta.env.VITE_ODOO_PATH ?? '/odoo'
 
@@ -226,10 +226,8 @@ export const wireLine = (l) => ({
   option: l.option ?? null,
 })
 
-// --- Menu and stock (stage 4) -----------------------------------------------------------------
-// Each answers with the whole catalogue: { menu, ingredients, stock, stamp }
-export const fetchCatalogue = (branch) => call('/gebeta/menu', branch ? { branch } : {})
-export const saveDishApi = (item) => call('/gebeta/menu/save', { item })
+// --- Menu and stock (stage 4): each answers with the whole catalogue ---------------------------
+export const saveDishApi =(item) => call('/gebeta/menu/save', { item })
 export const deleteDishApi = (id) => call('/gebeta/menu/delete', { id })
 export const saveIngredientApi = (ingredient, start) => call('/gebeta/ingredient/save', { ingredient, start })
 export const deleteIngredientApi = (id) => call('/gebeta/ingredient/delete', { id })

@@ -6,7 +6,6 @@ import json
 import os
 import secrets
 import time
-from datetime import datetime
 from urllib.error import URLError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen

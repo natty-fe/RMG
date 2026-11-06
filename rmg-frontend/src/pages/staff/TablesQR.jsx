@@ -312,7 +312,7 @@ export default function TablesQR({ embedded = false }) {
                 <Button size="sm" variant="secondary" onClick={() => download(tables.find((x) => x.id === preview))}>
                   <Download size={15} aria-hidden="true" /> PNG
                 </Button>
-                <Button size="sm" variant="secondary" as="a" href={urlFor(preview)} target="_blank" rel="noreferrer">
+                <Button size="sm" variant="secondary" as="a" href={urlFor(preview)}>
                   <ExternalLink size={15} aria-hidden="true" /> {t('qr_open')}
                 </Button>
               </div>

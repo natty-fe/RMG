@@ -1,6 +1,6 @@
 """A manager's staff and customers, and the admins' audit log.
 
-Managers add and change waiters, kitchen staff and cashiers at their own branch. Only an owner adds or
+Managers add and change waiters, kitchen staff, baristas and cashiers at their own branch. Only an owner adds or
 changes another manager, and nobody here can touch an owner: an admin set that account up.
 """
 
@@ -12,7 +12,7 @@ from .main import _staff
 from .platform import _platform
 from .service import _need
 
-ROLE_GROUPS = {'waiter': 'gebeta.group_waiter', 'kitchen': 'gebeta.group_kitchen', 'cashier': 'gebeta.group_cashier', 'manager': 'gebeta.group_manager'}
+ROLE_GROUPS = {'waiter': 'gebeta.group_waiter', 'kitchen': 'gebeta.group_kitchen', 'barista': 'gebeta.group_barista', 'cashier': 'gebeta.group_cashier', 'manager': 'gebeta.group_manager'}
 
 
 class GebetaPeople(http.Controller):

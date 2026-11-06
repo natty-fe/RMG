@@ -5,7 +5,20 @@ import 'leaflet/dist/leaflet.css'
 // Where a map opens before it knows of any place
 const COUNTRY = { center: [9.145, 40.49], zoom: 6 }
 
+// OpenStreetMap has the most complete free street data for Ethiopia. With a MapTiler key
+// (VITE_MAPTILER_KEY, free tier) the same OSM streets come as sharper tiles, and satellite
+// gets street and place names drawn over it. Without a key the maps still work.
+const MAPTILER_KEY = import.meta.env.VITE_MAPTILER_KEY
+const MAPTILER_STYLES = { standard: ['streets-v2', 'png'], dark: ['streets-v2-dark', 'png'], satellite: ['hybrid', 'jpg'] }
+
 const createBaseLayer = (style) => {
+  if (MAPTILER_KEY) {
+    const [name, ext] = MAPTILER_STYLES[style] ?? MAPTILER_STYLES.standard
+    return L.tileLayer(`https://api.maptiler.com/maps/${name}/256/{z}/{x}/{y}.${ext}?key=${encodeURIComponent(MAPTILER_KEY)}`, {
+      maxZoom: 20,
+      attribution: '&copy; <a href="https://www.maptiler.com/copyright/">MapTiler</a> &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>',
+    })
+  }
   if (style === 'satellite') {
     return L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
       maxZoom: 19,
@@ -21,7 +34,7 @@ const createBaseLayer = (style) => {
   }
   return L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
     maxZoom: 19,
-    attribution: '&copy; OpenStreetMap',
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>',
   })
 }
 
@@ -114,7 +127,6 @@ export function PinPicker({ value, onChange, className = 'h-64' }) {
     const first = !marker.current
     place(value.lat, value.lng)
     if (first) map.current.setView([value.lat, value.lng], 15)
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- place only touches refs
   }, [value?.lat, value?.lng])
   return <div ref={box} className={`relative z-0 w-full cursor-crosshair overflow-hidden rounded-2xl bg-muted ${className}`} />
 }

@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { motion, AnimatePresence, useMotionValue, useTransform } from 'framer-motion'
-import { MessageSquareWarning, ArrowLeft, ArrowRight, Plus, Minus, ShoppingBag, X, CircleCheck, Clock, ChefHat, AlertTriangle, Utensils, Bell, BellRing, Receipt, HandCoins, Smartphone, Check, Trash2, Search, Info } from 'lucide-react'
+import { MessageSquareWarning, ArrowLeft, ArrowRight, Plus, Minus, ShoppingBag, X, CircleCheck, Clock, ChefHat, AlertTriangle, Utensils, Bell, BellRing, Receipt, HandCoins, Smartphone, Check, Trash2, Search, Info, MapPin } from 'lucide-react'
 import { LangToggle, Button, StatusBadge, Logo } from '../components/ui'
 import GuestAccountMenu from '../components/GuestAccountMenu'
 import PublicFooter from '../components/PublicFooter'
@@ -19,7 +19,7 @@ import { staffName } from '../lib/session'
 import { useStore, billDue, confirmedPaid, pendingPaid, fromCents, toCents, myPayments } from '../lib/store'
 import { liveRestaurant, demoRestaurantId, photo, photoOf, defaultCategories, additionalCategories } from '../lib/data'
 import { shortages, plateNeeds, inStock, dishOut, ingredientName } from '../lib/stock'
-import { DishImage, DishPlate } from '../components/FoodArt'
+import { DishImage } from '../components/FoodArt'
 import PhotoCarousel from '../components/PhotoCarousel'
 import GuestThemeToggle, { useGuestTheme } from '../components/GuestThemeToggle'
 
@@ -1306,6 +1306,118 @@ function GuestNotice() {
 }
 
 // Each restaurant (and each table) has its own cart
+// Initials for a restaurant's badge, when it has no logo of its own
+const initialsOf = (name) =>
+  name
+    .replace(/\(.*?\)/g, '')
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0].toUpperCase())
+    .join('')
+
+// The restaurant's front: its cover, badge and name, whether it is open, how guests are served,
+// and (for takeaway) the map
+function RestaurantBanner({ restaurant, isTable, tableLabel, darkTheme }) {
+  const { t, pick } = useLang()
+  const chips = (
+    <div className="flex min-w-0 flex-wrap items-center gap-2 text-sm">
+      <span className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-muted px-3 font-semibold text-foreground">
+        {isTable ? <Utensils size={15} aria-hidden="true" /> : <ShoppingBag size={15} aria-hidden="true" />}
+        {isTable ? `${t('menu_table')} ${tableLabel}` : t('dir_takeaway')}
+      </span>
+      <span className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-muted px-3 text-muted-foreground">
+        <Clock size={15} aria-hidden="true" /> {t('home_card_time')}
+      </span>
+      {pick(restaurant.area) && (
+        <span className="hidden min-h-9 sm:inline-flex items-center gap-1.5 rounded-full bg-muted px-3 text-muted-foreground">
+          <MapPin size={15} aria-hidden="true" /> {pick(restaurant.area)}
+        </span>
+      )}
+    </div>
+  )
+  return (
+    <section className="restaurant-banner mb-5 overflow-hidden rounded-[1.5rem] border border-border bg-card" aria-label={pick(restaurant.name)}>
+      <div className="relative h-40 overflow-hidden sm:h-52">
+        <motion.img
+          src={restaurant.cover ?? photo(photoOf(restaurant.id), 1400)}
+          alt=""
+          initial={{ scale: 1.08 }}
+          animate={{ scale: 1 }}
+          transition={{ duration: 1.2, ease: [0.22, 1, 0.36, 1] }}
+          className="absolute inset-0 h-full w-full object-cover"
+        />
+        <span className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/25 to-black/5" aria-hidden="true" />
+        <span className={`absolute left-4 top-4 inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-bold backdrop-blur-md ${restaurant.open ? 'bg-white/95 text-success' : 'bg-black/60 text-white'}`}>
+          <span className={`h-1.5 w-1.5 rounded-full ${restaurant.open ? 'animate-pulse bg-success' : 'bg-white/80'}`} aria-hidden="true" />
+          {restaurant.open ? t('dir_open') : t('dir_closed')}
+        </span>
+        <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15, duration: 0.45 }} className="absolute inset-x-0 bottom-0 flex items-end gap-4 p-4 sm:p-5">
+          <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl border-[3px] border-white/90 bg-primary font-display text-lg font-bold text-white shadow-lg sm:h-16 sm:w-16 sm:text-xl" aria-hidden="true">
+            {initialsOf(restaurant.name.en ?? pick(restaurant.name))}
+          </span>
+          <div className="min-w-0 text-white">
+            <h2 className="truncate font-display text-2xl font-bold leading-tight drop-shadow sm:text-3xl">{pick(restaurant.name)}</h2>
+            <p className="truncate text-sm text-white/85">{pick(restaurant.cuisine)}</p>
+          </div>
+        </motion.div>
+      </div>
+      <div className="px-4 py-3 sm:px-5">{isTable ? chips : <WhereToFind restaurant={restaurant} darkTheme={darkTheme}>{chips}</WhereToFind>}</div>
+    </section>
+  )
+}
+
+// One dish on the menu. Memoized, so adding a dish re-renders only that card rather than the whole menu.
+const DishCard = memo(function DishCard({ item, index, out, canOrder, isTable, added, onAdd, onOpen, onAbout }) {
+  const { t, pick, lang } = useLang()
+  const open = item.available && !out
+  const simple = isSimple(item)
+  return (
+    <motion.li
+      initial={{ opacity: 0, y: 14 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.35, delay: Math.min(index, 8) * 0.04 }}
+      className="guest-menu-item group relative flex flex-col overflow-hidden rounded-[1.25rem] border border-border bg-white transition duration-300 hover:-translate-y-1 hover:shadow-xl"
+    >
+      <button type="button" onClick={() => onOpen(item)} className="block w-full cursor-pointer text-left" aria-label={`${t('item_choose')} · ${pick(item.name)}`}>
+        <div className={`guest-menu-item-image relative aspect-[4/3] overflow-hidden bg-muted ${!isTable ? 'guest-takeaway-image' : ''}`}>
+          <DishImage item={item} size="h-full w-full" shape="rounded-none" sizes="(min-width: 1280px) 22vw, (min-width: 1024px) 30vw, (min-width: 360px) 50vw, 100vw" className={`aspect-auto shadow-none transition-transform duration-500 ${open ? 'group-hover:scale-[1.06]' : 'opacity-50 grayscale'}`} />
+          <span className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/45 to-transparent" aria-hidden="true" />
+          <span className="dish-price tabular absolute bottom-3 left-3 rounded-full bg-white/95 px-3 py-1 text-sm font-bold text-foreground shadow-sm">{formatETB(item.price, lang)}</span>
+          {!open && <span className="absolute left-3 top-3 rounded-full bg-white/95 px-2.5 py-1 text-xs font-bold text-muted-foreground">{out ? t('stock_out') : t('menu_unavailable')}</span>}
+        </div>
+        <div className="px-4 pt-3.5">
+          <h3 className="line-clamp-1 font-bold">{pick(item.name)}</h3>
+          <p className="mt-1 min-h-10 line-clamp-2 text-sm text-muted-foreground">{pick(item.desc) || t('item_no_description')}</p>
+        </div>
+      </button>
+      <button type="button" onClick={() => onAbout(item)} aria-label={`${t('item_about')} · ${pick(item.name)}`} title={t('item_about')} className="dish-info absolute right-3 top-3 grid h-9 w-9 cursor-pointer place-items-center rounded-full bg-white/90 text-foreground shadow-sm transition-transform hover:scale-110">
+        <Info size={17} aria-hidden="true" />
+      </button>
+      <div className="mt-auto px-4 pb-4 pt-3">
+        {open && canOrder ? (
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.95 }}
+            onClick={() => onAdd(item)}
+            className={`dish-add flex min-h-11 w-full cursor-pointer items-center justify-center rounded-xl text-sm font-semibold text-white transition-colors ${added ? 'is-added bg-success' : 'bg-primary hover:bg-primary-hover'}`}
+          >
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.span key={added ? 'added' : 'add'} initial={{ scale: 0.5, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.5, opacity: 0 }} transition={{ duration: 0.18 }} className="inline-flex items-center gap-1.5">
+                {added ? <Check size={16} aria-hidden="true" /> : <Plus size={16} aria-hidden="true" />}
+                {added ? t('item_added') : simple ? t('item_add') : t('item_order')}
+              </motion.span>
+            </AnimatePresence>
+          </motion.button>
+        ) : (
+          <p className="grid min-h-11 place-items-center rounded-xl bg-muted text-sm font-medium text-muted-foreground">{out ? t('stock_out') : t('menu_unavailable')}</p>
+        )}
+      </div>
+      {added && <span role="status" className="sr-only">{pick(item.name)} · {t('item_added')}</span>}
+    </motion.li>
+  )
+})
+
 function RestaurantOrderPage() {
   const { restaurantId, tableId } = useParams()
   const scope = tableId ? `${restaurantId}/${tableId}` : restaurantId
@@ -1361,6 +1473,18 @@ function RestaurantPage({ scope }) {
     }
     setViewing(order?.number ?? null)
   }
+  // Quick add reads the latest cart and stock through a ref, so every dish card keeps the same handler
+  const latest = useRef(null)
+  latest.current = { cartLines, liveStock, menu, add }
+  const quickAdd = useCallback((item) => {
+    const now = latest.current
+    const short = now.liveStock ? shortages(now.menu, now.liveStock, [...now.cartLines.map(toPlate), { itemId: item.id, qty: 1 }]) : []
+    if (!isSimple(item) || short.length) return setSelected({ item })
+    now.add(item, {})
+    setJustAdded(item.id)
+    setTimeout(() => setJustAdded((id) => (id === item.id ? null : id)), 1200)
+  }, [])
+  const openItem = useCallback((item) => setSelected({ item }), [])
 
   // With the backend nothing is shown until the server has answered; the rest of the page assumes it has
   if (backendOn) {
@@ -1502,7 +1626,7 @@ function RestaurantPage({ scope }) {
         <main className="mx-auto grid w-full max-w-[1600px] gap-6 px-4 pb-6 pt-3 sm:px-6 lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_360px]">
           <section className="min-w-0">
             {!canOrder && <p role="status" className="mb-4 flex items-center gap-2 rounded-xl bg-warning-soft p-3 text-sm font-semibold text-warning"><Clock size={16} />{t('rest_closed_now')}</p>}
-            {!isTable && <WhereToFind restaurant={restaurant} className="mb-4" darkTheme={darkTheme} />}
+            <RestaurantBanner restaurant={restaurant} isTable={isTable} tableLabel={tableLabel} darkTheme={darkTheme} />
             {liveMine.length > 0 && <ul className="mb-4 space-y-2" aria-label={t('my_orders')}>{liveMine.map((o) => <li key={o.number}><button onClick={() => setViewing(o.number)} className="flex min-h-12 w-full items-center gap-3 rounded-xl border border-border bg-white px-4 text-left text-sm"><ChefHat size={17} className="shrink-0 text-primary" /><span className="flex-1 font-semibold">{t('my_order')} {o.number}</span><StatusBadge status={tickets.find((x) => x.id === o.number)?.status ?? 'pending'} /></button></li>)}</ul>}
             <div className="guest-menu-toolbar sticky top-16 z-30 flex w-full flex-col gap-1 rounded-2xl border border-border bg-white/95 px-2 py-1.5 shadow-sm backdrop-blur-xl">
               <label className="relative block min-w-0"><span className="sr-only">{t('menu_search')}</span><Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" /><input value={menuQuery} onChange={(e) => setMenuQuery(e.target.value)} placeholder={t('menu_search')} className="guest-menu-search h-10 w-full rounded-lg border border-border bg-muted/50 pl-9 pr-3 text-sm outline-none focus:border-primary" /></label>
@@ -1524,34 +1648,9 @@ function RestaurantPage({ scope }) {
             </div>
             {items.length === 0 && <p className="mt-8 text-center text-muted-foreground">{t('menu_empty_cat')}</p>}
             <ul className="mt-5 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-3 max-[359px]:grid-cols-1">
-              {items.map((item) => {
+              {items.map((item, index) => {
                 const out = liveStock && dishOut(menu, liveStock, item.id)
-                const open = item.available && !out
-                const simple = isSimple(item)
-                const quickAdd = () => {
-                  const short = liveStock ? shortages(menu, liveStock, [...cartLines.map(toPlate), { itemId: item.id, qty: 1 }]) : []
-                  if (!simple || short.length) return setSelected({ item })
-                  add(item, {})
-                  setJustAdded(item.id)
-                  setTimeout(() => setJustAdded((id) => (id === item.id ? null : id)), 1200)
-                }
-                return <motion.li key={item.id} layout initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="guest-menu-item overflow-hidden rounded-2xl border border-border bg-white transition-shadow hover:shadow-lg">
-                  <button type="button" onClick={() => setSelected({ item })} className="block w-full cursor-pointer text-left" aria-label={`${t('item_choose')} · ${pick(item.name)}`}>
-                    <div className={`guest-menu-item-image relative aspect-[4/3] overflow-hidden bg-muted ${!isTable ? 'guest-takeaway-image' : ''}`}>
-                      <DishImage item={item} size="h-full w-full" shape="rounded-none" sizes="(min-width: 1280px) 22vw, (min-width: 1024px) 30vw, (min-width: 360px) 50vw, 100vw" className={`aspect-auto shadow-none transition-transform duration-300 ${open ? 'hover:scale-105' : 'opacity-50 grayscale'}`} />
-                      {!open && <span className="absolute left-3 top-3 rounded-full bg-white/95 px-2.5 py-1 text-xs font-bold text-muted-foreground">{out ? t('stock_out') : t('menu_unavailable')}</span>}
-                    </div>
-                    <div className="p-4"><h3 className="line-clamp-1 font-bold">{pick(item.name)}</h3><p className="mt-1 min-h-10 line-clamp-2 text-sm text-muted-foreground">{pick(item.desc) || t('item_no_description')}</p><p className="tabular mt-3 font-bold text-primary">{formatETB(item.price, lang)}</p></div>
-                  </button>
-                  <div className={`grid gap-1 px-2 pb-3 sm:gap-2 sm:px-4 sm:pb-4 ${open && canOrder ? 'grid-cols-[minmax(0,7fr)_minmax(0,3fr)]' : 'grid-cols-1'}`}>
-                    {open && canOrder && <Button size="sm" className="min-h-9 min-w-0 w-full gap-1 whitespace-nowrap rounded-xl px-1 text-xs sm:min-h-11 sm:px-3 sm:text-sm" onClick={quickAdd}>{justAdded === item.id ? <Check size={15} /> : <Plus size={15} />}{justAdded === item.id ? t('item_added') : simple ? t('item_add') : t('item_order')}</Button>}
-                    <Button size="sm" variant="secondary" aria-label={t('item_about')} className="min-h-9 min-w-0 w-full gap-1 rounded-xl px-1 sm:min-h-11 sm:px-3" onClick={() => setAboutItem(item)}>
-                      <Info size={20} strokeWidth={2.5} aria-hidden="true" />
-                      <span className="hidden sm:inline">{t('item_about')}</span>
-                    </Button>
-                  </div>
-                  {justAdded === item.id && <span role="status" className="sr-only">{pick(item.name)} · {t('item_added')}</span>}
-                </motion.li>
+                return <DishCard key={item.id} item={item} index={index} out={Boolean(out)} canOrder={canOrder} isTable={isTable} added={justAdded === item.id} onAdd={quickAdd} onOpen={openItem} onAbout={setAboutItem} />
               })}
             </ul>
           </section>
@@ -1584,7 +1683,7 @@ function RestaurantPage({ scope }) {
                 <>
                   <Button size="lg" className="min-w-0 flex-1 justify-between shadow-xl" onClick={() => setCartOpen(true)}>
                     <span className="flex items-center gap-2">
-                      <span className="grid h-7 min-w-7 place-items-center rounded-full bg-white/20 px-2 text-sm">{count}</span>
+                      <motion.span key={count} initial={{ scale: 1.5 }} animate={{ scale: 1 }} transition={{ type: 'spring', stiffness: 500, damping: 18 }} className="grid h-7 min-w-7 place-items-center rounded-full bg-white/20 px-2 text-sm">{count}</motion.span>
                       {t('cart_view')}
                     </span>
                     <span className="tabular">{formatETB(subtotal, lang)}</span>

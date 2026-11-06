@@ -646,8 +646,9 @@ export function StoreProvider({ children }) {
   }
 
   // Manager gives a kitchen worker a kind of work, or takes it away
-  const toggleStation = (workerId, stationId) => {
-    const list = load().stations[workerId] ?? []
+  // `current`: the stations the worker takes now, when that differs from what is saved (a barista's default)
+  const toggleStation = (workerId, stationId, current) => {
+    const list = current ?? load().stations[workerId] ?? []
     const stations = { ...load().stations, [workerId]: list.includes(stationId) ? list.filter((x) => x !== stationId) : [...list, stationId] }
     update((s) => ({ ...s, stations }))
     if (backendOn) call('/gebeta/stations/save', { stations }).catch((e) => setSyncError(e.message))
@@ -940,7 +941,6 @@ export function StoreProvider({ children }) {
 
 // The floor grouped by area, as the dine-in screens draw it
 const defaultAreas = ['hall', 'terrace']
-export const groupFloor = (tables, areas) => areas.map((a) => ({ id: a.id, tables: tables.filter((t) => t.area === a.id) }))
 
 // A manager-made area has its own name; the built-in ones are translated
 export const areaName = (area, t, pick) => (area?.name ? pick(area.name) : t(`area_${area?.id}`))

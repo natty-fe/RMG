@@ -54,7 +54,7 @@ forwards in production (`rmg-backend/deploy/nginx.conf`).
 | `/staff` | Restaurant staff |
 | `/admin` | Admins and moderators |
 
-Demo accounts, on a database with the demo branch: W-4001 waiter, K-1001 kitchen, C-2001 cashier,
+Demo accounts, on a database with the demo branch: W-4001 waiter, K-1001 kitchen, B-5001 barista, C-2001 cashier,
 M-3001 manager, O-3000 owner, P-0001 admin and P-0002 moderator. The password for each is
 `gebeta-demo`.
 
@@ -69,7 +69,18 @@ bash rmg-backend/tests/run_all.sh     # everything end to end, on a throwaway da
 ## The four HTML files
 
 `npm run build:files` in `rmg-frontend` writes four separate pages to `html/`: `marketing.html`, `customer.html`,
-`qr-menu.html` and `staff.html`. Each holds only its own pages and links only to those; only `staff.html` knows staff
-sign-in exists.
-They open from disk with a double-click, run entirely in the browser and never touch the backend. The marketing
-form goes straight to its thank-you page there, as there is no server to keep it.
+`qr-menu.html` and `staff.html`. Each holds only its own pages and links only to those; only `staff.html` and its own
+`css/staff.css` and `js/staff.js` know staff sign-in exists.
+
+```
+html/
+  marketing.html  customer.html  qr-menu.html  staff.html
+  css/     each page's styles, and fonts.css
+  js/      each page's script
+  fonts/   the font files
+  images/  photos and icons (images/mobile: phone-width copies)
+```
+
+Copy the whole `html/` folder: a page needs the folders beside it. The pages open from disk with a double-click,
+run entirely in the browser and never touch the backend. The marketing form goes straight to its thank-you page
+there, as there is no server to keep it.

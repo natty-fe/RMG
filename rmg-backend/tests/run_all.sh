@@ -31,7 +31,7 @@ $stack up -d odoo
 ready || { echo "Odoo did not start"; $stack logs --tail 40 odoo; exit 1; }
 
 failed=0
-for check in api service fiscal shift mistake stock extras purchase report guest branch platform people; do
+for check in api service fiscal shift mistake stock extras purchase report guest branch platform people barista; do
   echo "=== ${check}"
   python "tests/${check}_check.py" "$url" || failed=1
 done

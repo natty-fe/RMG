@@ -46,6 +46,30 @@ export function Thanks() {
   )
 }
 
+// With Supabase set (VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY) the form goes to its submit_lead
+// function; otherwise to the local server in server/. Resolves to nothing when saved, or to an error
+// code: a field name, 'too_many' or 'failed'.
+const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL
+const SUPABASE_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY
+
+async function sendLead(form) {
+  // Only bots fill the hidden "website" field: thank them and keep nothing
+  if (form.website) return undefined
+  if (SUPABASE_URL && SUPABASE_KEY) {
+    const res = await fetch(new URL('/rest/v1/rpc/submit_lead', SUPABASE_URL), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` },
+      body: JSON.stringify({ p_name: form.name, p_restaurant: form.restaurant, p_phone: form.phone, p_city: form.city, p_branches: Number(form.branches) || 1, p_lang: form.lang }),
+    })
+    if (!res.ok) return 'failed'
+    const answer = await res.json()
+    return answer?.ok ? undefined : (answer?.error ?? 'failed')
+  }
+  const res = await fetch('/api/leads', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(form) })
+  if (res.ok) return undefined
+  return (await res.json().catch(() => ({}))).error ?? 'failed'
+}
+
 export default function Register() {
   const { t, lang } = useLang()
   const navigate = useNavigate()
@@ -67,9 +91,8 @@ export default function Register() {
     if (window.location.protocol === 'file:') return navigate('/register/thanks')
     setBusy(true)
     try {
-      const res = await fetch('/api/leads', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...form, lang }) })
-      if (res.ok) return navigate('/register/thanks')
-      const { error: code } = await res.json()
+      const code = await sendLead({ ...form, lang })
+      if (!code) return navigate('/register/thanks')
       if (FIELDS.some(([key]) => key === code)) setBad(code)
       else setError(t(code === 'too_many' ? 'reg_too_many' : 'reg_failed'))
     } catch {

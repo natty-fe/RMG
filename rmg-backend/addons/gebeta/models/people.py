@@ -30,7 +30,6 @@ class GebetaCustomer(models.Model):
 
     name = fields.Char()
     phone = fields.Char(required=True, index=True, help='Digits only, so the same number always matches')
-    lang = fields.Char('Language')
     ticket_ids = fields.One2many('gebeta.ticket', 'customer_id', 'Orders')
     report_ids = fields.One2many('gebeta.report', 'customer_id', 'Complaints')
 

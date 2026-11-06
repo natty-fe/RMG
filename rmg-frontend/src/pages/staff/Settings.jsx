@@ -233,7 +233,7 @@ export default function Settings() {
         <Switch icon={Type} label={t('set_large_text')} desc={t('set_large_text_d')} checked={prefs.largeText} onChange={(v) => setPref('largeText', v)} />
         <Switch icon={Vibrate} label={t('set_vibrate')} desc={t('set_vibrate_d')} checked={prefs.vibrate} onChange={(v) => setPref('vibrate', v)} />
         <Switch icon={Volume2} label={t('set_sound')} desc={t('set_sound_d')} checked={prefs.sound} onChange={(v) => setPref('sound', v)} />
-        {session.roles.includes('kitchen') && <Switch icon={Printer} label={t('set_autoprint')} desc={t('set_autoprint_d')} checked={prefs.autoPrint} onChange={(v) => setPref('autoPrint', v)} />}
+        {(session.roles.includes('kitchen') || session.roles.includes('barista')) && <Switch icon={Printer} label={t('set_autoprint')} desc={t('set_autoprint_d')} checked={prefs.autoPrint} onChange={(v) => setPref('autoPrint', v)} />}
         <Choice
           icon={CalendarDays}
           label={t('set_calendar')}

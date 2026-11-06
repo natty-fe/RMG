@@ -13,6 +13,7 @@ const demoStaff = !__STAFF_AREA__ ? demoWaiters : {
   ...demoWaiters,
   'K-1001': { name: 'Abebe', roles: ['kitchen'], branch: 'Habesha Kitchen (demo)' },
   'K-1002': { name: 'Tigist', roles: ['kitchen'], branch: 'Habesha Kitchen (demo)' },
+  'B-5001': { name: 'Liya', roles: ['barista'], branch: 'Habesha Kitchen (demo)' },
   'C-2001': { name: 'Selam', roles: ['cashier'], branch: 'Habesha Kitchen (demo)' },
   'M-3001': { name: 'Hanna', roles: ['manager'], branch: 'Habesha Kitchen (demo)' },
   'O-3000': { name: 'Yonas', roles: ['manager', 'owner'], branch: 'Habesha Kitchen (demo)' },
@@ -23,7 +24,9 @@ const demoStaff = !__STAFF_AREA__ ? demoWaiters : {
 // With the backend they start empty: nobody is named until the server says who works here.
 export const demoStaffIds = backendOn ? [] : Object.entries(demoStaff).map(([id, s]) => ({ id, ...s }))
 export const waiters = demoStaffIds.filter((s) => s.roles.includes('waiter'))
-export const kitchenStaff = demoStaffIds.filter((s) => s.roles.includes('kitchen'))
+// Everyone who works the order queue: cooks and baristas
+const makesOrders = (s) => s.roles.includes('kitchen') || s.roles.includes('barista')
+export const kitchenStaff = demoStaffIds.filter(makesOrders)
 const names = new Map(demoStaffIds.map((s) => [s.id, s.name]))
 export const staffName = (id) => names.get(id)
 
@@ -33,7 +36,7 @@ export function setDirectory(list) {
   const fill = (arr, items) => arr.splice(0, arr.length, ...items)
   fill(demoStaffIds, list)
   fill(waiters, list.filter((s) => s.roles.includes('waiter')))
-  fill(kitchenStaff, list.filter((s) => s.roles.includes('kitchen')))
+  fill(kitchenStaff, list.filter(makesOrders))
   names.clear()
   list.forEach((s) => names.set(s.id, s.name))
 }

@@ -19,10 +19,11 @@ export const PinPicker = (props) => (
   </Suspense>
 )
 
-export const directionsTo = (place) => `https://www.openstreetmap.org/directions?to=${place.lat}%2C${place.lng}`
+// Google Maps routes best in Ethiopia, needs no key for a link, and opens the Maps app on phones
+export const directionsTo = (place) => `https://www.google.com/maps/dir/?api=1&destination=${place.lat}%2C${place.lng}`
 
-// Restaurant name with an optional map and directions
-export function WhereToFind({ restaurant, className = '', darkTheme = false }) {
+// Restaurant name (or `children` in its place) with an optional map and directions
+export function WhereToFind({ restaurant, className = '', darkTheme = false, children }) {
   const { t, pick } = useLang()
   const [mapOpen, setMapOpen] = useState(false)
   const [satellite, setSatellite] = useState(false)
@@ -33,7 +34,7 @@ export function WhereToFind({ restaurant, className = '', darkTheme = false }) {
   return (
     <section className={`text-left ${className}`} aria-label={t('map_where')}>
       <div className="flex min-h-11 items-center justify-between gap-3">
-        <h2 className="truncate font-semibold">{label}</h2>
+        {children ?? <h2 className="truncate font-semibold">{label}</h2>}
         <button
           type="button"
           aria-expanded={mapOpen}
@@ -74,7 +75,7 @@ export function WhereToFind({ restaurant, className = '', darkTheme = false }) {
               <MapPin size={16} className="mt-0.5 shrink-0 text-primary" aria-hidden="true" />
               <span>{restaurant.address || pick(restaurant.area)}</span>
             </p>
-            <a href={directionsTo(restaurant)} target="_blank" rel="noreferrer" className="inline-flex min-h-11 shrink-0 items-center gap-1.5 text-sm font-bold text-primary">
+            <a href={directionsTo(restaurant)} className="inline-flex min-h-11 shrink-0 items-center gap-1.5 text-sm font-bold text-primary">
               <Navigation size={15} aria-hidden="true" /> {t('map_directions')}
             </a>
           </div>

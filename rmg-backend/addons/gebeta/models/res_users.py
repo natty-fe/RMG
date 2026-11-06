@@ -4,6 +4,7 @@ from odoo import api, fields, models
 ROLE_GROUPS = {
     'waiter': 'gebeta.group_waiter',
     'kitchen': 'gebeta.group_kitchen',
+    'barista': 'gebeta.group_barista',
     'cashier': 'gebeta.group_cashier',
     'manager': 'gebeta.group_manager',
     'owner': 'gebeta.group_owner',

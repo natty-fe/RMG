@@ -44,7 +44,7 @@ export default function PublicFooter({ staff = false, standalone = false }) {
                 <span className="min-w-0 flex-1 truncate">{email || t('footer_email_support')}</span>
                 <ArrowUpRight size={15} className="text-muted-foreground" aria-hidden="true" />
               </a>
-              <a href={telegram || infoPath('help')} target={telegram ? '_blank' : undefined} rel={telegram ? 'noreferrer' : undefined} className="inline-flex min-h-11 items-center gap-3 rounded-xl border border-white/10 bg-white/[0.04] px-3 text-sm hover:border-accent/50 hover:bg-white/[0.08]">
+              <a href={telegram || infoPath('help')} className="inline-flex min-h-11 items-center gap-3 rounded-xl border border-white/10 bg-white/[0.04] px-3 text-sm hover:border-accent/50 hover:bg-white/[0.08]">
                 <Send size={17} className="text-accent" aria-hidden="true" />
                 <span className="min-w-0 flex-1 truncate">{telegram ? t('footer_telegram') : t('footer_telegram_support')}</span>
                 <ArrowUpRight size={15} className="text-muted-foreground" aria-hidden="true" />
@@ -57,7 +57,7 @@ export default function PublicFooter({ staff = false, standalone = false }) {
             <p className="mb-4 text-sm leading-6 text-muted-foreground">{t('footer_follow_sub')}</p>
             <div className="flex flex-wrap gap-2">
               {socials.map(([href, label, Icon]) => {
-                return href ? <a key={label} href={href} target="_blank" rel="noreferrer" aria-label={label} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-3 text-sm font-semibold hover:border-accent/50 hover:bg-white/[0.08]"><Icon size={17} className="text-accent" aria-hidden="true" />{label}<ArrowUpRight size={14} className="text-muted-foreground" aria-hidden="true" /></a> : <span key={label} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-3 text-sm text-muted-foreground"><Icon size={17} className="text-accent" aria-hidden="true" />{label}</span>
+                return href ? <a key={label} href={href} aria-label={label} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-3 text-sm font-semibold hover:border-accent/50 hover:bg-white/[0.08]"><Icon size={17} className="text-accent" aria-hidden="true" />{label}<ArrowUpRight size={14} className="text-muted-foreground" aria-hidden="true" /></a> : <span key={label} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-3 text-sm text-muted-foreground"><Icon size={17} className="text-accent" aria-hidden="true" />{label}</span>
               })}
             </div>
           </div>

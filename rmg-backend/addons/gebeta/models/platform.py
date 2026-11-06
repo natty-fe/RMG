@@ -6,7 +6,7 @@
   the team and see the server's health.
 * Neither can touch a restaurant's own work: orders, bills, stock and staff stay with its manager.
 
-Reports travel one way. Waiters, kitchen staff, cashiers and guests tell their manager. The manager
+Reports travel one way. Waiters, kitchen staff, baristas, cashiers and guests tell their manager. The manager
 deals with it or forwards it. Only managers and owners reach the admins and moderators.
 """
 
@@ -195,7 +195,7 @@ class GebetaReport(models.Model):
 
     config_id = fields.Many2one('pos.config', 'Branch', required=True, index=True, ondelete='cascade')
     kind = fields.Selection([('issue', 'Issue'), ('complaint', 'Complaint')], required=True, default='issue')
-    source = fields.Selection([(s, s.capitalize()) for s in ('guest', 'waiter', 'kitchen', 'cashier', 'manager', 'owner')], required=True)
+    source = fields.Selection([(s, s.capitalize()) for s in ('guest', 'waiter', 'kitchen', 'barista', 'cashier', 'manager', 'owner')], required=True)
     author = fields.Char('From', help='The staff member, or how a guest said to reach them')
     service_mode = fields.Selection([('dinein', 'Dine-in'), ('takeaway', 'Takeaway')])
     table_name = fields.Char('Table')

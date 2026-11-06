@@ -354,49 +354,49 @@ export function stationOf(liveMenu, itemName, stations) {
   return (stations.find((s) => s.categories.includes(item?.category)) ?? stations[0])?.id
 }
 
-// Ingredients and what each dish is made of. `optional` ingredients can be left out by the guest.
+// Ingredients (each of a kind: drinks, produce, meat, dairy or other) and what each dish is made of. `optional` ingredients can be left out by the guest.
 // `low` and `full` are portion counts: at or under `low` it needs restocking, at `full` the shelf is full.
 const baseIngredients = [
-  { id: 'injera', name: { en: 'Injera', am: 'እንጀራ' }, low: 10 },
-  { id: 'chicken', name: { en: 'Chicken', am: 'ዶሮ' }, low: 4 },
-  { id: 'egg', name: { en: 'Egg', am: 'እንቁላል' }, low: 4 },
-  { id: 'beef', name: { en: 'Beef', am: 'የበሬ ሥጋ' }, low: 5 },
-  { id: 'berbere', name: { en: 'Berbere sauce', am: 'የበርበሬ ወጥ' }, low: 8 },
-  { id: 'onion', name: { en: 'Onion', am: 'ሽንኩርት' }, low: 8 },
-  { id: 'rosemary', name: { en: 'Rosemary', am: 'ሮዝመሪ' }, low: 5 },
-  { id: 'green-pepper', name: { en: 'Green pepper', am: 'ቃሪያ' }, low: 5 },
-  { id: 'awaze', name: { en: 'Awaze', am: 'አዋዜ' }, low: 4 },
-  { id: 'mitmita', name: { en: 'Mitmita', am: 'ሚጥሚጣ' }, low: 4 },
-  { id: 'niter-kibbeh', name: { en: 'Niter kibbeh', am: 'ንጥር ቅቤ' }, low: 5 },
-  { id: 'ayib', name: { en: 'Ayib (cheese)', am: 'አይብ' }, low: 4 },
-  { id: 'gomen', name: { en: 'Gomen (greens)', am: 'ጎመን' }, low: 4 },
-  { id: 'shiro', name: { en: 'Shiro', am: 'ሽሮ' }, low: 5 },
-  { id: 'lentils', name: { en: 'Lentils (misir)', am: 'ምስር' }, low: 5 },
-  { id: 'vegetables', name: { en: 'Vegetables (atkilt)', am: 'አትክልት' }, low: 5 },
-  { id: 'tomato', name: { en: 'Tomato salad', am: 'የቲማቲም ሰላጣ' }, low: 4 },
-  { id: 'coffee', name: { en: 'Coffee', am: 'ቡና' }, low: 10 },
-  { id: 'milk', name: { en: 'Milk', am: 'ወተት' }, low: 5 },
-  { id: 'avocado', name: { en: 'Avocado', am: 'አቮካዶ' }, low: 3 },
-  { id: 'mango', name: { en: 'Mango', am: 'ማንጎ' }, low: 3 },
-  { id: 'papaya', name: { en: 'Papaya', am: 'ፓፓያ' }, low: 3 },
-  { id: 'garlic', name: { en: 'Garlic', am: 'ነጭ ሽንኩርት' }, low: 5 },
-  { id: 'ginger', name: { en: 'Ginger', am: 'ዝንጅብል' }, low: 5 },
-  { id: 'kocho', name: { en: 'Kocho', am: 'ቆጮ' }, low: 4 },
-  { id: 'chili', name: { en: 'Fresh chili', am: 'ትኩስ ቃሪያ' }, low: 4 },
-  { id: 'bun', name: { en: 'Burger bun', am: 'የበርገር ዳቦ' }, low: 6 },
-  { id: 'bread', name: { en: 'Sandwich bread', am: 'የሳንድዊች ዳቦ' }, low: 6 },
-  { id: 'dough', name: { en: 'Pizza dough', am: 'የፒዛ ሊጥ' }, low: 4 },
-  { id: 'pasta', name: { en: 'Spaghetti', am: 'ፓስታ' }, low: 5 },
-  { id: 'cheese', name: { en: 'Cheese', am: 'ቺዝ' }, low: 6 },
-  { id: 'lettuce', name: { en: 'Lettuce', am: 'ሰላጣ' }, low: 5 },
-  { id: 'sliced-tomato', name: { en: 'Tomato', am: 'ቲማቲም' }, low: 6 },
-  { id: 'pickles', name: { en: 'Pickles', am: 'ፒክልስ' }, low: 4 },
-  { id: 'basil', name: { en: 'Basil', am: 'በሶብላ' }, low: 4 },
-  { id: 'olives', name: { en: 'Olives', am: 'ወይራ' }, low: 4 },
-  { id: 'mushrooms', name: { en: 'Mushrooms', am: 'እንጉዳይ' }, low: 4 },
-  { id: 'potatoes', name: { en: 'Potatoes (fries)', am: 'ድንች' }, low: 8 },
-  { id: 'lemon', name: { en: 'Lemon', am: 'ሎሚ' }, low: 6 },
-  { id: 'mint', name: { en: 'Mint', am: 'ናና' }, low: 4 },
+  { id: 'injera', name: { en: 'Injera', am: 'እንጀራ' }, low: 10, kind: 'other' },
+  { id: 'chicken', name: { en: 'Chicken', am: 'ዶሮ' }, low: 4, kind: 'meat' },
+  { id: 'egg', name: { en: 'Egg', am: 'እንቁላል' }, low: 4, kind: 'dairy' },
+  { id: 'beef', name: { en: 'Beef', am: 'የበሬ ሥጋ' }, low: 5, kind: 'meat' },
+  { id: 'berbere', name: { en: 'Berbere sauce', am: 'የበርበሬ ወጥ' }, low: 8, kind: 'other' },
+  { id: 'onion', name: { en: 'Onion', am: 'ሽንኩርት' }, low: 8, kind: 'produce' },
+  { id: 'rosemary', name: { en: 'Rosemary', am: 'ሮዝመሪ' }, low: 5, kind: 'produce' },
+  { id: 'green-pepper', name: { en: 'Green pepper', am: 'ቃሪያ' }, low: 5, kind: 'produce' },
+  { id: 'awaze', name: { en: 'Awaze', am: 'አዋዜ' }, low: 4, kind: 'other' },
+  { id: 'mitmita', name: { en: 'Mitmita', am: 'ሚጥሚጣ' }, low: 4, kind: 'other' },
+  { id: 'niter-kibbeh', name: { en: 'Niter kibbeh', am: 'ንጥር ቅቤ' }, low: 5, kind: 'dairy' },
+  { id: 'ayib', name: { en: 'Ayib (cheese)', am: 'አይብ' }, low: 4, kind: 'dairy' },
+  { id: 'gomen', name: { en: 'Gomen (greens)', am: 'ጎመን' }, low: 4, kind: 'produce' },
+  { id: 'shiro', name: { en: 'Shiro', am: 'ሽሮ' }, low: 5, kind: 'other' },
+  { id: 'lentils', name: { en: 'Lentils (misir)', am: 'ምስር' }, low: 5, kind: 'other' },
+  { id: 'vegetables', name: { en: 'Vegetables (atkilt)', am: 'አትክልት' }, low: 5, kind: 'produce' },
+  { id: 'tomato', name: { en: 'Tomato salad', am: 'የቲማቲም ሰላጣ' }, low: 4, kind: 'produce' },
+  { id: 'coffee', name: { en: 'Coffee', am: 'ቡና' }, low: 10, kind: 'drinks' },
+  { id: 'milk', name: { en: 'Milk', am: 'ወተት' }, low: 5, kind: 'dairy' },
+  { id: 'avocado', name: { en: 'Avocado', am: 'አቮካዶ' }, low: 3, kind: 'produce' },
+  { id: 'mango', name: { en: 'Mango', am: 'ማንጎ' }, low: 3, kind: 'produce' },
+  { id: 'papaya', name: { en: 'Papaya', am: 'ፓፓያ' }, low: 3, kind: 'produce' },
+  { id: 'garlic', name: { en: 'Garlic', am: 'ነጭ ሽንኩርት' }, low: 5, kind: 'produce' },
+  { id: 'ginger', name: { en: 'Ginger', am: 'ዝንጅብል' }, low: 5, kind: 'produce' },
+  { id: 'kocho', name: { en: 'Kocho', am: 'ቆጮ' }, low: 4, kind: 'produce' },
+  { id: 'chili', name: { en: 'Fresh chili', am: 'ትኩስ ቃሪያ' }, low: 4, kind: 'produce' },
+  { id: 'bun', name: { en: 'Burger bun', am: 'የበርገር ዳቦ' }, low: 6, kind: 'other' },
+  { id: 'bread', name: { en: 'Sandwich bread', am: 'የሳንድዊች ዳቦ' }, low: 6, kind: 'other' },
+  { id: 'dough', name: { en: 'Pizza dough', am: 'የፒዛ ሊጥ' }, low: 4, kind: 'other' },
+  { id: 'pasta', name: { en: 'Spaghetti', am: 'ፓስታ' }, low: 5, kind: 'other' },
+  { id: 'cheese', name: { en: 'Cheese', am: 'ቺዝ' }, low: 6, kind: 'dairy' },
+  { id: 'lettuce', name: { en: 'Lettuce', am: 'ሰላጣ' }, low: 5, kind: 'produce' },
+  { id: 'sliced-tomato', name: { en: 'Tomato', am: 'ቲማቲም' }, low: 6, kind: 'produce' },
+  { id: 'pickles', name: { en: 'Pickles', am: 'ፒክልስ' }, low: 4, kind: 'other' },
+  { id: 'basil', name: { en: 'Basil', am: 'በሶብላ' }, low: 4, kind: 'produce' },
+  { id: 'olives', name: { en: 'Olives', am: 'ወይራ' }, low: 4, kind: 'produce' },
+  { id: 'mushrooms', name: { en: 'Mushrooms', am: 'እንጉዳይ' }, low: 4, kind: 'produce' },
+  { id: 'potatoes', name: { en: 'Potatoes (fries)', am: 'ድንች' }, low: 8, kind: 'produce' },
+  { id: 'lemon', name: { en: 'Lemon', am: 'ሎሚ' }, low: 6, kind: 'produce' },
+  { id: 'mint', name: { en: 'Mint', am: 'ናና' }, low: 4, kind: 'produce' },
 ]
 
 // Portions in stock at the start of the demo; eggs and avocado are deliberately low
@@ -480,12 +480,12 @@ export const seedMenu = () =>
 // Illustrations a manager can pick for a dish without a photo
 export const artKinds = ['doro', 'tibs', 'kitfo', 'beyaynetu', 'shiro', 'buna', 'macchiato', 'spris']
 
-// Built-in imagery is served from the optimized local WebP set. The all-in-one file embeds
-// its own copies for offline use; restaurant-uploaded photos remain their own URLs/data.
+// Built-in imagery is served from the optimized local WebP set; restaurant-uploaded photos
+// remain their own URLs/data.
 const imageUrls = (glob) => Object.fromEntries(Object.entries(glob).map(([path, url]) => [path.split('/').at(-1).replace(/\.webp$/, ''), url]))
 const desktopWebp = imageUrls(import.meta.glob('../../assets/offline/photos-web/*.webp', { eager: true, query: '?url', import: 'default' }))
 const mobileWebp = imageUrls(import.meta.glob('../../assets/offline/photos-mobile/*.webp', { eager: true, query: '?url', import: 'default' }))
-export const photo = (id, w = 640) => globalThis.__GEBETA_PHOTOS?.[id] ?? (typeof window !== 'undefined' && window.matchMedia?.('(max-width: 640px)').matches ? mobileWebp[id] : desktopWebp[id]) ?? `https://images.unsplash.com/photo-${id}?w=${w}&q=70&auto=format&fit=crop`
+export const photo = (id, w = 640) => (typeof window !== 'undefined' && window.matchMedia?.('(max-width: 640px)').matches ? mobileWebp[id] : desktopWebp[id]) ?? `https://images.unsplash.com/photo-${id}?w=${w}&q=70&auto=format&fit=crop`
 export const photos = {
   platter: '1765338915553-6e02fe63ff4f', // injera with shiro, misir and gomen
   injeraCooking: '1763951719324-d1ff7eff0f7b',
@@ -497,8 +497,6 @@ export const photos = {
   jebena: '1774529233247-d3f34ed11994',
   coffeeCup: '1709719263827-2d3c00d8d19e',
   juices: '1497534446932-c925b458314e',
-  hall: '1776763255189-3c8237aec808',
-  terrace: '1773681092966-04cc821c6cea',
   diningRoom: '1517248135467-4c7edcad34c4',
   pizza: '1513104890138-7c749659a591',
   burger: '1568901346375-23c9450c58cd',
@@ -546,9 +544,8 @@ export const dishGallery = {
   'iced-latte': ['1461023058943-07fcbe16d735', photos.coffeeCup],
   lemonade: ['1556679343-c7306c1976bc', photos.juices],
 }
-export const restaurantPhoto = { 'habesha-kitchen': photos.platter, 'piassa-cafe': photos.jebena, 'lalibela-grill': photos.grill, 'sheger-pizza': photos.pizza }
+export const restaurantPhoto = { 'habesha-kitchen': photos.wats, 'piassa-cafe': photos.jebena, 'lalibela-grill': photos.grill, 'sheger-pizza': photos.pizza }
 // A restaurant's picture. A real branch has none of its own yet, so it keeps one from this set
 const FOOD = [photos.wats, photos.grill, photos.clayPot, photos.jebena]
 export const photoOf = (id) => restaurantPhoto[id] ?? FOOD[[...id].reduce((n, c) => n + c.charCodeAt(0), 0) % FOOD.length]
 
-export const areaPhoto = { hall: photos.hall, terrace: photos.terrace }

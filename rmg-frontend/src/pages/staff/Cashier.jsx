@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Banknote, Smartphone, CircleCheck, Clock, Plus, Minus, UserPlus, Info, Receipt, Ban, Undo2 } from 'lucide-react'
+import { Banknote, Smartphone, CircleCheck, Clock, Plus, Minus, UserPlus, Info, Ban, Undo2 } from 'lucide-react'
 import { Button } from '../../components/ui'
 import { useLang, formatETB } from '../../lib/i18n'
 import { useSearchParams } from 'react-router-dom'

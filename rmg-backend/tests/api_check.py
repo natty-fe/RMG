@@ -30,7 +30,7 @@ p = waiter.login('w-4001')  # staff IDs are case-insensitive
 check('waiter signs in', p and p['roles'] == ['waiter'] and p['branch'] == 'habesha-bole' and p['name'] == 'Dawit', p)
 check('waiter profile via /me', waiter.call('/gebeta/me').get('staff_id') == 'W-4001')
 wf = waiter.call('/gebeta/floor')
-check('staff get assignments and the staff list', wf['assignments'].get('W-4001') == ['t1', 't2', 't3', 't4'] and len(wf['staff']) == 7, wf['assignments'])
+check('staff get assignments and the staff list', wf['assignments'].get('W-4001') == ['t1', 't2', 't3', 't4'] and len(wf['staff']) == 8, wf['assignments'])
 
 manager = Client()
 check('manager signs in', (manager.login('M-3001') or {}).get('roles') == ['manager'])

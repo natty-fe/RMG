@@ -8,6 +8,7 @@ import { useStore } from '../../lib/store'
 import { demoStaffIds, getSession, kitchenStaff, waiters } from '../../lib/session'
 import { addTeamMember, backendOn, fetchTeam, setTeamMemberActive } from '../../lib/odoo'
 import { PageHeader } from '../../components/StaffChrome'
+import { stationsFor } from '../../lib/roles'
 
 function ManagerAccess() {
   const { t } = useLang()
@@ -119,7 +120,7 @@ export function StationAssign() {
   const { t, pick } = useLang()
   const { stations: assigned, toggleStation, settings, updateSetting } = useStore()
   const { stations, categories } = settings
-  const uncovered = stations.filter((st) => !kitchenStaff.some((k) => (assigned[k.id] ?? []).includes(st.id)))
+  const uncovered = stations.filter((st) => !kitchenStaff.some((k) => stationsFor(k, assigned, stations).includes(st.id)))
   const [adding, setAdding] = useState(false)
   const [name, setName] = useState('')
   const [nameAm, setNameAm] = useState('')
@@ -196,7 +197,7 @@ export function StationAssign() {
         </form>
       )}
       {kitchenStaff.map((k) => {
-        const mine = assigned[k.id] ?? []
+        const mine = stationsFor(k, assigned, stations)
         return (
           <div key={k.id} className="clay p-4">
             <div className="flex items-center gap-3">
@@ -206,6 +207,7 @@ export function StationAssign() {
                   {k.name} <span className="font-mono text-xs text-muted-foreground">{k.id}</span>
                 </p>
                 <p className="text-sm text-muted-foreground">
+                  {k.roles.includes('barista') && `${t('role_barista')} · `}
                   {mine.length} / {stations.length} {t('kw_types')}
                 </p>
               </div>
@@ -218,7 +220,7 @@ export function StationAssign() {
                     key={st.id}
                     role="switch"
                     aria-checked={on}
-                    onClick={() => toggleStation(k.id, st.id)}
+                    onClick={() => toggleStation(k.id, st.id, mine)}
                     className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-full border-2 px-4 text-sm font-bold transition-colors ${
                       on ? 'border-success bg-success-soft text-success' : 'border-dashed border-border text-muted-foreground hover:border-foreground/30'
                     }`}
@@ -245,7 +247,7 @@ export default function Team() {
   const { t } = useLang()
   const { assignments, tables } = useStore()
   const tableName = (id) => tables.find((x) => x.id === id)?.name
-  const others = demoStaffIds.filter((s) => !s.roles.includes('waiter') && !s.roles.includes('kitchen'))
+  const others = demoStaffIds.filter((s) => !s.roles.includes('waiter') && !kitchenStaff.includes(s))
 
   return (
     <div className="mx-auto max-w-4xl space-y-8">
@@ -294,7 +296,9 @@ export default function Team() {
       </section>
 
       <section>
-        <h2 className="text-lg font-bold">{t('role_kitchen')}</h2>
+        <h2 className="text-lg font-bold">
+          {t('role_kitchen')} · {t('role_barista')}
+        </h2>
         <p className="text-sm text-muted-foreground">{t('kw_hint')}</p>
         <div className="mt-3">
           <StationAssign />

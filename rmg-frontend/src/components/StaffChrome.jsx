@@ -1,76 +1,69 @@
+import { createContext, useContext } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
-import { MapPin } from 'lucide-react'
+import { LayoutGrid } from 'lucide-react'
 import { useLang } from '../lib/i18n'
-import { getSession } from '../lib/session'
-import { themeFor, mainRole, dockFor } from '../lib/roles'
+import { dockFor } from '../lib/roles'
 
-// "Waiter", "Kitchen"... with the role's icon, shown in the staff header
-export function RoleBadge({ session }) {
-  const { t } = useLang()
-  const theme = themeFor(session)
-  const Icon = theme.icon
-  return (
-    <span className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-border bg-muted px-2.5 text-xs font-semibold text-foreground">
-      <Icon size={14} className="text-muted-foreground" aria-hidden="true" />
-      {t(`role_${mainRole(session)}`)}
-    </span>
-  )
+// The layout puts its bell, language and settings buttons here, so every page header carries them
+export const HeaderActions = createContext(null)
+
+// Top of every staff page: a white title bar, then the page's numbers as one strip whose first
+// figure stands out. A stat's `tone` colours its number; one with onClick filters the page.
+export function PageHeader({ title, desc, stats = [], children }) {
+  const actions = useContext(HeaderActions)
+  return <BoardHeader title={title} desc={desc} stats={stats} actions={actions}>{children}</BoardHeader>
 }
 
-// Top of every staff page: where you are, what the page is for, and its live numbers as KPI cards
-export function PageHeader({ title, desc, stats = [], children }) {
-  const { t } = useLang()
-  const session = getSession()
-
+function BoardHeader({ title, desc, stats, actions, children }) {
+  const [lead, ...rest] = stats
+  const LeadIcon = lead?.icon
+  const press = (s, className, body) =>
+    s.onClick ? (
+      <button type="button" onClick={s.onClick} aria-pressed={Boolean(s.active)} className={`${className} cursor-pointer text-left transition-colors`}>
+        {body}
+      </button>
+    ) : (
+      <div className={className}>{body}</div>
+    )
+  // `contents`: the strip belongs to the page itself, so it can stay in view the whole way down
   return (
-    <header className="mb-5">
-      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
-        <div className="min-w-0">
-          <p className="flex flex-wrap items-center gap-1.5 text-xs font-medium text-muted-foreground">
-            <MapPin size={13} aria-hidden="true" /> {session.branch}
-            <span aria-hidden="true">/</span>
-            {t(`role_${mainRole(session)}`)} · {session.name}
-          </p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-foreground">{title}</h1>
-          {desc && <p className="mt-0.5 max-w-3xl text-sm text-muted-foreground">{desc}</p>}
+    <header className="contents">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-3 rounded-[1rem] bg-white px-5 py-4">
+        <div className="min-w-0 flex-1">
+          <h1 className="text-xl font-semibold tracking-tight text-foreground">{title}</h1>
+          {desc && <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">{desc}</p>}
         </div>
-        {children && <div className="flex flex-wrap gap-2">{children}</div>}
+        {/* The page's own buttons: beside the title, or on their own row on phones */}
+        {children && <div className="order-last flex w-full flex-wrap gap-2 sm:order-none sm:w-auto">{children}</div>}
+        <div className="flex shrink-0 items-center gap-1">{actions}</div>
       </div>
-      {stats.length > 0 && (
-        <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fit,minmax(10rem,1fr))]">
-          {stats.map((s) => {
-            const tile = `block w-full rounded-lg border bg-card px-4 py-3 text-left ${s.alert ? 'border-primary/50' : 'border-border'}`
-            const label = <span className="block text-xs font-medium text-muted-foreground">{s.label}</span>
-            const value = (
-              <span className={`tabular mt-1 flex items-center gap-2 text-2xl font-semibold leading-none ${s.alert ? 'text-primary' : 'text-foreground'}`}>
-                {s.value}
-                {s.alert && <span className="h-2 w-2 rounded-full bg-primary" aria-hidden="true" />}
+      {lead && (
+        // Stays at the top as the page scrolls: frosted glass, 60% white, so the page shows through
+        <div className="board-strip sticky top-2 z-30 mb-4 hidden h-28 overflow-hidden rounded-[1rem] border border-white/70 bg-white/60 backdrop-blur-md backdrop-saturate-150 sm:flex">
+          {press(
+            lead,
+            `board-lead flex h-full w-56 shrink-0 flex-col justify-between rounded-[1rem] bg-gradient-to-br from-[#173f35]/60 to-[#2c6b55]/60 p-5 text-white backdrop-blur-md`,
+            <>
+              <span className="flex items-start justify-between gap-3">
+                <span className="text-base font-medium">{lead.label}</span>
+                {LeadIcon && <LeadIcon size={24} strokeWidth={1.6} aria-hidden="true" />}
               </span>
-            )
-            // Tiles with onClick act as filters; `active` marks the one in use
-            return s.onClick ? (
-              <div key={s.label}>
-                <dt className="sr-only">{s.label}</dt>
-                <dd>
-                  <button
-                    type="button"
-                    onClick={s.onClick}
-                    aria-pressed={Boolean(s.active)}
-                    className={`${tile} cursor-pointer transition-colors hover:border-[#cbd2dc] hover:bg-[#f8f9fb] ${s.active ? 'ring-2 ring-blue-500' : ''}`}
-                  >
-                    {label}
-                    {value}
-                  </button>
-                </dd>
-              </div>
-            ) : (
-              <div key={s.label} className={tile}>
-                <dt>{label}</dt>
-                <dd>{value}</dd>
-              </div>
-            )
-          })}
-        </dl>
+              <span className="tabular text-2xl font-semibold leading-none">{lead.value}</span>
+            </>,
+          )}
+          {rest.map((s) => (
+            <div key={s.label} className="min-w-0 flex-1 border-l border-black/5 first-of-type:border-l-0">
+              {press(
+                s,
+                `board-stat flex h-full w-full items-center justify-between gap-3 bg-transparent px-5 py-4 ${s.onClick ? 'hover:bg-white/50' : ''}`,
+                <>
+                  <span className="truncate text-sm font-medium text-foreground">{s.label}</span>
+                  <span className={`tabular text-2xl font-semibold leading-none ${s.tone ?? (s.alert ? 'text-primary' : 'text-foreground')}`}>{s.value}</span>
+                </>,
+              )}
+            </div>
+          ))}
+        </div>
       )}
     </header>
   )

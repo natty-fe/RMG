@@ -1,14 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
-import { NavLink, Outlet, Navigate, Link, useLocation, useNavigate } from 'react-router-dom'
+import { NavLink, Outlet, Navigate, Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
-import { LogOut, CircleUserRound, Building2, Bell, BellRing, X, RotateCcw, HandCoins, Smartphone, Settings as SettingsIcon, CloudOff, FlaskConical, MessageSquareWarning, AlertTriangle, Boxes } from 'lucide-react'
-import { Logo, LangToggle } from '../../components/ui'
+import { LogOut, CircleUserRound, Building2, Bell, BellRing, X, RotateCcw, HandCoins, Smartphone, Settings as SettingsIcon, CloudOff, FlaskConical, MessageSquareWarning, AlertTriangle, Boxes, MoreVertical, LayoutGrid, LayoutDashboard, UtensilsCrossed } from 'lucide-react'
+import { LangToggle } from '../../components/ui'
 import { useLang, formatETB } from '../../lib/i18n'
 import { useStore, fromCents } from '../../lib/store'
 import { getSession, signOut, homeFor } from '../../lib/session'
-import { appsFor, liveAppsFor, workAppsFor } from '../../lib/apps'
+import { liveAppsFor, workAppsFor } from '../../lib/apps'
 import Avatar from '../../components/Avatar'
-import { RoleBadge, RoleDock } from '../../components/StaffChrome'
+import RoleArt from '../../components/RoleArt'
+import { RoleDock, HeaderActions } from '../../components/StaffChrome'
+import { dockFor, mainRole } from '../../lib/roles'
 import { buzz } from '../../lib/prefs'
 import { ding } from '../../lib/sound'
 import ReportDialog from '../../components/ReportDialog'
@@ -79,124 +81,6 @@ function DenseRoot() {
     }
   }, [])
   return null
-}
-
-// `open` shows the labels; closed, the sidebar is a rail of icons (names show as tooltips)
-function Sidebar({ session, onNavigate, open = true }) {
-  const { t } = useLang()
-  const { resetDemo } = useStore()
-  // Reset wipes every order, bill, menu edit and layout, so it asks first
-  const [confirmReset, setConfirmReset] = useState(false)
-  const label = open ? '' : 'sr-only'
-  return (
-    <div className="flex h-full w-60 flex-col">
-      <p className={`px-6 pb-2 pt-5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground ${open ? '' : 'invisible'}`}>{t('nav_apps')}</p>
-      <nav aria-label={t('nav_apps')} className="space-y-0.5 px-3">
-        {appsFor(session).map((app) => {
-          const Icon = app.icon
-          const inner = (
-            <>
-              <Icon size={18} className={`shrink-0 ${app.soon ? 'opacity-50' : ''}`} aria-hidden="true" />
-              <span className={`flex-1 whitespace-nowrap ${label}`}>{t(app.label)}</span>
-              {app.soon && open && <span className="rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground ring-1 ring-border">{t('app_soon')}</span>}
-            </>
-          )
-          return app.soon ? (
-            <span key={app.id} title={open ? undefined : t(app.label)} className="flex min-h-10 items-center gap-3 rounded-lg px-3 text-sm font-medium text-muted-foreground">
-              {inner}
-            </span>
-          ) : (
-            <NavLink
-              key={app.id}
-              to={app.route}
-              onClick={onNavigate}
-              title={open ? undefined : t(app.label)}
-              className={({ isActive }) =>
-                `relative flex min-h-10 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors ${
-                  isActive
-                    ? 'bg-muted font-semibold text-foreground before:absolute before:inset-y-2 before:left-0 before:w-0.5 before:rounded-full before:bg-primary'
-                    : 'text-muted-foreground hover:bg-muted hover:text-foreground'
-                }`
-              }
-            >
-              {inner}
-            </NavLink>
-          )
-        })}
-      </nav>
-      {open && session.roles.includes('manager') && (
-        <section aria-label={t('management_desk')} className="mx-4 mt-4 overflow-hidden rounded-xl border border-border bg-gradient-to-br from-[#eef5f0] to-[#f8f6ef] p-3">
-          <h2 className="text-xs font-bold text-foreground">{t('management_desk')}</h2>
-          <svg viewBox="0 0 208 92" className="mt-1 h-[5.75rem] w-full" role="img" aria-label={t('manager_at_desk')}>
-            <path d="M24 79c0-25 18-45 40-45s40 20 40 45" fill="#dbe9df" />
-            <path d="M41 79V63c0-12 9-21 21-21s21 9 21 21v16" fill="#173f35" />
-            <circle cx="62" cy="31" r="13" fill="#9b6248" />
-            <path d="M49 29c0-11 7-17 15-17 9 0 14 7 13 16-5-2-9-6-11-9-3 5-9 8-17 10Z" fill="#302b28" />
-            <path d="M100 77h85" stroke="#8c644b" strokeWidth="5" strokeLinecap="round" />
-            <path d="M108 78v9m68-9v9" stroke="#76523f" strokeWidth="3" strokeLinecap="round" />
-            <rect x="123" y="46" width="32" height="23" rx="3" fill="#fff" stroke="#a9b9ae" strokeWidth="2" />
-            <path d="M119 71h40l-4 4h-32z" fill="#789186" />
-            <path d="M171 55v-9m0 9c-8-1-10-6-9-11 6 0 10 3 9 11Zm0 1c8-1 10-6 9-11-6 0-10 3-9 11Z" fill="#527a61" />
-            <path d="M167 77h8l-1-9h-6z" fill="#c68b42" />
-            <circle cx="22" cy="73" r="4" fill="#c68b42" />
-            <path d="M22 69v-9m0 5c-5 0-7-3-7-6 4 0 7 2 7 6Zm0-2c4 0 6-3 6-6-4 0-6 2-6 6Z" fill="#527a61" />
-          </svg>
-        </section>
-      )}
-      <div className={`mt-auto space-y-2 p-4 ${open ? '' : 'invisible'}`}>
-        <div className="rounded-lg border border-border p-3 text-sm">
-          <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-            <Building2 size={13} aria-hidden="true" /> {t('staff_branch')}
-          </p>
-          <p className="mt-1 font-medium">{session.branch}</p>
-        </div>
-        {!backendOn && session.roles.includes('manager') && (
-          confirmReset ? (
-            <div className="space-y-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm">
-              <p className="font-semibold text-red-800">{t('demo_reset_q')}</p>
-              <div className="flex gap-2">
-                <button onClick={() => setConfirmReset(false)} className="min-h-10 flex-1 cursor-pointer rounded-lg border border-border bg-white font-semibold hover:bg-muted">
-                  {t('qr_cancel')}
-                </button>
-                <button onClick={() => (resetDemo(), setConfirmReset(false))} className="min-h-10 flex-1 cursor-pointer rounded-lg bg-primary font-semibold text-white hover:bg-primary-hover">
-                  {t('demo_reset')}
-                </button>
-              </div>
-            </div>
-          ) : (
-            <button onClick={() => setConfirmReset(true)} className="flex min-h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-lg text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground">
-              <RotateCcw size={15} aria-hidden="true" /> {t('demo_reset')}
-            </button>
-          )
-        )}
-      </div>
-    </div>
-  )
-}
-
-// The sidebar expands while hovered or keyboard-focused and collapses after navigation.
-function SideRail({ session }) {
-  const { t } = useLang()
-  const [hover, setHover] = useState(false)
-  const [focused, setFocused] = useState(false)
-  const open = hover || focused
-
-  return (
-    <aside aria-label={t('nav_apps')} className="sticky top-14 z-30 hidden h-[calc(100dvh-3.5rem)] w-16 shrink-0 lg:block">
-      <div
-        onMouseEnter={() => setHover(true)}
-        onMouseLeave={() => {
-          setHover(false)
-          setFocused(false)
-        }}
-        onFocus={() => setFocused(true)}
-        onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setFocused(false)}
-        className={`absolute inset-y-0 left-0 overflow-hidden border-r border-border bg-white transition-[width] duration-200 ${open ? 'w-60' : 'w-16'}`}
-      >
-        <Sidebar session={session} open={open} />
-      </div>
-    </aside>
-  )
 }
 
 // Calls and food-ready items are branch-wide so any waiter can respond.
@@ -460,7 +344,7 @@ function CallAlerts({ session }) {
 }
 
 // Avatar button with the person's details, language and sign-out, so the header fits on phones
-function UserMenu({ session, onSignOut }) {
+function UserMenu({ session, onSignOut, card = false }) {
   const { t } = useLang()
   const [open, setOpen] = useState(false)
   const [reporting, setReporting] = useState(false)
@@ -480,18 +364,30 @@ function UserMenu({ session, onSignOut }) {
   }, [open])
   return (
     <div className="relative" ref={rootRef}>
-      <button
-        onClick={() => setOpen(!open)}
-        aria-expanded={open}
-        aria-label={session.name}
-        className="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl px-1 hover:bg-muted md:px-2"
-      >
-        <span className="hidden text-right text-sm leading-tight md:block">
-          <span className="block font-bold">{session.name}</span>
-          <span className="block text-muted-foreground">{session.roles.map((r) => t(`role_${r}`)).join(', ')}</span>
-        </span>
-        <Avatar staffId={session.id} name={session.name} size={36} />
-      </button>
+      {card ? (
+        // The sidebar's person card: picture, name and role, with the menu behind the dots
+        <button onClick={() => setOpen(!open)} aria-expanded={open} aria-label={session.name} className="flex min-h-14 w-full cursor-pointer items-center gap-3 rounded-[0.875rem] px-2 text-left hover:bg-muted">
+          <Avatar staffId={session.id} name={session.name} size={38} />
+          <span className="min-w-0 flex-1 text-sm leading-tight">
+            <span className="block truncate font-semibold">{session.name}</span>
+            <span className="block truncate text-xs text-muted-foreground">{session.roles.map((r) => t(`role_${r}`)).join(', ')}</span>
+          </span>
+          <MoreVertical size={17} className="shrink-0 text-muted-foreground" aria-hidden="true" />
+        </button>
+      ) : (
+        <button
+          onClick={() => setOpen(!open)}
+          aria-expanded={open}
+          aria-label={session.name}
+          className="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl px-1 hover:bg-muted md:px-2"
+        >
+          <span className="hidden text-right text-sm leading-tight md:block">
+            <span className="block font-bold">{session.name}</span>
+            <span className="block text-muted-foreground">{session.roles.map((r) => t(`role_${r}`)).join(', ')}</span>
+          </span>
+          <Avatar staffId={session.id} name={session.name} size={36} />
+        </button>
+      )}
       <AnimatePresence>
         {open && (
           <>
@@ -499,7 +395,7 @@ function UserMenu({ session, onSignOut }) {
               initial={{ opacity: 0, y: -6 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -6 }}
-              className="fixed inset-x-3 top-16 z-50 glass-strong rounded-2xl p-4 sm:absolute sm:inset-x-auto sm:right-0 sm:top-14 sm:w-72"
+              className={card ? 'absolute bottom-full left-0 z-50 mb-2 w-72 glass-strong rounded-2xl p-4' : 'fixed inset-x-3 top-16 z-50 glass-strong rounded-2xl p-4 sm:absolute sm:inset-x-auto sm:right-0 sm:top-14 sm:w-72'}
             >
               <p className="font-bold">
                 {session.name} <span className="font-mono text-xs text-muted-foreground">{session.id}</span>
@@ -551,6 +447,132 @@ function UserMenu({ session, onSignOut }) {
   )
 }
 
+// What the sidebar lists. Someone with one job gets their everyday tools (the same as the phone
+// dock); a manager gets every app. Settings and other utilities go under "Others".
+function sideItems(session) {
+  if (workAppsFor(session).length > 1) {
+    const apps = liveAppsFor(session).map((a) => ({ to: a.route, label: a.label, icon: a.icon, utility: a.utility }))
+    // A manager's first page is the dashboard; others with several jobs get the app grid
+    const home = session.roles.includes('manager') ? { label: 'm_dashboard', icon: LayoutDashboard } : { label: 'nav_apps', icon: LayoutGrid }
+    return [{ to: '/staff/apps', ...home }, ...apps]
+  }
+  return dockFor(session).map((item) => ({ ...item, utility: item.to === '/staff/settings' }))
+}
+
+// The staff sidebar, always open beside the page: logo and branch, the person's screens under
+// "Menu", Settings under "Others", a picture of their role, and who is signed in at the bottom.
+function BoardSidebar({ session, onSignOut }) {
+  const { t } = useLang()
+  const { resetDemo } = useStore()
+  const { pathname } = useLocation()
+  const [params] = useSearchParams()
+  const [confirmReset, setConfirmReset] = useState(false)
+  const items = sideItems(session)
+  const isActive = (item) => (item.match ? item.match(pathname, params) : item.to === '/staff/apps' ? pathname === item.to : pathname.startsWith(item.to.split('?')[0]))
+  const link = (item) => {
+    const Icon = item.icon
+    const active = isActive(item)
+    return (
+      <Link
+        key={item.to}
+        to={item.to}
+        aria-current={active ? 'page' : undefined}
+        className={`flex min-h-11 items-center gap-3 whitespace-nowrap rounded-[0.75rem] px-[0.85rem] text-sm transition-colors ${
+          active ? 'bg-gradient-to-r from-[#173f35] to-[#2c6b55] font-semibold text-white' : 'text-foreground hover:bg-muted'
+        }`}
+      >
+        <Icon size={18} strokeWidth={1.8} className="shrink-0" aria-hidden="true" />
+        {t(item.label)}
+      </Link>
+    )
+  }
+  return (
+    <div className="relative hidden w-64 shrink-0 lg:block">
+      <aside aria-label={t('nav_apps')} className="sticky top-4 z-40 flex h-[calc(100dvh-6.5rem)] min-h-[34rem] flex-col rounded-[1rem] bg-white p-2.5">
+          <Link to="/staff" aria-label={t('nav_home')} className="flex min-h-11 shrink-0 items-center gap-2.5 whitespace-nowrap px-[0.45rem] pt-1">
+            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#173f35] text-white">
+              <UtensilsCrossed size={18} aria-hidden="true" />
+            </span>
+            <span className="font-display text-xl font-bold tracking-tight text-foreground">RMG</span>
+          </Link>
+          <p className="mt-4 flex items-center gap-3 whitespace-nowrap px-[0.85rem] text-sm font-medium text-foreground" title={session.branch}>
+            <Building2 size={17} className="shrink-0 text-muted-foreground" aria-hidden="true" />
+            <span className="truncate">{session.branch}</span>
+          </p>
+          {/* The middle scrolls when a manager's list is longer than the screen */}
+          <div className="-mx-1 mt-5 min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <p className={`whitespace-nowrap px-[0.85rem] text-xs font-medium text-muted-foreground`}>{t('board_menu')}</p>
+          <nav aria-label={t('board_menu')} className="mt-1.5 space-y-1">{items.filter((i) => !i.utility).map(link)}</nav>
+          <hr className="mx-2 my-4 border-border" />
+          <p className={`whitespace-nowrap px-[0.85rem] text-xs font-medium text-muted-foreground`}>{t('board_others')}</p>
+          <nav aria-label={t('board_others')} className="mt-1.5 space-y-1">
+            {items.filter((i) => i.utility).map(link)}
+            {!backendOn && session.roles.includes('manager') && (
+              confirmReset ? (
+                <div className={`space-y-2 rounded-[0.75rem] border border-red-200 bg-red-50 p-2.5 text-sm`}>
+                  <p className="font-semibold text-red-800">{t('demo_reset_q')}</p>
+                  <div className="flex gap-2">
+                    <button onClick={() => setConfirmReset(false)} className="min-h-10 flex-1 cursor-pointer rounded-lg border border-border bg-white font-semibold hover:bg-muted">{t('qr_cancel')}</button>
+                    <button onClick={() => (resetDemo(), setConfirmReset(false))} className="min-h-10 flex-1 cursor-pointer rounded-lg bg-primary font-semibold text-white hover:bg-primary-hover">{t('demo_reset')}</button>
+                  </div>
+                </div>
+              ) : (
+                <button onClick={() => setConfirmReset(true)} className="flex min-h-11 w-full cursor-pointer items-center gap-3 whitespace-nowrap rounded-[0.75rem] px-[0.85rem] text-sm text-muted-foreground hover:bg-muted hover:text-foreground">
+                  <RotateCcw size={17} className="shrink-0" aria-hidden="true" />
+                  {t('demo_reset')}
+                </button>
+              )
+            )}
+          </nav>
+          <div className="mt-4">
+            <RoleArt role={mainRole(session)} />
+          </div>
+          </div>
+          <div className="mt-2 shrink-0 border-t border-border pt-2">
+            <UserMenu session={session} onSignOut={onSignOut} card />
+          </div>
+      </aside>
+    </div>
+  )
+}
+
+// Every staff role works in the board layout: the sidebar beside the page, with each page's header
+// carrying the bell, language and settings buttons
+function BoardLayout({ session, onSignOut }) {
+  const { t } = useLang()
+  const actions = (
+    <>
+      <AlertsBell session={session} />
+      <LangToggle />
+      <Link to="/staff/settings" aria-label={t('app_settings')} className="hidden h-11 w-11 place-items-center rounded-xl text-foreground hover:bg-muted lg:grid">
+        <SettingsIcon size={20} strokeWidth={1.8} aria-hidden="true" />
+      </Link>
+      <span className="lg:hidden">
+        <UserMenu session={session} onSignOut={onSignOut} />
+      </span>
+    </>
+  )
+  return (
+    <div className="staff staff-board">
+      <DenseRoot />
+      <SessionCheck />
+      <SyncBanner />
+      <div className="min-h-dvh bg-[#e7e9ec] lg:p-6">
+        <div className="mx-auto flex min-h-dvh max-w-[96rem] gap-4 bg-[#f4f5f7] p-3 sm:p-4 lg:min-h-[calc(100dvh-3rem)] lg:rounded-[1.25rem]">
+          <BoardSidebar session={session} onSignOut={onSignOut} />
+          <CallAlerts session={session} />
+          <main className="min-w-0 flex-1 pb-28 lg:pb-2">
+            <HeaderActions.Provider value={actions}>
+              <Outlet />
+            </HeaderActions.Provider>
+          </main>
+        </div>
+      </div>
+      <RoleDock session={session} />
+    </div>
+  )
+}
+
 export default function StaffLayout() {
   const { pathname } = useLocation()
   const navigate = useNavigate()
@@ -564,47 +586,9 @@ export default function StaffLayout() {
   const allowed = live.some((a) => pathname.startsWith(a.route)) || (multi && pathname === '/staff/apps') || /^\/staff\/(help|terms|privacy)$/.test(pathname)
   if (!allowed) return <Navigate to={homeFor(session)} replace />
 
-  const launcher = pathname === '/staff/apps'
-
-  return (
-    <div className="staff">
-      <DenseRoot />
-      <SessionCheck />
-      <header className="glass sticky top-0 z-40 rounded-none border-x-0 border-t-0">
-        <div className="flex h-14 items-center gap-2 px-2 sm:px-4">
-          {/* The logo leads back to the staff landing page */}
-          <Logo to="/staff" compact />
-          <span className="mx-1 hidden h-5 w-px bg-border sm:block" aria-hidden="true" />
-          <RoleBadge session={session} />
-          <div className="ml-auto flex items-center gap-1 sm:gap-2">
-            <AlertsBell session={session} />
-            <span>
-              <LangToggle />
-            </span>
-            <UserMenu
-              session={session}
-              onSignOut={() => {
-                signOut()
-                navigate('/staff')
-              }}
-            />
-          </div>
-        </div>
-      </header>
-      <SyncBanner />
-
-      <div className="flex">
-        {multi && !launcher && (
-          <SideRail session={session} />
-        )}
-        <CallAlerts session={session} />
-        {/* Room at the bottom for the dock on phones and tablets */}
-        <main className="min-w-0 flex-1 px-4 pb-28 pt-5 sm:px-6 lg:pb-8">
-          <Outlet />
-        </main>
-      </div>
-
-      <RoleDock session={session} />
-    </div>
-  )
+  const leave = () => {
+    signOut()
+    navigate('/staff')
+  }
+  return <BoardLayout session={session} onSignOut={leave} />
 }

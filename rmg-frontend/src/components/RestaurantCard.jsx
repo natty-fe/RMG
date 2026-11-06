@@ -23,7 +23,6 @@ export default function RestaurantCard({ r, km }) {
       <div className={`restaurant-card-cover relative flex min-h-56 flex-1 items-end overflow-hidden bg-gradient-to-br ${r.tone}`}>
         <img {...cover(r)} alt="" loading="lazy" decoding="async" className="restaurant-card-cover-image absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-105" />
         <div className="restaurant-card-shade absolute inset-0" aria-hidden="true" />
-        <span className="restaurant-card-image-frame pointer-events-none absolute inset-3 rounded-[1.1rem] border border-white/35" aria-hidden="true" />
         <span className={`restaurant-card-status ${r.open ? 'restaurant-card-status-open' : 'restaurant-card-status-closed'} absolute left-6 top-6 inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-bold shadow-lg backdrop-blur-md ${r.open ? 'bg-white/95 text-success' : 'bg-black/65 text-white'}`}>
           <span className={`h-1.5 w-1.5 rounded-full ${r.open ? 'bg-success' : 'bg-white/80'}`} aria-hidden="true" />
           {r.open ? t('dir_open') : t('dir_closed')}

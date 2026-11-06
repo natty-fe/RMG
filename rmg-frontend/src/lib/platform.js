@@ -1,6 +1,6 @@
 // The report chain and the admin and moderator console. With the backend every call goes to Odoo,
 // which decides who may do what. The in-browser demo keeps the same things on this device, so the
-// console can be tried from the single-file build. The demo can't see a server, so it has no health.
+// console can be tried from the page built for disk. The demo can't see a server, so it has no health.
 import { backendOn, call } from './odoo'
 import { getSession } from './session'
 import { restaurants as demoRestaurants } from './data'

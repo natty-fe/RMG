@@ -12,13 +12,13 @@ import './index.css'
 
 const NotFound = lazy(() => import('./pages/NotFound'))
 
-// Opened from disk there is no server to handle paths, so fall back to #/ URLs
-// The single-file builds (opened from disk, or hosted as one page) keep their own address after the #
-const singleFile = window.location.protocol === 'file:' || import.meta.env.MODE === 'file'
-const Router = singleFile ? HashRouter : BrowserRouter
+// Opened from disk there is no server to handle paths, so fall back to #/ URLs. The pages built
+// by build:files (opened from disk, or hosted as plain files) keep their own address after the #
+const fileBuild = window.location.protocol === 'file:' || import.meta.env.MODE === 'file'
+const Router = fileBuild ? HashRouter : BrowserRouter
 
 // The installed app keeps working when the connection drops
-if (import.meta.env.PROD && !singleFile && 'serviceWorker' in navigator) {
+if (import.meta.env.PROD && !fileBuild && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => null))
 }
 

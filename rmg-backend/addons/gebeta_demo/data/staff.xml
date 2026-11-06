@@ -33,6 +33,14 @@
         <field name="gebeta_branch_id" ref="branch_bole"/>
         <field name="groups_id" eval="[(6, 0, [ref('base.group_user'), ref('gebeta.group_kitchen')])]"/>
     </record>
+    <record id="staff_b_5001" model="res.users">
+        <field name="name">Liya</field>
+        <field name="login">B-5001</field>
+        <field name="password">gebeta-demo</field>
+        <field name="gebeta_staff_id">B-5001</field>
+        <field name="gebeta_branch_id" ref="branch_bole"/>
+        <field name="groups_id" eval="[(6, 0, [ref('base.group_user'), ref('gebeta.group_barista')])]"/>
+    </record>
     <record id="staff_c_2001" model="res.users">
         <field name="name">Selam</field>
         <field name="login">C-2001</field>

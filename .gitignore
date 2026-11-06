@@ -26,3 +26,7 @@ Thumbs.db
 
 # Local Claude Code settings
 .claude/settings.local.json
+
+# Vercel deploy folders (scripts/deploy-vercel.mjs)
+.vercel-deploy/
+.vercel/
