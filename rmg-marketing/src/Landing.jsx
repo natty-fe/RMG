@@ -299,16 +299,8 @@ function Hero() {
       <Backdrop />
       <div className="mx-auto grid max-w-6xl items-center gap-14 px-4 pb-20 pt-14 sm:px-6 lg:grid-cols-[1.05fr_1fr] lg:pb-28 lg:pt-20">
         <div>
-          <p className="inline-flex items-center gap-2 rounded-full border border-[#c68b42]/40 bg-[#c68b42]/10 px-3.5 py-1.5 text-sm font-semibold text-[#e8c48f]">
-            <span className="relative flex h-2 w-2" aria-hidden="true">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#c68b42] opacity-60 motion-reduce:animate-none" />
-              <span className="relative inline-flex h-2 w-2 rounded-full bg-[#c68b42]" />
-            </span>
-            {t('hero_badge')}
-          </p>
-          <h1 className="mt-6 max-w-[17ch] text-balance bg-gradient-to-br from-white via-white to-[#e8c48f] bg-clip-text font-display text-4xl font-bold leading-[1.06] tracking-tight text-transparent sm:text-5xl lg:text-6xl">{t('hero_title')}</h1>
-          <div aria-hidden="true" className="mt-5 h-1 w-24 rounded-full bg-gradient-to-r from-[#c68b42] to-[#c68b42]/0" />
-          <p className="mt-5 max-w-xl text-lg leading-relaxed text-white/75">{t('hero_sub')}</p>
+          <h1 className="max-w-[17ch] text-balance bg-gradient-to-br from-white via-white to-[#e8c48f] bg-clip-text font-display text-4xl font-bold leading-[1.06] tracking-tight text-transparent sm:text-5xl lg:text-6xl">{t('hero_title')}</h1>
+          <p className="mt-6 max-w-xl text-lg leading-relaxed text-white/75">{t('hero_sub')}</p>
           <div className="mt-9 flex flex-col gap-3 sm:flex-row">
             <Button as={Link} to="/register" size="lg" className="!bg-accent !text-[#1c1408] hover:!bg-[#d49b52]">
               {t('cta_register')} <ArrowRight size={18} aria-hidden="true" />
