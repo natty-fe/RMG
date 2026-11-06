@@ -20,7 +20,7 @@ export default function PublicFooter({ staff = false, standalone = false }) {
       <div className="mx-auto max-w-6xl px-4 pb-10 pt-14 sm:px-6 sm:pt-16 lg:pb-12 lg:pt-20">
         <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-[1.35fr_0.8fr_0.9fr_1.2fr] lg:gap-12">
           <div>
-            <Logo to={staff ? '/staff' : '/'} />
+            <Logo to={staff ? '/staff' : '/'} light />
             <p className="mt-4 max-w-xs text-sm leading-6 text-muted-foreground">{t(staff ? 'footer_staff_tag' : 'footer_tag')}</p>
             <p className="mt-5 max-w-xs text-sm leading-6 text-muted-foreground">{t('footer_mission')}</p>
           </div>

@@ -27,7 +27,28 @@
       @media (max-width: 640px) { .boot-hero { grid-template-columns: 1fr; min-height: 0; } .boot-photo { min-height: 11rem; } .boot-cards { grid-template-columns: 1fr; } .boot-card { height: 5rem; } }
       @media (prefers-reduced-motion: no-preference) { .boot-copy > *, .boot-photo, .boot-card { animation: boot-pulse 1.4s ease-in-out infinite alternate; } @keyframes boot-pulse { to { opacity: .55; } } }
       .js .boot-fallback { display: none; }
+      /* Guests who see the dark theme get a dark skeleton too, so the page doesn't flash light then dark */
+      html.boot-dark { background: #07100c; color: #edf3ee; }
+      html.boot-dark .boot-header { border-color: #1f3128; background: rgb(7 16 12 / .92); }
+      html.boot-dark .boot-hero, html.boot-dark .boot-card { border-color: #1f3128; background: #0f1a14; }
+      html.boot-dark .boot-copy > i, html.boot-dark .boot-copy > b, html.boot-dark .boot-photo, html.boot-dark .boot-card:before, html.boot-dark .boot-card:after { background: #16241c; }
     </style>
+    <!-- Decide the theme before the first paint, the same way the guest pages do: a saved choice wins;
+         otherwise table and restaurant pages are dark, and so is the rest on phones. Staff screens are light. -->
+    <script>
+      (function () {
+        try {
+          var path = location.pathname + location.hash
+          if (/\/(staff|admin)(\/|$)/.test(path)) return
+          var saved = localStorage.getItem('rmg-guest-theme')
+          var dark = saved ? saved === 'dark' : /\/(order|restaurants)\//.test(path) || matchMedia('(max-width: 640px)').matches
+          if (dark) {
+            document.documentElement.classList.add('boot-dark')
+            document.querySelector('meta[name="theme-color"]').setAttribute('content', '#07100c')
+          }
+        } catch (e) { /* storage or matchMedia unavailable: stay light */ }
+      })()
+    </script>
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/icon-192.webp" />
     <link rel="manifest" href="/manifest.webmanifest" />

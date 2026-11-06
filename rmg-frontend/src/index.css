@@ -1056,3 +1056,14 @@ button[aria-current='page'] {
     padding: 1cm;
   }
 }
+/* Guest dark theme, decided in index.html before the first paint: the page behind the app and the
+   loading screen between pages use the dark colours too, so nothing flashes light */
+html.boot-dark {
+  --color-background: #07100c;
+  --color-foreground: #edf3ee;
+  --color-card: #0f1a14;
+  --color-muted: #16241c;
+  --color-muted-foreground: #9db3a5;
+  --color-border: #1f3128;
+  background: #07100c;
+}

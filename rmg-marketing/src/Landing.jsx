@@ -269,10 +269,8 @@ function DashboardPreview() {
         </div>
       </div>
       {/* A guest's order arriving from their phone */}
-      <motion.div
-        initial={{ opacity: 0, y: 16 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.6, duration: 0.5 }}
+      {/* Shown at once with the rest of the hero: nothing pops in after the page appears */}
+      <div
         className="absolute -bottom-16 left-4 w-60 rounded-2xl border border-border bg-white p-3 text-foreground shadow-[0_20px_50px_-20px_rgb(0_0_0/0.55)] sm:-left-8"
       >
         <div className="flex items-center gap-2.5">
@@ -289,7 +287,7 @@ function DashboardPreview() {
         <p className="mt-2 flex items-center gap-1.5 rounded-lg bg-success-soft px-2 py-1 text-[11px] font-semibold text-success">
           <CircleCheck size={13} aria-hidden="true" /> {t('mk_to_kitchen')}
         </p>
-      </motion.div>
+      </div>
     </div>
   )
 }

@@ -1,9 +1,9 @@
 // First, before anything reads saved data: storage that works on every phone
 import './lib/safe-storage'
-import { lazy, StrictMode, Suspense } from 'react'
+import { lazy, StrictMode, Suspense, useEffect } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, HashRouter, Routes, Route } from 'react-router-dom'
-import { MotionConfig } from 'framer-motion'
+import { MotionConfig, MotionGlobalConfig } from 'framer-motion'
 import { LangProvider } from './lib/i18n'
 import { StoreProvider } from './lib/store'
 import ErrorBoundary from './components/ErrorBoundary'
@@ -47,6 +47,26 @@ const shell = (
   </div>
 )
 
+// When a page first replaces the loading skeleton it appears at once, without fading in: a fade
+// right after the skeleton reads as a blink. Entrance animations come back once the first page is
+// on screen, so scrolling and later navigation still animate.
+MotionGlobalConfig.instantAnimations = true
+function AnimationsOn() {
+  useEffect(() => {
+    let second
+    const first = requestAnimationFrame(() => {
+      second = requestAnimationFrame(() => {
+        MotionGlobalConfig.instantAnimations = false
+      })
+    })
+    return () => {
+      cancelAnimationFrame(first)
+      cancelAnimationFrame(second)
+    }
+  }, [])
+  return null
+}
+
 // Starts the app with these routes: all of them on the server, one area in each HTML file
 export function mount(routes) {
   createRoot(document.getElementById('root')).render(
@@ -57,6 +77,8 @@ export function mount(routes) {
             <StoreProvider>
               <Router>
                 <Suspense fallback={shell}>
+                  {/* Mounts together with the first page (same Suspense boundary), after its code has loaded */}
+                  <AnimationsOn />
                   <Routes>
                     {routes}
                     <Route path="*" element={<NotFound />} />

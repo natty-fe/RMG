@@ -10,23 +10,34 @@
     <meta property="og:description" content="Run your whole restaurant from one place." />
     <meta property="og:type" content="website" />
     <style>
-      html, body { min-height: 100%; margin: 0; background: #f4f6f5; color: #252b29; }
+      /* The first paint is the landing page's own shape and colours (white bar, deep green hero), so
+         the real page replaces it without a light-to-dark flash. Other pages get a light version. */
+      html, body { min-height: 100%; margin: 0; background: #0b231e; color: #fff; }
       #root { min-height: 100vh; }
-      .boot-shell { min-height: 100vh; padding: 0 1.25rem 3rem; box-sizing: border-box; }
-      .boot-head { height: 4rem; margin: 0 -1.25rem; border-bottom: 1px solid rgb(23 63 53 / .14); background: rgb(244 246 245 / .92); }
-      .boot-hero { max-width: 72rem; min-height: 42vh; margin: 2.5rem auto 0; display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 2rem; padding: 2rem; border: 1px solid #dfe5e2; border-radius: 1.5rem; background: #fff; box-sizing: border-box; }
-      .boot-block { height: 1rem; max-width: 80%; margin: 1rem 0; border-radius: .75rem; background: #edf0ef; }
-      .boot-photo { min-height: 16rem; border-radius: 1rem; background: #edf0ef; }
-      @media (max-width: 640px) { .boot-hero { grid-template-columns: 1fr; min-height: 0; } .boot-photo { min-height: 11rem; } }
-      @media (prefers-reduced-motion: no-preference) { .boot-block, .boot-photo { animation: boot-pulse 1.4s ease-in-out infinite alternate; } @keyframes boot-pulse { to { opacity: .55; } } }
+      .boot-shell { min-height: 100vh; box-sizing: border-box; }
+      .boot-head { height: 4rem; border-bottom: 1px solid #dfe5e2; background: #fff; }
+      .boot-band { padding: 3.5rem 1.25rem 5rem; background: #0b231e; min-height: calc(100vh - 4rem); box-sizing: border-box; }
+      .boot-hero { max-width: 72rem; margin: 0 auto; display: grid; grid-template-columns: 1.05fr 1fr; align-items: center; gap: 3.5rem; box-sizing: border-box; }
+      .boot-block { height: 1rem; max-width: 80%; margin: 1.1rem 0; border-radius: .75rem; background: rgb(255 255 255 / .08); }
+      .boot-photo { min-height: 18rem; border-radius: 1rem; background: rgb(255 255 255 / .9); }
+      html.boot-light, html.boot-light body { background: #f4f6f5; color: #252b29; }
+      html.boot-light .boot-band { padding-top: 2.5rem; background: transparent; }
+      html.boot-light .boot-hero { min-height: 42vh; padding: 2rem; border: 1px solid #dfe5e2; border-radius: 1.5rem; background: #fff; grid-template-columns: 1fr 1fr; }
+      html.boot-light .boot-block, html.boot-light .boot-photo { background: #edf0ef; }
+      @media (max-width: 1023px) { .boot-hero { grid-template-columns: 1fr; } .boot-photo { min-height: 13rem; } }
+      @media (prefers-reduced-motion: no-preference) { .boot-block, .boot-photo { animation: boot-pulse 1.4s ease-in-out infinite alternate; } @keyframes boot-pulse { to { opacity: .6; } } }
     </style>
+    <script>
+      // Every page but the landing page starts from the light skeleton
+      try { if (!/^\/?(#\/?)?$/.test(location.pathname.replace(/\/$/, '') + location.hash)) document.documentElement.classList.add('boot-light') } catch (e) {}
+    </script>
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Karla:wght@400;500;600;700&family=Noto+Sans+Ethiopic:wght@400;500;600;700&display=swap" rel="stylesheet" />
   </head>
   <body>
-    <div id="root"><div class="boot-shell" role="status" aria-label="Loading restaurant management"><div class="boot-head"></div><div class="boot-hero"><div><div class="boot-block"></div><div class="boot-block" style="height:2.5rem;max-width:90%"></div><div class="boot-block" style="height:2.5rem;max-width:75%"></div><div class="boot-block"></div><div class="boot-block" style="height:3rem;max-width:55%"></div></div><div class="boot-photo"></div></div></div></div>
+    <div id="root"><div class="boot-shell" role="status" aria-label="Loading restaurant management"><div class="boot-head"></div><div class="boot-band"><div class="boot-hero"><div><div class="boot-block" style="max-width:16rem"></div><div class="boot-block" style="height:3rem;max-width:90%"></div><div class="boot-block" style="height:3rem;max-width:75%"></div><div class="boot-block"></div><div class="boot-block" style="height:3.25rem;max-width:55%"></div></div><div class="boot-photo"></div></div></div></div></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

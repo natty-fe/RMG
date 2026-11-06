@@ -1,5 +1,5 @@
 import { Moon, Sun } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 
 const STORAGE_KEY = 'rmg-guest-theme'
 
@@ -11,6 +11,15 @@ export function useGuestTheme(defaultDark = window.matchMedia?.('(max-width: 640
     } catch { /* storage may be unavailable */ }
     return defaultDark
   })
+
+  // The page behind the app follows the theme (index.html sets it before the first paint), so
+  // overscroll and the loading screen between pages never flash the other colour
+  useEffect(() => {
+    const root = document.documentElement
+    root.classList.toggle('boot-dark', dark)
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#07100c' : '#173F35')
+    return () => root.classList.remove('boot-dark')
+  }, [dark])
 
   const toggle = () => setDark((current) => {
     const next = !current
