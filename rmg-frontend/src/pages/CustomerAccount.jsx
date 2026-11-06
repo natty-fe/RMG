@@ -4,10 +4,9 @@ import { ArrowLeft, CircleUserRound, LogIn, Save, ShieldCheck } from 'lucide-rea
 import { Button, LangToggle, Logo, StatusBadge } from '../components/ui'
 import GuestAccountMenu from '../components/GuestAccountMenu'
 import PublicFooter from '../components/PublicFooter'
-import { backendOn } from '../lib/odoo'
 import { useLang } from '../lib/i18n'
 import { formatDate } from '../lib/dates'
-import { beginCustomerGoogleLogin, customerOrders, customerSession, finishCustomerGoogleLogin, loginCustomer, loginCustomerTelegram, registerCustomer, saveCustomerProfile, verifyCustomerEmail } from '../lib/customer-account'
+import { beginCustomerGoogleLogin, customerDemo, customerOrders, customerSession, finishCustomerGoogleLogin, loginCustomer, loginCustomerTelegram, registerCustomer, saveCustomerProfile, verifyCustomerEmail } from '../lib/customer-account'
 
 const field = 'mt-1 h-12 w-full rounded-lg border border-border bg-white px-3 outline-none focus:border-primary focus:ring-2 focus:ring-primary/15'
 
@@ -75,12 +74,25 @@ export default function CustomerAccount() {
     setBusy(true)
     setError('')
     setNotice('')
-    try { await fn() } catch (e) { setError(e.message) } finally { setBusy(false) }
+    // Demo errors carry a translation key
+    try { await fn() } catch (e) { setError(e.code === 'demo' ? t(e.message) : e.message) } finally { setBusy(false) }
   }
 
-  const save = () => run(async () => accept(await saveCustomerProfile({ name: profile.name, phone: profile.phone })))
+  const save = () => run(async () => { accept(await saveCustomerProfile({ name: profile.name, phone: profile.phone })); setNotice(t('customer_saved')) })
   const verify = (e) => { e.preventDefault(); run(async () => { await verifyCustomerEmail(email, code, form.password); setView('login'); setNotice(t('customer_verified')) }) }
-  const submitRegister = (e) => { e.preventDefault(); run(async () => { await registerCustomer(form); setEmail(form.email); setCode(''); setView('verify'); setNotice(t('customer_code_sent')) }) }
+  const submitRegister = (e) => {
+    e.preventDefault()
+    run(async () => {
+      const answer = await registerCustomer(form)
+      // The demo signs the new account in at once; the real service emails a code first
+      if (answer?.token) return accept(answer)
+      setEmail(form.email)
+      setCode('')
+      setView('verify')
+      setNotice(t('customer_code_sent'))
+    })
+  }
+  const startGoogle = () => (customerDemo ? setNotice(t('customer_demo_social')) : beginCustomerGoogleLogin())
   const submitLogin = (e) => { e.preventDefault(); run(async () => accept(await loginCustomer(email, form.password))) }
 
   return (
@@ -93,13 +105,10 @@ export default function CustomerAccount() {
       </header>
       <main className="mx-auto max-w-3xl px-4 py-8 sm:px-6">
         <Link to="/" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-muted-foreground hover:text-foreground"><ArrowLeft size={17} />{t('nav_home')}</Link>
-        {!backendOn ? (
-          <section className="mx-auto mt-10 max-w-lg rounded-xl border border-border bg-white p-6 text-center">
-            <CircleUserRound className="mx-auto text-primary" size={30} />
-            <h1 className="mt-3 text-2xl font-bold">{t('customer_account')}</h1>
-            <p className="mt-2 text-muted-foreground">{t('customer_accounts_backend')}</p>
-          </section>
-        ) : profile?.token ? (
+        {customerDemo && (
+          <p className="mx-auto mt-4 max-w-lg rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">{t('customer_demo_note')}</p>
+        )}
+        {profile?.token ? (
           <section className="mt-5">
             <div className="flex items-center gap-3">
               <span className="customer-profile-avatar grid h-14 w-14 shrink-0 place-items-center rounded-full border-2 border-white bg-gradient-to-br from-primary/20 via-primary/10 to-accent/20 text-primary shadow-lg ring-2 ring-primary/20">
@@ -148,7 +157,7 @@ export default function CustomerAccount() {
               </form>
               <div className="mt-5 border-t border-border pt-4">
                 <p className="mb-3 text-center text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t('customer_social_or')}</p>
-                <button type="button" disabled={busy} onClick={beginCustomerGoogleLogin} className="flex min-h-12 w-full cursor-pointer items-center justify-center gap-3 rounded-lg border border-border bg-white px-4 text-sm font-semibold text-foreground transition-colors hover:bg-muted disabled:cursor-wait disabled:opacity-60">
+                <button type="button" disabled={busy} onClick={startGoogle} className="flex min-h-12 w-full cursor-pointer items-center justify-center gap-3 rounded-lg border border-border bg-white px-4 text-sm font-semibold text-foreground transition-colors hover:bg-muted disabled:cursor-wait disabled:opacity-60">
                   <GoogleMark />{t('customer_google')}
                 </button>
                 <div className="mt-3">

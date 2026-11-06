@@ -19,9 +19,79 @@ function remember(answer) {
   return session
 }
 
-export const registerCustomer = (values) => call('/gebeta/customer/register', values)
+// --- The demo (no backend): accounts live on this device, so buyers can try the whole flow ------
+// Nothing here is sent anywhere. Passwords are kept only as a salted hash.
+const DEMO_ACCOUNTS = 'rmg-demo-customer-accounts'
+const DEMO_STORE = 'gebeta-demo-store-v6'
+
+const demoAccounts = () => {
+  try {
+    return JSON.parse(localStorage.getItem(DEMO_ACCOUNTS)) ?? {}
+  } catch {
+    return {}
+  }
+}
+async function demoHash(email, password) {
+  const text = `rmg-demo:${email}:${password}`
+  if (globalThis.crypto?.subtle) {
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))
+    return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('')
+  }
+  // Pages opened from disk may lack Web Crypto: a plain string hash is enough for a demo
+  let h = 0
+  for (const ch of text) h = (Math.imul(31, h) + ch.charCodeAt(0)) | 0
+  return `s${h >>> 0}`
+}
+// The message is a translation key; the account page shows it in the guest's language
+const demoError = (key) => Object.assign(new Error(key), { code: 'demo' })
+
+async function demoRegister({ name, email, phone, password }) {
+  const key = String(email).trim().toLowerCase()
+  const accounts = demoAccounts()
+  if (accounts[key]) throw demoError('customer_demo_exists')
+  accounts[key] = { name: String(name).trim(), email: key, phone: String(phone ?? '').trim(), hash: await demoHash(key, password) }
+  localStorage.setItem(DEMO_ACCOUNTS, JSON.stringify(accounts))
+  // The demo has no email to send a code to, so the account is ready at once
+  return remember({ token: `demo:${key}`, profile: { name: accounts[key].name, email: key, phone: accounts[key].phone } })
+}
+
+async function demoLogin(email, password) {
+  const key = String(email).trim().toLowerCase()
+  const account = demoAccounts()[key]
+  if (!account || account.hash !== (await demoHash(key, password))) throw demoError('customer_demo_wrong')
+  return remember({ token: `demo:${key}`, profile: { name: account.name, email: key, phone: account.phone } })
+}
+
+function demoSaveProfile(values) {
+  const session = customerSession()
+  const accounts = demoAccounts()
+  const key = session?.email
+  if (key && accounts[key]) {
+    accounts[key] = { ...accounts[key], name: values.name ?? accounts[key].name, phone: values.phone ?? accounts[key].phone }
+    localStorage.setItem(DEMO_ACCOUNTS, JSON.stringify(accounts))
+  }
+  return { name: values.name, phone: values.phone }
+}
+
+// Orders placed by a guest on this device (the demo keeps them all here), newest first
+function demoOrders() {
+  try {
+    const tickets = JSON.parse(localStorage.getItem(DEMO_STORE))?.tickets ?? []
+    const phone = customerSession()?.phone
+    return tickets
+      .filter((x) => !x.by || (phone && x.customer?.phone === phone))
+      .sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0))
+      .map((x) => ({ id: x.id, createdAt: x.createdAt ?? Date.now(), status: x.status }))
+  } catch {
+    return []
+  }
+}
+
+export const customerDemo = !backendOn
+
+export const registerCustomer = (values) => (backendOn ? call('/gebeta/customer/register', values) : demoRegister(values))
 export const verifyCustomerEmail = (email, code, password) => call('/gebeta/customer/verify-email', { email, code, password })
-export const loginCustomer = async (email, password) => remember(await call('/gebeta/customer/login', { email, password }))
+export const loginCustomer = async (email, password) => (backendOn ? remember(await call('/gebeta/customer/login', { email, password })) : demoLogin(email, password))
 export const loginCustomerTelegram = async (identity) => remember(await call('/gebeta/customer/telegram', { identity }))
 export const beginCustomerGoogleLogin = () => {
   const base = import.meta.env.VITE_ODOO_PATH ?? '/odoo'
@@ -30,13 +100,13 @@ export const beginCustomerGoogleLogin = () => {
 export const finishCustomerGoogleLogin = async () => remember(await call('/gebeta/customer/google/finish'))
 export const saveCustomerProfile = async (values) => {
   const session = customerSession()
-  const profile = await call('/gebeta/customer/profile/save', { ...values, token: session?.token })
+  const profile = backendOn ? await call('/gebeta/customer/profile/save', { ...values, token: session?.token }) : demoSaveProfile(values)
   const next = { ...session, ...profile }
   sessionStorage.setItem(KEY, JSON.stringify(next))
   window.dispatchEvent(new Event(EVENT))
   return next
 }
-export const customerOrders = () => call('/gebeta/customer/orders', { token: customerSession()?.token })
+export const customerOrders = async () => (backendOn ? call('/gebeta/customer/orders', { token: customerSession()?.token }) : demoOrders())
 
 export async function logoutCustomer() {
   const session = customerSession()

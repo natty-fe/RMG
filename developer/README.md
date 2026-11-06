@@ -1,0 +1,16 @@
+﻿# Developer documents
+
+| File | What it is |
+|---|---|
+| `RMG-architecture-and-roadmap.pdf` | How RMG is wired end to end (restaurant box, network, cloud, sync, invoices, printers, cameras, backups, security) and the build roadmap with done-when criteria. |
+| `RMG-architecture-and-roadmap.html` | The editable source of the PDF. |
+
+To regenerate the PDF after editing the HTML (Windows, Chrome installed):
+
+```powershell
+& 'C:\Program Files\Google\Chrome\Application\chrome.exe' --headless=new --no-pdf-header-footer `
+  --print-to-pdf="$PWD\developer\RMG-architecture-and-roadmap.pdf" `
+  "file:///$($PWD.Path.Replace('\','/'))/developer/RMG-architecture-and-roadmap.html"
+```
+
+Related: `docs/SUPABASE_MIGRATION.md` (table design and business rules).

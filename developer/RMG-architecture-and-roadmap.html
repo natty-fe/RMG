@@ -1,0 +1,558 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>RMG — System architecture and developer roadmap</title>
+<style>
+  @page { size: A4; margin: 16mm 15mm 18mm; }
+  :root { --green: #173f35; --deep: #0b231e; --gold: #c68b42; --ink: #252b29; --muted: #5f6a64; --line: #dfe5e2; --soft: #f4f6f5; --mint: #e8eee9; }
+  * { box-sizing: border-box; }
+  body { font-family: 'Segoe UI', Inter, system-ui, sans-serif; color: var(--ink); font-size: 10pt; line-height: 1.5; margin: 0; }
+  h1 { font-size: 26pt; line-height: 1.1; margin: 0 0 6pt; color: var(--deep); }
+  h2 { font-size: 15pt; color: var(--green); margin: 22pt 0 6pt; padding-bottom: 4pt; border-bottom: 2px solid var(--gold); break-after: avoid; }
+  h3 { font-size: 11.5pt; color: var(--deep); margin: 14pt 0 4pt; break-after: avoid; }
+  h4 { font-size: 10pt; margin: 10pt 0 2pt; color: var(--green); break-after: avoid; }
+  p { margin: 4pt 0 6pt; }
+  ul, ol { margin: 4pt 0 8pt; padding-left: 16pt; }
+  li { margin: 1.5pt 0; }
+  code, .mono { font-family: Consolas, 'Cascadia Mono', monospace; font-size: 8.8pt; background: var(--soft); border: 1px solid var(--line); border-radius: 3px; padding: 0 3px; }
+  pre { font-family: Consolas, 'Cascadia Mono', monospace; font-size: 8.3pt; line-height: 1.4; background: var(--soft); border: 1px solid var(--line); border-left: 3px solid var(--green); border-radius: 4px; padding: 7pt 9pt; white-space: pre-wrap; break-inside: avoid; margin: 6pt 0 10pt; }
+  table { width: 100%; border-collapse: collapse; margin: 6pt 0 10pt; font-size: 8.8pt; break-inside: auto; }
+  th, td { border: 1px solid var(--line); padding: 4pt 6pt; text-align: left; vertical-align: top; }
+  th { background: var(--mint); color: var(--deep); font-weight: 600; }
+  tr { break-inside: avoid; }
+  .cover { height: 250mm; display: flex; flex-direction: column; justify-content: space-between; break-after: page; }
+  .cover-band { background: var(--deep); color: #fff; border-radius: 10pt; padding: 26pt 24pt; }
+  .cover-band h1 { color: #fff; font-size: 30pt; }
+  .cover-band .sub { color: #e8c48f; font-size: 12pt; margin-top: 8pt; }
+  .meta { color: var(--muted); font-size: 9pt; }
+  .box { border: 1px solid var(--line); border-radius: 6pt; padding: 8pt 10pt; margin: 8pt 0; break-inside: avoid; }
+  .note { background: #fbf6ee; border-color: #ead7b8; }
+  .rule { background: var(--mint); border-color: #c9d8cd; }
+  .warn { background: #fdf0ef; border-color: #f0c9c6; }
+  .tag { display: inline-block; font-size: 7.5pt; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; padding: 1pt 5pt; border-radius: 3pt; background: var(--green); color: #fff; }
+  .tag.gold { background: var(--gold); color: #1c1408; }
+  .toc { columns: 2; column-gap: 18pt; font-size: 9.5pt; }
+  .toc a { color: var(--ink); text-decoration: none; }
+  .toc li { break-inside: avoid; }
+  figure { margin: 8pt 0 12pt; break-inside: avoid; }
+  figcaption { font-size: 8.5pt; color: var(--muted); margin-top: 3pt; }
+  svg text { font-family: 'Segoe UI', Inter, sans-serif; }
+  .pb { break-before: page; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10pt; }
+  .small { font-size: 8.8pt; }
+</style>
+</head>
+<body>
+
+<!-- ============================== COVER ============================== -->
+<section class="cover">
+  <div>
+    <div class="cover-band">
+      <div class="tag gold">Developer document</div>
+      <h1 style="margin-top:12pt">RMG — System architecture and developer roadmap</h1>
+      <div class="sub">Local server in every restaurant, cloud copy and remote view, and the order to build it in</div>
+    </div>
+    <p class="meta" style="margin-top:14pt">Version 1.0 · 6 November 2026 (27 Tikimt 2019 E.C.) · Repository: <span class="mono">github.com/natty-fe/RMG</span></p>
+    <p class="meta">Companion to <span class="mono">docs/SUPABASE_MIGRATION.md</span> (table design and business rules). Where the two differ, this document is newer: it adds the restaurant-local server ("RMG box").</p>
+  </div>
+  <div class="box rule">
+    <b>The design in one paragraph.</b> Every restaurant (branch) runs a small server on its own network, the <b>RMG box</b>. All staff tablets, kitchen screens, printers and the guests on the restaurant Wi-Fi talk to the box, so service never stops when the internet does. The box is the only place that branch's orders, bills, payments and invoices are written. Whenever the internet is up, the box sends every change to the <b>cloud</b> (Supabase), which keeps a full copy, gives owners a remote view across branches, takes orders from guests on mobile data and from home, and sends menu and staff changes down to the box. Both sides run the same database schema and the same app.
+  </div>
+</section>
+
+<!-- ============================== CONTENTS ============================== -->
+<h2 style="margin-top:0">Contents</h2>
+<ol class="toc">
+  <li><a href="#s1">Principles and decisions</a></li>
+  <li><a href="#s2">The whole system on one page</a></li>
+  <li><a href="#s3">Inside the restaurant: network and wiring</a></li>
+  <li><a href="#s4">The RMG box: hardware and software</a></li>
+  <li><a href="#s5">Names, HTTPS and how devices find the box</a></li>
+  <li><a href="#s6">The cloud side</a></li>
+  <li><a href="#s7">Data: tables, ownership and numbering</a></li>
+  <li><a href="#s8">Sync engine: box to cloud and back</a></li>
+  <li><a href="#s9">Guest orders: Wi-Fi, mobile data and home</a></li>
+  <li><a href="#s10">Sign-in and permissions, online and offline</a></li>
+  <li><a href="#s11">Invoices, receipts and daily files</a></li>
+  <li><a href="#s12">Printers</a></li>
+  <li><a href="#s13">Cameras</a></li>
+  <li><a href="#s14">Backups and disaster recovery</a></li>
+  <li><a href="#s15">Security</a></li>
+  <li><a href="#s16">Installing, updating and monitoring boxes</a></li>
+  <li><a href="#s17">Repository layout and local development</a></li>
+  <li><a href="#s18">Testing</a></li>
+  <li><a href="#s19">Roadmap: stages, deliverables, done-when</a></li>
+  <li><a href="#s20">Open decisions</a></li>
+  <li><a href="#s21">Glossary</a></li>
+</ol>
+
+<!-- ============================== 1 ============================== -->
+<h2 id="s1">1. Principles and decisions</h2>
+<ol>
+  <li><b>Service must survive an internet outage.</b> Ordering, the kitchen queue, bills, payments, printing and receipts keep working on the restaurant network with no internet for hours or days.</li>
+  <li><b>One writer per branch.</b> A branch's transactional data (tickets, bills, payments, stock moves, shifts, receipts) is created only on that branch's box. The cloud receives copies. Two places never edit the same order, so sync has no conflicts to resolve.</li>
+  <li><b>Same schema, same app, two places.</b> The box runs the same Postgres schema, migrations and database functions as the cloud (<span class="mono">supabase/migrations</span>). The web app is one build; only the address it talks to differs.</li>
+  <li><b>All changes go through checked database functions.</b> Clients never write tables directly. Every action (place order, take payment, close shift…) is a Postgres function with the role and branch checks inside, exactly as described in <span class="mono">docs/SUPABASE_MIGRATION.md</span>. Row-level security protects every read.</li>
+  <li><b>Money as whole santim</b> (<span class="mono">bigint</span>) everywhere. No floats for money.</li>
+  <li><b>Every record carries its branch and its time</b> (<span class="mono">branch_id</span>, <span class="mono">created_at</span>), and a UUID made where the row is created, so rows from many boxes never clash in the cloud.</li>
+  <li><b>Files for people, database for the system.</b> The database is the record. Human-readable daily files (invoice PDFs, CSV summaries, Z reports) are generated from it into dated folders, on the box and in cloud storage.</li>
+  <li><b>Video is not stored by RMG.</b> Cameras record to their own recorder (NVR). RMG shows live views and may keep occasional snapshots.</li>
+</ol>
+
+<!-- ============================== 2 ============================== -->
+<h2 id="s2" class="pb">2. The whole system on one page</h2>
+<figure>
+<svg viewBox="0 0 760 560" width="100%" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#173f35"/></marker>
+    <marker id="ag" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#c68b42"/></marker>
+  </defs>
+  <!-- Cloud -->
+  <rect x="10" y="10" width="740" height="150" rx="14" fill="#0b231e"/>
+  <text x="28" y="36" fill="#e8c48f" font-size="13" font-weight="700">CLOUD</text>
+  <rect x="28" y="50" width="230" height="96" rx="9" fill="#173f35" stroke="#2c6b55"/>
+  <text x="40" y="70" fill="#fff" font-size="12" font-weight="700">Supabase (eu-central-1)</text>
+  <text x="40" y="88" fill="#cfe0d6" font-size="10">Postgres · Auth · Storage · Realtime</text>
+  <text x="40" y="104" fill="#cfe0d6" font-size="10">Edge Functions: ingest, commands,</text>
+  <text x="40" y="118" fill="#cfe0d6" font-size="10">telegram-login, fiscal, health</text>
+  <text x="40" y="134" fill="#cfe0d6" font-size="10">Copy of every branch + online orders</text>
+  <rect x="272" y="50" width="220" height="96" rx="9" fill="#173f35" stroke="#2c6b55"/>
+  <text x="284" y="70" fill="#fff" font-size="12" font-weight="700">Vercel (static sites)</text>
+  <text x="284" y="88" fill="#cfe0d6" font-size="10">Marketing site</text>
+  <text x="284" y="104" fill="#cfe0d6" font-size="10">Customer app (directory, takeaway,</text>
+  <text x="284" y="118" fill="#cfe0d6" font-size="10">QR orders on mobile data)</text>
+  <text x="284" y="134" fill="#cfe0d6" font-size="10">Owner / platform admin consoles</text>
+  <rect x="506" y="50" width="226" height="96" rx="9" fill="#173f35" stroke="#2c6b55"/>
+  <text x="518" y="70" fill="#fff" font-size="12" font-weight="700">Outside services</text>
+  <text x="518" y="88" fill="#cfe0d6" font-size="10">MoR e-invoicing (when required)</text>
+  <text x="518" y="104" fill="#cfe0d6" font-size="10">telebirr / CBE Birr (payment refs)</text>
+  <text x="518" y="118" fill="#cfe0d6" font-size="10">Email (Resend), Telegram, Google</text>
+  <text x="518" y="134" fill="#cfe0d6" font-size="10">Container registry (box updates)</text>
+
+  <!-- Internet -->
+  <rect x="300" y="182" width="160" height="34" rx="17" fill="#fff" stroke="#c68b42" stroke-width="2"/>
+  <text x="380" y="204" text-anchor="middle" font-size="11" font-weight="700" fill="#7a4f18">Internet (may drop)</text>
+  <line x1="380" y1="160" x2="380" y2="182" stroke="#c68b42" stroke-width="2" stroke-dasharray="5 4"/>
+  <line x1="380" y1="216" x2="380" y2="246" stroke="#c68b42" stroke-width="2" stroke-dasharray="5 4"/>
+
+  <!-- Restaurant -->
+  <rect x="10" y="246" width="740" height="304" rx="14" fill="#f4f6f5" stroke="#173f35" stroke-width="1.5"/>
+  <text x="28" y="270" fill="#173f35" font-size="13" font-weight="700">RESTAURANT (one branch)</text>
+  <!-- Router -->
+  <rect x="305" y="258" width="150" height="44" rx="8" fill="#fff" stroke="#173f35"/>
+  <text x="380" y="276" text-anchor="middle" font-size="11" font-weight="700">Router / firewall</text>
+  <text x="380" y="292" text-anchor="middle" font-size="9" fill="#5f6a64">VLANs · DHCP · local DNS</text>
+  <!-- Box -->
+  <rect x="290" y="330" width="180" height="96" rx="10" fill="#173f35"/>
+  <text x="380" y="352" text-anchor="middle" fill="#fff" font-size="12.5" font-weight="700">RMG box</text>
+  <text x="380" y="370" text-anchor="middle" fill="#cfe0d6" font-size="9.5">Postgres + Supabase services</text>
+  <text x="380" y="384" text-anchor="middle" fill="#cfe0d6" font-size="9.5">Caddy (HTTPS) · web app</text>
+  <text x="380" y="398" text-anchor="middle" fill="#cfe0d6" font-size="9.5">sync · print · backup · go2rtc</text>
+  <text x="380" y="414" text-anchor="middle" fill="#e8c48f" font-size="9">UPS · USB backup disk</text>
+  <line x1="380" y1="302" x2="380" y2="330" stroke="#173f35" stroke-width="2"/>
+  <!-- Staff devices -->
+  <rect x="28" y="290" width="200" height="140" rx="9" fill="#fff" stroke="#c9d8cd"/>
+  <text x="40" y="310" font-size="11" font-weight="700" fill="#173f35">Staff VLAN (Wi-Fi + cable)</text>
+  <text x="40" y="330" font-size="9.5">• Waiter phones / tablets</text>
+  <text x="40" y="346" font-size="9.5">• Kitchen + bar screens</text>
+  <text x="40" y="362" font-size="9.5">• Cashier tablet / PC</text>
+  <text x="40" y="378" font-size="9.5">• Manager tablet</text>
+  <text x="40" y="394" font-size="9.5">• Kitchen + receipt printers</text>
+  <text x="40" y="410" font-size="9.5">  (ESC/POS, TCP 9100)</text>
+  <line x1="228" y1="370" x2="290" y2="375" stroke="#173f35" stroke-width="2" marker-end="url(#ar)"/>
+  <!-- Guests -->
+  <rect x="532" y="290" width="200" height="88" rx="9" fill="#fff" stroke="#c9d8cd"/>
+  <text x="544" y="310" font-size="11" font-weight="700" fill="#173f35">Guest Wi-Fi VLAN</text>
+  <text x="544" y="330" font-size="9.5">• Guests' phones (QR orders)</text>
+  <text x="544" y="346" font-size="9.5">• Can reach only the box :443</text>
+  <text x="544" y="362" font-size="9.5">  and the internet</text>
+  <line x1="532" y1="345" x2="470" y2="365" stroke="#173f35" stroke-width="2" marker-end="url(#ar)"/>
+  <!-- Cameras -->
+  <rect x="532" y="392" width="200" height="74" rx="9" fill="#fff" stroke="#c9d8cd"/>
+  <text x="544" y="412" font-size="11" font-weight="700" fill="#173f35">Camera VLAN</text>
+  <text x="544" y="430" font-size="9.5">• IP cameras → NVR (records)</text>
+  <text x="544" y="446" font-size="9.5">• Box reads RTSP for live view</text>
+  <line x1="532" y1="430" x2="470" y2="405" stroke="#173f35" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#ar)"/>
+  <!-- Sync arrows -->
+  <path d="M470 345 C 600 250, 620 200, 600 160" fill="none" stroke="#c68b42" stroke-width="2" marker-end="url(#ag)"/>
+  <text x="612" y="214" font-size="9.5" fill="#7a4f18" font-weight="700">changes up (sync)</text>
+  <path d="M150 160 C 140 230, 200 320, 290 355" fill="none" stroke="#c68b42" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#ag)"/>
+  <text x="70" y="214" font-size="9.5" fill="#7a4f18" font-weight="700">commands down</text>
+  <text x="70" y="228" font-size="9" fill="#7a4f18">(menu, staff, online orders)</text>
+  <text x="28" y="530" font-size="9.5" fill="#5f6a64">Solid arrows: always on the restaurant network. Gold arrows: only while the internet is up; queued and resumed otherwise.</text>
+  <text x="28" y="545" font-size="9.5" fill="#5f6a64">Owners at home and guests on mobile data reach the cloud; the cloud passes their orders to the box.</text>
+</svg>
+<figcaption>Figure 1. RMG as deployed: one box per branch, one shared cloud.</figcaption>
+</figure>
+
+<table>
+  <tr><th style="width:24%">Part</th><th>Job</th><th style="width:28%">Runs on</th></tr>
+  <tr><td>Staff app (waiter, kitchen, cashier, manager)</td><td>Daily work. Talks to the box over the LAN.</td><td>Tablets/phones, installed as a PWA from the box</td></tr>
+  <tr><td>Guest app (QR order)</td><td>Order and pay from the table. Talks to the box on guest Wi-Fi, to the cloud on mobile data.</td><td>Guests' phones, no install</td></tr>
+  <tr><td>RMG box</td><td>The branch's database and API, the web app files, sync, printing, backups, daily files, camera relay.</td><td>Mini PC in the restaurant</td></tr>
+  <tr><td>Cloud (Supabase)</td><td>Copy of every branch, owner and platform dashboards, accounts, online orders, MoR registration, offsite backup.</td><td>Supabase, eu-central-1</td></tr>
+  <tr><td>Static sites (Vercel)</td><td>Marketing site, public customer app, admin console.</td><td>Vercel</td></tr>
+</table>
+
+<!-- ============================== 3 ============================== -->
+<h2 id="s3" class="pb">3. Inside the restaurant: network and wiring</h2>
+<h3>3.1 Physical wiring</h3>
+<ul>
+  <li><b>Router/firewall</b> with VLAN support (e.g. a MikroTik hEX/RB5009 or TP-Link Omada ER605) connected to the ISP line. A 4G/5G USB or LTE router as a second internet line is recommended (failover), not required.</li>
+  <li><b>RMG box: on a cable</b> (never Wi-Fi) to the router or a switch port on the staff VLAN, powered through the <b>UPS</b>. The router, the switch and the Wi-Fi access points also go on the UPS, otherwise a power cut stops service even though the box is up.</li>
+  <li><b>Wi-Fi access points</b> broadcasting two networks: <span class="mono">RMG-Staff</span> (WPA2/3, password only staff know) and <span class="mono">&lt;Restaurant&gt;-Guest</span> (open or simple password, client isolation on).</li>
+  <li><b>Kitchen screens:</b> wall-mounted tablets or a small PC + monitor, on cable where possible.</li>
+  <li><b>Printers:</b> network thermal printers (80 mm, ESC/POS, Ethernet) on cable: one per kitchen station plus one receipt printer at the cashier. USB printers attach to the box or a cashier PC instead.</li>
+  <li><b>Cameras:</b> PoE switch on the camera VLAN, cameras and NVR on it.</li>
+</ul>
+
+<h3>3.2 Address plan (template)</h3>
+<table>
+  <tr><th>Network</th><th>VLAN</th><th>Subnet</th><th>Who</th><th>May reach</th></tr>
+  <tr><td>Staff</td><td>10</td><td>192.168.10.0/24</td><td>Box <b>.10</b> (reserved), printers .20–.39, staff devices DHCP .100–.199</td><td>Box, printers, internet</td></tr>
+  <tr><td>Guests</td><td>20</td><td>192.168.20.0/24</td><td>Guests' phones (DHCP)</td><td>Box TCP 443 only, internet. No other LAN.</td></tr>
+  <tr><td>Cameras</td><td>30</td><td>192.168.30.0/24</td><td>Cameras .50–.99, NVR .10</td><td>Nothing outbound except the NVR's cloud (optional). The box may read from here.</td></tr>
+  <tr><td>Management</td><td>99</td><td>192.168.99.0/24</td><td>Router, switches, access points</td><td>Admin only</td></tr>
+</table>
+<p>Firewall rules on the router: guests → box:443 allow, guests → any other private address deny; cameras → internet deny (except NVR vendor cloud if wanted); box → cameras:554 (RTSP) allow; staff → box:443 allow.</p>
+
+<h3>3.3 Local DNS</h3>
+<p>The router (or <span class="mono">dnsmasq</span> on the box) answers the branch's names with the box's LAN address. This "split-horizon DNS" is what lets the <i>same</i> HTTPS address work inside the restaurant (served by the box) and outside (served by the cloud). Details in section 5.</p>
+
+<!-- ============================== 4 ============================== -->
+<h2 id="s4">4. The RMG box: hardware and software</h2>
+<h3>4.1 Hardware (per branch)</h3>
+<table>
+  <tr><th>Item</th><th>Minimum</th><th>Recommended</th></tr>
+  <tr><td>Mini PC</td><td>Intel N100 class, 8 GB RAM, 256 GB SSD, Gigabit Ethernet</td><td>N100/N305, 16 GB RAM, 512 GB NVMe SSD, 2× Ethernet, TPM 2.0</td></tr>
+  <tr><td>Backup disk</td><td>64 GB USB stick</td><td>256 GB USB SSD (rotated weekly)</td></tr>
+  <tr><td>UPS</td><td>650 VA line-interactive</td><td>1000 VA with USB (box reads its status and shuts down cleanly)</td></tr>
+</table>
+
+<h3>4.2 Software stack</h3>
+<p>Ubuntu Server 24.04 LTS, full-disk encryption (LUKS, unlocked by TPM), Docker Engine + Compose. Everything RMG runs as containers from one <span class="mono">box/compose.yaml</span>:</p>
+<table>
+  <tr><th style="width:20%">Container</th><th>What it is</th><th style="width:22%">Listens</th></tr>
+  <tr><td>caddy</td><td>Reverse proxy and TLS. Serves the built web app files (<span class="mono">rmg-frontend</span>, staff + guest build) and routes <span class="mono">/rest</span>, <span class="mono">/auth</span>, <span class="mono">/realtime</span>, <span class="mono">/storage</span> to the services below.</td><td>:443 on the LAN (only public port)</td></tr>
+  <tr><td>db</td><td>PostgreSQL 17 with the RMG schema, migrations applied from <span class="mono">supabase/migrations</span>. Holds the branch's data.</td><td>internal</td></tr>
+  <tr><td>auth</td><td>Supabase GoTrue: staff sign-in, PIN sessions, guest anonymous sessions. Works with no internet.</td><td>internal</td></tr>
+  <tr><td>rest</td><td>PostgREST: the API the app calls (<span class="mono">rpc/*</span> functions, RLS-protected reads).</td><td>internal</td></tr>
+  <tr><td>realtime</td><td>Supabase Realtime: pushes ticket/bill/payment/call changes to every device instantly.</td><td>internal</td></tr>
+  <tr><td>storage</td><td>Supabase Storage on local disk: dish photos, receipt PDFs, daily files.</td><td>internal</td></tr>
+  <tr><td>sync</td><td>RMG sync worker (Node/TypeScript): sends changes up, applies commands down (section 8).</td><td>outbound only</td></tr>
+  <tr><td>print</td><td>RMG print service: renders tickets/receipts, sends ESC/POS to printers, keeps a print queue.</td><td>internal, outbound to printers</td></tr>
+  <tr><td>jobs</td><td>Scheduled jobs: daily files at closing, backups, receipt registration retries, clean-up (pg_cron + a small worker).</td><td>—</td></tr>
+  <tr><td>go2rtc</td><td>Camera relay: reads RTSP from cameras, serves WebRTC/HLS over the box's HTTPS for the manager's camera wall.</td><td>internal</td></tr>
+  <tr><td>agent</td><td>Box agent: heartbeat to the cloud, health metrics (disk, UPS, sync lag), pulls signed updates, support tunnel on request.</td><td>outbound only</td></tr>
+</table>
+<div class="box note"><b>Why self-hosted Supabase on the box:</b> the app's data layer (supabase-js, RPC names, RLS, Realtime channels) is identical on the LAN and in the cloud. The frontend only switches its base URL. A lighter box (plain Postgres + PostgREST without Realtime) is possible later if hardware cost matters, but then live updates must be polled.</div>
+
+<h3>4.3 Folders on the box</h3>
+<pre>/srv/rmg/
+  compose.yaml            # pinned image versions
+  .env                    # box secrets (generated at enrolment, never in git)
+  data/postgres/          # database files (on the encrypted SSD)
+  data/storage/           # photos, receipts, uploaded files
+  exports/YYYY/MM/DD/     # daily human-readable files (section 11)
+  backups/                # nightly dumps before they are copied to USB + cloud
+  logs/</pre>
+
+<!-- ============================== 5 ============================== -->
+<h2 id="s5" class="pb">5. Names, HTTPS and how devices find the box</h2>
+<p>Browsers only allow installable apps (PWA), cameras, service workers and secure cookies on HTTPS. A LAN IP like <span class="mono">https://192.168.10.10</span> cannot get a trusted certificate, so every branch gets a real hostname under the RMG domain.</p>
+<table>
+  <tr><th>Name (example)</th><th>Inside the restaurant resolves to</th><th>Outside resolves to</th></tr>
+  <tr><td><span class="mono">habesha-bole.box.&lt;rmg-domain&gt;</span></td><td>Box LAN IP (local DNS)</td><td>Not served outside (staff app is LAN-first; owners use the cloud console)</td></tr>
+  <tr><td><span class="mono">order.&lt;rmg-domain&gt;/habesha-bole/t4</span> (table QR)</td><td>Box LAN IP (local DNS, guest VLAN)</td><td>Cloud customer app (Vercel + Supabase)</td></tr>
+</table>
+<ul>
+  <li><b>Certificates:</b> Caddy on the box gets Let's Encrypt certificates for its names with the <b>DNS-01</b> challenge (the box proves control by writing a TXT record through the DNS provider's API with a key scoped to its own names). Certificates last 90 days and renew whenever the box is online, so a box offline for weeks keeps working.</li>
+  <li><b>Domain needed:</b> RMG needs its own domain before shipping (decision D1). Until then, development uses <span class="mono">*.localhost</span> and Caddy's internal CA.</li>
+  <li><b>Staff devices</b> open <span class="mono">https://habesha-bole.box.&lt;rmg-domain&gt;</span> once and install it (Add to Home Screen). The installed app keeps its shell offline (service worker).</li>
+  <li><b>Fallback if local DNS is not set up:</b> the app can be told the box address in Settings → This device (stored per device); this is for support only.</li>
+</ul>
+
+<!-- ============================== 6 ============================== -->
+<h2 id="s6">6. The cloud side</h2>
+<ul>
+  <li><b>Supabase project</b> "RMG Management" (<span class="mono">xkephfqdzmpipqzquuhw</span>, eu-central-1). Production needs the Pro plan (no pausing, daily backups, point-in-time recovery add-on).</li>
+  <li><b>Same schema as the box</b>, plus cloud-only tables: <span class="mono">boxes</span> (one per branch: id, branch_id, public key, last_heartbeat, version), <span class="mono">box_commands</span>, <span class="mono">sync_batches</span>, <span class="mono">leads</span>, customer accounts.</li>
+  <li><b>Edge Functions:</b> <span class="mono">ingest</span> (receives sync batches), <span class="mono">commands</span> (box pulls/acks commands), <span class="mono">enrol</span> (first-time box registration), <span class="mono">staff-admin</span> (creates staff auth users), <span class="mono">telegram-login</span>, <span class="mono">pin-login</span> (cloud side), <span class="mono">fiscal-register</span>, <span class="mono">health</span>.</li>
+  <li><b>Storage buckets:</b> <span class="mono">branch-public</span> (dish photos, covers; public read), <span class="mono">branch-private/&lt;branch&gt;/…</span> (receipts, daily files, backups; owner/admin read only).</li>
+  <li><b>Static hosting (Vercel):</b> marketing (<span class="mono">rmg-marketing</span>), customer app (<span class="mono">rmg-frontend</span> built with <span class="mono">VITE_BACKEND=supabase</span> pointing at the cloud), admin console.</li>
+</ul>
+
+<!-- ============================== 7 ============================== -->
+<h2 id="s7" class="pb">7. Data: tables, ownership and numbering</h2>
+<p>The full table list and business rules are in <span class="mono">docs/SUPABASE_MIGRATION.md</span> §3–4. What this design adds is <b>who owns each table</b>, which decides the direction it syncs.</p>
+<table>
+  <tr><th style="width:22%">Owner</th><th>Tables</th><th style="width:26%">Sync</th></tr>
+  <tr><td><span class="tag">Box writes</span><br>branch activity</td><td>tickets, bills, bill_lines, payments, requests, adjustments, shifts, stock_moves, stock_reports, fiscal_documents, visits, visit_members, walk_in_customers, audit_log (branch part), issue_reports from the branch</td><td>Up only (box → cloud). Cloud copies are read-only.</td></tr>
+  <tr><td><span class="tag gold">Edited anywhere</span><br>branch set-up</td><td>branches (settings, tax, listing), areas, tables, dishes, ingredients, categories, stations, station_members, payment_providers, suppliers, ingredient_supply, purchase_orders, staff, devices</td><td>Edits made on the box apply there and go up. Edits made in the cloud become <b>commands</b> that the box applies and sends back up. The box is the single place they are applied, in order.</td></tr>
+  <tr><td><span class="tag" style="background:#5f6a64">Cloud only</span></td><td>platform_team, ads, leads, customer accounts and profiles, boxes, box_commands, sync_batches, rate_limits (cloud)</td><td>Not on the box (except what a command carries).</td></tr>
+</table>
+<h3>7.1 Identifiers and numbering</h3>
+<ul>
+  <li>Primary keys: <b>UUID v7</b> (time-ordered) generated where the row is created. Never serial integers for synced tables.</li>
+  <li>Human numbers (<span class="mono">A-1045</span> tickets, <span class="mono">B-2201</span> bills, <span class="mono">FS-00000001</span> receipts) come from the branch's <span class="mono">counters</span> table <b>on the box</b>, taken with a row lock. Per branch, gap-free for receipts. The cloud never issues these numbers.</li>
+  <li>Every synced table has <span class="mono">branch_id</span>, <span class="mono">created_at</span>, <span class="mono">updated_at</span> and <span class="mono">row_version bigint</span> (incremented by trigger).</li>
+  <li>Idempotency keys stay: <span class="mono">unique(branch_id, request_key)</span> on tickets, <span class="mono">unique(bill_id, key)</span> on payments.</li>
+</ul>
+
+<!-- ============================== 8 ============================== -->
+<h2 id="s8">8. Sync engine: box to cloud and back</h2>
+<h3>8.1 Up: every change, in order</h3>
+<pre>-- On the box: a trigger on every "up" table writes the change to an outbox
+create table sync_outbox (
+  seq        bigint generated always as identity primary key,  -- order of changes
+  table_name text  not null,
+  row_id     uuid  not null,
+  op         text  not null check (op in ('insert','update','delete')),
+  row_data   jsonb,                -- full row after the change (null for delete)
+  row_version bigint not null,
+  created_at timestamptz not null default now()
+);
+-- sync_state(key text primary key, value bigint): 'acked_seq' = last seq the cloud confirmed</pre>
+<ol>
+  <li>The <span class="mono">sync</span> worker reads up to 500 rows after <span class="mono">acked_seq</span>, gzips them, signs the batch with the box's private key and POSTs it to the cloud <span class="mono">ingest</span> function, with <span class="mono">box_id</span>, <span class="mono">first_seq</span>, <span class="mono">last_seq</span>.</li>
+  <li><span class="mono">ingest</span> verifies the signature against <span class="mono">boxes.public_key</span>, checks every row's <span class="mono">branch_id</span> belongs to that box, and upserts each row by primary key <i>only if</i> the incoming <span class="mono">row_version</span> is newer. That makes re-sending a batch harmless.</li>
+  <li>The cloud answers with <span class="mono">last_seq</span>; the box stores it as <span class="mono">acked_seq</span>. Rows older than 30 days and acked are pruned from the outbox.</li>
+  <li>Online it runs every 2 seconds (or immediately on change via <span class="mono">LISTEN/NOTIFY</span>). Offline it backs off (2 s → 5 min) and catches up when the line returns, oldest first.</li>
+</ol>
+<h3>8.2 Down: commands</h3>
+<pre>-- In the cloud
+create table box_commands (
+  id         uuid primary key,
+  branch_id  uuid not null,
+  kind       text not null,     -- 'dish.save', 'staff.add', 'settings.save', 'online_order.place', ...
+  payload    jsonb not null,
+  created_by uuid,              -- the owner/manager/system that asked
+  created_at timestamptz not null default now(),
+  applied_at timestamptz,       -- set when the box confirms
+  result     jsonb              -- the RPC's answer, or the error
+);</pre>
+<ol>
+  <li>The box keeps a Realtime subscription to its <span class="mono">box_commands</span> while online, and also polls every 30 s.</li>
+  <li>For each new command, in <span class="mono">created_at</span> order, it calls <b>the same RPC</b> a person on the LAN would (e.g. <span class="mono">dish.save</span> → <span class="mono">rpc/save_dish</span>) as the user in <span class="mono">created_by</span>, with the same checks.</li>
+  <li>The resulting row changes go up through the outbox like any other change; the box then marks the command applied with its result. The cloud UI shows "waiting for the restaurant" until then.</li>
+  <li>Commands carry their own id as the idempotency key, so a command applied twice changes nothing.</li>
+</ol>
+<div class="box rule"><b>No conflicts by design:</b> branch activity is written only on the box; set-up edits from the cloud are applied on the box in order. The cloud never writes branch data directly.</div>
+<h3>8.3 Heartbeat</h3>
+<p>The box agent calls <span class="mono">health</span> every 30 s with version, disk free, UPS state, outbox length and oldest unsynced change. The cloud stores <span class="mono">boxes.last_heartbeat</span>. Older than 2 minutes = branch "offline" (used by section 9 and by the platform health page).</p>
+
+<!-- ============================== 9 ============================== -->
+<h2 id="s9" class="pb">9. Guest orders: Wi-Fi, mobile data and home</h2>
+<table>
+  <tr><th style="width:26%">Guest is on</th><th>Path</th><th style="width:30%">If the restaurant's internet is down</th></tr>
+  <tr><td>Restaurant guest Wi-Fi, scans table QR</td><td>Local DNS sends <span class="mono">order.&lt;domain&gt;</span> to the box. The order goes straight into the box: kitchen sees it at once.</td><td>Works normally.</td></tr>
+  <tr><td>Mobile data, scans table QR</td><td>Reaches the cloud app. The cloud creates a <span class="mono">online_order.place</span> command for the branch's box; the box places it with the same checks (stock, prices, table visit) and the result syncs back to the guest's screen.</td><td>The cloud sees a stale heartbeat and tells the guest: "The restaurant is offline right now. Connect to &lt;Restaurant&gt;-Guest Wi-Fi or ask your waiter." No order is taken that the kitchen cannot see.</td></tr>
+  <tr><td>At home (directory, takeaway)</td><td>Same as mobile data.</td><td>Restaurant shown as "not taking online orders right now".</td></tr>
+</table>
+<ul>
+  <li>The QR code holds only the public address and the table's secret. It never grants staff access.</li>
+  <li>The guest Wi-Fi name and password are printed on the table card under the QR.</li>
+  <li>Prices are always computed by the database function, never sent by the phone.</li>
+</ul>
+
+<!-- ============================== 10 ============================== -->
+<h2 id="s10">10. Sign-in and permissions, online and offline</h2>
+<ul>
+  <li><b>Staff accounts</b> are created in the cloud (owner/manager console → <span class="mono">staff.add</span> command) and copied to the box's auth service, including the password hash, so staff sign in on the LAN with no internet. Staff IDs (<span class="mono">W-4001</span>) map to internal addresses <span class="mono">w-4001@staff.&lt;domain&gt;</span>.</li>
+  <li><b>Changing a password or switching someone off</b> while the branch is offline takes effect when the command reaches the box. For an urgent removal on site, a manager on the box can deactivate the person immediately (that change syncs up).</li>
+  <li><b>PIN sign-in on trusted tablets</b> is checked on the box (device token + PIN hash + 5 tries / 10 min).</li>
+  <li><b>Guests</b> get anonymous sessions from whichever auth service they reached (box or cloud); access to a table is through <span class="mono">visits</span> / <span class="mono">visit_members</span>.</li>
+  <li><b>Customer accounts</b> (email, Google, Telegram) live in the cloud only. Their order history is the synced copy of their tickets.</li>
+  <li><b>Roles and rules</b> (waiter sees only assigned tables for orders and bills, sees floor occupancy of the rest; only waiters enter orders; kitchen two-step Accept → Finished; managers see all; owners manage managers) are enforced in RLS policies and the RPCs, identically on box and cloud.</li>
+</ul>
+
+<!-- ============================== 11 ============================== -->
+<h2 id="s11" class="pb">11. Invoices, receipts and daily files</h2>
+<h3>11.1 When a receipt is made</h3>
+<ol>
+  <li>A bill closes (table cleared, or takeaway fully paid) → <span class="mono">rpc/close_bill</span> on the box.</li>
+  <li>Inside the same transaction: take the next gap-free <span class="mono">FS-</span> number for the branch, build the receipt data (seller TIN, lines, VAT, totals, payment methods), compute <span class="mono">digest = HMAC-SHA256(prev_digest || canonical_json)</span> with the branch's fiscal key, insert into <span class="mono">fiscal_documents</span> with state <span class="mono">local</span> or <span class="mono">pending</span>.</li>
+  <li>The print service prints the receipt (with QR/IRN when available).</li>
+  <li>The jobs worker renders <span class="mono">B-xxxx.pdf</span> into the day's folder.</li>
+  <li>If e-invoice registration with the Ministry of Revenues is required for the branch, the box registers it when online (retry queue, 72 h overdue alert). The result syncs up.</li>
+</ol>
+<h3>11.2 Daily files</h3>
+<p>Generated at the branch's closing time (set in Settings) and again whenever a late change touches that day. The "day" is the business day (e.g. 06:00 to 06:00), dated in the Ethiopian calendar with the Gregorian date alongside.</p>
+<pre>/srv/rmg/exports/2019/02/27/            # 27 Tikimt 2019 E.C. (6 Nov 2026)
+  invoices/B-2201.pdf ... B-2264.pdf     # one PDF per receipt
+  credit-notes/FS-00000412-CN.pdf
+  daily-summary-2019-02-27.csv           # every bill: number, table, waiter, totals, VAT, methods
+  payments-2019-02-27.csv                # every payment with ref, method, who took/confirmed
+  z-report-shift-*.pdf                   # each closed cash shift
+  stock-2019-02-27.csv                   # stock moves and end-of-day levels
+  manifest.json                          # file list + SHA-256 of each file</pre>
+<ul>
+  <li>The same folder is copied to cloud storage <span class="mono">branch-private/&lt;branch&gt;/exports/2019/02/27/</span> when online, and to the USB backup disk nightly.</li>
+  <li>Files are never edited after the day closes; a correction makes a credit note and a new dated file. <span class="mono">manifest.json</span> lets an accountant check nothing was changed.</li>
+  <li>The database stays the source of truth; files can always be regenerated from it.</li>
+</ul>
+<div class="box warn"><b>Legal check before launch (decision D3):</b> confirm with an accountant which Ethiopian rules apply per branch: VAT registration, whether a registered fiscal printer / cash register machine is mandatory, MoR e-invoicing, and how long records must be kept. The design supports both a fiscal printer (print service drives it) and e-invoice registration.</div>
+
+<!-- ============================== 12 ============================== -->
+<h2 id="s12">12. Printers</h2>
+<ul>
+  <li><b>Supported:</b> 80 mm thermal printers speaking ESC/POS over Ethernet (TCP 9100). USB printers through the box or a cashier PC running the print agent.</li>
+  <li><b>Routing:</b> each kitchen station (hot kitchen, drinks…) has a printer; a ticket prints its lines on each station's printer. Receipts print at the cashier printer.</li>
+  <li><b>Queue:</b> <span class="mono">print_jobs</span> table (job, printer, status, attempts). A printer that is off or out of paper keeps its jobs and the kitchen screen shows a warning; nothing is lost.</li>
+  <li><b>Amharic text:</b> most thermal printers lack Ethiopic fonts, so the print service renders tickets as a raster image (ESC/POS <span class="mono">GS v 0</span>) from HTML/SVG. This also keeps the layout identical across printer brands.</li>
+  <li><b>Fiscal printer:</b> if required, a vendor driver/SDK plugs into the print service as a separate printer type.</li>
+</ul>
+
+<!-- ============================== 13 ============================== -->
+<h2 id="s13">13. Cameras</h2>
+<ul>
+  <li>Cameras record to the restaurant's NVR. RMG does not store video (one camera ≈ several GB a day).</li>
+  <li><b>Live view on the LAN:</b> <span class="mono">go2rtc</span> on the box reads each camera's RTSP stream and serves WebRTC (low latency) or HLS through Caddy at <span class="mono">https://&lt;box&gt;/cameras/&lt;id&gt;</span>. The manager's camera wall (already built: <span class="mono">src/components/CameraWall.jsx</span>) uses these links. Camera credentials stay in the box's <span class="mono">.env</span>, not in browsers.</li>
+  <li><b>Live view from home:</b> through the NVR vendor's cloud app/links, or later a relay through the cloud (decision D6).</li>
+  <li><b>Optional snapshots:</b> one JPEG every N minutes or on events (bill disputed, cash drawer opened) into <span class="mono">storage/&lt;branch&gt;/cameras/&lt;date&gt;/</span>, kept 30 days.</li>
+</ul>
+
+<!-- ============================== 14 ============================== -->
+<h2 id="s14" class="pb">14. Backups and disaster recovery</h2>
+<table>
+  <tr><th>What</th><th>How often</th><th>Where</th><th>Kept</th></tr>
+  <tr><td>Every change</td><td>Continuously (sync)</td><td>Cloud database</td><td>Forever (plus Supabase backups/PITR)</td></tr>
+  <tr><td>Full database dump (<span class="mono">pg_dump -Fc</span>, encrypted)</td><td>Nightly + before every update</td><td>Box <span class="mono">backups/</span>, USB disk, cloud <span class="mono">branch-private/&lt;branch&gt;/backups/</span></td><td>14 daily, 8 weekly, 12 monthly</td></tr>
+  <tr><td>WAL archive</td><td>Continuously</td><td>USB disk</td><td>7 days (point-in-time restore on site)</td></tr>
+  <tr><td>Daily files</td><td>Daily</td><td>Box, USB, cloud</td><td>As the law requires (D3), at least 10 years in cloud</td></tr>
+</table>
+<h4>Restore runbook: box died</h4>
+<ol>
+  <li>Install a new box from the RMG image; enrol it with a replacement token for the same branch.</li>
+  <li>The box downloads the branch's latest snapshot from the cloud (all synced data) and, if the USB disk survived, replays changes newer than the last sync from the USB WAL archive.</li>
+  <li>Counters resume from the highest number seen, so receipt numbering stays gap-free; any gap that could not be recovered is recorded as a voided range with a reason.</li>
+  <li>Staff devices find the new box by the same name; nothing to change on them.</li>
+</ol>
+<p>Target: back in service within 1 hour with a spare box on site, same day otherwise. Data loss target: zero for anything synced or on the USB; at most the changes after the last sync if both the box and USB are lost while offline.</p>
+
+<!-- ============================== 15 ============================== -->
+<h2 id="s15">15. Security</h2>
+<ul>
+  <li><b>Box:</b> full-disk encryption (LUKS + TPM), firewall allows only 443 from the LAN, SSH disabled on the LAN; support access only through an outbound WireGuard/Tailscale tunnel that the owner switches on for a session.</li>
+  <li><b>Box identity:</b> an Ed25519 key pair made at enrolment; the cloud keeps the public key. Every sync batch and command acknowledgement is signed. A stolen box can be revoked from the admin console.</li>
+  <li><b>Secrets:</b> per-box <span class="mono">.env</span> (database passwords, JWT secret, fiscal HMAC key, camera credentials) generated at enrolment, never in git. Cloud secrets in Supabase Vault and Vercel environment variables. Only public keys (Supabase anon key, map key) are in front-end builds.</li>
+  <li><b>Database:</b> RLS on every table; clients call RPCs only; <span class="mono">audit_log</span> append-only (no update/delete grant, trigger refuses changes).</li>
+  <li><b>Guest network isolation:</b> guests reach only the box's 443 and the internet.</li>
+  <li><b>Updates:</b> container images signed (cosign); the agent verifies signatures before switching.</li>
+</ul>
+
+<!-- ============================== 16 ============================== -->
+<h2 id="s16">16. Installing, updating and monitoring boxes</h2>
+<h3>16.1 First install (enrolment)</h3>
+<ol>
+  <li>Platform admin creates the branch in the admin console → gets a one-time <b>enrolment code</b> (valid 24 h).</li>
+  <li>Installer boots the box from the RMG USB installer (Ubuntu autoinstall + RMG packages), connects it to the staff VLAN, runs <span class="mono">rmg-box enrol &lt;code&gt;</span>.</li>
+  <li>The box generates its keys and secrets, calls <span class="mono">enrol</span>, receives its branch id and hostname, gets its TLS certificate, starts the stack, and pulls the branch's set-up (menu, tables, staff) from the cloud.</li>
+  <li>Installer sets the router (VLANs, DHCP reservation for the box, local DNS records, firewall rules) using the checklist printed by <span class="mono">rmg-box network-checklist</span>, then runs <span class="mono">rmg-box selftest</span> (printers reachable, DNS correct, certificate valid, sync working, UPS seen).</li>
+</ol>
+<h3>16.2 Updates</h3>
+<ul>
+  <li>Versions are released as a pinned <span class="mono">compose.yaml</span> + signed images. Release channels: <span class="mono">pilot</span> (first branches) → <span class="mono">stable</span>.</li>
+  <li>The agent applies updates only in the branch's quiet window (e.g. 03:00–05:00), after a backup, runs migrations, checks health, and rolls back automatically if health fails.</li>
+  <li>Database migrations must be backward compatible for one version (expand → migrate → contract), because the cloud and boxes update at different times.</li>
+</ul>
+<h3>16.3 Monitoring</h3>
+<p>Admin console "Health" page per box: last heartbeat, version, sync lag (oldest unsynced change), disk free, UPS on battery, printer errors, overdue receipts. Alerts to the platform team on Telegram: box offline &gt; 15 min during opening hours, sync lag &gt; 1 h while online, disk &lt; 15 %, UPS on battery.</p>
+
+<!-- ============================== 17 ============================== -->
+<h2 id="s17" class="pb">17. Repository layout and local development</h2>
+<pre>RMG/
+  rmg-frontend/        React + Vite app: guest, QR, staff, admin. One build, base URL from env.
+  rmg-marketing/       Marketing site (Vite). Sign-ups to Supabase.
+  supabase/            Schema migrations + functions, shared by cloud and box (single source).
+    migrations/
+    functions/         Edge Functions (Deno): ingest, commands, enrol, staff-admin, ...
+    seed/              Demo restaurant (Habesha Kitchen) for dev and buyer demos
+  box/                 NEW: everything that runs on the restaurant box
+    compose.yaml       caddy, db, auth, rest, realtime, storage, sync, print, jobs, go2rtc, agent
+    Caddyfile
+    sync/              sync worker (TypeScript)
+    print/             print service (TypeScript; ESC/POS raster)
+    jobs/              daily files, backups, retries
+    agent/             heartbeat, updates, support tunnel
+    installer/         Ubuntu autoinstall, rmg-box CLI
+  rmg-backend/         Odoo (legacy). Retired at the end of the roadmap.
+  developer/           This document.
+  docs/                Plans and decisions.
+  html/                Offline single-file demo pages (build:files).</pre>
+<h3>Run it locally</h3>
+<pre># cloud side, locally (needs Docker Desktop)
+npx supabase start                 # Postgres, Auth, Realtime, Storage on localhost
+npx supabase db reset              # applies migrations + seed
+
+# a box, locally
+cd box && docker compose --profile dev up   # uses https://box.localhost with Caddy's internal CA
+
+# apps
+cd rmg-frontend && npm run dev     # VITE_BACKEND=supabase, VITE_SUPABASE_URL=https://box.localhost
+cd rmg-marketing && npm run dev</pre>
+<p>Environment variables per app are listed in each <span class="mono">.env.example</span>. Never commit <span class="mono">.env.local</span> or box <span class="mono">.env</span>.</p>
+
+<!-- ============================== 18 ============================== -->
+<h2 id="s18">18. Testing</h2>
+<ul>
+  <li><b>Database:</b> pgTAP tests for every RPC and RLS policy (who may do what, per role and branch), run in CI against a fresh <span class="mono">supabase start</span>. Port the checks in <span class="mono">rmg-backend/tests</span> one by one; each stage ends with its part passing.</li>
+  <li><b>Sync:</b> integration tests with a box stack and a cloud stack in Docker: cut the network mid-batch, replay batches, apply commands twice, restore a box from a snapshot, check counters stay gap-free.</li>
+  <li><b>Frontend:</b> Vitest unit tests (existing), Playwright end-to-end on the demo restaurant: guest QR order → kitchen Accept → Finished → waiter served → cashier payment → receipt file exists.</li>
+  <li><b>Field tests</b> before each release on a real box with printers and a guest phone on Wi-Fi and on mobile data, with the internet unplugged for 30 minutes during a simulated service.</li>
+</ul>
+
+<!-- ============================== 19 ============================== -->
+<h2 id="s19" class="pb">19. Roadmap: stages, deliverables, done-when</h2>
+<p>Each stage ends deployed and tested. Odoo keeps running for nobody (the demo is in-browser) until stage 10, so there is no live data to migrate (decision recorded: start fresh with the demo restaurant).</p>
+<table>
+  <tr><th style="width:5%">#</th><th style="width:20%">Stage</th><th>Deliverables</th><th style="width:27%">Done when</th></tr>
+  <tr><td>0</td><td>Foundations</td><td>Schema for branches, staff, platform_team, counters; Supabase Auth with staff-ID sign-in; <span class="mono">staff-admin</span> function; frontend data layer switched from <span class="mono">lib/odoo.js</span> to a Supabase adapter keeping the same <span class="mono">call(path, params)</span> shape; web builds for Vercel with <span class="mono">VITE_BACKEND=supabase</span>; demo restaurant seed.</td><td>M-3001 signs in on the cloud build; RLS tests for staff and branches pass.</td></tr>
+  <tr><td>1</td><td>Floor, menu, stock</td><td>areas, tables, dishes, ingredients, stations, settings, stock ledger, stock reports, photo uploads to Storage; Realtime for the floor.</td><td>A manager edits menu and floor; every device sees it within 2 s.</td></tr>
+  <tr><td>2</td><td>Service</td><td>visits + guest join by QR, place order (server pricing, stock check, idempotency), tickets with the two-step kitchen (Accept → Finished), bills, payments (cash/digital, void, reverse), calls, table move/merge/split, discounts/comps, offline outbox in the app, Realtime.</td><td>Full dine-in and takeaway service runs end to end on the cloud stack; waiter/kitchen/guest rules enforced in RLS.</td></tr>
+  <tr><td>3</td><td>Box stack</td><td><span class="mono">box/compose.yaml</span>, Caddy + TLS (internal CA in dev, DNS-01 in prod), same migrations on the box, frontend served by the box, local DNS guide, <span class="mono">rmg-box</span> CLI (enrol, selftest).</td><td>Stage 2's service runs on a box on a LAN with the internet unplugged.</td></tr>
+  <tr><td>4</td><td>Sync engine</td><td>outbox triggers, <span class="mono">ingest</span>, <span class="mono">box_commands</span> + <span class="mono">commands</span>, heartbeat, guest orders from mobile data through commands, offline message for guests.</td><td>Unplug the internet for 2 hours of simulated service, plug it back: the cloud matches the box exactly (row counts and checksums per table).</td></tr>
+  <tr><td>5</td><td>Receipts and daily files</td><td>close_bill with gap-free FS numbers and hash chain, credit notes, chain verification, receipt PDFs, daily folder with CSVs + manifest, copy to USB and cloud, shift open/close with Z report.</td><td>A day's folder is complete and verifies; chain check passes; a credit note produces its own file.</td></tr>
+  <tr><td>6</td><td>Printers</td><td>print service, per-station routing, raster printing (Amharic), print queue and printer warnings, cashier receipt printing.</td><td>Kitchen tickets and receipts print correctly in all three languages on two printer brands.</td></tr>
+  <tr><td>7</td><td>Backups and updates</td><td>nightly dumps, WAL archive to USB, cloud backup copy, restore runbook tested, signed updates with rollback, health page and alerts.</td><td>A box is wiped and restored from cloud + USB with zero synced data lost and numbering intact.</td></tr>
+  <tr><td>8</td><td>Purchasing, customers, platform</td><td>suppliers, purchase orders, receiving; customer accounts (email, Google, Telegram), order history; admin console (restaurants, listings, ads, issue inbox, team, audit); trusted devices + PINs.</td><td>Admin adds a restaurant and enrols its box from the console.</td></tr>
+  <tr><td>9</td><td>Cameras and pilot</td><td>go2rtc on the box, camera wall pointed at the box relay, optional snapshots; pilot in one real restaurant for 2 weeks with on-site support.</td><td>Pilot runs 2 weeks with no lost orders or receipts; issues list closed.</td></tr>
+  <tr><td>10</td><td>Retire Odoo</td><td>All <span class="mono">rmg-backend/tests</span> checks ported to pgTAP/Playwright; <span class="mono">rmg-backend</span> archived.</td><td>CI green with Odoo removed.</td></tr>
+</table>
+<p class="small">Stages 0–2 can be built against the cloud only (fast feedback, buyer demos across devices). Stage 3 moves the same code onto a box; nothing in 0–2 is thrown away.</p>
+
+<!-- ============================== 20 ============================== -->
+<h2 id="s20">20. Open decisions</h2>
+<table>
+  <tr><th style="width:7%">ID</th><th>Decision</th><th style="width:34%">Recommendation</th></tr>
+  <tr><td>D1</td><td>RMG domain (needed for box HTTPS names and QR addresses)</td><td>Buy one before stage 3 (e.g. an <span class="mono">.et</span> or <span class="mono">.com</span>); DNS at a provider with an API for DNS-01 (Cloudflare).</td></tr>
+  <tr><td>D2</td><td>Box hardware model and who supplies it</td><td>Standardise on one N100 mini PC model + one UPS model; keep one spare per city.</td></tr>
+  <tr><td>D3</td><td>Tax/fiscal requirements per branch (VAT, fiscal printer, MoR e-invoice, retention period)</td><td>Accountant review before the pilot.</td></tr>
+  <tr><td>D4</td><td>Supabase plan</td><td>Pro before the pilot (no pausing, backups, PITR).</td></tr>
+  <tr><td>D5</td><td>Email sender for customer codes</td><td>Resend with the RMG domain.</td></tr>
+  <tr><td>D6</td><td>Remote camera viewing</td><td>Use the NVR vendor's cloud at first; cloud relay later if owners ask.</td></tr>
+  <tr><td>D7</td><td>Box support access</td><td>Tailscale, off by default, owner switches on per session.</td></tr>
+</table>
+
+<!-- ============================== 21 ============================== -->
+<h2 id="s21">21. Glossary</h2>
+<table>
+  <tr><th style="width:22%">Term</th><th>Meaning</th></tr>
+  <tr><td>Branch</td><td>One restaurant location. Has one RMG box.</td></tr>
+  <tr><td>RMG box</td><td>The small server in the restaurant running the branch's database and services.</td></tr>
+  <tr><td>Cloud</td><td>Supabase (database, auth, storage, functions) plus the static sites on Vercel.</td></tr>
+  <tr><td>RPC</td><td>A Postgres function called through the API; every change in RMG is one.</td></tr>
+  <tr><td>RLS</td><td>Row-level security: database rules deciding which rows each user may read.</td></tr>
+  <tr><td>Outbox</td><td>Table on the box recording every change, in order, until the cloud confirms it.</td></tr>
+  <tr><td>Command</td><td>A request made in the cloud (menu edit, new staff, online order) that the box applies.</td></tr>
+  <tr><td>Split-horizon DNS</td><td>The same name pointing to the box inside the restaurant and to the cloud outside.</td></tr>
+  <tr><td>ESC/POS</td><td>The command language of receipt and kitchen thermal printers.</td></tr>
+  <tr><td>RTSP / HLS / WebRTC</td><td>Camera stream formats: RTSP from cameras; HLS and WebRTC playable in browsers.</td></tr>
+  <tr><td>NVR</td><td>Network video recorder: stores the cameras' video.</td></tr>
+  <tr><td>PWA</td><td>A web app installed on a tablet's home screen that keeps working offline.</td></tr>
+  <tr><td>E.C.</td><td>Ethiopian calendar. RMG shows it by default; files carry both calendars.</td></tr>
+</table>
+
+</body>
+</html>
