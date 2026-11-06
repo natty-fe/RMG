@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { TrendingUp, ReceiptText, Clock, AlertTriangle, ChefHat, Ban, Undo2, Info, CalendarDays, ChevronRight, ShoppingBag, UtensilsCrossed, Timer, Users, Wallet } from 'lucide-react'
 import { PageHeader } from '../../components/StaffChrome'
 import { useLang, formatETB } from '../../lib/i18n'
@@ -8,6 +8,9 @@ import { stockLevel } from '../../lib/stock'
 import { getSession } from '../../lib/session'
 import { backendOn, call } from '../../lib/odoo'
 import { formatDate, formatDateTime } from '../../lib/dates'
+
+// The camera wall (and its video player) loads only when the dashboard shows it
+const CameraWall = lazy(() => import('../../components/CameraWall'))
 
 // Brand colours only: green for the main series, gold for the second
 const GREEN = '#173f35'
@@ -435,6 +438,12 @@ export default function Manager({ home = false, extra = null }) {
 
             <Occupancy />
             <RecentOrders />
+
+            <Panel title={t('cam_title')} note={t('cam_note')} className="md:col-span-2 lg:col-span-12">
+              <Suspense fallback={<div className="mt-4 aspect-[21/6] animate-pulse rounded-xl bg-muted" />}>
+                <CameraWall />
+              </Suspense>
+            </Panel>
 
             <Panel title={t('rp_payments')} className="lg:col-span-4">
               {methodTotal > 0 ? (
