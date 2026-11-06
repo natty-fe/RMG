@@ -182,22 +182,23 @@ body {
 
 /* Flat staff surfaces use borders for separation and visible outlines for keyboard focus. */
 @layer components {
+  /* Panels are the dashboard's white cards: 1px border, 1rem corners, no blur or shadow */
   .staff .glass {
-    background: rgb(244 246 245 / 0.72);
-    -webkit-backdrop-filter: blur(8px) saturate(130%);
-    backdrop-filter: blur(8px) saturate(130%);
-    border: 1px solid rgb(255 255 255 / 0.65);
+    background: var(--color-card);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    border: 1px solid var(--color-border);
     box-shadow: none;
   }
   .staff .clay,
   .staff .clay-sm {
     background: var(--color-card);
     border: 1px solid var(--color-border);
-    border-radius: 0.75rem;
+    border-radius: 1rem;
     box-shadow: none !important;
   }
   .staff .clay-sm {
-    border-radius: 0.5rem;
+    border-radius: 0.75rem;
   }
   .staff .clay-shape,
   .staff .clay-btn,
@@ -249,18 +250,45 @@ body {
   color: #58655d;
 }
 
-/* Tighter corners: a console, not a toy */
+/* Corners match the dashboard: 1rem cards, 0.75rem inner boxes, 0.5rem controls */
 .staff .rounded-3xl,
 .staff .rounded-\[2rem\],
 .staff .rounded-\[1\.75rem\],
 .staff .rounded-\[1\.5rem\] {
-  border-radius: 0.875rem;
+  border-radius: 1rem;
 }
 .staff .rounded-2xl {
-  border-radius: 0.625rem;
+  border-radius: 0.75rem;
 }
 .staff .rounded-xl {
   border-radius: 0.5rem;
+}
+
+/* Selected tabs, pills and chips are brand green, as on the dashboard, not near-black */
+.staff .bg-foreground {
+  background-color: var(--color-primary);
+}
+
+/* A sliding highlight behind a selected tab is green, so the tab's white label stays readable */
+.staff button[aria-selected='true']:not(.board-tab):not(.board-view) > span.absolute,
+.staff button[aria-pressed='true']:not(.board-tab):not(.board-view) > span.absolute {
+  background-color: var(--color-primary) !important;
+}
+
+/* A stat card that filters the page stays a white card when on, marked by its green outline */
+.staff .board-stat[aria-pressed='true'] {
+  background-color: var(--color-card) !important;
+  border-color: var(--color-primary) !important;
+  color: var(--color-foreground) !important;
+}
+
+/* Page and section headings: the dashboard's quieter semibold titles instead of large display type */
+.staff main h2.font-display,
+.staff main h3.font-display {
+  font-size: 1.125rem;
+  line-height: 1.5rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
 }
 
 .staff input[type='checkbox'] {
@@ -987,16 +1015,6 @@ button[aria-current='page'] {
   border-color: transparent !important;
   color: var(--color-foreground) !important;
 }
-.staff .board-stat[aria-pressed='true'] {
-  background-color: #e6f0eb !important;
-  border-color: transparent !important;
-  color: var(--color-foreground) !important;
-}
-.staff .board-lead[aria-pressed='true'] {
-  border-color: transparent !important;
-  color: #fff !important;
-}
-
 .staff .floor-edit-button:disabled {
   border-color: #d7dfd9;
   background: #e8ede9;

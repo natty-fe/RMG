@@ -83,15 +83,17 @@ function DenseRoot() {
   return null
 }
 
-// Calls and food-ready items are branch-wide so any waiter can respond.
+// Calls and food-ready items: a waiter hears only about their own tables; a manager about every table.
 function useAlerts(session) {
-  const { tickets, requests, ingredients, stock } = useStore()
+  const { tickets, requests, ingredients, stock, assignments } = useStore()
   const canServe = session.roles.some((r) => ['waiter', 'manager'].includes(r))
   if (!canServe) return { enabled: false, calls: [], ready: [], lowStock: [] }
+  const mine = assignments[session.id] ?? []
+  const inScope = (tableId) => session.roles.includes('manager') || mine.includes(tableId)
   return {
     enabled: true,
-    calls: requests.filter((r) => !r.done),
-    ready: tickets.filter((x) => x.status === 'ready' && x.tableId),
+    calls: requests.filter((r) => !r.done && inScope(r.tableId)),
+    ready: tickets.filter((x) => x.status === 'ready' && x.tableId && inScope(x.tableId)),
     lowStock: session.roles.includes('manager')
       ? ingredients.filter((i) => ['out', 'low'].includes(stockLevel(stock, i))).map((ingredient) => ({ ingredient, level: stockLevel(stock, ingredient) }))
       : [],

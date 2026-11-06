@@ -1,6 +1,6 @@
 import { createContext, useContext } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
-import { LayoutGrid } from 'lucide-react'
+import { CircleDot } from 'lucide-react'
 import { useLang } from '../lib/i18n'
 import { dockFor } from '../lib/roles'
 
@@ -14,21 +14,59 @@ export function PageHeader({ title, desc, stats = [], children }) {
   return <BoardHeader title={title} desc={desc} stats={stats} actions={actions}>{children}</BoardHeader>
 }
 
+// A stat's round icon takes its colour from the stat's tone (a text-colour class) or its alert flag
+const TINT = {
+  success: 'bg-success-soft text-success',
+  warning: 'bg-warning-soft text-warning',
+  info: 'bg-info-soft text-info',
+  danger: 'bg-danger-soft text-danger',
+  primary: 'bg-danger-soft text-danger',
+  sky: 'bg-info-soft text-info',
+  amber: 'bg-warning-soft text-warning',
+  emerald: 'bg-success-soft text-success',
+  rose: 'bg-danger-soft text-danger',
+  red: 'bg-danger-soft text-danger',
+}
+const tintOf = (s, first) => {
+  const hue = s.tone?.match(/text-(success|warning|info|danger|primary|sky|amber|emerald|rose|red)/)?.[1]
+  if (hue) return TINT[hue]
+  if (s.alert && s.value) return TINT.danger
+  return first ? 'bg-accent-soft text-primary' : 'bg-muted text-muted-foreground'
+}
+
+function StatCard({ stat, first }) {
+  const Icon = stat.icon ?? CircleDot
+  const body = (
+    <>
+      <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-full ${tintOf(stat, first)}`}>
+        <Icon size={18} aria-hidden="true" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-xs font-medium text-muted-foreground">{stat.label}</span>
+        <span className={`tabular mt-0.5 block truncate text-xl font-bold leading-tight tracking-tight ${stat.tone ?? (stat.alert && stat.value ? 'text-danger' : 'text-foreground')}`}>{stat.value}</span>
+      </span>
+    </>
+  )
+  const box = 'flex min-w-0 items-center gap-3 rounded-[1rem] border bg-card p-3.5'
+  return stat.onClick ? (
+    <button
+      type="button"
+      onClick={stat.onClick}
+      aria-pressed={Boolean(stat.active)}
+      className={`board-stat ${box} cursor-pointer text-left transition-colors ${stat.active ? 'border-primary ring-1 ring-primary' : 'border-border hover:border-[#cbd2dc]'}`}
+    >
+      {body}
+    </button>
+  ) : (
+    <div className={`board-stat ${box} border-border`}>{body}</div>
+  )
+}
+
 function BoardHeader({ title, desc, stats, actions, children }) {
-  const [lead, ...rest] = stats
-  const LeadIcon = lead?.icon
-  const press = (s, className, body) =>
-    s.onClick ? (
-      <button type="button" onClick={s.onClick} aria-pressed={Boolean(s.active)} className={`${className} cursor-pointer text-left transition-colors`}>
-        {body}
-      </button>
-    ) : (
-      <div className={className}>{body}</div>
-    )
-  // `contents`: the strip belongs to the page itself, so it can stay in view the whole way down
+  const cols = { 1: 'lg:grid-cols-1', 2: 'lg:grid-cols-2', 3: 'lg:grid-cols-3', 4: 'lg:grid-cols-4', 5: 'lg:grid-cols-5', 6: 'lg:grid-cols-6' }[stats.length] ?? 'lg:grid-cols-4 2xl:grid-cols-7'
   return (
     <header className="contents">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-3 rounded-[1rem] bg-white px-5 py-4">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-3 rounded-[1rem] border border-border bg-card px-5 py-4">
         <div className="min-w-0 flex-1">
           <h1 className="text-xl font-semibold tracking-tight text-foreground">{title}</h1>
           {desc && <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">{desc}</p>}
@@ -37,31 +75,10 @@ function BoardHeader({ title, desc, stats, actions, children }) {
         {children && <div className="order-last flex w-full flex-wrap gap-2 sm:order-none sm:w-auto">{children}</div>}
         <div className="flex shrink-0 items-center gap-1">{actions}</div>
       </div>
-      {lead && (
-        // Stays at the top as the page scrolls: frosted glass, 60% white, so the page shows through
-        <div className="board-strip sticky top-2 z-30 mb-4 hidden h-28 overflow-hidden rounded-[1rem] border border-white/70 bg-white/60 backdrop-blur-md backdrop-saturate-150 sm:flex">
-          {press(
-            lead,
-            `board-lead flex h-full w-56 shrink-0 flex-col justify-between rounded-[1rem] bg-gradient-to-br from-[#173f35]/60 to-[#2c6b55]/60 p-5 text-white backdrop-blur-md`,
-            <>
-              <span className="flex items-start justify-between gap-3">
-                <span className="text-base font-medium">{lead.label}</span>
-                {LeadIcon && <LeadIcon size={24} strokeWidth={1.6} aria-hidden="true" />}
-              </span>
-              <span className="tabular text-2xl font-semibold leading-none">{lead.value}</span>
-            </>,
-          )}
-          {rest.map((s) => (
-            <div key={s.label} className="min-w-0 flex-1 border-l border-black/5 first-of-type:border-l-0">
-              {press(
-                s,
-                `board-stat flex h-full w-full items-center justify-between gap-3 bg-transparent px-5 py-4 ${s.onClick ? 'hover:bg-white/50' : ''}`,
-                <>
-                  <span className="truncate text-sm font-medium text-foreground">{s.label}</span>
-                  <span className={`tabular text-2xl font-semibold leading-none ${s.tone ?? (s.alert ? 'text-primary' : 'text-foreground')}`}>{s.value}</span>
-                </>,
-              )}
-            </div>
+      {stats.length > 0 && (
+        <div className={`mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3 ${cols}`}>
+          {stats.map((s, i) => (
+            <StatCard key={s.label} stat={s} first={i === 0} />
           ))}
         </div>
       )}

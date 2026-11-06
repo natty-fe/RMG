@@ -452,7 +452,7 @@ function useStockList(stock, ingredients, show, query, kind) {
 // The header strip: what needs restocking stands out, then each level
 const stripStats = (counts, t) => [
   { label: t('inv_need'), value: counts.need, icon: AlertTriangle },
-  ...['out', 'low', 'ok', 'full'].map((id) => ({ label: t(`inv_${id}`), value: counts[id], tone: levels[id].tone })),
+  ...['out', 'low', 'ok', 'full'].map((id) => ({ label: t(`inv_${id}`), value: counts[id], tone: levels[id].tone, icon: { out: PackageX, low: AlertTriangle, ok: Package, full: PackagePlus }[id] })),
 ]
 
 function StockList({ list, children }) {

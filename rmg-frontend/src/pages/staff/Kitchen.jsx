@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Utensils, ShoppingBag, StickyNote, Eye, UserCog, Check, MessageSquare, Printer } from 'lucide-react'
+import { BellRing, Flame, CircleCheck, Utensils, ShoppingBag, StickyNote, Eye, UserCog, Check, MessageSquare, Printer } from 'lucide-react'
 import { Button, StatusBadge } from '../../components/ui'
 import { useLang } from '../../lib/i18n'
 import { useStore } from '../../lib/store'
@@ -161,9 +161,9 @@ export default function Kitchen() {
         title={t(isBarista ? 'b_title' : 'k_title')}
         desc={isBarista ? t('b_desc') : isCook ? t('k_desc_cook') : t('k_desc_mgr')}
         stats={[
-          { label: t('k_pending'), value: count(['pending']), alert: count(['pending']) > 0 },
-          { label: t('stat_cooking'), value: count(['accepted', 'preparing']) },
-          { label: t('k_ready'), value: count(['ready']) },
+          { label: t('k_pending'), value: count(['pending']), alert: count(['pending']) > 0, icon: BellRing },
+          { label: t('stat_cooking'), value: count(['accepted', 'preparing']), icon: Flame, tone: 'text-warning' },
+          { label: t('k_ready'), value: count(['ready']), icon: CircleCheck, tone: 'text-success' },
         ]}
       />
       <KitchenModeSwitch active="queue" pending={count(['pending'])} />

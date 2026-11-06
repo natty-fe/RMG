@@ -2,7 +2,7 @@ import { useState } from 'react'
 
 // Per-device preferences (not shared with other staff)
 const KEY = 'gebeta-prefs'
-const defaults = { largeText: false, vibrate: true, sound: true, autoPrint: false, calendar: 'auto', clock: '24h' }
+const defaults = { largeText: false, vibrate: true, sound: true, autoPrint: false, calendar: 'ethiopian', clock: '24h' }
 
 export function read() {
   try {

@@ -295,6 +295,9 @@ class GebetaTicket(models.Model):
         # A guest's phone never gets other people's names, phones or addresses
         if self.customer and not guest:
             data['customer'] = self.customer
+        # Staff see who sent it: a staff ID when a waiter entered it, None when the guest ordered
+        if not guest:
+            data['by'] = self.taken_by.gebeta_staff_id or None
         return data
 
 

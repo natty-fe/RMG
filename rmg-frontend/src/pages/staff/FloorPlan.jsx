@@ -547,6 +547,60 @@ export function AreasModal({ onClose }) {
   )
 }
 
+// "Add order" for guests who can't order from their phone: the waiter types the number of the table
+// they're at (one of their own tables, free or already ordering) and lands on its menu
+function AddOrderModal({ tables, onClose, onOpen }) {
+  const { t } = useLang()
+  const [value, setValue] = useState('')
+  const [error, setError] = useState('')
+  // "4", "T4" and "t4" all mean table 4
+  const typed = value.trim().replace(/^t(?=\w)/i, '').toLowerCase()
+  const go = (e) => {
+    e.preventDefault()
+    if (!typed) return
+    const table = tables.find((x) => String(x.name).toLowerCase() === typed)
+    if (!table) return setError(`${t('fp_no_such_table')} ${value.trim()}`)
+    if (table.service === 'out') return setError(t('fp_out_banner'))
+    onOpen(table.id, true)
+    onClose()
+  }
+  return (
+    <Modal title={t('t_add_order')} onClose={onClose}>
+      <p className="text-sm text-muted-foreground">{t('fp_type_table_d')}</p>
+      <form onSubmit={go} className="mt-4 space-y-3">
+        <label className="block">
+          <span className="text-sm font-bold">{t('fp_table_number')}</span>
+          <input
+            value={value}
+            onChange={(e) => (setValue(e.target.value), setError(''))}
+            inputMode="text"
+            autoComplete="off"
+            autoFocus
+            list="add-order-tables"
+            placeholder={tables[0] ? String(tables[0].name) : ''}
+            aria-invalid={Boolean(error)}
+            aria-describedby={error ? 'add-order-error' : undefined}
+            className={`${field} tabular mt-1.5 text-lg font-bold`}
+          />
+          <datalist id="add-order-tables">
+            {tables.map((x) => (
+              <option key={x.id} value={x.name} />
+            ))}
+          </datalist>
+        </label>
+        {error && (
+          <p id="add-order-error" role="alert" className="flex gap-2 text-sm font-semibold text-primary">
+            <AlertTriangle size={16} className="mt-0.5 shrink-0" aria-hidden="true" /> {error}
+          </p>
+        )}
+        <Button type="submit" className="w-full" disabled={!typed}>
+          {t('fp_go')}
+        </Button>
+      </form>
+    </Modal>
+  )
+}
+
 // New order, move guests to another table, or merge two tables' orders
 export function QuickActionModal({ mode, tables, onClose, onOpen }) {
   const { t, pick } = useLang()
@@ -571,7 +625,7 @@ export function QuickActionModal({ mode, tables, onClose, onOpen }) {
 
   const [busy, setBusy] = useState(false)
   const go = async () => {
-    if (mode === 'new') return (onOpen(from), onClose())
+    if (mode === 'new') return (onOpen(from, true), onClose())
     if (busy) return
     setBusy(true)
     const ok = await (mode === 'move' ? moveGuests(from, target) : mergeTables(from, target))
@@ -580,6 +634,8 @@ export function QuickActionModal({ mode, tables, onClose, onOpen }) {
     onOpen(target)
     onClose()
   }
+
+  if (mode === 'new') return <AddOrderModal tables={tables} onClose={onClose} onOpen={onOpen} />
 
   return (
     <Modal title={title} onClose={onClose}>

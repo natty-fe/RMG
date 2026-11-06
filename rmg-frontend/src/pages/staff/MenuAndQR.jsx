@@ -1,6 +1,6 @@
 import { useSearchParams } from 'react-router-dom'
 import { motion } from 'framer-motion'
-import { UtensilsCrossed, QrCode } from 'lucide-react'
+import { UtensilsCrossed, QrCode, AlertTriangle } from 'lucide-react'
 import { useLang } from '../../lib/i18n'
 import { useStore } from '../../lib/store'
 import { dishOut } from '../../lib/stock'
@@ -17,15 +17,15 @@ export default function MenuAndQR() {
   const out = menu.filter((m) => dishOut(menu, stock, m.id)).length
 
   return (
-    <div className="mx-auto max-w-6xl">
+    <div>
       <div className="print:hidden">
         <PageHeader
           title={t('f_menu_t')}
           desc={t('menu_page_desc')}
           stats={[
-            { label: t('menu_tab'), value: menu.length },
-            { label: t('stock_out'), value: out, alert: out > 0 },
-            { label: t('dine_tables'), value: tables.length },
+            { label: t('menu_tab'), value: menu.length, icon: UtensilsCrossed },
+            { label: t('stock_out'), value: out, alert: out > 0, icon: AlertTriangle },
+            { label: t('dine_tables'), value: tables.length, icon: QrCode },
           ]}
         />
       </div>

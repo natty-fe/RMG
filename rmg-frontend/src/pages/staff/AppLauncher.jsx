@@ -62,7 +62,7 @@ export default function AppLauncher() {
 
   const today = formatDate(Date.now(), lang, { weekday: 'long', day: 'numeric', month: 'long' })
   return (
-    <div className="mx-auto max-w-5xl">
+    <div>
       <PageHeader title={`${t('apps_hello')}, ${session.name}`} desc={`${today}. ${t('apps_desc')}`} />
       <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {apps.map((app) => (

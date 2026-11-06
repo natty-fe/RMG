@@ -184,7 +184,7 @@ export default function Settings() {
   const hasPhoto = Boolean(profiles?.[session.id]?.photo)
 
   return (
-    <div className="mx-auto max-w-2xl space-y-5">
+    <div className="space-y-5 [&>*]:max-w-3xl">
       <PageHeader title={t('app_settings')} desc={isManager ? t('set_desc_mgr') : t('set_desc')} />
 
       <section className="flex flex-col items-center gap-4 clay p-5 text-center sm:flex-row sm:text-left">
@@ -237,9 +237,9 @@ export default function Settings() {
         <Choice
           icon={CalendarDays}
           label={t('set_calendar')}
-          value={prefs.calendar}
+          value={prefs.calendar === 'gregorian' ? 'gregorian' : 'ethiopian'}
           onChange={(v) => setPref('calendar', v)}
-          options={[['auto', t('set_cal_auto')], ['ethiopian', t('set_cal_eth')], ['gregorian', t('set_cal_greg')]]}
+          options={[['ethiopian', t('set_cal_eth')], ['gregorian', t('set_cal_greg')]]}
         />
         <Choice icon={Clock} label={t('set_clock')} value={prefs.clock} onChange={(v) => setPref('clock', v)} options={[['24h', t('set_clock_24')], ['ethiopian', t('set_clock_eth')]]} />
       </Card>

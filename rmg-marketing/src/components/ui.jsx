@@ -10,6 +10,7 @@ export function Logo({ to = '/' }) {
       <span className="grid h-9 w-9 place-items-center rounded-xl bg-primary text-on-primary">
         <UtensilsCrossed size={18} aria-hidden="true" />
       </span>
+      <span className="font-display text-xl font-bold tracking-tight">RMG</span>
     </Link>
   )
 }

@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { Check, Plus, ArrowRight, Crown, UserRoundCog, UserRoundX } from 'lucide-react'
+import { ChefHat, LayoutGrid, Users, Check, Plus, ArrowRight, Crown, UserRoundCog, UserRoundX } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { Button } from '../../components/ui'
 import Avatar from '../../components/Avatar'
@@ -250,14 +250,14 @@ export default function Team() {
   const others = demoStaffIds.filter((s) => !s.roles.includes('waiter') && !kitchenStaff.includes(s))
 
   return (
-    <div className="mx-auto max-w-4xl space-y-8">
+    <div className="space-y-8">
       <PageHeader
         title={t('f_staff_t')}
         desc={t('team_sub')}
         stats={[
-          { label: t('role_waiter'), value: waiters.length },
-          { label: t('role_kitchen'), value: kitchenStaff.length },
-          { label: t('unassigned'), value: tables.filter((x) => !Object.values(assignments).some((l) => l.includes(x.id))).length },
+          { label: t('role_waiter'), value: waiters.length, icon: Users },
+          { label: t('role_kitchen'), value: kitchenStaff.length, icon: ChefHat },
+          { label: t('unassigned'), value: tables.filter((x) => !Object.values(assignments).some((l) => l.includes(x.id))).length, icon: LayoutGrid },
         ]}
       />
 
@@ -299,7 +299,6 @@ export default function Team() {
         <h2 className="text-lg font-bold">
           {t('role_kitchen')} · {t('role_barista')}
         </h2>
-        <p className="text-sm text-muted-foreground">{t('kw_hint')}</p>
         <div className="mt-3">
           <StationAssign />
         </div>

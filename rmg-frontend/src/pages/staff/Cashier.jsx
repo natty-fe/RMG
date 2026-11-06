@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Banknote, Smartphone, CircleCheck, Clock, Plus, Minus, UserPlus, Info, Ban, Undo2 } from 'lucide-react'
+import { Banknote, Smartphone, Receipt, CircleCheck, Clock, Plus, Minus, UserPlus, Info, Ban, Undo2 } from 'lucide-react'
 import { Button } from '../../components/ui'
 import { useLang, formatETB } from '../../lib/i18n'
 import { useSearchParams } from 'react-router-dom'
@@ -327,7 +327,7 @@ export function BillDetail({ bill, onPay, onConfirm }) {
               onClick={() => setMethod(key)}
               className={`relative min-h-10 cursor-pointer rounded-lg text-sm font-bold transition-colors ${method === key ? 'text-foreground' : 'text-muted-foreground hover:text-foreground'}`}
             >
-              {method === key && <motion.span layoutId="split-pill" className="absolute inset-0 rounded-lg bg-card shadow-sm" transition={{ type: 'spring', damping: 30, stiffness: 400 }} />}
+              {method === key && <motion.span layoutId="split-pill" className="absolute inset-0 rounded-lg bg-primary" transition={{ type: 'spring', damping: 30, stiffness: 400 }} />}
               <span className="relative">{label}</span>
             </button>
           ))}
@@ -507,10 +507,10 @@ export default function Cashier({ tableIds = null, embedded = false }) {
           title={t('c_title')}
           desc={t('c_desc')}
           stats={[
-            { label: t('c_open_bills'), value: bills.filter((b) => billDue(b) > confirmedPaid(b)).length },
+            { label: t('c_open_bills'), value: bills.filter((b) => billDue(b) > confirmedPaid(b)).length, icon: Receipt },
             // With the backend the till panel below has the real shift's figure
-            ...(backendOn ? [] : [{ label: t('c_cash_taken'), value: formatETB(fromCents(cashTaken), lang) }]),
-            { label: t('c_initiated'), value: awaiting, alert: awaiting > 0 },
+            ...(backendOn ? [] : [{ label: t('c_cash_taken'), value: formatETB(fromCents(cashTaken), lang), icon: Banknote, tone: 'text-success' }]),
+            { label: t('c_initiated'), value: awaiting, alert: awaiting > 0, icon: Smartphone },
           ]}
         />
       )}

@@ -6,12 +6,13 @@ import GuestAccountMenu from '../components/GuestAccountMenu'
 import PublicFooter from '../components/PublicFooter'
 import { backendOn } from '../lib/odoo'
 import { useLang } from '../lib/i18n'
+import { formatDate } from '../lib/dates'
 import { beginCustomerGoogleLogin, customerOrders, customerSession, finishCustomerGoogleLogin, loginCustomer, loginCustomerTelegram, registerCustomer, saveCustomerProfile, verifyCustomerEmail } from '../lib/customer-account'
 
 const field = 'mt-1 h-12 w-full rounded-lg border border-border bg-white px-3 outline-none focus:border-primary focus:ring-2 focus:ring-primary/15'
 
 export default function CustomerAccount() {
-  const { t } = useLang()
+  const { t, lang } = useLang()
   const telegramBox = useRef(null)
   const [profile, setProfile] = useState(customerSession)
   const [orders, setOrders] = useState([])
@@ -117,7 +118,7 @@ export default function CustomerAccount() {
             </section>
             <section className="mt-6 rounded-xl border border-border bg-white p-5">
               <h2 className="font-bold">{t('customer_orders')}</h2>
-              {orders.length ? <ul className="mt-3 divide-y divide-border">{orders.map((order) => <li key={order.id} className="flex items-center justify-between gap-3 py-3 text-sm"><span><b>{order.id}</b><span className="ml-2 text-muted-foreground">{new Date(order.createdAt).toLocaleDateString()}</span></span><StatusBadge status={order.status} /></li>)}</ul> : <p className="mt-2 text-sm text-muted-foreground">{t('customer_no_orders')}</p>}
+              {orders.length ? <ul className="mt-3 divide-y divide-border">{orders.map((order) => <li key={order.id} className="flex items-center justify-between gap-3 py-3 text-sm"><span><b>{order.id}</b><span className="ml-2 text-muted-foreground">{formatDate(order.createdAt, lang)}</span></span><StatusBadge status={order.status} /></li>)}</ul> : <p className="mt-2 text-sm text-muted-foreground">{t('customer_no_orders')}</p>}
             </section>
           </section>
         ) : (

@@ -68,7 +68,7 @@ export function BoardToolbar({ filter, setFilter, counts, query, setQuery, mode,
       </div>
       <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
         <button onClick={onNew} className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-[0.75rem] bg-gradient-to-r from-[#173f35] to-[#2c6b55] px-4 text-sm font-semibold text-white hover:brightness-110">
-          <PlusCircle size={17} aria-hidden="true" /> {t('fp_new_order')}
+          <PlusCircle size={17} aria-hidden="true" /> {t('t_add_order')}
         </button>
         <div role="tablist" aria-label={t('fp_view')} className="flex gap-1 rounded-[0.75rem] border border-border bg-white p-1">
           {[
@@ -93,14 +93,34 @@ export function BoardToolbar({ filter, setFilter, counts, query, setQuery, mode,
 }
 
 // One card per table: its latest order and time, what is still due, and the way into its details
-export function OrderCards({ tables, info, orders, areaLabel, mine, onOpen }) {
+// `canOpen`: tables this person serves. Another waiter's table shows only whether it is free and
+// whose it is: no orders, no money, nothing to tap.
+export function OrderCards({ tables, info, orders, areaLabel, mine, onOpen, canOpen = () => true, ownerName = () => null }) {
   const { t, lang } = useLang()
   if (!tables.length)
     return <p className="rounded-[1rem] border border-dashed border-border bg-white p-10 text-center text-sm font-medium text-muted-foreground">{t('board_none')}</p>
   return (
     <ul className="grid gap-3 md:grid-cols-2">
       {tables.map((x) => {
-        const { order, amount, calling } = info(x.id)
+        const { order, amount, calling, status } = info(x.id)
+        if (!canOpen(x.id)) {
+          const free = status === 'available'
+          const owner = ownerName(x.id)
+          return (
+            <li key={x.id}>
+              <article className="flex h-full items-center justify-between gap-3 rounded-[1rem] border border-dashed border-border bg-white/60 px-5 py-4" aria-label={`${t('menu_table')} ${x.name} · ${t(free ? 'fs_available' : 'fs_occupied')}`}>
+                <p className="min-w-0">
+                  <span className="font-semibold text-foreground">
+                    {t('menu_table')} {x.name}
+                  </span>
+                  <span className="ml-2 text-xs text-muted-foreground">{areaLabel(x.area)}</span>
+                  <span className="block truncate text-xs text-muted-foreground">{owner ? `${t('board_served_by')} ${owner}` : t('unassigned')}</span>
+                </p>
+                <span className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium ${free ? 'bg-success-soft text-success' : 'bg-muted text-muted-foreground'}`}>{t(free ? 'fs_available' : 'fs_occupied')}</span>
+              </article>
+            </li>
+          )
+        }
         const latest = orders(x.id).at(-1)
         return (
           <li key={x.id}>

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
-import { X, Send, Plus, PlusCircle, Minus, CircleCheck, Receipt, Sparkles, UserCog, Check, HandCoins, Smartphone, AlertTriangle, LayoutGrid, Search, Map as MapIcon, List, Layers, Move, Ban, Unlink, Undo2, MoreHorizontal } from 'lucide-react'
+import { ClipboardList, ChefHat, BellRing, Users, X, Send, Plus, PlusCircle, Minus, CircleCheck, Receipt, Sparkles, UserCog, Check, HandCoins, Smartphone, AlertTriangle, LayoutGrid, Search, Map as MapIcon, List, Layers, Move, Ban, Unlink, Undo2, MoreHorizontal } from 'lucide-react'
 import { Button, StatusBadge } from '../../components/ui'
 import { useLang, formatETB } from '../../lib/i18n'
 import { useStore, billDue, confirmedPaid, fromCents, areaName } from '../../lib/store'
@@ -9,7 +9,7 @@ import { FloorCanvas, useLayoutDraft, pendingLayout, floorStatuses, floorStyle, 
 import { useDialog } from '../../lib/useDialog'
 import { BillTaxLines } from './TaxReceipts'
 import { dishOut, ingredientName } from '../../lib/stock'
-import { getSession, waiters } from '../../lib/session'
+import { getSession, waiters, staffName } from '../../lib/session'
 import Cashier, { BillDetail } from './Cashier'
 import { PageHeader } from '../../components/StaffChrome'
 import Avatar from '../../components/Avatar'
@@ -107,7 +107,28 @@ function MenuPicker({ table }) {
   )
 }
 
-function TablePanel({ table, onClose, onPay }) {
+// Order number, who placed it, and where it is in the kitchen
+function TicketHead({ ticket }) {
+  const { t } = useLang()
+  const me = getSession()?.id
+  // Orders from before this was recorded carry no `by` at all; show nothing for those
+  const who = ticket.by === undefined ? null : ticket.by === null ? t('by_guest') : ticket.by === me ? t('by_you') : `${t('by_staff')} ${staffName(ticket.by) ?? ticket.by}`
+  return (
+    <div className="flex items-center justify-between gap-2">
+      <span className="min-w-0">
+        <span className="font-bold">{ticket.id}</span>
+        {who && (
+          <span className={`ml-2 inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-semibold ${ticket.by === null ? 'bg-info-soft text-info' : 'bg-muted text-muted-foreground'}`}>
+            {ticket.by === null ? <Smartphone size={11} aria-hidden="true" /> : <UserCog size={11} aria-hidden="true" />} {who}
+          </span>
+        )}
+      </span>
+      <StatusBadge status={ticket.status} />
+    </div>
+  )
+}
+
+function TablePanel({ table, startAdding = false, onClose, onPay }) {
   const { t, pick, lang } = useLang()
   const { tickets, drafts, setDraftQty, sendToKitchen, moveTicket, openBillFor, tableStatus, clearTable, requests, resolveRequest, ingredients, setTableService, tables, splitTable } = useStore()
   const session = getSession()
@@ -127,12 +148,18 @@ function TablePanel({ table, onClose, onPay }) {
   const draftTotal = draft.reduce((s, l) => s + l.unitPrice * l.qty, 0)
   const [sendError, setSendError] = useState(null)
   const [sending, setSending] = useState(false)
+  // Only waiters enter orders, and only for guests who can't order from their phone. Managers,
+  // owners and cashiers see the orders but don't take them.
+  const takesOrders = session.roles.includes('waiter')
+  // The menu shows only after "Add order", or straight away when there are unsent items
+  const [adding, setAdding] = useState(takesOrders && (startAdding || draft.length > 0))
   const send = async () => {
     if (sending) return
     setSending(true)
     try {
       const result = await sendToKitchen(table)
       setSendError(result.missing ?? null)
+      if (!result.missing && !result.error) setAdding(false)
     } finally {
       setSending(false)
     }
@@ -250,17 +277,14 @@ function TablePanel({ table, onClose, onPay }) {
 
         {tab === 'order' && (
           <>
-            {/* Food to take to the table first, then what's being added, then what's cooking */}
+            {/* Food to take to the table first, then what's cooking, then the waiter's own additions */}
           {readyTickets.length > 0 && (
             <section>
               <h3 className="font-bold">{t('tstat_ready')}</h3>
               <ul className="mt-2 space-y-2">
                 {readyTickets.map((x) => (
                   <li key={x.id} className="clay-sm p-3">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-bold">{x.id}</span>
-                      <StatusBadge status={x.status} />
-                    </div>
+                    <TicketHead ticket={x} />
                     <p className="mt-1 text-sm text-muted-foreground">{x.items.map((i) => `${i.qty}× ${pick(i.name)}${i.option ? ` (${pick(i.option)})` : ''}`).join(', ')}</p>
                     {x.status === 'ready' && (
                       <Button variant="success" className="mt-2 w-full" onClick={() => moveTicket(x.id, 'completed')}>
@@ -273,7 +297,35 @@ function TablePanel({ table, onClose, onPay }) {
             </section>
           )}
 
-          {draft.length > 0 && (
+          {/* Orders already with the kitchen: to see, not to send again. Guests' own orders go straight there. */}
+          {cookingTickets.length > 0 && (
+            <section>
+              <h3 className="font-bold">{t('t_sent')}</h3>
+              <ul className="mt-2 space-y-2">
+                {cookingTickets.map((x) => (
+                  <li key={x.id} className="clay-sm p-3">
+                    <TicketHead ticket={x} />
+                    <p className="mt-1 text-sm text-muted-foreground">{x.items.map((i) => `${i.qty}× ${pick(i.name)}${i.option ? ` (${pick(i.option)})` : ''}`).join(', ')}</p>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+            {!bill && draft.length === 0 && !tableTickets.length && <p className="text-sm text-muted-foreground">{t('t_empty')}</p>}
+
+          {/* For guests who can't order from their phone: the waiter adds their order and sends it.
+              An out-of-service table takes no new orders until a manager puts it back. */}
+          {takesOrders && !out && !adding && (
+            <section className="rounded-2xl border border-dashed border-border p-3">
+              <p className="text-xs text-muted-foreground">{t('t_guest_note')}</p>
+              <Button variant="secondary" className="mt-2 w-full" onClick={() => setAdding(true)}>
+                <PlusCircle size={17} aria-hidden="true" /> {t('t_add_order')}
+              </Button>
+            </section>
+          )}
+
+          {takesOrders && draft.length > 0 && (
             <section>
               <h3 className="font-bold">{t('t_new')}</h3>
               <ul className="mt-2 space-y-2">
@@ -300,33 +352,17 @@ function TablePanel({ table, onClose, onPay }) {
             </section>
           )}
 
-            {!bill && draft.length === 0 && !tableTickets.length && <p className="text-sm text-muted-foreground">{t('t_empty')}</p>}
-          {/* An out-of-service table takes no new orders until a manager puts it back */}
-          {!out && (
+          {takesOrders && !out && adding && (
             <section>
-              <h3 className="mb-2 font-bold">{t('t_add_items')}</h3>
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <h3 className="font-bold">{t('t_add_items')}</h3>
+                {draft.length === 0 && (
+                  <button onClick={() => setAdding(false)} className="min-h-9 cursor-pointer rounded-lg px-2 text-sm font-semibold text-muted-foreground hover:bg-muted hover:text-foreground">
+                    {t('action_cancel')}
+                  </button>
+                )}
+              </div>
               <MenuPicker table={table} />
-            </section>
-          )}
-          {cookingTickets.length > 0 && (
-            <section>
-              <h3 className="font-bold">{t('t_sent')}</h3>
-              <ul className="mt-2 space-y-2">
-                {cookingTickets.map((x) => (
-                  <li key={x.id} className="clay-sm p-3">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-bold">{x.id}</span>
-                      <StatusBadge status={x.status} />
-                    </div>
-                    <p className="mt-1 text-sm text-muted-foreground">{x.items.map((i) => `${i.qty}× ${pick(i.name)}${i.option ? ` (${pick(i.option)})` : ''}`).join(', ')}</p>
-                    {x.status === 'ready' && (
-                      <Button variant="success" className="mt-2 w-full" onClick={() => moveTicket(x.id, 'completed')}>
-                        <CircleCheck size={16} aria-hidden="true" /> {t('t_served')}
-                      </Button>
-                    )}
-                  </li>
-                ))}
-              </ul>
             </section>
           )}
 
@@ -410,7 +446,7 @@ function TablePanel({ table, onClose, onPay }) {
       </div>
 
       <AnimatePresence>
-        {tab === 'order' && draft.length > 0 && (
+        {takesOrders && tab === 'order' && draft.length > 0 && (
           <motion.div initial={{ y: 80 }} animate={{ y: 0 }} exit={{ y: 80 }} className="border-t border-border p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:p-4">
             {sendError && (
               <p className="mb-2 flex gap-2 rounded-xl bg-danger-soft p-3 text-sm font-semibold text-primary" role="alert">
@@ -505,9 +541,12 @@ export default function DineIn() {
   const isManager = session.roles.includes('manager')
   const isWaiter = session.roles.includes('waiter')
   const assignedTables = assignments[session.id] ?? []
-  const visibleTables = isManager || isWaiter ? tables : tables.filter((x) => assignedTables.includes(x.id))
+  // A waiter sees only the tables the manager gave them, so no waiter sees another's orders or bills
+  const visibleTables = isManager ? tables : tables.filter((x) => assignedTables.includes(x.id))
+  // Everyone sees the whole floor, to know which tables are free; a waiter opens and changes only their own
+  const canOpen = (id) => isManager || assignedTables.includes(id)
   const areaLabel = (id) => areaName(areas.find((a) => a.id === id), t, pick)
-  const usedAreas = areas.filter((a) => visibleTables.some((x) => x.area === a.id))
+  const usedAreas = areas.filter((a) => tables.some((x) => x.area === a.id))
 
   const [kept] = useState(pendingLayout)
   const [areaPick, setArea] = useState(kept?.area ?? null)
@@ -520,6 +559,7 @@ export default function DineIn() {
   const [q, setQ] = useState('')
   const [filters, setFilters] = useState({ status: 'all', shape: 'all' })
   const [openId, setOpenId] = useState(null)
+  const [addingFor, setAddingFor] = useState(null) // a table opened from "Add order" starts on the menu
   const [paying, setPaying] = useState(false)
   const [assigning, setAssigning] = useState(false)
   const [activeWaiter, setActiveWaiter] = useState(waiters[0]?.id)
@@ -556,6 +596,8 @@ export default function DineIn() {
   // Search covers the table number, area, waiter, bill and order numbers, and dishes on order
   const found = (x) => {
     if (!q) return true
+    // Another waiter's table is found by its number and area only, never by its orders
+    if (!canOpen(x.id)) return [x.name, `t${x.name}`, areaLabel(x.area)].join(' ').toLowerCase().includes(q)
     const bill = openBillFor(x.id)
     const orders = liveTicketsFor(x.id)
     return [x.name, `t${x.name}`, areaLabel(x.area), waiterName(waiterFor(x.id)), bill?.id, ...orders.flatMap((k) => [k.id, ...k.items.map((i) => pick(i.name))])]
@@ -565,7 +607,7 @@ export default function DineIn() {
   }
   const passes = (x) => found(x) && (filters.status === 'all' || floorStatus(x.id) === filters.status) && (filters.shape === 'all' || x.shape === filters.shape)
 
-  const byId = new Map(visibleTables.map((x) => [x.id, x]))
+  const byId = new Map(tables.map((x) => [x.id, x]))
   const info = (id) => {
     const bill = openBillFor(id)
     const owner = waiterFor(id)
@@ -573,17 +615,17 @@ export default function DineIn() {
     return {
       order: tableStatus(id),
       status: floorStatus(id),
-      amount: bill ? fromCents(billDue(bill) - confirmedPaid(bill)) : 0,
+      amount: bill && canOpen(id) ? fromCents(billDue(bill) - confirmedPaid(bill)) : 0,
       waiterId: owner,
       showWaiter: isManager,
-      calling: callingFor(id),
+      calling: canOpen(id) ? callingFor(id) : null,
       dim: !editing && !assigning && table && !passes(table),
       assigning,
       mine: owner === activeWaiter,
     }
   }
 
-  const areaTables = visibleTables.filter((x) => x.area === area)
+  const areaTables = tables.filter((x) => x.area === area)
   const draft = useLayoutDraft(areaTables, area)
   const selected = draft.items.find((x) => x.id === selectedId)
 
@@ -591,16 +633,17 @@ export default function DineIn() {
     setPaying(false)
     setOpenId(null)
   }
-  const open = (id) => {
+  const open = (id, adding = false) => {
     setPaying(false)
+    setAddingFor(adding ? id : null)
     setOpenId(id)
   }
-  const tapTable = (id) => (assigning ? toggleAssignment(activeWaiter, id) : open(id))
+  const tapTable = (id) => (assigning ? toggleAssignment(activeWaiter, id) : canOpen(id) && open(id))
   // Jumping to a table in another area would drop unsaved layout edits, so it waits until editing ends
-  const goTo = (id) => {
+  const goTo = (id, adding = false) => {
     if (editing) return
     setArea(tables.find((x) => x.id === id)?.area ?? null)
-    open(id)
+    open(id, adding)
   }
   const removed = (list) => {
     setUndo({ list, at: Date.now() })
@@ -633,14 +676,15 @@ export default function DineIn() {
   const stats = isWaiter
     ? [
         { label: t('dine_tables'), value: ids.length, icon: LayoutGrid },
-        ...['ordering', 'kitchen', 'ready', 'bill'].map((status) => ({ label: t(`tstat_${status}`), value: boardCounts[status], tone: orderTone[status] })),
-        { label: t('stat_calling'), value: calls, alert: calls > 0 },
+        { label: t('stat_free_all'), value: tables.filter((x) => floorStatus(x.id) === 'available').length, icon: CircleCheck, tone: 'text-success' },
+        ...['ordering', 'kitchen', 'ready', 'bill'].map((status) => ({ label: t(`tstat_${status}`), value: boardCounts[status], tone: orderTone[status], icon: { ordering: ClipboardList, kitchen: ChefHat, ready: BellRing, bill: Receipt }[status] })),
+        { label: t('stat_calling'), value: calls, alert: calls > 0, icon: HandCoins },
       ]
     : [
-        { label: t('dine_tables'), value: ids.length },
-        { label: t('stat_occupied'), value: counts.occupied + counts.attention },
-        { label: t('stat_calling'), value: calls, alert: calls > 0 },
-        { label: t('tstat_ready'), value: ready, alert: ready > 0 },
+        { label: t('dine_tables'), value: ids.length, icon: LayoutGrid },
+        { label: t('stat_occupied'), value: counts.occupied + counts.attention, icon: Users, tone: 'text-warning' },
+        { label: t('stat_calling'), value: calls, alert: calls > 0, icon: HandCoins },
+        { label: t('tstat_ready'), value: ready, alert: ready > 0, icon: BellRing },
       ]
   const unpaid = ids.filter((id) => {
     const b = openBillFor(id)
@@ -649,7 +693,7 @@ export default function DineIn() {
   if (isWaiter && view === 'bills') {
     return (
       <>
-        <PageHeader title={t('c_title')} desc={t('dine_bills_desc')} stats={[{ label: t('stat_bills_due'), value: unpaid, icon: Receipt }, { label: t('dine_tables'), value: ids.length }]} />
+        <PageHeader title={t('c_title')} desc={t('dine_bills_desc')} stats={[{ label: t('stat_bills_due'), value: unpaid, icon: Receipt }, { label: t('dine_tables'), value: ids.length, icon: LayoutGrid }]} />
         <div className="mt-5">
           <Cashier tableIds={ids} embedded />
         </div>
@@ -669,9 +713,10 @@ export default function DineIn() {
   const matches = q ? visibleTables.filter(found) : []
   const areaFree = areaTables.filter((x) => floorStatus(x.id) === 'available').length
   // The waiter's board: their own tables first
-  const boardTables = visibleTables
-    .filter((x) => found(x) && (orderFilter === 'all' || tableStatus(x.id) === orderFilter))
-    .sort((a, b) => Number(assignedTables.includes(b.id)) - Number(assignedTables.includes(a.id)))
+  // The waiter's board: their own tables first, then the rest of the floor (free or not, nothing more)
+  const boardTables = tables
+    .filter((x) => found(x) && (orderFilter === 'all' || (canOpen(x.id) && tableStatus(x.id) === orderFilter)))
+    .sort((a, b) => Number(canOpen(b.id)) - Number(canOpen(a.id)))
 
   const toolBtn = (active) =>
     `relative flex min-h-11 cursor-pointer items-center gap-2 rounded-xl px-4 text-sm font-bold ${active ? 'text-foreground' : 'text-muted-foreground hover:text-foreground'}`
@@ -737,7 +782,7 @@ export default function DineIn() {
 
       {isWaiter && mode === 'cards' ? (
         <div className="mt-4">
-          <OrderCards tables={boardTables} info={info} orders={liveTicketsFor} areaLabel={areaLabel} mine={(id) => assignedTables.includes(id)} onOpen={open} />
+          <OrderCards tables={boardTables} info={info} orders={liveTicketsFor} areaLabel={areaLabel} mine={(id) => isManager && assignedTables.includes(id)} onOpen={open} canOpen={canOpen} ownerName={(id) => waiterName(waiterFor(id))} />
         </div>
       ) : (
       <div className={`mt-4 ${isManager ? 'grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_280px]' : ''}`}>
@@ -857,7 +902,7 @@ export default function DineIn() {
         {openTable && (
           <>
             <motion.div key="overlay" className="fixed inset-0 z-40 bg-black/30" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={closePanel} aria-hidden="true" />
-            <TablePanel key={openTable.id} table={openTable} onClose={closePanel} onPay={() => setPaying(true)} />
+            <TablePanel key={openTable.id} table={openTable} startAdding={addingFor === openTable.id} onClose={closePanel} onPay={() => setPaying(true)} />
           </>
         )}
       </AnimatePresence>

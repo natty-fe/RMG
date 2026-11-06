@@ -136,11 +136,13 @@ function load() {
 const nextId = (list, prefix, base) => `${prefix}${Math.max(base, ...list.map((x) => Number(x.id.slice(prefix.length)) || 0)) + 1}`
 
 // Turns order lines into a kitchen ticket and price snapshots on a bill
-function addOrder(s, { ticketId, type, table, restaurantId, lines, note, customer }) {
+// `by`: the staff ID of the waiter who entered it, or null when the guest ordered from their phone
+function addOrder(s, { ticketId, type, table, restaurantId, lines, note, customer, by = null }) {
   const used = usage(s.menu, lines)
   const ticket = {
     id: ticketId,
     type,
+    by,
     table: table ? `T${table.name}` : null,
     tableId: table?.id ?? null,
     restaurantId,
@@ -460,7 +462,7 @@ export function StoreProvider({ children }) {
       })
     }
     const ticketId = nextId(latest.tickets, 'A-', 1044)
-    update((s) => ({ ...addOrder(s, { ticketId, type: 'dinein', table, lines }), drafts: { ...s.drafts, [table.id]: [] } }))
+    update((s) => ({ ...addOrder(s, { ticketId, type: 'dinein', table, lines, by: getSession()?.id ?? null }), drafts: { ...s.drafts, [table.id]: [] } }))
     return { ticketId }
   }
 
