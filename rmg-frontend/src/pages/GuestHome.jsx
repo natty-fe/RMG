@@ -127,7 +127,7 @@ function StepPicture({ step, play }) {
       <div className={frame} aria-hidden="true">
         <div className="absolute right-6 top-7 h-20 w-16 rotate-6 rounded-xl border border-dashed border-border bg-card/60" />
         <motion.div {...loop({ y: [0, -6, 0, 0], rotate: [-3, -2, -3, -3], scale: [1, 1, 0.97, 1] }, [0, 0.35, 0.5, 1], 3.2)} className="relative w-44 -rotate-3 overflow-hidden rounded-xl border border-border bg-card shadow-md">
-          <img src={photo(photoOf(demoRestaurantId), 480)} alt="" className="h-16 w-full object-cover" />
+          <img loading="lazy" decoding="async" src={photo(photoOf(demoRestaurantId), 480)} alt="" className="h-16 w-full object-cover" />
           <div className="space-y-1.5 p-2.5">
             <p className="truncate text-xs font-bold text-foreground">{pick(DEMO_PLACE.name)}</p>
             <p className="flex items-center gap-1 text-[10px] font-semibold text-success">
@@ -151,7 +151,7 @@ function StepPicture({ step, play }) {
         <div className="w-52 space-y-2 rounded-xl border border-border bg-card p-3 shadow-md">
           {STEP_DISHES.map((d, i) => (
             <motion.div key={d.id} {...loop({ opacity: [0, 0, 1, 1, 0], x: [-14, -14, 0, 0, 0] }, [0, 0.1 + i * 0.18, 0.22 + i * 0.18, 0.9, 1])} className="flex items-center gap-2">
-              <img src={d.photo} alt="" className="h-8 w-8 rounded-lg object-cover" />
+              <img loading="lazy" decoding="async" src={d.photo} alt="" className="h-8 w-8 rounded-lg object-cover" />
               <span className="min-w-0 flex-1 truncate text-xs font-semibold text-foreground">{pick(d.name)}</span>
               <span className="step-accent tabular text-[11px] font-bold text-primary">{formatETB(d.price, lang)}</span>
             </motion.div>
@@ -415,7 +415,7 @@ export default function GuestHome() {
                   transition={{ delay: reduce ? 0 : 0.85, duration: reduce ? 0 : 0.4 }}
                   className="hero-bob absolute -bottom-4 right-0 flex items-center [animation-delay:-2s] gap-3 rounded-2xl border border-border bg-card/95 p-2.5 pr-4 shadow-xl backdrop-blur sm:-right-6"
                 >
-                  {HERO_DISH.photo && <img src={HERO_DISH.photo} alt="" className="h-12 w-12 shrink-0 rounded-xl object-cover" />}
+                  {HERO_DISH.photo && <img loading="lazy" decoding="async" src={HERO_DISH.photo} alt="" className="h-12 w-12 shrink-0 rounded-xl object-cover" />}
                   <span className="leading-tight">
                     <span className="block text-sm font-bold text-foreground">{pick(HERO_DISH.name)}</span>
                     <span className="mt-0.5 flex items-center gap-2 text-xs text-muted-foreground">

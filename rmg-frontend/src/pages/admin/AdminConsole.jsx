@@ -341,7 +341,7 @@ function AdForm({ editing, onDone, onCancel }) {
           className="mt-1 block w-full text-sm"
         />
       </label>
-      {ad.image && <img src={ad.image} alt="" className="h-28 rounded-xl object-cover" />}
+      {ad.image && <img loading="lazy" decoding="async" src={ad.image} alt="" className="h-28 rounded-xl object-cover" />}
       <label className="flex min-h-11 items-center gap-2 font-semibold">
         <input type="checkbox" checked={ad.live} onChange={(e) => set({ live: e.target.checked })} className="h-4 w-4 accent-[var(--color-primary)]" /> {t('adm_ad_live')}
       </label>
@@ -373,7 +373,7 @@ function Ads() {
       <ul className="space-y-2">
         {data?.map((ad) => (
           <li key={ad.id} className="clay flex items-center gap-3 p-3">
-            <span className="grid h-14 w-20 shrink-0 place-items-center overflow-hidden rounded-xl bg-muted text-muted-foreground">{ad.image ? <img src={ad.image} alt="" className="h-full w-full object-cover" /> : <ImageIcon size={20} aria-hidden="true" />}</span>
+            <span className="grid h-14 w-20 shrink-0 place-items-center overflow-hidden rounded-xl bg-muted text-muted-foreground">{ad.image ? <img loading="lazy" decoding="async" src={ad.image} alt="" className="h-full w-full object-cover" /> : <ImageIcon size={20} aria-hidden="true" />}</span>
             <div className="min-w-0 flex-1">
               <p className="truncate font-bold">{pick(ad.title)}</p>
               <p className="text-sm text-muted-foreground">{t(ad.live ? 'adm_ad_on' : 'adm_ad_off')}{ad.stop && ` · ${t('adm_ad_until')} ${ad.stop}`}</p>

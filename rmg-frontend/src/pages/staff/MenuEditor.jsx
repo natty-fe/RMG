@@ -194,7 +194,7 @@ function DishEditor({ editing, onClose }) {
                     <AnimatePresence initial={false}>
                       {gallery.map((g, i) => (
                         <motion.li key={g} layout initial={{ opacity: 0, scale: 0.6 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.6 }} className="relative">
-                          <img src={g} alt="" className="h-16 w-16 rounded-xl object-cover shadow-md" />
+                          <img loading="lazy" decoding="async" src={g} alt="" className="h-16 w-16 rounded-xl object-cover shadow-md" />
                           <button
                             type="button"
                             onClick={() => set({ gallery: gallery.filter((_, j) => j !== i) })}

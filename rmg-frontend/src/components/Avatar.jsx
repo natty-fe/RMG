@@ -66,7 +66,7 @@ export default function Avatar({ staffId, name, size = 40, className = '' }) {
   const photo = profiles?.[staffId]?.photo
   const style = { width: size, height: size }
 
-  if (photo) return <img src={photo} alt={name} style={style} className={`shrink-0 rounded-full object-cover ring-2 ring-white ${className}`} />
+  if (photo) return <img loading="lazy" decoding="async" src={photo} alt={name} style={style} className={`shrink-0 rounded-full object-cover ring-2 ring-white ${className}`} />
 
   const role = demoStaffIds.find((s) => s.id === staffId)?.roles[0] ?? 'manager'
   const [c1, c2] = roleBg[role] ?? roleBg.manager
