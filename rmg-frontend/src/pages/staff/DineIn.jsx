@@ -151,8 +151,9 @@ function TablePanel({ table, startAdding = false, onClose, onPay }) {
   // Only waiters enter orders, and only for guests who can't order from their phone. Managers,
   // owners and cashiers see the orders but don't take them.
   const takesOrders = session.roles.includes('waiter')
-  // The menu shows only after "Add order", or straight away when there are unsent items
-  const [adding, setAdding] = useState(takesOrders && (startAdding || draft.length > 0))
+  // "View details" only shows the table. The menu opens only when the waiter came here through
+  // "Add order" (and typed this table's number).
+  const [adding, setAdding] = useState(takesOrders && startAdding)
   const send = async () => {
     if (sending) return
     setSending(true)
@@ -316,16 +317,14 @@ function TablePanel({ table, startAdding = false, onClose, onPay }) {
 
           {/* For guests who can't order from their phone: the waiter adds their order and sends it.
               An out-of-service table takes no new orders until a manager puts it back. */}
-          {takesOrders && !out && !adding && (
-            <section className="rounded-2xl border border-dashed border-border p-3">
-              <p className="text-xs text-muted-foreground">{t('t_guest_note')}</p>
-              <Button variant="secondary" className="mt-2 w-full" onClick={() => setAdding(true)}>
-                <PlusCircle size={17} aria-hidden="true" /> {t('t_add_order')}
-              </Button>
-            </section>
+          {/* Viewing only: an order the waiter started earlier is finished through "Add order" */}
+          {takesOrders && !adding && draft.length > 0 && (
+            <p className="flex items-start gap-2 rounded-xl border border-dashed border-border p-3 text-sm text-muted-foreground">
+              <PlusCircle size={16} className="mt-0.5 shrink-0" aria-hidden="true" /> {draft.reduce((n, l) => n + l.qty, 0)} {t('t_unsent')}
+            </p>
           )}
 
-          {takesOrders && draft.length > 0 && (
+          {takesOrders && adding && draft.length > 0 && (
             <section>
               <h3 className="font-bold">{t('t_new')}</h3>
               <ul className="mt-2 space-y-2">
@@ -446,7 +445,7 @@ function TablePanel({ table, startAdding = false, onClose, onPay }) {
       </div>
 
       <AnimatePresence>
-        {takesOrders && tab === 'order' && draft.length > 0 && (
+        {takesOrders && adding && tab === 'order' && draft.length > 0 && (
           <motion.div initial={{ y: 80 }} animate={{ y: 0 }} exit={{ y: 80 }} className="border-t border-border p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:p-4">
             {sendError && (
               <p className="mb-2 flex gap-2 rounded-xl bg-danger-soft p-3 text-sm font-semibold text-primary" role="alert">

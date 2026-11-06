@@ -30,15 +30,13 @@ function Ticket({ ticket, onMove, readOnly, myStations }) {
   const minutes = ticket.createdAt ? Math.floor((Date.now() - ticket.createdAt) / 60000) : ticket.minutes
   const label = ticket.type === 'dinein' ? `${t('menu_table')} ${ticket.table.slice(1)}` : t('dir_takeaway')
 
-  // Takeaway is handed over at the counter, so the last step says so
-  const actions = {
-    pending: [
-      ['accepted', t('k_accept'), 'success'],
-      ['rejected', t('k_reject'), 'secondary'],
-    ],
-    accepted: [['preparing', t('k_start'), 'dark']],
-    preparing: [['ready', t('k_mark_ready'), 'success']],
-    ready: [['completed', ticket.type === 'takeaway' ? t('k_handed') : t('k_complete'), 'secondary']],
+  // Two steps for the kitchen: Accept (the guest then sees it being prepared), then Finished.
+  // A dine-in order that is ready is the waiter's to serve; takeaway leaves from the counter.
+  const action = {
+    pending: ['preparing', t('k_accept'), 'success'],
+    accepted: ['ready', t('k_finished'), 'success'],
+    preparing: ['ready', t('k_finished'), 'success'],
+    ready: ticket.type === 'takeaway' ? ['completed', t('k_handed'), 'secondary'] : null,
   }[ticket.status]
 
   return (
@@ -93,13 +91,17 @@ function Ticket({ ticket, onMove, readOnly, myStations }) {
           <StickyNote size={16} className="mt-0.5 shrink-0" aria-hidden="true" /> {pick(ticket.note)}
         </p>
       )}
-      {!readOnly && (
-        <div className="mt-4 flex gap-2">
-          {actions.map(([next, label, variant]) => (
-            <Button key={next} variant={variant} size="sm" className="flex-1" onClick={() => onMove(ticket.id, next)}>
-              {label}
-            </Button>
-          ))}
+      {!readOnly && action && (
+        <div className="mt-4">
+          <Button variant={action[2]} className="w-full" onClick={() => onMove(ticket, action[0])}>
+            {action[0] === 'ready' && <Check size={17} aria-hidden="true" />} {action[1]}
+          </Button>
+          {/* Rejecting is rare (something ran out), so it is a quiet link under Accept */}
+          {ticket.status === 'pending' && (
+            <button onClick={() => onMove(ticket, 'rejected')} className="mt-2 min-h-9 w-full cursor-pointer rounded-lg text-xs font-semibold text-muted-foreground hover:bg-muted hover:text-danger">
+              {t('k_reject')}
+            </button>
+          )}
         </div>
       )}
     </motion.article>
@@ -118,6 +120,15 @@ export default function Kitchen() {
   // A barista starts on the drinks.
   const own = isCook ? stationsFor(session, assigned, stations) : []
   const myStations = own.length ? own : null
+  // Accept takes a new order straight to "preparing". The server only lets a new order become
+  // "accepted" first, so one tap sends both steps, in order.
+  const move = async (ticket, next) => {
+    if (ticket.status === 'pending' && next === 'preparing') {
+      await moveTicket(ticket.id, 'accepted')
+      return moveTicket(ticket.id, 'preparing')
+    }
+    return moveTicket(ticket.id, next)
+  }
   const [tab, setTab] = useState('pending')
   const [assigning, setAssigning] = useState(false)
   const [filter, setFilter] = useState('all')
@@ -272,7 +283,7 @@ export default function Kitchen() {
               <div className="space-y-3">
                 <AnimatePresence mode="popLayout">
                   {list.map((tk) => (
-                    <Ticket key={tk.id} ticket={tk} onMove={moveTicket} readOnly={readOnly} myStations={myStations} />
+                    <Ticket key={tk.id} ticket={tk} onMove={move} readOnly={readOnly} myStations={myStations} />
                   ))}
                 </AnimatePresence>
                 {list.length === 0 && <p className="px-1 py-6 text-center text-sm text-muted-foreground">{t('k_empty')}</p>}

@@ -1067,3 +1067,8 @@ html.boot-dark {
   --color-border: #1f3128;
   background: #07100c;
 }
+/* Dark map without a MapTiler key: OpenStreetMap's own tiles, turned dark. Inverting and turning the
+   hue back keeps water blue and parks green while roads and land go dark. */
+.map-tiles-dark {
+  filter: invert(1) hue-rotate(180deg) brightness(0.92) contrast(0.88) saturate(0.7);
+}
