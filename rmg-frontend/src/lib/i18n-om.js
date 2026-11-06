@@ -28,6 +28,7 @@ export default {
   t_add_items: 'Nyaata dabali',
   t_add_order: 'Ajaja dabali',
   ai_title: 'Gargaaraa AI',
+  ai_fab: 'AI gaafadhu',
   ai_note: 'Waa’ee mana nyaataa keetii gaafadhu, cuunfaa guyyaa argadhu, maal guutamuu akka qabu ilaali. Ni yaada kenna; murtoon kan kee.',
   ai_tab_ask: 'Gaafadhu',
   ai_tab_briefing: 'Cuunfaa guyyaa',

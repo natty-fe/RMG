@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { NavLink, Outlet, Navigate, Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import { LogOut, CircleUserRound, Building2, Bell, BellRing, X, RotateCcw, HandCoins, Smartphone, Settings as SettingsIcon, CloudOff, FlaskConical, MessageSquareWarning, AlertTriangle, Boxes, MoreVertical, LayoutGrid, LayoutDashboard, UtensilsCrossed } from 'lucide-react'
@@ -18,6 +18,8 @@ import { staffReport } from '../../lib/platform'
 import { backendOn, fetchStockReports, me } from '../../lib/odoo'
 import { inbox, REPORTS_CHANGED_EVENT, PLATFORM_STORAGE_KEY } from '../../lib/platform'
 import { stockLevel } from '../../lib/stock'
+
+const AiFab = lazy(() => import('../../components/AiFab'))
 
 // With the backend, the server decides whether this person is still signed in (the session may have
 // expired, or a manager may have switched their account off). If not, back to the sign-in page.
@@ -571,6 +573,12 @@ function BoardLayout({ session, onSignOut }) {
         </div>
       </div>
       <RoleDock session={session} />
+      {/* Managers get the AI assistant as a floating button on every screen */}
+      {session.roles.includes('manager') && (
+        <Suspense fallback={null}>
+          <AiFab />
+        </Suspense>
+      )}
     </div>
   )
 }

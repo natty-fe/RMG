@@ -1,18 +1,16 @@
 import { Link } from 'react-router-dom'
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
-import { TrendingUp, ReceiptText, Clock, AlertTriangle, ChefHat, Ban, Undo2, Info, CalendarDays, ChevronRight, ShoppingBag, UtensilsCrossed, Timer, Users, Wallet, Sparkles } from 'lucide-react'
+import { TrendingUp, ReceiptText, Clock, AlertTriangle, ChefHat, Ban, Undo2, Info, CalendarDays, ChevronRight, ShoppingBag, UtensilsCrossed, Timer, Users, Wallet } from 'lucide-react'
 import { PageHeader } from '../../components/StaffChrome'
 import { useLang, formatETB } from '../../lib/i18n'
-import { useStore, billDue, billTax, fromCents, areaName } from '../../lib/store'
-import { stockLevel } from '../../lib/stock'
+import { useStore, areaName } from '../../lib/store'
 import { getSession } from '../../lib/session'
-import { buildSnapshot } from '../../lib/manager-ai'
+import { demoReport } from '../../lib/report'
 import { backendOn, call } from '../../lib/odoo'
 import { formatDate, formatDateTime } from '../../lib/dates'
 
 // The camera wall (and its video player) loads only when the dashboard shows it
 const CameraWall = lazy(() => import('../../components/CameraWall'))
-const AiAssistant = lazy(() => import('../../components/AiAssistant'))
 
 // Brand colours only: green for the main series, gold for the second
 const GREEN = '#173f35'
@@ -38,37 +36,7 @@ const STATUS_PILL = {
   cancelled: 'bg-danger-soft text-danger',
 }
 
-// The same figures worked out from this browser's data, for the demo without a server
-function demoReport(store) {
-  const closed = store.bills.filter((b) => b.closed)
-  const sales = closed.reduce((s, b) => s + fromCents(billDue(b)), 0)
-  const sold = {}
-  for (const b of closed)
-    for (const i of b.items) {
-      const k = i.name.en
-      sold[k] = sold[k] ?? { id: k, name: i.name, qty: 0, revenue: 0, foodCost: 0, costComplete: false }
-      sold[k].qty += 1
-      sold[k].revenue += i.price
-    }
-  const pays = closed.flatMap((b) => b.payments).filter((p) => p.status === 'confirmed')
-  const sum = (m) => fromCents(pays.filter((p) => p.method === m).reduce((s, p) => s + p.amount, 0))
-  const byQuantity = Object.values(sold).sort((a, b) => a.qty - b.qty || a.id.localeCompare(b.id))
-  return {
-    demo: true,
-    kpis: { sales, bills: closed.length, average: closed.length ? sales / closed.length : 0, tax: closed.reduce((s, b) => s + billTax(b).vat, 0), open: store.bills.filter((b) => !b.closed && b.items.length).length, rejected: store.tickets.filter((t) => ['rejected', 'cancelled'].includes(t.status)).length },
-    series: [],
-    best: Object.values(sold).sort((a, b) => b.revenue - a.revenue).slice(0, 10),
-    mostOrdered: byQuantity.at(-1) ?? null,
-    leastOrdered: byQuantity[0] ?? null,
-    methods: { cash: sum('cash'), digital: sum('digital') },
-    waiters: [],
-    kitchen: null,
-    corrections: [],
-    shifts: [],
-    low: store.ingredients.filter((i) => ['out', 'low'].includes(stockLevel(store.stock, i))).map((i) => ({ ingredient: i.id, name: i.name, onHand: store.stock[i.id] ?? 0, coming: 0 })),
-    branches: [],
-  }
-}
+
 
 // A white card with a title row; `action` sits at the right of the title (a link or a control)
 function Panel({ title, note, action, children, className = '' }) {
@@ -430,21 +398,6 @@ export default function Manager({ home = false, extra = null }) {
           </div>
 
           <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-12">
-            <Panel
-              title={t('ai_title')}
-              note={t('ai_note')}
-              className="md:col-span-2 lg:col-span-12"
-              action={
-                <span className="inline-flex items-center gap-1 rounded-full bg-accent/15 px-2.5 py-1 text-[11px] font-semibold text-[#7a4f18]">
-                  <Sparkles size={12} aria-hidden="true" /> AI
-                </span>
-              }
-            >
-              <Suspense fallback={<div className="mt-4 h-24 animate-pulse rounded-xl bg-muted" />}>
-                <AiAssistant getSnapshot={() => buildSnapshot(store, r, { branch: session?.branch, days })} />
-              </Suspense>
-            </Panel>
-
             <Panel title={t('rp_sales_time')} note={days === 1 ? t('rp_by_hour') : t('rp_by_day')} className="md:col-span-2 lg:col-span-5" action={periodPicker}>
               <div className="mt-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
                 <p className="tabular text-2xl font-bold tracking-tight">{money(r.kpis.sales)}</p>
