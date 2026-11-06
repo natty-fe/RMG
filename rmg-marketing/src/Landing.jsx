@@ -5,13 +5,12 @@ import {
   QrCode, ChefHat, SplitSquareHorizontal, Wallet, Building2, Calculator, Boxes, BarChart3,
   ArrowRight, Check, Menu as MenuIcon, X, CircleCheck, Store, Smartphone, Users, Plus, ShoppingBag, Utensils,
   ArrowUpRight, Mail, Send, Camera, Music2, TrendingUp, BellRing,
+  Timer, ShieldCheck, HeartHandshake, Globe2, Sparkles,
   BookOpen, Gift, WifiOff, Languages,
 } from 'lucide-react'
 import { Logo, LangToggle, Button, StatusBadge } from './components/ui'
 import { useLang, formatETB } from './lib/i18n'
 import { menu } from './lib/data'
-import restaurantSeating720 from './assets/restaurant/restaurant-seating-720.webp'
-import restaurantSeating1440 from './assets/restaurant/restaurant-seating-1440.webp'
 import restaurantInterior720 from './assets/restaurant/restaurant-interior-720.webp'
 import restaurantInterior1440 from './assets/restaurant/restaurant-interior-1440.webp'
 import restaurantLights720 from './assets/restaurant/restaurant-lights-720.webp'
@@ -24,7 +23,6 @@ import coffeeService1440 from './assets/restaurant/coffee-service-1440.webp'
 // WebP at a phone width and a laptop width; the page built for disk carries only the smaller one
 const shot = (small, large) => (import.meta.env.MODE === 'file' ? { src: small } : { src: large, srcSet: `${small} 720w, ${large} 1440w` })
 const photos = {
-  seating: shot(restaurantSeating720, restaurantSeating1440),
   interior: shot(restaurantInterior720, restaurantInterior1440),
   lights: shot(restaurantLights720, restaurantLights1440),
   roof: shot(restaurantRoof720, restaurantRoof1440),
@@ -37,7 +35,10 @@ const DEEP = 'bg-[#102f29]'
 // Scroll to an in-page section without touching the URL hash (the router may own it)
 function jump(e) {
   e.preventDefault()
-  document.querySelector(e.currentTarget.getAttribute('href'))?.scrollIntoView({ behavior: 'smooth' })
+  const hash = e.currentTarget.getAttribute('href')
+  // Sections are built as they near the screen; ask the target to build now, then scroll to it
+  window.dispatchEvent(new CustomEvent('rmg-jump', { detail: hash.slice(1) }))
+  requestAnimationFrame(() => document.querySelector(hash)?.scrollIntoView({ behavior: 'smooth' }))
 }
 
 // Fades a block in once, the first time it scrolls into view. Content never hides again, and it
@@ -55,6 +56,50 @@ function Reveal({ children, className = '', delay = 0, as = 'div' }) {
     >
       {children}
     </Tag>
+  )
+}
+
+// Builds a section only when the visitor scrolls near it, so the first screen loads fast and each
+// later section's code, pictures and animations arrive just before they're needed. Until then a
+// block of the same rough height keeps the page length (and in-page links) steady.
+function LazySection({ id, minHeight = 600, className = '', children }) {
+  const ref = useRef(null)
+  const [show, setShow] = useState(() => typeof IntersectionObserver === 'undefined')
+  useEffect(() => {
+    if (show) return undefined
+    const el = ref.current
+    const io = new IntersectionObserver((entries) => {
+      if (entries.some((e) => e.isIntersecting)) {
+        setShow(true)
+        io.disconnect()
+      }
+    }, { rootMargin: '600px 0px' })
+    io.observe(el)
+    // An in-page link aimed at this section builds it straight away
+    const onHash = (e) => {
+      if (e.detail === id) setShow(true)
+    }
+    window.addEventListener('rmg-jump', onHash)
+    return () => {
+      io.disconnect()
+      window.removeEventListener('rmg-jump', onHash)
+    }
+  }, [show, id])
+  return (
+    <div ref={ref} id={id} className={`scroll-mt-16 ${className}`} style={show ? undefined : { minHeight }}>
+      {show ? children : null}
+    </div>
+  )
+}
+
+// Faint grid and soft brand-coloured light, for the dark bands
+function Backdrop() {
+  return (
+    <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
+      <div className="absolute inset-0 bg-[linear-gradient(rgb(255_255_255/0.045)_1px,transparent_1px),linear-gradient(90deg,rgb(255_255_255/0.045)_1px,transparent_1px)] bg-[size:56px_56px] [mask-image:radial-gradient(ellipse_at_center,black_35%,transparent_80%)]" />
+      <div className="absolute -right-40 -top-40 h-[34rem] w-[34rem] rounded-full bg-[#c68b42]/20 blur-[120px]" />
+      <div className="absolute -bottom-48 -left-40 h-[36rem] w-[36rem] rounded-full bg-[#27845a]/25 blur-[130px]" />
+    </div>
   )
 }
 
@@ -93,6 +138,7 @@ function Nav() {
     }
   }, [open])
   const links = [
+    ['#why', t('nav_why')],
     ['#features', t('nav_features')],
     ['#how', t('story_title')],
     ['#plans', t('nav_pricing')],
@@ -162,10 +208,12 @@ function DashboardPreview() {
   const sales = [18, 26, 22, 38, 31, 46, 58, 52, 64]
   const line = sales.map((v, i) => `${i ? 'L' : 'M'}${(i / (sales.length - 1)) * 100},${100 - v}`).join(' ')
   const tables = ['free', 'busy', 'busy', 'free', 'ready', 'busy', 'free', 'busy']
-  const tile = { free: 'border-success/30 bg-success-soft text-success', busy: 'border-accent/50 bg-accent/15 text-[#7a4f18]', ready: 'border-info/30 bg-info-soft text-info' }
+  const tile = { free: 'border-success/30 bg-success-soft text-success', busy: 'border-accent/50 bg-accent/15 text-[#7a4f18]', ready: 'border-primary/40 bg-primary text-white' }
   return (
     <div className="relative">
-      <div className="overflow-hidden rounded-2xl border border-white/15 bg-[#f4f6f5] text-foreground shadow-[0_30px_80px_-30px_rgb(0_0_0/0.6)]">
+      {/* A soft gold halo behind the screen */}
+      <div aria-hidden="true" className="absolute -inset-6 -z-10 rounded-[2rem] bg-gradient-to-br from-[#c68b42]/30 via-transparent to-[#27845a]/30 blur-2xl" />
+      <div className="overflow-hidden rounded-2xl border border-white/20 bg-[#f4f6f5] text-foreground shadow-[0_30px_80px_-30px_rgb(0_0_0/0.7)] ring-1 ring-white/10">
         <div className="flex items-center gap-2 border-b border-border bg-white px-4 py-2.5">
           <span className="flex gap-1.5" aria-hidden="true">
             <span className="h-2.5 w-2.5 rounded-full bg-[#e5e7eb]" />
@@ -182,7 +230,7 @@ function DashboardPreview() {
             {[
               [TrendingUp, t('mk_sales'), formatETB(12480, lang), 'bg-accent/15 text-[#7a4f18]'],
               [ShoppingBag, t('mk_orders'), '64', 'bg-[#e8eee9] text-primary'],
-              [Utensils, t('mk_tables'), '5 / 8', 'bg-info-soft text-info'],
+              [Utensils, t('mk_tables'), '5 / 8', 'bg-success-soft text-success'],
             ].map(([Icon, label, value, tint]) => (
               <div key={label} className="min-w-0 rounded-xl border border-border bg-white p-2.5">
                 <span className={`grid h-7 w-7 place-items-center rounded-full ${tint}`}>
@@ -249,16 +297,20 @@ function DashboardPreview() {
 function Hero() {
   const { t } = useLang()
   return (
-    <section className={`relative isolate overflow-hidden ${DEEP} text-white`}>
-      <img {...photos.seating} sizes="100vw" alt="" aria-hidden="true" fetchPriority="high" className="absolute inset-0 -z-20 h-full w-full object-cover object-[center_56%] opacity-30" />
-      <div aria-hidden="true" className="absolute inset-0 -z-10 bg-gradient-to-r from-[#102f29] via-[#102f29]/92 to-[#102f29]/70" />
+    <section className="relative isolate overflow-hidden bg-[#0b231e] text-white">
+      <Backdrop />
       <div className="mx-auto grid max-w-6xl items-center gap-14 px-4 pb-20 pt-14 sm:px-6 lg:grid-cols-[1.05fr_1fr] lg:pb-28 lg:pt-20">
         <div>
-          <p className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/5 px-3.5 py-1.5 text-sm font-semibold text-white/90">
-            <span className="h-1.5 w-1.5 rounded-full bg-accent" aria-hidden="true" /> {t('hero_badge')}
+          <p className="inline-flex items-center gap-2 rounded-full border border-[#c68b42]/40 bg-[#c68b42]/10 px-3.5 py-1.5 text-sm font-semibold text-[#e8c48f]">
+            <span className="relative flex h-2 w-2" aria-hidden="true">
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#c68b42] opacity-60 motion-reduce:animate-none" />
+              <span className="relative inline-flex h-2 w-2 rounded-full bg-[#c68b42]" />
+            </span>
+            {t('hero_badge')}
           </p>
-          <h1 className="mt-6 max-w-[17ch] text-balance font-display text-4xl font-bold leading-[1.06] tracking-tight sm:text-5xl lg:text-6xl">{t('hero_title')}</h1>
-          <p className="mt-6 max-w-xl text-lg leading-relaxed text-white/75">{t('hero_sub')}</p>
+          <h1 className="mt-6 max-w-[17ch] text-balance bg-gradient-to-br from-white via-white to-[#e8c48f] bg-clip-text font-display text-4xl font-bold leading-[1.06] tracking-tight text-transparent sm:text-5xl lg:text-6xl">{t('hero_title')}</h1>
+          <div aria-hidden="true" className="mt-5 h-1 w-24 rounded-full bg-gradient-to-r from-[#c68b42] to-[#c68b42]/0" />
+          <p className="mt-5 max-w-xl text-lg leading-relaxed text-white/75">{t('hero_sub')}</p>
           <div className="mt-9 flex flex-col gap-3 sm:flex-row">
             <Button as={Link} to="/register" size="lg" className="!bg-accent !text-[#1c1408] hover:!bg-[#d49b52]">
               {t('cta_register')} <ArrowRight size={18} aria-hidden="true" />
@@ -267,10 +319,10 @@ function Hero() {
               {t('story_title')}
             </Button>
           </div>
-          <ul className="mt-9 grid gap-2.5 text-sm text-white/80 sm:grid-cols-3">
-            {[t('f_qr_t'), t('f_lang_t'), t('f_offline_t')].map((item) => (
-              <li key={item} className="flex items-start gap-2">
-                <Check size={16} className="mt-0.5 shrink-0 text-accent" aria-hidden="true" /> {item}
+          <ul className="mt-9 flex flex-wrap gap-2 text-sm text-white/85">
+            {[[QrCode, t('f_qr_t')], [Languages, t('f_lang_t')], [WifiOff, t('f_offline_t')]].map(([Icon, item]) => (
+              <li key={item} className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.06] px-3 py-1.5 backdrop-blur-sm">
+                <Icon size={15} className="shrink-0 text-[#e8c48f]" aria-hidden="true" /> {item}
               </li>
             ))}
           </ul>
@@ -309,7 +361,7 @@ function Features() {
     document.getElementById(`feature-tab-${groups[next].key}`)?.focus()
   }
   return (
-    <section id="features" className="scroll-mt-16 bg-white py-20 sm:py-28">
+    <section className="bg-white py-20 sm:py-28">
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
         <SectionHead eyebrow={t('nav_features')} title={t('apps_grid_title')} sub={t('apps_grid_sub')} />
 
@@ -558,7 +610,7 @@ function HowItWorks() {
     [t('flow_3_t'), t('flow_3_d'), ScreenPay],
   ]
   return (
-    <section id="how" className={`scroll-mt-16 ${DEEP} py-20 text-white sm:py-28`}>
+    <section className="relative isolate overflow-hidden bg-[#0b231e] py-20 text-white sm:py-28">
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
         <SectionHead eyebrow={t('story_title')} title={t('flow_title')} sub={t('story_sub')} dark />
         <ol className="mt-14 grid gap-12 sm:grid-cols-2 lg:grid-cols-4 lg:gap-6">
@@ -578,6 +630,132 @@ function HowItWorks() {
   )
 }
 
+/* ---------------- The old way against RMG ---------------- */
+
+function OldVsNew() {
+  const { t } = useLang()
+  const rows = ['paper', 'wrong', 'cash', 'stock', 'blind', 'menu']
+  return (
+    <section className="bg-[#f4f6f5] py-20 sm:py-28">
+      <div className="mx-auto max-w-6xl px-4 sm:px-6">
+        <SectionHead eyebrow={t('old_eyebrow')} title={t('old_title')} sub={t('old_sub')} />
+        <div className="mt-12 hidden grid-cols-[1fr_auto_1fr] gap-4 px-1 text-xs font-bold uppercase tracking-[0.14em] md:grid">
+          <p className="text-muted-foreground">{t('old_label')}</p>
+          <span className="w-10" />
+          <p className="text-primary">{t('new_label')}</p>
+        </div>
+        <ul className="mt-4 space-y-3">
+          {rows.map((key, i) => (
+            <Reveal as="li" key={key} delay={i * 0.04} className="grid items-stretch gap-2 md:grid-cols-[1fr_auto_1fr] md:gap-4">
+              <p className="flex items-start gap-3 rounded-2xl border border-dashed border-[#cbd2dc] bg-white/50 p-4 text-sm text-muted-foreground">
+                <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[#e6e8ea] text-[#6b7280]">
+                  <X size={14} aria-hidden="true" />
+                </span>
+                <span>
+                  <span className="mb-0.5 block text-[11px] font-bold uppercase tracking-wider md:hidden">{t('old_label')}</span>
+                  {t(`old_${key}`)}
+                </span>
+              </p>
+              <span aria-hidden="true" className="hidden w-10 place-items-center md:grid">
+                <ArrowRight size={18} className="text-[#c68b42]" />
+              </span>
+              <p className="flex items-start gap-3 rounded-2xl border border-primary/20 bg-white p-4 text-sm font-medium text-foreground shadow-[0_8px_24px_-18px_rgb(23_63_53/0.5)]">
+                <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-primary text-white">
+                  <Check size={14} aria-hidden="true" />
+                </span>
+                <span>
+                  <span className="mb-0.5 block text-[11px] font-bold uppercase tracking-wider text-primary md:hidden">{t('new_label')}</span>
+                  {t(`new_${key}`)}
+                </span>
+              </p>
+            </Reveal>
+          ))}
+        </ul>
+      </div>
+    </section>
+  )
+}
+
+/* ---------------- What the restaurant gains ---------------- */
+
+function Gains() {
+  const { t } = useLang()
+  const gains = [
+    [Timer, 'fast'],
+    [ShieldCheck, 'errors'],
+    [Wallet, 'money'],
+    [Boxes, 'waste'],
+    [HeartHandshake, 'guests'],
+    [Globe2, 'control'],
+  ]
+  return (
+    <section className="relative isolate overflow-hidden bg-[#0b231e] py-20 text-white sm:py-28">
+      <Backdrop />
+      <div className="mx-auto max-w-6xl px-4 sm:px-6">
+        <SectionHead eyebrow={t('gain_eyebrow')} title={t('gain_title')} sub={t('gain_sub')} dark />
+        <ul className="mt-14 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {gains.map(([Icon, key], i) => (
+            <Reveal as="li" key={key} delay={i * 0.05} className="group relative overflow-hidden rounded-2xl border border-white/10 bg-white/[0.04] p-6 backdrop-blur-sm transition-colors hover:border-[#c68b42]/50 hover:bg-white/[0.07]">
+              <div aria-hidden="true" className="absolute -right-10 -top-10 h-32 w-32 rounded-full bg-[#c68b42]/0 blur-2xl transition-colors duration-500 group-hover:bg-[#c68b42]/20" />
+              <span className="grid h-12 w-12 place-items-center rounded-xl border border-[#c68b42]/40 bg-gradient-to-br from-[#c68b42]/25 to-[#c68b42]/5 text-[#e8c48f]">
+                <Icon size={22} aria-hidden="true" />
+              </span>
+              <h3 className="mt-5 text-lg font-semibold">{t(`gain_${key}_t`)}</h3>
+              <p className="mt-2 text-sm leading-relaxed text-white/70">{t(`gain_${key}_d`)}</p>
+            </Reveal>
+          ))}
+        </ul>
+      </div>
+    </section>
+  )
+}
+
+/* ---------------- Everything that comes with joining ---------------- */
+
+function Join() {
+  const { t } = useLang()
+  const items = [
+    [BookOpen, 1], [QrCode, 2], [Users, 3], [BarChart3, 4],
+    [Calculator, 5], [WifiOff, 6], [Send, 7], [Sparkles, 8],
+  ]
+  return (
+    <section className="bg-white py-20 sm:py-28">
+      <div className="mx-auto grid max-w-6xl items-center gap-12 px-4 sm:px-6 lg:grid-cols-[1.2fr_0.8fr]">
+        <div>
+          <Reveal>
+            <p className="text-xs font-bold uppercase tracking-[0.16em] text-accent">{t('join_eyebrow')}</p>
+            <h2 className="mt-3 text-balance font-display text-3xl font-bold tracking-tight sm:text-4xl">{t('join_title')}</h2>
+            <p className="mt-4 text-lg text-muted-foreground">{t('join_sub')}</p>
+          </Reveal>
+          <ul className="mt-10 grid gap-3 sm:grid-cols-2">
+            {items.map(([Icon, n], i) => (
+              <Reveal as="li" key={n} delay={i * 0.03} className="flex items-start gap-3 rounded-2xl border border-border bg-[#f8faf9] p-4">
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#e8eee9] text-primary">
+                  <Icon size={16} aria-hidden="true" />
+                </span>
+                <span className="pt-1.5 text-sm font-medium">{t(`join_${n}`)}</span>
+              </Reveal>
+            ))}
+          </ul>
+        </div>
+        {/* A table's QR card, as a guest would see it */}
+        <Reveal className="relative isolate mx-auto w-full max-w-sm overflow-hidden rounded-3xl bg-[#0b231e] p-8 text-center text-white">
+          <Backdrop />
+          <p className="text-sm font-semibold text-[#e8c48f]">Habesha Kitchen</p>
+          <div className="mx-auto mt-5 w-44 rounded-2xl bg-white p-3 shadow-[0_0_60px_-10px_rgb(198_139_66/0.6)]">
+            <FakeQR />
+          </div>
+          <p className="mt-5 font-display text-2xl font-bold">{t('menu_table')} 4</p>
+          <p className="mt-1 text-sm text-white/70">{t('join_card')}</p>
+          <Button as={Link} to="/register" className="mt-7 w-full !bg-accent !text-[#1c1408] hover:!bg-[#d49b52]">
+            {t('cta_register')} <ArrowRight size={17} aria-hidden="true" />
+          </Button>
+        </Reveal>
+      </div>
+    </section>
+  )
+}
+
 /* ---------------- Plans and the closing call ---------------- */
 
 function Plans() {
@@ -588,7 +766,7 @@ function Plans() {
     { key: 'multi', features: { en: ['Everything in Growth', 'Multiple branches', 'Branch comparison reports', 'Inventory & purchasing', 'Refund approvals & audit trail'], am: ['በእድገት ያሉት ሁሉ', 'ብዙ ቅርንጫፎች', 'የቅርንጫፍ ንጽጽር ሪፖርት', 'ክምችት እና ግዢ', 'የተመላሽ ፈቃድ እና የኦዲት መዝገብ'], om: ['Waan Guddina keessa jiru hunda', 'Dameewwan hedduu', 'Gabaasa dameewwan walbira qabu', 'Kuusaa fi bittaa', 'Eeyyama deebii fi galmee odiitii'] } },
   ]
   return (
-    <section id="plans" className="scroll-mt-16 bg-[#f4f6f5] py-20 sm:py-28">
+    <section className="bg-[#f4f6f5] py-20 sm:py-28">
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
         <SectionHead eyebrow={t('nav_pricing')} title={t('plans_title')} sub={t('plans_sub')} />
         <div className="mt-12 grid items-start gap-5 lg:grid-cols-3">
@@ -709,10 +887,28 @@ export default function Landing() {
       <Nav />
       <main>
         <Hero />
-        <Features />
-        <HowItWorks />
-        <Plans />
-        <FinalCta />
+        {/* Everything below the first screen is built as the visitor scrolls towards it */}
+        <LazySection id="why" minHeight={900}>
+          <OldVsNew />
+        </LazySection>
+        <LazySection id="gains" minHeight={800}>
+          <Gains />
+        </LazySection>
+        <LazySection id="features" minHeight={900}>
+          <Features />
+        </LazySection>
+        <LazySection id="how" minHeight={900}>
+          <HowItWorks />
+        </LazySection>
+        <LazySection id="join" minHeight={800}>
+          <Join />
+        </LazySection>
+        <LazySection id="plans" minHeight={900}>
+          <Plans />
+        </LazySection>
+        <LazySection minHeight={400}>
+          <FinalCta />
+        </LazySection>
       </main>
       <Footer />
     </>

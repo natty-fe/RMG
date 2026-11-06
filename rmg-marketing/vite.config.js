@@ -2,24 +2,6 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 
-// The hero photo is the page's largest paint, but it is only found once the script has run:
-// tell the browser about it from the HTML.
-function preloadHero() {
-  const hero = (bundle, w) => Object.values(bundle).find((f) => f.type === 'asset' && f.originalFileNames?.some((n) => n.endsWith(`restaurant-seating-${w}.webp`)))
-  return {
-    name: 'rmg-preload-hero',
-    transformIndexHtml: {
-      order: 'post',
-      handler(html, { bundle }) {
-        const [small, large] = bundle ? [hero(bundle, 720), hero(bundle, 1440)] : []
-        if (!small || !large) return html
-        const imagesrcset = `/${small.fileName} 720w, /${large.fileName} 1440w`
-        return [{ tag: 'link', attrs: { rel: 'preload', as: 'image', imagesrcset, imagesizes: '100vw', fetchpriority: 'high' }, injectTo: 'head' }]
-      },
-    },
-  }
-}
-
 // The page opened from disk is mostly read on phones: it carries each photo once, at phone width
 const phoneWidthOnly = {
   name: 'rmg-phone-width-only',
@@ -56,7 +38,8 @@ const fileBuild = {
 // In development the registration form reaches this site's own server: npm run server
 // The file mode makes html/marketing.html, built by rmg-frontend's `npm run build:files`
 export default defineConfig(({ mode }) => ({
-  plugins: [react(), tailwindcss(), ...(mode === 'file' ? [phoneWidthOnly] : [preloadHero()])],
+  // The hero has no photo, so nothing is preloaded: every picture loads as its section scrolls near
+  plugins: [react(), tailwindcss(), ...(mode === 'file' ? [phoneWidthOnly] : [])],
   server: { port: 5180, proxy: { '/api': 'http://127.0.0.1:8787' } },
   ...(mode === 'file' && { base: './', publicDir: false, experimental: { renderBuiltUrl: fileUrl }, build: fileBuild }),
 }))
