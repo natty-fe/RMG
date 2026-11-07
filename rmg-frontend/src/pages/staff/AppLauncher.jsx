@@ -1,4 +1,5 @@
-import { Link } from 'react-router-dom'
+import { useEffect } from 'react'
+import { Link, useLocation } from 'react-router-dom'
 import { ArrowUpRight } from 'lucide-react'
 import { useLang } from '../../lib/i18n'
 import { formatDate } from '../../lib/dates'
@@ -39,6 +40,13 @@ export default function AppLauncher() {
   const { t, lang } = useLang()
   const session = getSession()
   const apps = appsFor(session)
+  const location = useLocation()
+  // Apps in the bottom bar: straight to the list, every time it is tapped
+  useEffect(() => {
+    if (location.hash !== '#apps') return undefined
+    const id = setTimeout(() => document.getElementById('apps')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60)
+    return () => clearTimeout(id)
+  }, [location.key, location.hash])
 
   // A manager lands on the dashboard; their apps stay one tap away underneath it
   if (session.roles.includes('manager'))
@@ -46,7 +54,7 @@ export default function AppLauncher() {
       <Manager
         home
         extra={
-          <section className="rounded-[1rem] border border-border bg-card p-4 shadow-[0_1px_3px_rgb(23_63_53/0.05)] sm:p-5">
+          <section id="apps" className="scroll-mt-4 rounded-[1rem] border border-border bg-card p-4 shadow-[0_1px_3px_rgb(23_63_53/0.05)] sm:p-5">
             <h2 className="text-[0.95rem] font-semibold tracking-tight">{t('m_quick')}</h2>
             <ul className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-5">
               {apps.map((app) => (
@@ -64,7 +72,7 @@ export default function AppLauncher() {
   return (
     <div>
       <PageHeader title={`${t('apps_hello')}, ${session.name}`} desc={`${today}. ${t('apps_desc')}`} />
-      <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <ul id="apps" className="scroll-mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {apps.map((app) => (
           <li key={app.id}>
             <AppTile app={app} />

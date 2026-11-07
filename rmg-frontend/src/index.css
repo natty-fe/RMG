@@ -998,6 +998,11 @@ html[lang='am'] .uppercase {
   border-radius: 6px;
 }
 
+/* The AI message box shows focus on its whole frame, so the text inside draws no second box */
+.ai-composer-input:focus-visible {
+  outline: none;
+}
+
 button[aria-pressed='true'],
 button[aria-checked='true'],
 button[aria-selected='true'],

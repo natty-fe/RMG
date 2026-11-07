@@ -436,7 +436,7 @@ export function AiComposer({ big = false, autoFocus = false }) {
             }
           }}
           placeholder={messages.length ? t('ai_follow') : t('ai_ask_placeholder')}
-          className={`block max-h-40 w-full resize-none bg-transparent px-2 py-2 outline-none placeholder:text-muted-foreground focus:outline-none focus-visible:outline-none ${big ? 'text-base' : 'text-sm'}`}
+          className={`ai-composer-input block max-h-40 w-full resize-none bg-transparent px-2 py-2 outline-none placeholder:text-muted-foreground focus:outline-none focus-visible:outline-none ${big ? 'text-base' : 'text-sm'}`}
         />
       </label>
       {/* On a phone these sit on their own row, so the message gets the full width */}

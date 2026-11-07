@@ -1,9 +1,20 @@
 import { ChefHat, Coffee, LayoutGrid, Receipt, Settings, Boxes, Utensils, QrCode, BarChart3 } from 'lucide-react'
+import { workAppsFor } from './apps'
 
 export const mainRole = (session) => session.roles[0]
 
 // The bottom dock: each role's everyday tools in one place (phones and tablets)
+// Apps: straight to the list of the person's apps (the #apps section of the launcher)
+const APPS = { to: '/staff/apps#apps', label: 'nav_apps', icon: LayoutGrid, match: (p) => p === '/staff/apps' }
+
 export function dockFor(session) {
+  const items = dockItems(session)
+  // Someone who does more than one job also gets Apps, in place of Settings (Settings is one of their apps)
+  if (mainRole(session) !== 'manager' && mainRole(session) !== 'owner' && workAppsFor(session).length > 1) return [...items.filter((i) => i.to !== '/staff/settings'), APPS]
+  return items
+}
+
+function dockItems(session) {
   const role = mainRole(session)
   const settings = { to: '/staff/settings', label: 'app_settings', icon: Settings }
   if (role === 'waiter')
@@ -30,7 +41,7 @@ export function dockFor(session) {
     { to: '/staff/kitchen', label: 'role_kitchen', icon: ChefHat },
     { to: '/staff/menu', label: 'menu_tab', icon: QrCode },
     { to: '/staff/manager', label: 'app_reports', icon: BarChart3 },
-    { to: '/staff/apps', label: 'nav_apps', icon: LayoutGrid },
+    APPS,
   ]
 }
 
