@@ -262,7 +262,15 @@ async function customerGoogleFinish() {
   return customerSignedIn({ access_token: hash.get('access_token'), refresh_token: hash.get('refresh_token'), expires_in: Number(hash.get('expires_in')) || 3600 })
 }
 
+// Telegram: the customer-telegram Edge Function checks Telegram's signature and opens a session
+async function customerTelegram({ identity }) {
+  const { res, answer } = await sbFetch('/functions/v1/customer-telegram', { identity })
+  if (!res.ok || !answer?.session?.access_token) throw new BackendError(answer?.error || `Server error (${res.status})`, { code: answer?.code || 'server', status: res.status })
+  return customerSignedIn(answer.session)
+}
+
 const CUSTOMER = {
+  '/gebeta/customer/telegram': customerTelegram,
   '/gebeta/customer/register': customerRegister,
   '/gebeta/customer/verify-email': customerVerify,
   '/gebeta/customer/login': customerLogin,

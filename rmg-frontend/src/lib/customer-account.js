@@ -98,6 +98,25 @@ export const beginCustomerGoogleLogin = () => {
   const base = import.meta.env.VITE_ODOO_PATH ?? '/odoo'
   window.location.assign(`${base}/gebeta/customer/google/start`)
 }
+// Telegram: the guest goes to Telegram to confirm, and comes back to /account#tgAuthResult=…
+export const telegramBotId = import.meta.env.VITE_TELEGRAM_BOT_ID
+export const beginCustomerTelegramLogin = () => {
+  const back = `${window.location.origin}/account${window.location.search}`
+  const q = new URLSearchParams({ bot_id: telegramBotId, origin: window.location.origin, return_to: back, request_access: 'write' })
+  window.location.assign(`https://oauth.telegram.org/auth?${q}`)
+}
+// What Telegram sent back in the address, or null
+export function telegramResult() {
+  const m = window.location.hash.match(/tgAuthResult=([A-Za-z0-9_-]+)/)
+  if (!m) return null
+  window.history.replaceState({}, '', window.location.pathname + window.location.search)
+  try {
+    const b64 = m[1].replace(/-/g, '+').replace(/_/g, '/')
+    return JSON.parse(decodeURIComponent(escape(atob(b64 + '='.repeat((4 - (b64.length % 4)) % 4)))))
+  } catch {
+    return false
+  }
+}
 export const finishCustomerGoogleLogin = async () => remember(await call('/gebeta/customer/google/finish'))
 export const saveCustomerProfile = async (values) => {
   const session = customerSession()

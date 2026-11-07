@@ -6,13 +6,12 @@ import GuestAccountMenu from '../components/GuestAccountMenu'
 import PublicFooter from '../components/PublicFooter'
 import { useLang } from '../lib/i18n'
 import { formatDate } from '../lib/dates'
-import { beginCustomerGoogleLogin, customerDemo, customerOrders, customerSession, finishCustomerGoogleLogin, loginCustomer, loginCustomerTelegram, registerCustomer, saveCustomerProfile, verifyCustomerEmail } from '../lib/customer-account'
+import { beginCustomerGoogleLogin, beginCustomerTelegramLogin, telegramBotId, telegramResult, customerDemo, customerOrders, customerSession, finishCustomerGoogleLogin, loginCustomer, loginCustomerTelegram, registerCustomer, saveCustomerProfile, verifyCustomerEmail } from '../lib/customer-account'
 
 const field = 'mt-1 h-12 w-full rounded-lg border border-border bg-white px-3 outline-none focus:border-primary focus:ring-2 focus:ring-primary/15'
 
 export default function CustomerAccount() {
   const { t, lang } = useLang()
-  const telegramBox = useRef(null)
   const [profile, setProfile] = useState(customerSession)
   const [orders, setOrders] = useState([])
   const [params] = useSearchParams()
@@ -26,7 +25,6 @@ export default function CustomerAccount() {
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
-  const bot = import.meta.env.VITE_TELEGRAM_BOT_USERNAME
   const accept = useCallback((session) => {
     setProfile(session)
     setError('')
@@ -60,24 +58,14 @@ export default function CustomerAccount() {
     if (profile?.token) customerOrders().then(setOrders).catch(() => setOrders([]))
   }, [profile?.token])
 
+  // Back from Telegram: sign in with what it confirmed
   useEffect(() => {
-    if (!bot || !telegramBox.current || profile?.token) return
-    window.onTelegramAuth = async (identity) => {
-      setBusy(true)
-      setError('')
-      try { accept(await loginCustomerTelegram(identity)) } catch (e) { setError(e.message) } finally { setBusy(false) }
-    }
-    const script = document.createElement('script')
-    script.src = 'https://telegram.org/js/telegram-widget.js?22'
-    script.async = true
-    script.dataset.telegramLogin = bot
-    script.dataset.size = 'large'
-    script.dataset.userpic = 'false'
-    script.dataset.onauth = 'onTelegramAuth(user)'
-    script.dataset.requestAccess = 'write'
-    telegramBox.current.replaceChildren(script)
-    return () => { script.remove(); delete window.onTelegramAuth }
-  }, [accept, bot, profile?.token])
+    const identity = telegramResult()
+    if (identity === null) return
+    if (!identity) return setError(t('customer_telegram_failed'))
+    setBusy(true)
+    loginCustomerTelegram(identity).then(accept).catch((e) => setError(e.message)).finally(() => setBusy(false))
+  }, [accept, t])
 
   const run = async (fn) => {
     setBusy(true)
@@ -102,6 +90,7 @@ export default function CustomerAccount() {
     })
   }
   const startGoogle = () => (customerDemo ? setNotice(t('customer_demo_social')) : beginCustomerGoogleLogin())
+  const startTelegram = () => (customerDemo ? setNotice(t('customer_demo_social')) : telegramBotId ? beginCustomerTelegramLogin() : setNotice(t('customer_telegram_setup')))
   const submitLogin = (e) => { e.preventDefault(); run(async () => accept(await loginCustomer(email, form.password))) }
 
   return (
@@ -153,7 +142,17 @@ export default function CustomerAccount() {
                 <button type="button" onClick={() => setView('register')} className="w-full min-h-11 text-sm font-semibold text-primary">{t('customer_back_register')}</button>
               </form>
             ) : <>
-              <div className="mt-5 grid grid-cols-2 rounded-lg bg-muted p-1">
+              {/* Three ways in: Google, Telegram, or email with a code */}
+              <div className="mt-5 space-y-3">
+                <button type="button" disabled={busy} onClick={startGoogle} className="flex min-h-12 w-full cursor-pointer items-center justify-center gap-3 rounded-lg border border-border bg-white px-4 text-sm font-semibold text-foreground transition-colors hover:bg-muted disabled:cursor-wait disabled:opacity-60">
+                  <GoogleMark />{t('customer_google')}
+                </button>
+                <button type="button" disabled={busy} onClick={startTelegram} className="flex min-h-12 w-full cursor-pointer items-center justify-center gap-3 rounded-lg bg-[#229ED9] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#1c8cc2] disabled:cursor-wait disabled:opacity-60">
+                  <TelegramMark />{t('customer_telegram')}
+                </button>
+                <p className="flex items-center gap-3 pt-2 text-sm text-muted-foreground"><span className="h-px flex-1 bg-border" />{t('customer_or_email')}<span className="h-px flex-1 bg-border" /></p>
+              </div>
+              <div className="mt-3 grid grid-cols-2 rounded-lg bg-muted p-1">
                 <button onClick={() => setView('login')} aria-pressed={view === 'login'} className={`min-h-10 rounded-md text-sm font-semibold ${view === 'login' ? 'bg-white shadow-sm' : 'text-muted-foreground'}`}>{t('staff_signin')}</button>
                 <button onClick={() => setView('register')} aria-pressed={view === 'register'} className={`min-h-10 rounded-md text-sm font-semibold ${view === 'register' ? 'bg-white shadow-sm' : 'text-muted-foreground'}`}>{t('customer_create')}</button>
               </div>
@@ -164,21 +163,20 @@ export default function CustomerAccount() {
                 <label className="block text-sm font-semibold">{t('staff_password')}<input required minLength={view === 'register' ? 10 : 1} type="password" autoComplete={view === 'register' ? 'new-password' : 'current-password'} className={field} value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} /></label>
                 <Button className="w-full" disabled={busy}><LogIn size={17} />{view === 'register' ? t('customer_send_code') : t('staff_signin')}</Button>
               </form>
-              <div className="mt-5 border-t border-border pt-4">
-                <p className="mb-3 text-center text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t('customer_social_or')}</p>
-                <button type="button" disabled={busy} onClick={startGoogle} className="flex min-h-12 w-full cursor-pointer items-center justify-center gap-3 rounded-lg border border-border bg-white px-4 text-sm font-semibold text-foreground transition-colors hover:bg-muted disabled:cursor-wait disabled:opacity-60">
-                  <GoogleMark />{t('customer_google')}
-                </button>
-                <div className="mt-3">
-                  {bot ? <div ref={telegramBox} className="flex min-h-11 justify-center" /> : <p className="rounded-lg bg-muted p-3 text-center text-sm text-muted-foreground">{t('customer_telegram_setup')}</p>}
-                </div>
-              </div>
             </>}
           </section>
         )}
       </main>
       {!back && <PublicFooter />}
     </div>
+  )
+}
+
+function TelegramMark() {
+  return (
+    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="currentColor">
+      <path d="M21.9 4.3 18.7 19.4c-.2 1-.9 1.3-1.8.8l-4.9-3.6-2.4 2.3c-.3.3-.5.5-1 .5l.3-5 9.1-8.2c.4-.4-.1-.6-.6-.2L6.2 13 1.4 11.5c-1-.3-1.1-1 .2-1.5L20.5 2.8c.9-.3 1.6.2 1.4 1.5Z" />
+    </svg>
   )
 }
 
