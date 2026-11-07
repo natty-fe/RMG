@@ -11,6 +11,7 @@ import { PageHeader } from '../../components/StaffChrome'
 import { toSquareWebp } from '../../lib/image'
 import { TaxSettingsCard, ReceiptQueue } from './TaxReceipts'
 import BranchSetup from './BranchSetup'
+import AccountCard from '../../components/AccountCard'
 import { backendOn, deviceToken, setPin, trustDevice, untrustDevice, verifyReceipts } from '../../lib/odoo'
 
 function Switch({ checked, onChange, icon: Icon, label, desc, disabled }) {
@@ -221,6 +222,8 @@ export default function Settings() {
           )}
         </div>
       </section>
+
+      <AccountCard />
 
       <Card title={t('set_device')}>
         <div className="flex items-center gap-3 py-3">

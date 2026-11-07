@@ -1,0 +1,152 @@
+import { useState } from 'react'
+import { Check, Eye, EyeOff, KeyRound, Loader2, UserRound } from 'lucide-react'
+import { useLang } from '../lib/i18n'
+import { getSession } from '../lib/session'
+import * as backend from '../lib/odoo'
+
+const INPUT = 'clay-inset h-11 w-full rounded-xl border-0 px-3 text-sm outline-none focus:ring-4 focus:ring-primary/15'
+
+// The same rules the server checks, so mistakes show before anything is sent
+export function passwordProblem(next, { current, staffId }) {
+  if (next.length < 10) return 'acc_pw_short'
+  if (staffId && next.toLowerCase().includes(staffId.toLowerCase())) return 'acc_pw_id'
+  if (/^(.)\1+$/.test(next) || /^(0123456789|1234567890|password|qwerty)/i.test(next)) return 'acc_pw_weak'
+  if (current && next === current) return 'acc_pw_same'
+  return null
+}
+
+function Status({ state }) {
+  const { t } = useLang()
+  if (!state) return null
+  if (state === 'busy') return <Loader2 size={16} className="animate-spin text-muted-foreground" aria-label={t('acc_saving')} />
+  if (state === 'saved')
+    return (
+      <p role="status" className="flex items-center gap-1 text-sm font-semibold text-success">
+        <Check size={15} aria-hidden="true" /> {t('acc_saved')}
+      </p>
+    )
+  return (
+    <p role="alert" className="text-sm font-semibold text-danger">
+      {state}
+    </p>
+  )
+}
+
+function NameForm() {
+  const { t } = useLang()
+  const session = getSession()
+  const [name, setName] = useState(session?.name ?? '')
+  const [state, setState] = useState(null)
+  const clean = name.trim().replace(/\s+/g, ' ')
+  const save = async (e) => {
+    e.preventDefault()
+    if (!clean || clean.length > 60) return setState(t('acc_name_bad'))
+    if (!backend.updateMyName) return setState(t('acc_unavailable'))
+    setState('busy')
+    try {
+      await backend.updateMyName(clean)
+      setState('saved')
+      window.dispatchEvent(new Event('gebeta-session'))
+    } catch (err) {
+      setState(err.message || t('acc_failed'))
+    }
+  }
+  return (
+    <form onSubmit={save} className="space-y-2">
+      <label className="block text-sm font-semibold" htmlFor="acc-name">
+        {t('acc_name')}
+      </label>
+      <div className="flex flex-wrap items-center gap-2">
+        <input id="acc-name" value={name} maxLength={60} autoComplete="name" onChange={(e) => (setName(e.target.value), setState(null))} className={`${INPUT} min-w-0 flex-1`} />
+        <button type="submit" disabled={state === 'busy' || clean === session?.name} className="inline-flex min-h-11 cursor-pointer items-center rounded-xl bg-primary px-4 text-sm font-semibold text-white hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50">
+          {t('acc_name_save')}
+        </button>
+      </div>
+      <Status state={state} />
+    </form>
+  )
+}
+
+function PasswordForm() {
+  const { t } = useLang()
+  const session = getSession()
+  const [current, setCurrent] = useState('')
+  const [next, setNext] = useState('')
+  const [again, setAgain] = useState('')
+  const [show, setShow] = useState(false)
+  const [state, setState] = useState(null)
+  const problem = next ? passwordProblem(next, { current, staffId: session?.id }) : null
+  const mismatch = again && again !== next
+  const save = async (e) => {
+    e.preventDefault()
+    if (!current) return setState(t('acc_pw_need_current'))
+    if (problem) return setState(t(problem))
+    if (next !== again) return setState(t('acc_pw_mismatch'))
+    if (!backend.changePassword) return setState(t('acc_unavailable'))
+    setState('busy')
+    try {
+      await backend.changePassword(current, next)
+      setCurrent('')
+      setNext('')
+      setAgain('')
+      setState('saved')
+    } catch (err) {
+      setState(err.message || t('acc_failed'))
+    }
+  }
+  const field = (id, label, value, set, auto) => (
+    <div>
+      <label className="block text-sm font-semibold" htmlFor={id}>
+        {label}
+      </label>
+      <input id={id} type={show ? 'text' : 'password'} value={value} autoComplete={auto} maxLength={128} onChange={(e) => (set(e.target.value), setState(null))} className={`${INPUT} mt-1`} />
+    </div>
+  )
+  return (
+    <form onSubmit={save} className="space-y-3">
+      {field('acc-current', t('acc_pw_current'), current, setCurrent, 'current-password')}
+      <div className="grid gap-3 sm:grid-cols-2">
+        {field('acc-next', t('acc_pw_new'), next, setNext, 'new-password')}
+        {field('acc-again', t('acc_pw_again'), again, setAgain, 'new-password')}
+      </div>
+      <ul className="space-y-0.5 text-xs text-muted-foreground">
+        <li className={next && next.length >= 10 ? 'text-success' : ''}>• {t('acc_pw_rule_len')}</li>
+        <li>• {t('acc_pw_rule_id')}</li>
+        {mismatch && <li className="font-semibold text-danger">• {t('acc_pw_mismatch')}</li>}
+        {problem && next.length >= 10 && <li className="font-semibold text-danger">• {t(problem)}</li>}
+      </ul>
+      <div className="flex flex-wrap items-center gap-3">
+        <button type="submit" disabled={state === 'busy'} className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl bg-primary px-4 text-sm font-semibold text-white hover:bg-primary-hover disabled:opacity-50">
+          <KeyRound size={16} aria-hidden="true" /> {t('acc_pw_save')}
+        </button>
+        <button type="button" onClick={() => setShow((s) => !s)} className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl px-3 text-sm text-muted-foreground hover:bg-muted">
+          {show ? <EyeOff size={16} aria-hidden="true" /> : <Eye size={16} aria-hidden="true" />} {t(show ? 'acc_pw_hide' : 'acc_pw_show')}
+        </button>
+        <Status state={state} />
+      </div>
+    </form>
+  )
+}
+
+// A staff member's own account: their name, and their password
+export default function AccountCard() {
+  const { t } = useLang()
+  return (
+    <section className="clay p-4 sm:p-5">
+      <h2 className="flex items-center gap-2 font-bold">
+        <UserRound size={18} className="text-primary" aria-hidden="true" /> {t('acc_title')}
+      </h2>
+      <p className="mt-0.5 text-sm text-muted-foreground">{t('acc_desc')}</p>
+      <div className="mt-4">
+        <NameForm />
+      </div>
+      <hr className="my-5 border-border" />
+      <h3 className="flex items-center gap-2 text-sm font-bold">
+        <KeyRound size={16} className="text-primary" aria-hidden="true" /> {t('acc_pw_title')}
+      </h3>
+      <div className="mt-3">
+        <PasswordForm />
+      </div>
+    </section>
+  )
+}
