@@ -1,4 +1,4 @@
-import { Utensils, ChefHat, Calculator, BarChart3, Boxes, QrCode, Users, Settings, MessageSquareWarning } from 'lucide-react'
+import { Utensils, ChefHat, Calculator, BarChart3, Boxes, QrCode, Users, Settings, MessageSquareWarning, Cctv, Megaphone } from 'lucide-react'
 import { GurshaIcon } from '../components/GurshaLogo'
 
 // Staff apps, shown in the launcher and sidebar. `roles` lists who may open each one.
@@ -9,6 +9,8 @@ export const apps = [
   { id: 'cashier', label: 'app_cashier', icon: Calculator, tone: 'from-emerald-600 to-green-800', route: '/staff/cashier', roles: ['cashier', 'manager'] },
   { id: 'reports', label: 'app_reports', icon: BarChart3, tone: 'from-sky-600 to-indigo-700', route: '/staff/manager', roles: ['manager'] },
   { id: 'ai', label: 'ai_title', icon: GurshaIcon, tone: 'from-[#173f35] to-[#2c6b55]', route: '/staff/ai', roles: ['manager'] },
+  { id: 'cameras', label: 'cam_page', icon: Cctv, tone: 'from-slate-700 to-slate-900', route: '/staff/cameras', roles: ['manager'] },
+  { id: 'updates', label: 'up_title_page', icon: Megaphone, tone: 'from-amber-500 to-amber-700', route: '/staff/updates', roles: ['manager'] },
   { id: 'staff', label: 'f_staff_t', icon: Users, tone: 'from-teal-500 to-cyan-700', route: '/staff/team', roles: ['manager'] },
   { id: 'issues', label: 'rep_title', icon: MessageSquareWarning, tone: 'from-amber-500 to-red-700', route: '/staff/issues', roles: ['manager'], utility: true },
   { id: 'settings', label: 'app_settings', icon: Settings, tone: 'from-slate-500 to-slate-700', route: '/staff/settings', roles: ['waiter', 'kitchen', 'barista', 'cashier', 'manager'], utility: true },

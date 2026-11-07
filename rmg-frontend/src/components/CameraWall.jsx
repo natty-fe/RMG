@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Video, VideoOff, Plus, Trash2, Maximize2, X, AlertTriangle, Camera } from 'lucide-react'
+import { Video, VideoOff, Plus, Trash2, Maximize2, X, AlertTriangle, Camera, ChevronLeft, ChevronRight } from 'lucide-react'
 import { useLang } from '../lib/i18n'
 
 // Live camera views for the manager. Restaurant cameras share a live picture in a few ways, and each
@@ -119,6 +119,7 @@ function Tile({ camera, onRemove, onExpand, big = false }) {
   return (
     <figure className={`relative isolate overflow-hidden rounded-xl bg-[#0b231e] ${big ? 'h-full' : 'aspect-video'}`}>
       <Feed camera={camera} />
+      {!big && <button type="button" onClick={onExpand} aria-label={`${t('cam_expand')} · ${camera.name}`} className="absolute inset-0 z-[1] cursor-zoom-in focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-[#e8c48f]" />}
       <figcaption className="pointer-events-none absolute inset-x-0 top-0 flex items-center justify-between gap-2 bg-gradient-to-b from-black/60 to-transparent p-2.5">
         <span className="truncate text-xs font-semibold text-white">{camera.name}</span>
         <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-black/40 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
@@ -126,7 +127,7 @@ function Tile({ camera, onRemove, onExpand, big = false }) {
         </span>
       </figcaption>
       {!big && (
-        <div className="absolute bottom-2 right-2 flex gap-1.5">
+        <div className="absolute bottom-2 right-2 z-[2] flex gap-1.5">
           <button type="button" onClick={onExpand} aria-label={`${t('cam_expand')} · ${camera.name}`} className="grid h-8 w-8 cursor-pointer place-items-center rounded-lg bg-black/45 text-white hover:bg-black/65">
             <Maximize2 size={14} aria-hidden="true" />
           </button>
@@ -187,7 +188,7 @@ function AddCamera({ onAdd, onCancel }) {
 }
 
 // The manager's wall of live camera views
-export default function CameraWall() {
+export default function CameraWall({ wide = false }) {
   const { t } = useLang()
   const [cameras, setCameras] = useState(load)
   const [adding, setAdding] = useState(false)
@@ -198,12 +199,36 @@ export default function CameraWall() {
   }
   const big = cameras.find((c) => c.id === expanded)
 
+  const stage = useRef(null)
+  const at = cameras.findIndex((c) => c.id === expanded)
+  const step = (by) => cameras.length > 1 && setExpanded(cameras[(at + by + cameras.length) % cameras.length].id)
+  const close = () => {
+    if (document.fullscreenElement) document.exitFullscreen?.().catch(() => null)
+    setExpanded(null)
+  }
+
+  // An opened camera fills the whole screen. Leaving full screen (Esc) closes it.
+  const open = Boolean(big)
   useEffect(() => {
-    if (!big) return undefined
-    const onKey = (e) => e.key === 'Escape' && setExpanded(null)
+    if (!open) return undefined
+    stage.current?.requestFullscreen?.().catch(() => null)
+    const onChange = () => {
+      if (!document.fullscreenElement) setExpanded(null)
+    }
+    document.addEventListener('fullscreenchange', onChange)
+    return () => document.removeEventListener('fullscreenchange', onChange)
+  }, [open])
+
+  useEffect(() => {
+    if (!open) return undefined
+    const onKey = (e) => {
+      if (e.key === 'Escape') setExpanded(null)
+      if (e.key === 'ArrowRight') step(1)
+      if (e.key === 'ArrowLeft') step(-1)
+    }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
-  }, [big])
+  })
 
   return (
     <div>
@@ -224,7 +249,7 @@ export default function CameraWall() {
         </div>
       ) : (
         <>
-          <ul className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          <ul className={`mt-4 grid gap-3 sm:grid-cols-2 ${wide ? '2xl:grid-cols-3' : 'xl:grid-cols-3'}`}>
             {cameras.map((c) => (
               <li key={c.id}>
                 <Tile camera={c} onExpand={() => setExpanded(c.id)} onRemove={() => update(cameras.filter((x) => x.id !== c.id))} />
@@ -248,16 +273,41 @@ export default function CameraWall() {
       )}
 
       {big && (
-        <div role="dialog" aria-modal="true" aria-label={big.name} className="fixed inset-0 z-[70] flex flex-col bg-black/90 p-3 sm:p-6" onMouseDown={(e) => e.target === e.currentTarget && setExpanded(null)}>
-          <div className="mb-3 flex items-center justify-between text-white">
-            <p className="font-semibold">{big.name}</p>
-            <button type="button" onClick={() => setExpanded(null)} aria-label={t('fp_close')} className="grid h-10 w-10 cursor-pointer place-items-center rounded-lg hover:bg-white/10">
+        <div ref={stage} role="dialog" aria-modal="true" aria-label={big.name} className="fixed inset-0 z-[70] flex flex-col bg-black p-2 sm:p-4">
+          <div className="mb-2 flex items-center gap-3 text-white">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider">
+              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#ef4444] motion-reduce:animate-none" aria-hidden="true" /> {t('cam_live')}
+            </span>
+            <p className="min-w-0 flex-1 truncate font-semibold">{big.name}</p>
+            {cameras.length > 1 && <span className="text-sm text-white/60">{at + 1} / {cameras.length}</span>}
+            <button type="button" onClick={close} aria-label={t('fp_close')} className="grid h-11 w-11 cursor-pointer place-items-center rounded-xl bg-white/10 hover:bg-white/20">
               <X size={20} aria-hidden="true" />
             </button>
           </div>
-          <div className="min-h-0 flex-1">
+          <div className="relative min-h-0 flex-1">
             <Tile camera={big} big />
+            {cameras.length > 1 && (
+              <>
+                <button type="button" onClick={() => step(-1)} aria-label={t('cam_prev')} className="absolute left-3 top-1/2 z-[3] grid h-12 w-12 -translate-y-1/2 cursor-pointer place-items-center rounded-full bg-black/50 text-white backdrop-blur hover:bg-black/75">
+                  <ChevronLeft size={24} aria-hidden="true" />
+                </button>
+                <button type="button" onClick={() => step(1)} aria-label={t('cam_next')} className="absolute right-3 top-1/2 z-[3] grid h-12 w-12 -translate-y-1/2 cursor-pointer place-items-center rounded-full bg-black/50 text-white backdrop-blur hover:bg-black/75">
+                  <ChevronRight size={24} aria-hidden="true" />
+                </button>
+              </>
+            )}
           </div>
+          {cameras.length > 1 && (
+            <ul className="mt-2 flex gap-2 overflow-x-auto pb-1">
+              {cameras.map((c) => (
+                <li key={c.id}>
+                  <button type="button" onClick={() => setExpanded(c.id)} aria-current={c.id === big.id} className={`min-h-9 cursor-pointer whitespace-nowrap rounded-lg px-3 text-xs font-semibold ${c.id === big.id ? 'bg-[#e8c48f] text-[#0b231e]' : 'bg-white/10 text-white hover:bg-white/20'}`}>
+                    {c.name}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       )}
     </div>

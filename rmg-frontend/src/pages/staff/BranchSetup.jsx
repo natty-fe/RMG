@@ -6,6 +6,7 @@ import { useLang } from '../../lib/i18n'
 import { useStore } from '../../lib/store'
 import { myPlace, saveMyPlace } from '../../lib/platform'
 import { photo, photoOf } from '../../lib/data'
+import { shrinkImage } from '../../lib/images'
 
 const INPUT = 'clay-inset h-11 min-w-0 flex-1 rounded-xl border-0 px-3 text-sm outline-none focus:ring-4 focus:ring-primary/15'
 const newId = (name, list) => {
@@ -156,30 +157,6 @@ function Limits() {
   )
 }
 
-// A photo from the manager's device, shrunk to a sensible size and saved as a JPEG, so a 10 MB phone
-// picture doesn't fill the device's storage
-function shrink(file, maxSide) {
-  return new Promise((resolve, reject) => {
-    if (!file?.type?.startsWith('image/')) return reject(new Error('type'))
-    const url = URL.createObjectURL(file)
-    const img = new Image()
-    img.onload = () => {
-      const scale = Math.min(1, maxSide / Math.max(img.width, img.height))
-      const canvas = document.createElement('canvas')
-      canvas.width = Math.round(img.width * scale)
-      canvas.height = Math.round(img.height * scale)
-      canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height)
-      URL.revokeObjectURL(url)
-      resolve(canvas.toDataURL('image/jpeg', 0.82))
-    }
-    img.onerror = () => {
-      URL.revokeObjectURL(url)
-      reject(new Error('read'))
-    }
-    img.src = url
-  })
-}
-
 function PhotoPicker({ label, desc, value, fallback, maxSide, square, onChange, onError }) {
   const { t } = useLang()
   const pick = async (e) => {
@@ -187,7 +164,7 @@ function PhotoPicker({ label, desc, value, fallback, maxSide, square, onChange, 
     e.target.value = ''
     if (!file) return
     try {
-      onChange(await shrink(file, maxSide))
+      onChange(await shrinkImage(file, maxSide))
     } catch {
       onError()
     }

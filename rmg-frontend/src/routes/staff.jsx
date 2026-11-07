@@ -14,6 +14,8 @@ const Cashier = lazy(() => import('../pages/staff/Cashier'))
 const Manager = lazy(() => import('../pages/staff/Manager'))
 const Issues = lazy(() => import('../pages/staff/Issues'))
 const AiPage = lazy(() => import('../pages/staff/AiPage'))
+const Cameras = lazy(() => import('../pages/staff/Cameras'))
+const Updates = lazy(() => import('../pages/staff/Updates'))
 const AdminConsole = lazy(() => import('../pages/admin/AdminConsole'))
 const SiteInfo = lazy(() => import('../pages/SiteInfo'))
 
@@ -31,6 +33,8 @@ export const staffScreens = [
   () => import('../pages/staff/Inventory'),
   () => import('../pages/staff/Issues'),
   () => import('../pages/staff/AiPage'),
+  () => import('../pages/staff/Cameras'),
+  () => import('../pages/staff/Updates'),
   () => import('../components/AiChat'),
 ]
 
@@ -49,6 +53,8 @@ export default (
       <Route path="/staff/inventory" element={<Inventory />} />
       <Route path="/staff/issues" element={<Issues />} />
       <Route path="/staff/ai" element={<AiPage />} />
+      <Route path="/staff/cameras" element={<Cameras />} />
+      <Route path="/staff/updates" element={<Updates />} />
       <Route path="/staff/help" element={<SiteInfo staff embedded />} />
       <Route path="/staff/terms" element={<SiteInfo staff embedded />} />
       <Route path="/staff/privacy" element={<SiteInfo staff embedded />} />
