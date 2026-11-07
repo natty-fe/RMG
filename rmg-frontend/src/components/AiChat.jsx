@@ -418,9 +418,10 @@ export function AiComposer({ big = false, autoFocus = false }) {
         e.preventDefault()
         submit()
       }}
-      className={`flex items-end gap-2 rounded-2xl ${GLASS} transition-shadow focus-within:border-[#2c6b55]/50 focus-within:ring-4 focus-within:ring-[#2c6b55]/15 ${big ? 'p-3' : 'p-2'}`}
+      // A solid box with a clear edge, so it is obvious where to type
+      className={`flex flex-wrap items-end gap-2 rounded-2xl border-2 border-[#173f35]/30 bg-white shadow-[0_8px_24px_-14px_rgb(11_35_30/0.35)] transition-[border-color,box-shadow] focus-within:border-[#2c6b55] focus-within:ring-4 focus-within:ring-[#2c6b55]/15 ${big ? 'p-3' : 'p-2'}`}
     >
-      <label className="min-w-0 flex-1">
+      <label className="min-w-0 flex-1 max-sm:basis-full">
         <span className="sr-only">{t('ai_ask_label')}</span>
         <textarea
           ref={box}
@@ -438,10 +439,13 @@ export function AiComposer({ big = false, autoFocus = false }) {
           className={`block max-h-40 w-full resize-none bg-transparent px-2 py-2 outline-none placeholder:text-muted-foreground focus:outline-none focus-visible:outline-none ${big ? 'text-base' : 'text-sm'}`}
         />
       </label>
+      {/* On a phone these sit on their own row, so the message gets the full width */}
+      <div className="ml-auto flex shrink-0 items-center gap-2">
       <ReplyLanguage />
       <button type="submit" disabled={busy || !text.trim()} aria-label={t('ai_send')} className="grid h-10 w-10 shrink-0 cursor-pointer place-items-center rounded-xl bg-gradient-to-br from-[#173f35] to-[#0b231e] text-[#e8c48f] shadow-[0_6px_16px_-6px_rgb(11_35_30/0.7)] transition hover:brightness-125 disabled:cursor-not-allowed disabled:opacity-40">
         <ArrowUp size={18} aria-hidden="true" />
       </button>
+      </div>
     </form>
   )
 }
