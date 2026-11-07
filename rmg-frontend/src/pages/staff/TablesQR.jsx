@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import QRCode from 'qrcode'
-import { Printer, Download, Pencil, Trash2, X, ExternalLink, QrCode as QrIcon, Check, Globe } from 'lucide-react'
+import { Printer, Download, Pencil, Trash2, X, ExternalLink, QrCode as QrIcon, Check, Globe, DownloadCloud } from 'lucide-react'
 import { Button, Logo } from '../../components/ui'
 import { useLang } from '../../lib/i18n'
 import { useStore, areaName } from '../../lib/store'
@@ -18,11 +18,78 @@ export function tableUrl(siteUrl, table) {
   return window.location.origin + path
 }
 
+const INK = '#0b231e'
+
+// A table's QR card as a picture the manager can save and print anywhere: the restaurant's name,
+// the table, the code and how to use it, in the brand colours
+async function cardImage(url, { restaurant, restaurantAm, table, t }) {
+  const qr = await QRCode.toDataURL(url, { width: 900, margin: 1, errorCorrectionLevel: 'M', color: { dark: INK, light: '#ffffff' } })
+  const img = await new Promise((resolve, reject) => {
+    const i = new Image()
+    i.onload = () => resolve(i)
+    i.onerror = reject
+    i.src = qr
+  })
+  const W = 1200
+  const H = 1650
+  const c = document.createElement('canvas')
+  c.width = W
+  c.height = H
+  const g = c.getContext('2d')
+  const round = (x, y, w, h, r) => {
+    g.beginPath()
+    g.moveTo(x + r, y)
+    g.arcTo(x + w, y, x + w, y + h, r)
+    g.arcTo(x + w, y + h, x, y + h, r)
+    g.arcTo(x, y + h, x, y, r)
+    g.arcTo(x, y, x + w, y, r)
+    g.closePath()
+  }
+  g.fillStyle = '#ffffff'
+  g.fillRect(0, 0, W, H)
+  round(24, 24, W - 48, H - 48, 56)
+  g.lineWidth = 6
+  g.strokeStyle = '#c68b42'
+  g.stroke()
+  // Header: the RMG badge and the restaurant's name
+  round(110, 96, 150, 92, 24)
+  g.fillStyle = '#173f35'
+  g.fill()
+  g.fillStyle = '#e8c48f'
+  g.font = '800 46px "Segoe UI", system-ui, sans-serif'
+  g.textAlign = 'center'
+  g.textBaseline = 'middle'
+  g.fillText('RMG', 185, 143)
+  g.textAlign = 'left'
+  g.fillStyle = INK
+  g.font = '700 58px "Segoe UI", system-ui, sans-serif'
+  g.fillText(restaurant, 290, restaurantAm ? 124 : 143, W - 380)
+  if (restaurantAm) {
+    g.fillStyle = '#2c6b55'
+    g.font = '500 40px "Nyala", "Ebrima", "Noto Sans Ethiopic", sans-serif'
+    g.fillText(restaurantAm, 290, 178, W - 380)
+  }
+  // The code
+  g.drawImage(img, (W - 900) / 2, 250, 900, 900)
+  // The table and how to use it
+  g.textAlign = 'center'
+  g.fillStyle = INK
+  g.font = '800 110px "Segoe UI", system-ui, sans-serif'
+  g.fillText(`${t('menu_table')} ${table}`, W / 2, 1265)
+  g.fillStyle = '#2c6b55'
+  g.font = '500 46px "Segoe UI", "Nyala", "Ebrima", sans-serif'
+  g.fillText(t('qr_card_scan'), W / 2, 1375, W - 160)
+  g.fillStyle = '#7a8a84'
+  g.font = '400 26px "Segoe UI", system-ui, sans-serif'
+  g.fillText(url, W / 2, 1520, W - 160)
+  return c.toDataURL('image/png')
+}
+
 function QR({ value, className = '' }) {
   const [svg, setSvg] = useState('')
   useEffect(() => {
     let live = true
-    QRCode.toString(value, { type: 'svg', margin: 1, errorCorrectionLevel: 'M', color: { dark: '#2b0a0a', light: '#ffffff' } }).then((s) => live && setSvg(s))
+    QRCode.toString(value, { type: 'svg', margin: 1, errorCorrectionLevel: 'M', color: { dark: INK, light: '#ffffff' } }).then((s) => live && setSvg(s))
     return () => {
       live = false
     }
@@ -173,12 +240,31 @@ export default function TablesQR({ embedded = false }) {
     return () => cancelAnimationFrame(id)
   }, [printIds])
 
+  // Saves the table's printable QR card to this device as a picture
+  const restaurant = findRestaurant(demoRestaurantId)
   const download = async (table) => {
-    const href = await QRCode.toDataURL(urlFor(table.id), { width: 1024, margin: 2, errorCorrectionLevel: 'M', color: { dark: '#2b0a0a', light: '#ffffff' } })
+    const href = await cardImage(urlFor(table.id), {
+      restaurant: backendOn ? getSession().branch : restaurant.name.en,
+      restaurantAm: backendOn ? null : restaurant.name.am,
+      table: table.name,
+      t,
+    })
     const a = document.createElement('a')
     a.href = href
-    a.download = `table-${table.name}-qr.png`
+    a.download = `table-${table.name}-qr-card.png`
+    document.body.appendChild(a)
     a.click()
+    a.remove()
+  }
+  const [downloadingAll, setDownloadingAll] = useState(false)
+  const downloadAll = async () => {
+    setDownloadingAll(true)
+    for (const table of sorted) {
+      await download(table)
+      // A short pause between files, so the browser keeps every one
+      await new Promise((r) => setTimeout(r, 350))
+    }
+    setDownloadingAll(false)
   }
 
   const sorted = [...tables].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))
@@ -190,9 +276,14 @@ export default function TablesQR({ embedded = false }) {
           {!embedded && <h1 className="font-display text-2xl font-bold sm:text-3xl">{t('f_menu_t')}</h1>}
           <p className="text-muted-foreground">{t('qr_sub')}</p>
         </div>
-        <Button variant="secondary" onClick={() => setPrintIds(sorted.map((x) => x.id))}>
-          <Printer size={17} aria-hidden="true" /> {t('qr_print_all')}
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="secondary" onClick={downloadAll} disabled={downloadingAll || !sorted.length}>
+            <DownloadCloud size={17} aria-hidden="true" /> {t('qr_download_all')}
+          </Button>
+          <Button variant="secondary" onClick={() => setPrintIds(sorted.map((x) => x.id))}>
+            <Printer size={17} aria-hidden="true" /> {t('qr_print_all')}
+          </Button>
+        </div>
       </div>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,340px)_minmax(0,1fr)] print:hidden">
@@ -305,12 +396,12 @@ export default function TablesQR({ embedded = false }) {
                 </p>
               )}
               <TableCard table={tables.find((x) => x.id === preview)} url={urlFor(preview)} />
-              <div className="grid w-full grid-cols-3 gap-2">
+              <Button className="w-full" onClick={() => download(tables.find((x) => x.id === preview))}>
+                <Download size={17} aria-hidden="true" /> {t('qr_download_card')}
+              </Button>
+              <div className="grid w-full grid-cols-2 gap-2">
                 <Button size="sm" variant="secondary" onClick={() => setPrintIds([preview])}>
                   <Printer size={15} aria-hidden="true" /> {t('qr_print')}
-                </Button>
-                <Button size="sm" variant="secondary" onClick={() => download(tables.find((x) => x.id === preview))}>
-                  <Download size={15} aria-hidden="true" /> PNG
                 </Button>
                 <Button size="sm" variant="secondary" as="a" href={urlFor(preview)}>
                   <ExternalLink size={15} aria-hidden="true" /> {t('qr_open')}
