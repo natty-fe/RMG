@@ -29,6 +29,7 @@ const MAX_QUESTION = 1_000
 const PER_ADDRESS_PER_HOUR = 30
 const ALL_PER_DAY = 1_500
 const TIMEOUT_MS = 60_000
+const COMPATIBLE_TIMEOUT_MS = 30_000
 
 const ALLOWED_ORIGINS = [/^https:\/\/rmg-psi\.vercel\.app$/, /^https:\/\/rmg-[a-z0-9-]+\.vercel\.app$/, /^http:\/\/localhost(:\d+)?$/, /^http:\/\/127\.0\.0\.1(:\d+)?$/]
 const cors = (origin: string | null) => ({
@@ -50,6 +51,7 @@ You are given a JSON snapshot of the restaurant's own data. Rules:
 - Sound like a warm, experienced colleague talking to the manager face to face, not a system or a report. Use "we" and "our" for the restaurant, everyday words, short natural sentences, and contractions in English. A quick question gets a quick conversational answer of one to three sentences; use bullets only when listing several things.
 - Never sound robotic: no "Based on the snapshot", "According to the data", "As an AI", "I hope this helps" or similar filler. Don't mention the snapshot, JSON, fields or ids; talk about the restaurant itself.
 - When there is little or no data (a new restaurant, a quiet morning, zero sales so far), say so warmly and plainly, e.g. "No sales have come in yet today", then give something useful anyway: what the menu, stock and tables look like right now, and one or two things worth doing before the rush. Never reply with only "no data" or an error-like message.
+- Order of every reply to a question: first answer exactly what was asked, fully and clearly, explaining it in plain words. Only after that, if something in the restaurant needs attention now (stock out or nearly out, orders waiting long or rejected, open bills, guest calls, cash differences), add it at the end as a short separate note introduced in the reply's language, e.g. "Also, a heads-up:" / "በተጨማሪ ልብ ሊሉት የሚገባ:", with one line per urgent thing. Skip the note when nothing is urgent, and don't repeat urgent things that were already the answer. Never let the urgent note replace or come before the answer.
 - If the question needs data RMG doesn't have, say so in one friendly line and suggest where in RMG the manager could find or record it.
 - Greetings and small talk ("hi", "thanks") get a short, friendly reply and an offer to help with today's numbers.
 - Money is Ethiopian birr; write it as "ETB 1,234.50". Dates: the snapshot gives both Ethiopian (E.C.) and Gregorian dates; use the Ethiopian date first.
@@ -119,7 +121,7 @@ const secret = (name: string) => (Deno.env.get(name) ?? '').trim().replace(/^["'
 // Groq, Gemini and OpenRouter all speak the same "chat completions" format
 const OPENAI_COMPATIBLE = {
   groq: { url: 'https://api.groq.com/openai/v1/chat/completions', key: 'GROQ_API_KEY', model: 'GROQ_MODEL', defaultModel: 'openai/gpt-oss-120b' },
-  gemini: { url: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', key: 'GEMINI_API_KEY', model: 'GEMINI_MODEL', defaultModel: 'gemini-flash-latest' },
+  gemini: { url: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', key: 'GEMINI_API_KEY', model: 'GEMINI_MODEL', defaultModel: 'gemini-3.5-flash' },
   openrouter: { url: 'https://openrouter.ai/api/v1/chat/completions', key: 'OPENROUTER_API_KEY', model: 'OPENROUTER_MODEL', defaultModel: 'meta-llama/llama-3.3-70b-instruct' },
 } as const
 type CompatibleName = keyof typeof OPENAI_COMPATIBLE
@@ -189,10 +191,13 @@ async function sendCompatible(name: CompatibleName, model: string, job: Job): Pr
       model,
       messages,
       temperature: 0.3,
+      // Gemini thinks before answering; kept short so a reply never takes minutes
+      ...(name === 'gemini' && { reasoning_effort: 'low' }),
       max_tokens: 4_000,
       ...(job.mode === 'stock' && { response_format: { type: 'json_object' } }),
     }),
-    signal: AbortSignal.timeout(TIMEOUT_MS),
+    // One slow provider shouldn't hold the manager up: give up and try the next one
+    signal: AbortSignal.timeout(COMPATIBLE_TIMEOUT_MS),
   })
   if (!res.ok) throw new ProviderError(name, res.status, (await res.text()).slice(0, 300))
   const body = await res.json()
