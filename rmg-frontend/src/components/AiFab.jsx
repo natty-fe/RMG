@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom'
 import { Maximize2, Plus, X } from 'lucide-react'
 import { useLang } from '../lib/i18n'
 import { clearAiThread, useAiThread } from '../lib/ai-thread'
+import { lockBodyScroll } from '../lib/body-scroll-lock'
 import { AiBackdrop, AiComposer, AiDisclaimer, AiQuestions, AiTasks, AiThread, Greeting, Orb } from './AiChat'
 
 // The manager's AI assistant as a floating button on every staff screen except the AI page itself.
@@ -17,12 +18,16 @@ export default function AiFab() {
 
   useEffect(() => {
     if (!open) return undefined
+    const unlockBodyScroll = lockBodyScroll()
     panel.current?.focus()
     const onKey = (e) => {
       if (e.key === 'Escape') setOpen(false)
     }
     document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('keydown', onKey)
+      unlockBodyScroll()
+    }
   }, [open])
   // Back to the button when the panel closes, for keyboard users
   const wasOpen = useRef(false)

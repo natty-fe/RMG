@@ -1,8 +1,7 @@
 import { useEffect, useRef } from 'react'
+import { lockBodyScroll } from './body-scroll-lock'
 
 const focusable = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
-let openDialogs = 0
-let previousBodyOverflow = ''
 
 // Keyboard behaviour every pop-up needs: focus moves into it, Tab stays inside it, Escape closes it,
 // and focus goes back to whatever opened it once it closes.
@@ -14,13 +13,8 @@ export function useDialog(onClose) {
   useEffect(() => {
     const opener = document.activeElement
     const el = ref.current
-    // Keep the page behind a modal from consuming wheel/touch scroll. The dialog's
-    // own overflow container remains scrollable; a counter keeps stacked dialogs safe.
-    if (openDialogs === 0) {
-      previousBodyOverflow = document.body.style.overflow
-      document.body.style.overflow = 'hidden'
-    }
-    openDialogs += 1
+    // Keep the page behind a modal from consuming wheel/touch scroll.
+    const unlockBodyScroll = lockBodyScroll()
     const items = () => [...(el?.querySelectorAll(focusable) ?? [])].filter((n) => n.offsetParent !== null)
     // Prefer a field marked autofocus, else the first control
     ;(el?.querySelector('[autofocus]') ?? items()[0] ?? el)?.focus({ preventScroll: true })
@@ -49,8 +43,7 @@ export function useDialog(onClose) {
     document.addEventListener('keydown', onKey)
     return () => {
       document.removeEventListener('keydown', onKey)
-      openDialogs = Math.max(0, openDialogs - 1)
-      if (openDialogs === 0) document.body.style.overflow = previousBodyOverflow
+      unlockBodyScroll()
       if (opener instanceof HTMLElement && document.contains(opener)) opener.focus({ preventScroll: true })
     }
   }, [])
