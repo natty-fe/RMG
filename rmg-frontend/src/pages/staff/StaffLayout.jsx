@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { NavLink, Outlet, Navigate, Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
-import { LogOut, CircleUserRound, Building2, Bell, BellRing, X, RotateCcw, HandCoins, Smartphone, Settings as SettingsIcon, CloudOff, FlaskConical, MessageSquareWarning, AlertTriangle, Boxes, MoreVertical, LayoutGrid, LayoutDashboard, UtensilsCrossed } from 'lucide-react'
+import { LogOut, CircleUserRound, Building2, Bell, BellRing, X, RotateCcw, HandCoins, Smartphone, Settings as SettingsIcon, CloudOff, MessageSquareWarning, AlertTriangle, Boxes, MoreVertical, LayoutGrid, LayoutDashboard, UtensilsCrossed } from 'lucide-react'
 import { LangToggle } from '../../components/ui'
 import { useLang, formatETB } from '../../lib/i18n'
 import { useStore, fromCents } from '../../lib/store'
@@ -47,12 +47,8 @@ function SessionCheck() {
 function SyncBanner() {
   const { t } = useLang()
   const { syncError, clearSyncError, offline, waiting } = useStore()
-  if (!backendOn)
-    return (
-      <p className="flex items-center gap-2 border-b border-amber-200 bg-amber-50 px-4 py-2 text-sm font-semibold text-amber-900">
-        <FlaskConical size={16} className="shrink-0" aria-hidden="true" /> {t('demo_banner')}
-      </p>
-    )
+  // The demo has no server, so there is nothing to sync and no banner
+  if (!backendOn) return null
   if (offline || waiting > 0)
     return (
       <p role="status" className="flex items-center gap-2 border-b border-amber-200 bg-amber-50 px-4 py-2 text-sm font-semibold text-amber-900">
