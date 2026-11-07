@@ -114,15 +114,59 @@ const secret = (name: string) => (Deno.env.get(name) ?? '').trim().replace(/^["'
 
 // Groq, Gemini and OpenRouter all speak the same "chat completions" format
 const OPENAI_COMPATIBLE = {
-  groq: { url: 'https://api.groq.com/openai/v1/chat/completions', key: 'GROQ_API_KEY', model: 'GROQ_MODEL', defaultModel: 'llama-3.3-70b-versatile' },
+  groq: { url: 'https://api.groq.com/openai/v1/chat/completions', key: 'GROQ_API_KEY', model: 'GROQ_MODEL', defaultModel: 'openai/gpt-oss-120b' },
   gemini: { url: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', key: 'GEMINI_API_KEY', model: 'GEMINI_MODEL', defaultModel: 'gemini-2.5-flash' },
   openrouter: { url: 'https://openrouter.ai/api/v1/chat/completions', key: 'OPENROUTER_API_KEY', model: 'OPENROUTER_MODEL', defaultModel: 'meta-llama/llama-3.3-70b-instruct' },
 } as const
 type CompatibleName = keyof typeof OPENAI_COMPATIBLE
 
+// Providers retire models every few months. When the configured one is gone (404), ask the provider which
+// chat models it offers now, pick the best fit, and remember it while this instance stays warm.
+const SKIP = /guard|whisper|tts|audio|embed|image|vision|live|native|transcribe|moderation|aqa|imagen|veo|learnlm|gemma|compound|prompt|safeguard|realtime|computer|robotics/i
+const PREFER: Record<CompatibleName, RegExp[]> = {
+  groq: [/llama-3\.3-70b/i, /llama-4-maverick/i, /gpt-oss-120b/i, /llama-4/i, /70b/i, /kimi|qwen|gpt-oss/i, /llama/i],
+  gemini: [/^gemini-[\d.]+-flash$/i, /^gemini-flash-latest$/i, /^gemini-[\d.]+-flash(?!-lite)/i, /flash/i, /pro/i],
+  openrouter: [/llama-3\.3-70b-instruct$/i, /llama/i],
+}
+const discovered: Partial<Record<CompatibleName, string>> = {}
+
+async function discoverModel(name: CompatibleName): Promise<string | null> {
+  const p = OPENAI_COMPATIBLE[name]
+  const res = await fetch(p.url.replace(/chat\/completions$/, 'models'), {
+    headers: { Authorization: `Bearer ${secret(p.key)}` },
+    signal: AbortSignal.timeout(10_000),
+  })
+  if (!res.ok) return null
+  const body = await res.json()
+  const ids: string[] = (body?.data ?? body?.models ?? [])
+    .map((m: { id?: string; name?: string }) => String(m.id ?? m.name ?? '').replace(/^models\//, ''))
+    .filter((id: string) => id && !SKIP.test(id))
+  // Newest version first, so "gemini-3.0-flash" wins over "gemini-2.0-flash"
+  ids.sort((a, b) => b.localeCompare(a, undefined, { numeric: true }))
+  for (const pattern of PREFER[name]) {
+    const hit = ids.find((id) => pattern.test(id) && !/preview|exp/i.test(id)) ?? ids.find((id) => pattern.test(id))
+    if (hit) return hit
+  }
+  return ids[0] ?? null
+}
+
 async function callCompatible(name: CompatibleName, job: Job): Promise<Answer> {
   const p = OPENAI_COMPATIBLE[name]
-  const model = Deno.env.get(p.model) || p.defaultModel
+  const configured = Deno.env.get(p.model) || p.defaultModel
+  try {
+    return await sendCompatible(name, discovered[name] ?? configured, job)
+  } catch (e) {
+    if (!(e instanceof ProviderError) || (e.status !== 404 && e.status !== 400)) throw e
+    const model = await discoverModel(name).catch(() => null)
+    if (!model || model === (discovered[name] ?? configured)) throw e
+    console.warn(`manager-ai ${name}: model ${discovered[name] ?? configured} unavailable, switching to ${model}`)
+    discovered[name] = model
+    return await sendCompatible(name, model, job)
+  }
+}
+
+async function sendCompatible(name: CompatibleName, model: string, job: Job): Promise<Answer> {
+  const p = OPENAI_COMPATIBLE[name]
   const [first, ...rest] = job.turns
   const messages = [
     { role: 'system', content: job.mode === 'stock' ? `${SYSTEM}\n\n${STOCK_JSON_RULE}` : SYSTEM },
