@@ -1,13 +1,17 @@
-// Talking to RMG's Odoo backend (the `gebeta` Odoo module, see odoo/addons/gebeta).
+// Talking to RMG's backend: Supabase (VITE_BACKEND=supabase) or the older Odoo module
+// (VITE_BACKEND=odoo, see rmg-backend/addons/gebeta). Without either the app runs as the in-browser
+// demo it always was, so the pages built for disk keep working offline.
 //
-// The backend is switched on with VITE_BACKEND=odoo (see .env.example). Without it the app runs
-// as the in-browser demo it always was, so the pages built for disk keep working offline.
-//
-// Requests go to /odoo/..., which Vite (and the production web server) forwards to Odoo, so the
-// browser sees one site and Odoo's session cookie works without cross-site rules.
+// Screens only ever use call('/gebeta/...', params); the answers have the same shape on both.
+// * Odoo: requests go to /odoo/..., which Vite (and the production web server) forwards to Odoo, so
+//   the browser sees one site and Odoo's session cookie works without cross-site rules.
+// * Supabase: each path is a Postgres function (/gebeta/order/place -> gebeta_order_place), called
+//   with { p: params }. Staff sign in through Supabase Auth; see docs/SUPABASE_BUILD.md.
 
 // The pages built by build:files open from disk with no server behind them, so they always run as the demo
-export const backendOn = import.meta.env.VITE_BACKEND === 'odoo' && import.meta.env.MODE !== 'file'
+const kind = import.meta.env.MODE !== 'file' && ['odoo', 'supabase'].includes(import.meta.env.VITE_BACKEND) ? import.meta.env.VITE_BACKEND : null
+export const backendOn = kind !== null
+const supabaseOn = kind === 'supabase'
 const base = import.meta.env.VITE_ODOO_PATH ?? '/odoo'
 
 // Where the shared store is saved on this device
@@ -28,8 +32,11 @@ export class BackendError extends Error {
 
 const TIMEOUT_MS = 20000
 
-// One JSON call to a /gebeta/... route. Odoo wraps answers as JSON-RPC: { result } or { error }.
-export async function call(path, params = {}) {
+// One JSON call to a /gebeta/... route
+export const call = (path, params = {}) => (supabaseOn ? callSupabase(path, params) : callOdoo(path, params))
+
+// Odoo wraps answers as JSON-RPC: { result } or { error }.
+async function callOdoo(path, params) {
   let res
   try {
     res = await fetch(`${base}${path}`, {
@@ -58,6 +65,129 @@ export async function call(path, params = {}) {
     throw new BackendError(data.message || body.error.message, { code: expired ? 'session_expired' : denied ? 'access_denied' : 'server' })
   }
   return body.result
+}
+
+// --- Supabase ------------------------------------------------------------------------------
+
+const sbUrl = (import.meta.env.VITE_SUPABASE_URL ?? '').replace(/\/+$/, '')
+const sbKey = import.meta.env.VITE_SUPABASE_ANON_KEY ?? ''
+// The signed-in staff member's Supabase Auth session on this device: { access, refresh, expiresAt }
+const SB_SESSION = 'gebeta-sb-session'
+const REFRESH_EARLY_MS = 60000 // refresh a token this long before it runs out
+// Staff sign in with their staff ID; their Auth account uses an address made from it, never mailed
+const staffEmail = (id) => `${String(id).trim().toLowerCase()}@staff.rmg.app`
+// Paths that sign in (then ask the database who this is) or sign out, instead of calling a function
+const SIGN_IN = { '/gebeta/login': 'gebeta_login_info', '/gebeta/platform/login': 'gebeta_platform_login_info' }
+const SIGN_OUT = new Set(['/gebeta/logout'])
+
+const offline = () => new BackendError('The server can’t be reached. Check the connection.', { code: 'offline' })
+const ended = () => new BackendError('Your session has ended. Sign in again.', { code: 'session_expired' })
+
+function sbSession() {
+  try {
+    return JSON.parse(localStorage.getItem(SB_SESSION))
+  } catch {
+    return null
+  }
+}
+function keepSession(answer) {
+  if (!answer) return localStorage.removeItem(SB_SESSION)
+  const expiresAt = answer.expires_at ? answer.expires_at * 1000 : Date.now() + (answer.expires_in ?? 3600) * 1000
+  localStorage.setItem(SB_SESSION, JSON.stringify({ access: answer.access_token, refresh: answer.refresh_token, expiresAt }))
+}
+
+async function sbFetch(path, body, token) {
+  if (!sbUrl || !sbKey) throw new BackendError('The server address isn’t set up in this build.', { code: 'server' })
+  let res
+  try {
+    res = await fetch(`${sbUrl}${path}`, {
+      method: 'POST',
+      headers: { apikey: sbKey, Authorization: `Bearer ${token || sbKey}`, 'Content-Type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    })
+  } catch {
+    throw offline()
+  }
+  let answer = null
+  try {
+    answer = await res.json()
+  } catch {
+    // An empty answer (a function that returned nothing, or sign-out) or a page from a proxy
+  }
+  return { res, answer }
+}
+
+// One refresh at a time, however many calls notice the token running out together.
+// True when there is a fresh token; false when the server refused (the session is then forgotten).
+let refreshing = null
+function refreshSession() {
+  refreshing ??= (async () => {
+    const refresh = sbSession()?.refresh
+    if (!refresh) return false
+    const { res, answer } = await sbFetch('/auth/v1/token?grant_type=refresh_token', { refresh_token: refresh })
+    if (res.ok && answer?.access_token) {
+      keepSession(answer)
+      return true
+    }
+    if (res.status >= 400 && res.status < 500) keepSession(null)
+    return false
+  })().finally(() => (refreshing = null))
+  return refreshing
+}
+
+// The staff token to send, refreshed shortly before it runs out. None: the call goes as a guest.
+async function accessToken() {
+  const session = sbSession()
+  if (!session?.access) return null
+  if (session.expiresAt - Date.now() < REFRESH_EARLY_MS) await refreshSession()
+  return sbSession()?.access ?? null
+}
+
+async function rpc(name, params, retried = false) {
+  const token = await accessToken()
+  const { res, answer } = await sbFetch(`/rest/v1/rpc/${name}`, { p: params ?? {} }, token)
+  if (res.ok) return answer
+  // The token was refused (expired, or its session ended): one refresh and try again
+  if (token && (res.status === 401 || /jwt expired/i.test(answer?.message ?? ''))) {
+    if (!retried && (await refreshSession())) return rpc(name, params, true)
+    keepSession(null)
+    throw ended()
+  }
+  // A function's own refusal: raise exception '<message>' using hint = '<code>'. PostgREST's own
+  // errors put advice in the hint, so only a code-like hint counts.
+  if (answer?.message) throw new BackendError(answer.message, { code: /^[a-z_]{1,40}$/.test(answer.hint ?? '') ? answer.hint : 'server', status: res.status })
+  throw new BackendError(`Server error (${res.status})`, { code: 'server', status: res.status })
+}
+
+// Staff ID + password. Answers the profile, or null for a wrong ID or password (as Odoo did).
+async function signInSupabase(params, infoFunction) {
+  const id = String(params?.staff_id ?? '').trim()
+  if (!id || !params?.password) return null
+  const { res, answer } = await sbFetch('/auth/v1/token?grant_type=password', { email: staffEmail(id), password: params.password })
+  if (!res.ok) {
+    if (res.status === 429) throw new BackendError('Too many tries. Please wait a few minutes.', { code: 'access_denied', status: 429 })
+    if (res.status >= 400 && res.status < 500) return null
+    throw new BackendError(answer?.msg || answer?.message || `Server error (${res.status})`, { code: 'server', status: res.status })
+  }
+  keepSession(answer)
+  const profile = await rpc(infoFunction, {})
+  // A real account, but not staff here: don't leave it signed in
+  if (!profile) await signOutSupabase()
+  return profile
+}
+
+async function signOutSupabase() {
+  const token = sbSession()?.access
+  keepSession(null)
+  if (token) await sbFetch('/auth/v1/logout?scope=local', undefined, token).catch(() => null)
+  return true
+}
+
+function callSupabase(path, params) {
+  if (SIGN_IN[path]) return signInSupabase(params, SIGN_IN[path])
+  if (SIGN_OUT.has(path)) return signOutSupabase()
+  return rpc(`gebeta_${path.replace(/^\/gebeta\//, '').replace(/[^A-Za-z0-9]+/g, '_')}`, params)
 }
 
 // --- Staff sign-in -------------------------------------------------------------------------

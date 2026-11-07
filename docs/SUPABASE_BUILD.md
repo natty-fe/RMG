@@ -1,0 +1,56 @@
+# Building RMG's backend on Supabase: the rules every part follows
+
+This turns the plan in `SUPABASE_MIGRATION.md` into code. The Odoo module
+(`rmg-backend/addons/gebeta`) is the reference for behaviour and for the exact JSON each route
+returns. The frontend must not need screen changes: it keeps calling `call('/gebeta/...', params)`.
+
+## How the app reaches Supabase
+
+- `VITE_BACKEND=supabase` turns the backend on (`backendOn` is true for `odoo` and `supabase`).
+- `call(path, params)` in `rmg-frontend/src/lib/odoo.js` maps a path to a Postgres function:
+  `/gebeta/order/place` → `gebeta_order_place(p jsonb) returns jsonb`. It POSTs
+  `{ "p": params }` to `${VITE_SUPABASE_URL}/rest/v1/rpc/<name>` with the anon key as `apikey` and
+  `Authorization: Bearer <staff access token, or the anon key>`.
+- Every route function: `create or replace function public.gebeta_<route>(p jsonb default '{}')
+  returns jsonb language plpgsql security definer set search_path = public`, granted to
+  `anon, authenticated` (it checks who is calling itself). Revoke everything else.
+- Errors: `raise exception '<plain sentence for the user>' using errcode = 'P0001', hint = '<code>'`
+  where code is `access_denied`, `not_found`, `session_expired` or `server`. The adapter turns the
+  PostgREST error into `BackendError(message, { code: hint })`.
+- Return exactly the shape the Odoo route returns (field names, santim vs birr, nesting), so the
+  screens work unchanged. Where Odoo returned birr floats, return the same; store santim inside.
+
+## Who is calling
+
+- **Staff** sign in through Supabase Auth with email `<staff id lowercased>@staff.rmg.app` and
+  their password (the adapter does this for `/gebeta/login`, then calls `gebeta_login_info`).
+  Inside functions, `auth.uid()` → `staff.user_id` gives the staff row, branch and roles.
+  Helper: `gebeta_me_staff()` returns the staff row or raises `session_expired`.
+- **Guests** have no account. Guest functions take the branch key and table QR secret / visit token
+  as Odoo did, and check them. They run as `anon`.
+- **Platform team**: `platform_team` row for the auth user.
+
+## Database rules
+
+- Money is santim `bigint` in tables. Every restaurant row has `branch_id`.
+- Row-level security is ON for every table with **no policies for anon/authenticated** except where a
+  screen reads a table directly (none yet). All access goes through the route functions.
+- Numbering (`A-`, `B-`, `FS-`) from a `counters` table, per branch, with a row lock.
+- Migrations live in `supabase/migrations/2026110800xxxx_<part>.sql`, one file per part, idempotent
+  where reasonable (`create table if not exists`, `create or replace function`).
+- Demo data (the Habesha Kitchen demo branch, its tables, menu, ingredients and the demo staff
+  M-3001 Hanna, O-3000 Yonas, W-4001 Dawit, W-4002 Meron, K-1001 Abebe, K-1002 Tigist, B-5001 Liya,
+  C-2001 Selam, all with password `demo1234`) goes in its own migration, inserting the auth users
+  into `auth.users` and `auth.identities` with `crypt(password, gen_salt('bf'))`.
+  Match the demo data in `rmg-frontend/src/lib/data.js`.
+
+## Parts
+
+1. **Foundation**: all tables + RLS + counters + helpers, staff sign-in, `me`, `logout`, the adapter
+   in `odoo.js`, demo seed, `.env` switch.
+2. **Service**: branches, floor read, table join, order place/send, tickets (move/cancel), bills,
+   payments, guest call/pay, request resolve, table move/merge/split/clear, discounts and comps, `poll`.
+3. **Back office**: menu, ingredients, stock, stations, settings, branch place, team, PIN and
+   devices, suppliers and purchasing, stock reports.
+4. **Money and platform**: shifts, fiscal receipts (simulator), tax, reports, issue reports,
+   customer accounts, platform console, ads.

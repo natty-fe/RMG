@@ -7,7 +7,7 @@ import { getSession, setDirectory } from './session'
 // Shared state for customers, dine-in, kitchen and cashier. It is saved in the browser and
 // synced between tabs, so a customer tab sees the kitchen accept its order.
 //
-// With the Odoo backend switched on (VITE_BACKEND=odoo) the server owns:
+// With a backend switched on (VITE_BACKEND=supabase or odoo) the server owns:
 //   * the floor (areas, tables, waiter assignments): loaded from Odoo, every change sent back;
 //   * orders, kitchen tickets, bills, payments and guest calls: every action is done by the server,
 //     which checks it, prices it and answers with the current state, which replaces the local copy;
