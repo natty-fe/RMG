@@ -297,5 +297,6 @@ Deno.serve(async (req) => {
   // Every provider failed: report the most telling reason
   const statuses = failures.map((f) => Number(f.split(':')[1]))
   const code = statuses.every((s) => s === 429) ? 'busy' : statuses.every((s) => s === 401 || s === 403) ? 'not_configured' : statuses.includes(422) && statuses.length === 1 ? 'refused' : 'server'
-  return json({ error: code, tried: failures }, 502, origin)
+  // Which providers failed stays in the server log; the page only learns that it didn't work
+  return json({ error: code }, 502, origin)
 })

@@ -10,9 +10,13 @@ const BRIEFING_KEY = 'rmg-ai-briefing'
 const PROVIDER_NAMES = { groq: 'Groq', gemini: 'Gemini', openrouter: 'OpenRouter', anthropic: 'Claude' }
 const answeredBy = ({ provider, model }) => (provider ? [PROVIDER_NAMES[provider] ?? provider, model].filter(Boolean).join(' · ') : '')
 
+// Which provider and model answered is not shown to users (it says how the system is built); it is
+// written to the browser console for whoever is debugging
 function By({ label }) {
-  const { t } = useLang()
-  return label ? <p className="mt-1.5 text-[11px] text-muted-foreground">{t('ai_by')} {label}</p> : null
+  useEffect(() => {
+    if (label) console.debug(`RMG AI answered by ${label}`)
+  }, [label])
+  return null
 }
 
 // The assistant's answers use "- " bullets and **bold**. Rendered as React elements, never as HTML.
