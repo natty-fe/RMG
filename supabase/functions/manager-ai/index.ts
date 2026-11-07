@@ -46,7 +46,7 @@ const LANGUAGE = { en: 'English', am: 'Amharic (አማርኛ, Ethiopic script)',
 const SYSTEM = `You are the RMG assistant for a restaurant manager in Ethiopia. RMG is the restaurant's management system: dine-in table ordering by QR code, a kitchen queue, bills and payments (cash and digital: telebirr, CBE Birr, bank), stock with recipes, staff, and reports.
 
 You are given a JSON snapshot of the restaurant's own data. Rules:
-- Answer only from the snapshot. Never invent figures.
+- Answer only from the snapshot. Never invent figures, dates or names; if the snapshot has no date, don't mention one.
 - Sound like a helpful colleague, not a system. When there is little or no data (a new restaurant, a quiet morning, zero sales so far), say so warmly and plainly, e.g. "No sales have come in yet today", then give something useful anyway: what the menu, stock and tables look like right now, and one or two things worth doing before the rush. Never reply with only "no data" or an error-like message.
 - If the question needs data RMG doesn't have, say so in one friendly line and suggest where in RMG the manager could find or record it.
 - Greetings and small talk ("hi", "thanks") get a short, friendly reply and an offer to help with today's numbers.
@@ -108,6 +108,10 @@ class ProviderError extends Error {
   }
 }
 
+// A key pasted into the dashboard can carry spaces, a line break or quote marks; a header with any of
+// those fails before the request is even sent
+const secret = (name: string) => (Deno.env.get(name) ?? '').trim().replace(/^["']|["']$/g, '').trim()
+
 // Groq, Gemini and OpenRouter all speak the same "chat completions" format
 const OPENAI_COMPATIBLE = {
   groq: { url: 'https://api.groq.com/openai/v1/chat/completions', key: 'GROQ_API_KEY', model: 'GROQ_MODEL', defaultModel: 'llama-3.3-70b-versatile' },
@@ -129,7 +133,7 @@ async function callCompatible(name: CompatibleName, job: Job): Promise<Answer> {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      Authorization: `Bearer ${Deno.env.get(p.key)}`,
+      Authorization: `Bearer ${secret(p.key)}`,
       // OpenRouter asks apps to name themselves
       ...(name === 'openrouter' && { 'HTTP-Referer': 'https://rmg-psi.vercel.app', 'X-Title': 'RMG manager assistant' }),
     },
@@ -151,7 +155,7 @@ async function callCompatible(name: CompatibleName, job: Job): Promise<Answer> {
 
 async function callAnthropic(job: Job): Promise<Answer> {
   const model = Deno.env.get('ANTHROPIC_MODEL') || 'claude-opus-5-5'
-  const client = new Anthropic({ timeout: TIMEOUT_MS, maxRetries: 0 })
+  const client = new Anthropic({ apiKey: secret('ANTHROPIC_API_KEY'), timeout: TIMEOUT_MS, maxRetries: 0 })
   const [first, ...rest] = job.turns
   // Snapshot first, cached with the instructions, so follow-up questions reuse it
   const messages: Anthropic.Beta.BetaMessageParam[] = [
@@ -190,7 +194,7 @@ type ProviderName = keyof typeof PROVIDERS
 // The providers that have a key, in the configured order
 function activeProviders(): ProviderName[] {
   const order = (Deno.env.get('AI_PROVIDERS') || 'groq,gemini,openrouter,anthropic').split(',').map((s) => s.trim().toLowerCase())
-  return order.filter((n): n is ProviderName => n in PROVIDERS && Boolean(Deno.env.get(PROVIDERS[n as ProviderName].key)))
+  return order.filter((n): n is ProviderName => n in PROVIDERS && Boolean(secret(PROVIDERS[n as ProviderName].key)))
 }
 
 /* ------------------------------------------------------------- stock check */
@@ -282,6 +286,7 @@ Deno.serve(async (req) => {
 
   // Try each provider in turn until one gives a usable answer
   const failures: string[] = []
+  const details: string[] = []
   for (const name of providers) {
     try {
       const { text, model } = await PROVIDERS[name].run(job)
@@ -294,6 +299,7 @@ Deno.serve(async (req) => {
     } catch (error) {
       const e = error instanceof ProviderError ? error : new ProviderError(name, 500, String(error))
       failures.push(`${name}:${e.status}`)
+      details.push(`${name} ${e.status}: ${e.message.slice(0, 300)}`)
       console.error(`manager-ai ${name} failed (${e.status}): ${e.message}`)
     }
   }
@@ -301,5 +307,9 @@ Deno.serve(async (req) => {
   const statuses = failures.map((f) => Number(f.split(':')[1]))
   const code = statuses.every((s) => s === 429) ? 'busy' : statuses.every((s) => s === 401 || s === 403) ? 'not_configured' : statuses.includes(422) && statuses.length === 1 ? 'refused' : 'server'
   // Which providers failed stays in the server log; the page only learns that it didn't work
-  return json({ error: code }, 502, origin)
+  // With the private debug token (secret AI_DEBUG_TOKEN), the caller also gets each provider's error.
+  // Without it, nothing about the providers leaves the server.
+  const debugToken = Deno.env.get('AI_DEBUG_TOKEN')
+  const debug = Boolean(debugToken) && req.headers.get('x-rmg-debug') === debugToken
+  return json(debug ? { error: code, details } : { error: code }, 502, origin)
 })
