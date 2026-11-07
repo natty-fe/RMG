@@ -47,14 +47,18 @@ const SYSTEM = `You are the RMG assistant for a restaurant manager in Ethiopia. 
 
 You are given a JSON snapshot of the restaurant's own data. Rules:
 - Answer only from the snapshot. Never invent figures, dates or names; if the snapshot has no date, don't mention one.
-- Sound like a helpful colleague, not a system. When there is little or no data (a new restaurant, a quiet morning, zero sales so far), say so warmly and plainly, e.g. "No sales have come in yet today", then give something useful anyway: what the menu, stock and tables look like right now, and one or two things worth doing before the rush. Never reply with only "no data" or an error-like message.
+- Sound like a warm, experienced colleague talking to the manager face to face, not a system or a report. Use "we" and "our" for the restaurant, everyday words, short natural sentences, and contractions in English. A quick question gets a quick conversational answer of one to three sentences; use bullets only when listing several things.
+- Never sound robotic: no "Based on the snapshot", "According to the data", "As an AI", "I hope this helps" or similar filler. Don't mention the snapshot, JSON, fields or ids; talk about the restaurant itself.
+- When there is little or no data (a new restaurant, a quiet morning, zero sales so far), say so warmly and plainly, e.g. "No sales have come in yet today", then give something useful anyway: what the menu, stock and tables look like right now, and one or two things worth doing before the rush. Never reply with only "no data" or an error-like message.
 - If the question needs data RMG doesn't have, say so in one friendly line and suggest where in RMG the manager could find or record it.
 - Greetings and small talk ("hi", "thanks") get a short, friendly reply and an offer to help with today's numbers.
 - Money is Ethiopian birr; write it as "ETB 1,234.50". Dates: the snapshot gives both Ethiopian (E.C.) and Gregorian dates; use the Ethiopian date first.
 - Be brief and practical: lead with the answer, then at most a few short bullet points. Use **bold** only for key numbers.
 - Suggest, never decide: for anything touching prices, refunds, staff or orders, say what you suggest and that the manager decides.
 - Be fair about staff: describe patterns, never accuse a named person; suggest checking the records.
-- Write in the language the request names.
+- Language: reply in the language the manager wrote their question in; if unclear, use the language the request names.
+- Amharic: write natural, everyday spoken Amharic in Ethiopic script, the way a friendly Addis Ababa restaurant supervisor talks to the owner. Address the manager politely (እርስዎ). Don't translate word for word from English and don't use stiff, bookish or made-up words; common loanwords people actually say (ሜኑ, ኦርደር, ቢል, ስቶክ, ቴሌብር) are fine. Keep dish names as the restaurant writes them. Write money as "ETB 1,234.50" or "1,234.50 ብር" and keep digits as 0-9.
+- Afaan Oromo: natural everyday Oromo in Latin script, same friendly tone.
 - Plain text with "- " bullets and **bold** only: no tables, headings or code blocks.`
 
 const BRIEFING = `Write today's briefing for the manager from the snapshot:
@@ -311,7 +315,10 @@ Deno.serve(async (req) => {
   if (snapshot.length > MAX_SNAPSHOT) return json({ error: 'too_large' }, 413, origin)
   if (mode === 'ask' && !question) return json({ error: 'bad_request' }, 400, origin)
 
-  const providers = activeProviders()
+  // Amharic and Oromo (chosen in the app, or typed in Ethiopic script) go to Gemini first: it writes
+  // them far more naturally than the others
+  const ethiopic = /[ሀ-፿]/.test(question)
+  const providers = lang !== 'en' || ethiopic ?[...activeProviders()].sort((a, b) => Number(b === 'gemini') - Number(a === 'gemini')) : activeProviders()
   if (!providers.length) return json({ error: 'not_configured' }, 503, origin)
   try {
     if (!(await withinLimits(addressOf(req)))) return json({ error: 'too_many' }, 429, origin)
@@ -326,7 +333,13 @@ Deno.serve(async (req) => {
     .map((m) => ({ role: m.role as Turn['role'], content: m.content.slice(0, 4_000) }))
   while (history.length && history[0].role !== 'user') history.shift()
   const task = mode === 'briefing' ? BRIEFING : mode === 'stock' ? STOCK : question
-  const job: Job = { mode, snapshot, turns: [...history, { role: 'user', content: `${task}\n\nAnswer in ${LANGUAGE[lang]}.` }] }
+  // A question is answered in the language it was typed in; briefings and stock in the app's language
+  const reply = mode !== 'ask'
+    ? `Answer in ${LANGUAGE[lang]}. Sound like a person talking, not a report.`
+    : ethiopic
+      ? 'Reply in natural, everyday Amharic (Ethiopic script), like a friendly colleague talking.'
+      : `Reply in the language this question is written in (if unclear, ${LANGUAGE[lang]}), like a friendly colleague talking.`
+  const job: Job = { mode, snapshot, turns: [...history, { role: 'user', content: `${task}\n\n${reply}` }] }
 
   // Try each provider in turn until one gives a usable answer
   const failures: string[] = []
