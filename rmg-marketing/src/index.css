@@ -134,6 +134,13 @@ button[aria-current='page'] {
   color: var(--color-on-primary) !important;
 }
 
+/* The product tour sits on the dark band, so its chosen tab is gold rather than green */
+.tour-tab[aria-selected='true'] {
+  background-color: #e8c48f !important;
+  border-color: #e8c48f !important;
+  color: #1c1408 !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
