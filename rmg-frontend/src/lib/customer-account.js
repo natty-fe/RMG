@@ -1,4 +1,4 @@
-import { backendOn, call } from './odoo'
+import { backendOn, call, customerGoogleUrl, usesSupabase } from './odoo'
 
 const KEY = 'gebeta-customer-account'
 const EVENT = 'gebeta-customer-session'
@@ -94,6 +94,7 @@ export const verifyCustomerEmail = (email, code, password) => call('/gebeta/cust
 export const loginCustomer = async (email, password) => (backendOn ? remember(await call('/gebeta/customer/login', { email, password })) : demoLogin(email, password))
 export const loginCustomerTelegram = async (identity) => remember(await call('/gebeta/customer/telegram', { identity }))
 export const beginCustomerGoogleLogin = () => {
+  if (usesSupabase) return window.location.assign(customerGoogleUrl())
   const base = import.meta.env.VITE_ODOO_PATH ?? '/odoo'
   window.location.assign(`${base}/gebeta/customer/google/start`)
 }

@@ -12,6 +12,7 @@
 const kind = import.meta.env.MODE !== 'file' && ['odoo', 'supabase'].includes(import.meta.env.VITE_BACKEND) ? import.meta.env.VITE_BACKEND : null
 export const backendOn = kind !== null
 const supabaseOn = kind === 'supabase'
+export const usesSupabase = supabaseOn
 const base = import.meta.env.VITE_ODOO_PATH ?? '/odoo'
 
 // Where the shared store is saved on this device
@@ -201,7 +202,76 @@ async function signInPinSupabase(params) {
   return answer.profile
 }
 
+// --- Customer accounts: email + password (with a 6-digit code by email) or Google, through Supabase
+// Auth. A signed-in customer's token goes with every call, so the orders they place are theirs.
+const authError = (answer, status) => {
+  const text = answer?.msg || answer?.error_description || answer?.message || ''
+  if (status === 429) return new BackendError('Too many tries. Please wait a few minutes.', { code: 'access_denied', status })
+  if (/invalid login credentials/i.test(text)) return new BackendError('Wrong email or password.', { code: 'access_denied', status })
+  if (/email not confirmed/i.test(text)) return new BackendError('Confirm your email first: enter the code we sent you.', { code: 'access_denied', status })
+  if (/already registered|already exists/i.test(text)) return new BackendError('An account with this email already exists. Sign in instead.', { code: 'access_denied', status })
+  if (/token has expired|invalid/i.test(text)) return new BackendError('That code is wrong or has expired.', { code: 'access_denied', status })
+  return new BackendError(text || `Server error (${status})`, { code: status >= 500 ? 'server' : 'access_denied', status })
+}
+
+// Signs the customer in with a Supabase session and answers { token, profile } for the account page
+async function customerSignedIn(session) {
+  keepSession(session)
+  const profile = await rpc('gebeta_customer_me', {})
+  return { token: session.access_token, profile }
+}
+
+async function customerRegister({ name, email, phone, password }) {
+  const { res, answer } = await sbFetch('/auth/v1/signup', { email: String(email).trim(), password, data: { name: String(name ?? '').trim(), phone: String(phone ?? '').trim() } })
+  if (!res.ok) throw authError(answer, res.status)
+  // Email confirmation off: signed in at once. On (the normal case): the page asks for the code.
+  if (answer?.access_token) {
+    const done = await customerSignedIn(answer)
+    if (phone) await rpc('gebeta_customer_profile_save', { name, phone }).catch(() => null)
+    return done
+  }
+  // An existing address gets a user with no identities back, so nobody can learn who has an account
+  return { verify: true }
+}
+
+async function customerVerify({ email, code }) {
+  const { res, answer } = await sbFetch('/auth/v1/verify', { type: 'signup', email: String(email).trim(), token: String(code).trim() })
+  if (!res.ok || !answer?.access_token) throw authError(answer, res.status)
+  keepSession(answer)
+  // The name and phone given at sign-up go into the profile now that the account exists
+  const meta = answer.user?.user_metadata ?? {}
+  if (meta.name) await rpc('gebeta_customer_profile_save', { name: meta.name, phone: meta.phone ?? '' }).catch(() => null)
+  return true
+}
+
+async function customerLogin({ email, password }) {
+  const { res, answer } = await sbFetch('/auth/v1/token?grant_type=password', { email: String(email).trim(), password })
+  if (!res.ok) throw authError(answer, res.status)
+  return customerSignedIn(answer)
+}
+
+// Google: Supabase sends the customer to Google and back to /account?google=success#access_token=…
+export function customerGoogleUrl() {
+  const back = `${window.location.origin}/account?google=success`
+  return `${sbUrl}/auth/v1/authorize?provider=google&redirect_to=${encodeURIComponent(back)}`
+}
+async function customerGoogleFinish() {
+  const hash = new URLSearchParams(window.location.hash.slice(1))
+  window.history.replaceState({}, '', window.location.pathname + window.location.search)
+  if (!hash.get('access_token')) throw new BackendError('Google sign-in did not finish.', { code: 'access_denied' })
+  return customerSignedIn({ access_token: hash.get('access_token'), refresh_token: hash.get('refresh_token'), expires_in: Number(hash.get('expires_in')) || 3600 })
+}
+
+const CUSTOMER = {
+  '/gebeta/customer/register': customerRegister,
+  '/gebeta/customer/verify-email': customerVerify,
+  '/gebeta/customer/login': customerLogin,
+  '/gebeta/customer/google/finish': customerGoogleFinish,
+  '/gebeta/customer/logout': signOutSupabase,
+}
+
 function callSupabase(path, params) {
+  if (CUSTOMER[path]) return CUSTOMER[path](params ?? {})
   if (path === '/gebeta/login/pin') return signInPinSupabase(params)
   if (SIGN_IN[path]) return signInSupabase(params, SIGN_IN[path])
   if (SIGN_OUT.has(path)) return signOutSupabase()
