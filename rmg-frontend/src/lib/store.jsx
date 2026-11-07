@@ -551,6 +551,12 @@ export function StoreProvider({ children }) {
         : { ...s, requests: [...s.requests, { id: `R-${Date.now()}`, tableId, kind: 'call', at: Date.now() }] },
     )
 
+  // The guest takes their call back before the waiter answers it
+  const cancelCall = (tableId) =>
+    backendOn
+      ? serve('/gebeta/guest/call/cancel', atTable(tableId))
+      : update((s) => ({ ...s, requests: s.requests.map((r) => (r.tableId === tableId && r.kind === 'call' && !r.done ? { ...r, done: true } : r)) }))
+
   // Guest pays from their own phone and gives the transaction number from the payment message. This
   // is only an initiated payment: the waiter must check it arrived and confirm it.
   const guestPay = (tableId, amountCents, ref, provider) => {
@@ -924,7 +930,7 @@ export function StoreProvider({ children }) {
       value={{
         tickets, bills, drafts, assignments, requests, stations, profiles, settings, stock, tables, menu, ingredients, areas, tax: tax ?? demoTax,
         addDraft, setDraftQty, sendToKitchen, placeOrder, moveTicket, addPayment, confirmPayment, clearTable,
-        callWaiter, guestPay, resolveRequest, cancelOrder, toggleStation, setPhoto, updateSetting, setStock, saveTable, removeTable, saveDish, deleteDish, saveIngredient, deleteIngredient,
+        callWaiter, cancelCall, guestPay, resolveRequest, cancelOrder, toggleStation, setPhoto, updateSetting, setStock, saveTable, removeTable, saveDish, deleteDish, saveIngredient, deleteIngredient,
         saveLayout, setTableService, saveArea, removeArea, moveGuests, mergeTables, splitTable, restoreTables, voidPayment, unvoidPayment, reversePayment, guestPayCancel,
         toggleAssignment, resetDemo, waiterFor, openBillFor, liveTicketsFor, tableStatus, floorStatus, discountBill, compItem, loadBranches,
         loaded: state.loaded, branches: state.branches, branchesAt: state.branchesAt, offline, waiting, visitEnded,

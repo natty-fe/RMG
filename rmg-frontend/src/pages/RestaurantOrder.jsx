@@ -1243,12 +1243,12 @@ function GuestReport({ branch, tableId }) {
   const visit = tableId ? visitFor(branch, tableId)?.visit : null
   const account = customerSession()
   return (
-    <div className="mx-auto max-w-3xl px-4 pt-6 text-center">
-      <button onClick={() => setOpen(true)} className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 text-sm font-semibold text-muted-foreground hover:text-foreground">
+    <>
+      <button type="button" onClick={() => setOpen(true)} className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full border border-border px-3 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
         <MessageSquareWarning size={15} aria-hidden="true" /> {t('rep_button')}
       </button>
       {open && <ReportDialog title={t('rep_button')} who={t('rep_to_manager_guest')} contact onSend={(text, contact) => guestReport(branch, text, contact, tableId, visit, account)} onClose={() => setOpen(false)} />}
-    </div>
+    </>
   )
 }
 
@@ -1283,7 +1283,7 @@ const initialsOf = (name) =>
 
 // The restaurant's front: its cover, badge and name, whether it is open, how guests are served,
 // and (for takeaway) the map
-function RestaurantBanner({ restaurant, isTable, tableLabel, waiter, darkTheme }) {
+function RestaurantBanner({ restaurant, isTable, tableLabel, waiter, report, darkTheme }) {
   const { t, pick } = useLang()
   const chips = (
     <div className="flex min-w-0 flex-wrap items-center gap-2 text-sm">
@@ -1305,6 +1305,8 @@ function RestaurantBanner({ restaurant, isTable, tableLabel, waiter, darkTheme }
           <MapPin size={15} aria-hidden="true" /> {pick(restaurant.area)}
         </span>
       )}
+      {/* Something wrong? The guest tells the manager from here, without scrolling to the end */}
+      {report}
     </div>
   )
   return (
@@ -1410,7 +1412,7 @@ function RestaurantPage({ scope }) {
   const { count, subtotal, add, clear, lines: cartLines } = useCart()
   const [clearing, setClearing] = useState(false) // asking before the whole order is removed
   const [justAdded, setJustAdded] = useState(null) // dish id, for a moment, after a quick add
-  const { placeOrder, waiterFor, stock, tables, menu, ingredients, settings, branches, branchesAt, loadBranches, loaded, refresh, offline, callWaiter, requests } = useStore()
+  const { placeOrder, waiterFor, stock, tables, menu, ingredients, settings, branches, branchesAt, loadBranches, loaded, refresh, offline, callWaiter, cancelCall, requests } = useStore()
   const branch = branches.find((b) => b.id === restaurantId)
   const restaurant = backendOn ? branch && liveRestaurant(branch) : demoDirectory().find((r) => r.id === restaurantId)
   const isTable = Boolean(tableId)
@@ -1534,7 +1536,7 @@ function RestaurantPage({ scope }) {
           {/* No waiter assigned yet: the table can still call one */}
           {isTable && settings.guestCall && !(tableWaiter && staffName(tableWaiter)) && (() => {
             const called = requests.some((r) => r.tableId === tableId && r.kind === 'call' && !r.done)
-            return <button onClick={() => !called && callWaiter(tableId)} aria-label={called ? t('waiter_called') : t('welcome_call')} className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-xl border border-border px-3 text-sm font-semibold transition-colors hover:bg-muted max-sm:mr-auto"><ConciergeBell size={16} aria-hidden="true" /><span className="max-sm:sr-only">{called ? t('waiter_called') : t('welcome_call')}</span></button>
+            return <button onClick={() => (called ? cancelCall(tableId) : callWaiter(tableId))} aria-label={called ? t('waiter_cancel') : t('welcome_call')} className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-xl border border-border px-3 text-sm font-semibold transition-colors hover:bg-muted max-sm:mr-auto"><ConciergeBell size={16} aria-hidden="true" /><span className="max-sm:sr-only">{called ? t('waiter_cancel') : t('welcome_call')}</span></button>
           })()}
           <div className="ml-auto flex shrink-0 items-center gap-2"><UpdatesBell restaurantId={restaurant.id} onOpenDish={openItem} /><GuestThemeToggle dark={darkTheme} onToggle={toggleTheme} /><LangToggle compact />{!isTable && <GuestAccountMenu />}</div>
         </div>
@@ -1601,7 +1603,7 @@ function RestaurantPage({ scope }) {
         <main className="mx-auto grid w-full max-w-[1600px] gap-6 px-4 pb-6 pt-3 sm:px-6 lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_360px]">
           <section className="min-w-0">
             {!canOrder && <p role="status" className="mb-4 flex items-center gap-2 rounded-xl bg-warning-soft p-3 text-sm font-semibold text-warning"><Clock size={16} />{t('rest_closed_now')}</p>}
-            <RestaurantBanner restaurant={restaurant} isTable={isTable} tableLabel={tableLabel} darkTheme={darkTheme} />
+            <RestaurantBanner restaurant={restaurant} isTable={isTable} tableLabel={tableLabel} report={<GuestReport branch={restaurantId} tableId={tableId} />} darkTheme={darkTheme} />
             <GuestUpdates restaurantId={restaurant.id} restaurantName={pick(restaurant.name)} onOpenDish={openItem} />
             {liveMine.length > 0 && <ul className="mb-4 space-y-2" aria-label={t('my_orders')}>{liveMine.map((o) => <li key={o.number}><button onClick={() => setViewing(o.number)} className="flex min-h-12 w-full items-center gap-3 rounded-xl border border-border bg-white px-4 text-left text-sm"><ChefHat size={17} className="shrink-0 text-primary" /><span className="flex-1 font-semibold">{t('my_order')} {o.number}</span><StatusBadge status={tickets.find((x) => x.id === o.number)?.status ?? 'pending'} /></button></li>)}</ul>}
             <div className="guest-menu-toolbar sticky top-16 z-30 flex w-full flex-col gap-1 rounded-2xl border border-border bg-white/95 px-2 py-1.5 shadow-sm backdrop-blur-xl">
@@ -1674,7 +1676,6 @@ function RestaurantPage({ scope }) {
         )}
       </AnimatePresence>
 
-      <GuestReport branch={restaurantId} tableId={tableId} />
       <ItemSheet item={selected?.item ?? null} editing={selected?.editing} stock={liveStock} canOrder={canOrder} onClose={() => setSelected(null)} onOpen={(next) => setSelected({ item: next })} />
       <AboutDishSheet item={aboutItem} onClose={() => setAboutItem(null)} />
       <CartSheet

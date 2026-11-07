@@ -225,6 +225,7 @@ export default {
   waiter_profile: 'Piroofaayilii ilaali',
   waiter_call: 'Waami',
   waiter_called: 'Tajaajilaan waamameera',
+  waiter_cancel: 'Waamicha haqi',
   waiter_at: 'Tajaajilaa',
   waiter_serves: 'Gabatee tajaajilu',
   up_bell_empty: 'Amma oduun ykn gatiin addaa hin jiru',

@@ -353,7 +353,8 @@ body {
   box-shadow: 0 1px 0 rgb(255 255 255 / 0.8);
 }
 
-@media (max-width: 430px) {
+/* Phones: the hero already has the search and Find restaurants, so the bar keeps only what fits */
+@media (max-width: 639px) {
   .guest-home-controls {
     gap: 0.25rem;
   }
