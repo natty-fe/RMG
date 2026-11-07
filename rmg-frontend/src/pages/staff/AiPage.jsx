@@ -113,7 +113,7 @@ export default function AiPage() {
 
         <AnimatePresence>
           {!empty && (
-            <motion.aside key="side" exit={{ opacity: 0, x: 24 }} className="space-y-4" aria-label={t('ai_tasks')}>
+            <motion.aside key="side" exit={{ opacity: 0, x: 24 }} className="space-y-4 overscroll-contain xl:h-[calc(100dvh-13rem)] xl:overflow-y-auto xl:overflow-x-hidden xl:pr-1 xl:[scrollbar-width:thin]" aria-label={t('ai_tasks')}>
               <Glance />
               <Panel title={t('ai_tasks')} delay={0.1}>
                 <AiTasks />
