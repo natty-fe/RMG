@@ -226,13 +226,13 @@ function Suggestions({ drinks, foods, onPick }) {
       <div className={`mt-3 grid items-start gap-3 ${drinks.length && foods.length ? 'grid-cols-2' : 'grid-cols-1'}`}>
         {drinks.length > 0 && (
           <div className="min-w-0">
-            <h4 className="text-xs font-bold uppercase tracking-wide text-muted-foreground">{t('menu_drinks')}</h4>
+            <h4 className="text-sm font-semibold text-muted-foreground">{t('menu_drinks')}</h4>
             <ul className="mt-2 space-y-2">{drinks.map(row)}</ul>
           </div>
         )}
         {foods.length > 0 && (
           <div className="min-w-0">
-            <h4 className="text-xs font-bold uppercase tracking-wide text-muted-foreground">{t('menu_foods')}</h4>
+            <h4 className="text-sm font-semibold text-muted-foreground">{t('menu_foods')}</h4>
             {sections.map(([c, list]) => (
               <div key={c.id} className="mt-2">
                 <p className="text-xs font-semibold text-muted-foreground">{pick(c.name)}</p>
@@ -410,7 +410,7 @@ function ItemSheet({ item: picked, editing, stock, onClose, onOpen, canOrder = t
           )}
           {optional.length > 0 && (
             <>
-              <p className="mt-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t('plate_optional')}</p>
+              <p className="mt-3 text-sm text-muted-foreground">{t('plate_optional')}</p>
               {/* New choices pop in; one the kitchen marks out of stock fades away (the note above says why) */}
               <motion.div layout className="mt-2 flex flex-wrap gap-2">
                 <AnimatePresence initial={false} mode="popLayout">
@@ -467,7 +467,7 @@ function ItemSheet({ item: picked, editing, stock, onClose, onOpen, canOrder = t
                     type="button"
                     disabled={out}
                     onClick={more}
-                    className={`flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full px-4 text-sm font-semibold transition-all disabled:cursor-not-allowed ${
+                    className={`flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full px-4 text-sm font-semibold transition-colors disabled:cursor-not-allowed ${
                       out ? 'border-2 border-dashed border-border text-muted-foreground' : 'clay-sm clay-press rounded-full'
                     }`}
                   >
@@ -1022,7 +1022,7 @@ function TableBill({ tableId }) {
         )}
         <div className="flex justify-between text-base">
           <dt className="font-bold">{t('c_remaining')}</dt>
-          <dd className="tabular font-extrabold text-primary">{formatETB(fromCents(due - paid), lang)}</dd>
+          <dd className="tabular font-semibold text-primary">{formatETB(fromCents(due - paid), lang)}</dd>
         </div>
       </dl>
 
@@ -1319,7 +1319,7 @@ function RestaurantBanner({ restaurant, isTable, tableLabel, waiter, darkTheme }
         />
         <span className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/25 to-black/5" aria-hidden="true" />
         <span className={`absolute left-4 top-4 inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-bold backdrop-blur-md ${restaurant.open ? 'bg-white/95 text-success' : 'bg-black/60 text-white'}`}>
-          <span className={`h-1.5 w-1.5 rounded-full ${restaurant.open ? 'animate-pulse bg-success' : 'bg-white/80'}`} aria-hidden="true" />
+          <span className={`h-1.5 w-1.5 rounded-full ${restaurant.open ? 'bg-success' : 'bg-white/80'}`} aria-hidden="true" />
           {restaurant.open ? t('dir_open') : t('dir_closed')}
         </span>
         <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15, duration: 0.45 }} className="absolute inset-x-0 bottom-0 flex items-end gap-4 p-4 sm:p-5">
@@ -1351,11 +1351,11 @@ const DishCard = memo(function DishCard({ item, index, out, canOrder, isTable, a
       initial={{ opacity: 0, y: 14 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.35, delay: Math.min(index, 8) * 0.04 }}
-      className="guest-menu-item group relative flex flex-col overflow-hidden rounded-[1.25rem] border border-border bg-white transition duration-300 hover:-translate-y-1 hover:shadow-xl"
+      className="guest-menu-item group relative flex flex-col overflow-hidden rounded-2xl border border-border bg-white transition-colors duration-150 hover:border-foreground/20"
     >
       <button type="button" onClick={() => onOpen(item)} className="block w-full cursor-pointer text-left" aria-label={`${t('item_choose')} · ${pick(item.name)}`}>
         <div className={`guest-menu-item-image relative aspect-[4/3] overflow-hidden bg-muted ${!isTable ? 'guest-takeaway-image' : ''}`}>
-          <DishImage item={item} size="h-full w-full" shape="rounded-none" sizes="(min-width: 1280px) 22vw, (min-width: 1024px) 30vw, (min-width: 360px) 50vw, 100vw" className={`aspect-auto shadow-none transition-transform duration-500 ${open ? 'group-hover:scale-[1.06]' : 'opacity-50 grayscale'}`} />
+          <DishImage item={item} size="h-full w-full" shape="rounded-none" sizes="(min-width: 1280px) 22vw, (min-width: 1024px) 30vw, (min-width: 360px) 50vw, 100vw" className={`aspect-auto shadow-none ${open ? '' : 'opacity-50 grayscale'}`} />
           <span className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/45 to-transparent" aria-hidden="true" />
           <span className="dish-price tabular absolute bottom-3 left-3 rounded-full bg-white/95 px-3 py-1 text-sm font-bold text-foreground shadow-sm">{formatETB(item.price, lang)}</span>
           {!open && <span className="absolute left-3 top-3 rounded-full bg-white/95 px-2.5 py-1 text-xs font-bold text-muted-foreground">{t('menu_unavailable')}</span>}
@@ -1365,7 +1365,7 @@ const DishCard = memo(function DishCard({ item, index, out, canOrder, isTable, a
           <p className="mt-1 min-h-10 line-clamp-2 text-sm text-muted-foreground">{pick(item.desc) || t('item_no_description')}</p>
         </div>
       </button>
-      <button type="button" onClick={() => onAbout(item)} aria-label={`${t('item_about')} · ${pick(item.name)}`} title={t('item_about')} className="dish-info absolute right-3 top-3 grid h-9 w-9 cursor-pointer place-items-center rounded-full bg-white/90 text-foreground shadow-sm transition-transform hover:scale-110">
+      <button type="button" onClick={() => onAbout(item)} aria-label={`${t('item_about')} · ${pick(item.name)}`} title={t('item_about')} className="dish-info absolute right-3 top-3 grid h-9 w-9 cursor-pointer place-items-center rounded-full bg-white/90 text-foreground shadow-sm transition-colors hover:bg-white">
         <Info size={17} aria-hidden="true" />
       </button>
       <div className="mt-auto px-4 pb-4 pt-3">
@@ -1524,8 +1524,19 @@ function RestaurantPage({ scope }) {
           {!isTable && <Link to="/restaurants" aria-label={t('nav_back')} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-muted-foreground hover:bg-muted"><ArrowLeft size={20} /></Link>}
           <Logo to={isTable ? null : '/'} compact />
           <span className="hidden h-9 w-px bg-border sm:block" />
-          <div className="min-w-0 flex-1"><h1 className="truncate text-lg font-bold sm:text-xl">{pick(restaurant.name)}</h1><p className="truncate text-sm text-muted-foreground">{pick(restaurant.cuisine)}</p></div>
+          {/* On a phone at a table the banner below already names the restaurant, so the waiter gets this space */}
+          <div className={`min-w-0 flex-1 ${tableWaiter && staffName(tableWaiter) ? 'max-sm:sr-only' : ''}`}><h1 className="truncate text-lg font-bold sm:text-xl">{pick(restaurant.name)}</h1><p className="truncate text-sm text-muted-foreground">{pick(restaurant.cuisine)}</p></div>
           {isTable ? <span className="hidden items-center gap-2 rounded-xl bg-primary/10 px-3 py-2 text-sm font-bold text-primary sm:inline-flex"><Utensils size={16} />{t('menu_table')} {tableLabel}</span> : <span className="hidden items-center gap-2 rounded-xl bg-muted px-3 py-2 text-sm font-bold sm:inline-flex"><ShoppingBag size={16} />{t('dir_takeaway')}</span>}
+          {/* The table's waiter, on every screen size, with room around it so the name reads */}
+          {tableWaiter && staffName(tableWaiter) && (
+            <span className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-muted py-1 pl-1 pr-3 max-sm:mr-auto sm:mx-1">
+              <Avatar staffId={tableWaiter} name={staffName(tableWaiter)} size={30} />
+              <span className="leading-tight">
+                <span className="block text-xs text-muted-foreground">{t('your_waiter')}</span>
+                <b className="block text-sm">{staffName(tableWaiter)}</b>
+              </span>
+            </span>
+          )}
           {access.code && <span className="hidden rounded-lg bg-muted px-3 py-2 text-xs text-muted-foreground md:inline-block">{t('code_share')}: <b className="tabular text-foreground">{access.code}</b></span>}
           {isTable && settings.guestCall && <>
             <button onClick={() => callWaiter(tableId)} aria-label={requests.some((r) => r.tableId === tableId && r.kind === 'call' && !r.done) ? t('call_sent') : t('welcome_call')} className="hidden min-h-11 items-center gap-2 rounded-xl border border-border px-3 text-sm font-semibold hover:bg-muted sm:inline-flex"><BellRing size={16} />{requests.some((r) => r.tableId === tableId && r.kind === 'call' && !r.done) ? t('call_sent') : t('welcome_call')}</button>
@@ -1596,7 +1607,7 @@ function RestaurantPage({ scope }) {
         <main className="mx-auto grid w-full max-w-[1600px] gap-6 px-4 pb-6 pt-3 sm:px-6 lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_360px]">
           <section className="min-w-0">
             {!canOrder && <p role="status" className="mb-4 flex items-center gap-2 rounded-xl bg-warning-soft p-3 text-sm font-semibold text-warning"><Clock size={16} />{t('rest_closed_now')}</p>}
-            <RestaurantBanner restaurant={restaurant} isTable={isTable} tableLabel={tableLabel} waiter={tableWaiter && staffName(tableWaiter) ? tableWaiter : null} darkTheme={darkTheme} />
+            <RestaurantBanner restaurant={restaurant} isTable={isTable} tableLabel={tableLabel} darkTheme={darkTheme} />
             <GuestUpdates restaurantId={restaurant.id} restaurantName={pick(restaurant.name)} onOpenDish={openItem} />
             {liveMine.length > 0 && <ul className="mb-4 space-y-2" aria-label={t('my_orders')}>{liveMine.map((o) => <li key={o.number}><button onClick={() => setViewing(o.number)} className="flex min-h-12 w-full items-center gap-3 rounded-xl border border-border bg-white px-4 text-left text-sm"><ChefHat size={17} className="shrink-0 text-primary" /><span className="flex-1 font-semibold">{t('my_order')} {o.number}</span><StatusBadge status={tickets.find((x) => x.id === o.number)?.status ?? 'pending'} /></button></li>)}</ul>}
             <div className="guest-menu-toolbar sticky top-16 z-30 flex w-full flex-col gap-1 rounded-2xl border border-border bg-white/95 px-2 py-1.5 shadow-sm backdrop-blur-xl">

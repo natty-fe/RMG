@@ -26,7 +26,7 @@ export default function PublicFooter({ staff = false, standalone = false }) {
           </div>
 
           <nav aria-label={t('footer_nav')} className="flex flex-col items-start gap-1">
-            <h2 className="mb-2 text-sm font-bold uppercase tracking-[0.12em] text-accent">{t('footer_explore')}</h2>
+            <h2 className="mb-2 text-sm font-semibold text-accent">{t('footer_explore')}</h2>
             {!staff && <Link to="/restaurants" className="inline-flex min-h-10 items-center text-sm hover:text-accent">{t('footer_browse')}</Link>}
             {!staff && marketingUrl && <a href={marketingUrl} className="inline-flex min-h-10 items-center text-sm font-semibold text-accent hover:underline">{t('footer_restaurant_signup')}</a>}
             {staff && <Link to="/staff" className="inline-flex min-h-10 items-center text-sm hover:text-accent">{t('footer_staff')}</Link>}
@@ -36,7 +36,7 @@ export default function PublicFooter({ staff = false, standalone = false }) {
           </nav>
 
           <div>
-            <h2 className="mb-3 text-sm font-bold uppercase tracking-[0.12em] text-accent">{t('footer_contact')}</h2>
+            <h2 className="mb-3 text-sm font-semibold text-accent">{t('footer_contact')}</h2>
             <p className="mb-4 text-sm leading-6 text-muted-foreground">{t('footer_contact_sub')}</p>
             <div className="flex flex-col gap-2">
               <a href={email ? `mailto:${email}` : infoPath('help')} className="inline-flex min-h-11 items-center gap-3 rounded-xl border border-white/10 bg-white/[0.04] px-3 text-sm hover:border-accent/50 hover:bg-white/[0.08]">
@@ -53,7 +53,7 @@ export default function PublicFooter({ staff = false, standalone = false }) {
           </div>
 
           <div>
-            <h2 className="mb-3 text-sm font-bold uppercase tracking-[0.12em] text-accent">{t('footer_follow')}</h2>
+            <h2 className="mb-3 text-sm font-semibold text-accent">{t('footer_follow')}</h2>
             <p className="mb-4 text-sm leading-6 text-muted-foreground">{t('footer_follow_sub')}</p>
             <div className="flex flex-wrap gap-2">
               {socials.map(([href, label, Icon]) => {

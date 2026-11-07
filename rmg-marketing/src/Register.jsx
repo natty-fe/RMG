@@ -32,11 +32,11 @@ export function Thanks() {
   const { t } = useLang()
   return (
     <Frame>
-      <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} className="pt-16 text-center">
+      <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }} className="pt-16 text-center">
         <span className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-success-soft text-success">
           <CircleCheck size={32} aria-hidden="true" />
         </span>
-        <h1 className="mt-5 font-display text-3xl font-bold">{t('thanks_title')}</h1>
+        <h1 className="mt-5 font-display text-3xl font-semibold">{t('thanks_title')}</h1>
         <p className="mt-3 text-lg text-muted-foreground">{t('thanks_sub')}</p>
         <Button as={Link} to="/" variant="secondary" className="mt-8">
           <ArrowLeft size={18} aria-hidden="true" /> {t('thanks_back')}
@@ -107,7 +107,7 @@ export default function Register() {
       <Link to="/" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-muted-foreground hover:text-foreground">
         <ArrowLeft size={16} aria-hidden="true" /> {t('thanks_back')}
       </Link>
-      <h1 className="mt-2 font-display text-3xl font-bold sm:text-4xl">{t('cta_register')}</h1>
+      <h1 className="mt-2 font-display text-3xl font-semibold sm:text-4xl">{t('cta_register')}</h1>
       <p className="mt-2 text-lg text-muted-foreground">{t('reg_sub')}</p>
       <form onSubmit={submit} className="mt-7 space-y-4">
         {FIELDS.map(([key, autoComplete, type, required]) => (

@@ -929,7 +929,7 @@ export default {
   set_verify_bad: 'Rakkoon kan irratti argame:',
   k_print: 'Maxxansi',
   print_80: 'Mm 80 maxxansi',
-  home_title: 'Mana nyaataa filattan irraa dursee ajajaa.',
+  home_title: 'Mana nyaataa filattan irraa dursee ajajaa',
   home_sub: 'Mana nyaataa barbaadaa, manaa ajajaa, osoo hin eegin fudhadhaa. Appiin hin barbaachisu; akkaawuntii uumuun filannoo dha.',
   home_find: 'Mana nyaataa barbaadi',
   home_eyebrow: 'Mana nyaataa naannoo keetii fudhadhu',

@@ -3,8 +3,8 @@ import { Link } from 'react-router-dom'
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion'
 import {
   QrCode, ChefHat, Wallet, Boxes, BarChart3, ArrowRight, Check, Menu as MenuIcon, X, CircleCheck,
-  Users, Plus, ShoppingBag, Utensils, ArrowUpRight, Mail, Send, Camera, Music2, TrendingUp, BellRing,
-  Sparkles, BookOpen, WifiOff, Languages, Calculator, Tablet, Video, Bot, CalendarDays, ChevronDown,
+  Users, Plus, Utensils, ArrowUpRight, Mail, Send, Camera, Music2, Coffee,
+  BookOpen, WifiOff, Languages, Calculator, Tablet, Video, Bot, CalendarDays, ChevronDown,
   LayoutDashboard, Receipt, TriangleAlert, Clock, RotateCcw, ShieldCheck,
 } from 'lucide-react'
 import { Logo, LangToggle, Button } from './components/ui'
@@ -90,17 +90,6 @@ function LazySection({ id, minHeight = 600, className = '', children }) {
   )
 }
 
-// Faint grid and soft brand-coloured light, for the dark bands
-function Backdrop() {
-  return (
-    <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
-      <div className="absolute inset-0 bg-[linear-gradient(rgb(255_255_255/0.045)_1px,transparent_1px),linear-gradient(90deg,rgb(255_255_255/0.045)_1px,transparent_1px)] bg-[size:56px_56px] [mask-image:radial-gradient(ellipse_at_center,black_35%,transparent_80%)]" />
-      <div className="absolute -right-40 -top-40 h-[34rem] w-[34rem] rounded-full bg-[#c68b42]/20 blur-[120px]" />
-      <div className="absolute -bottom-48 -left-40 h-[36rem] w-[36rem] rounded-full bg-[#2c6b55]/30 blur-[130px]" />
-    </div>
-  )
-}
-
 // Ethiopian tibeb-style woven border used above the footer
 function Tibeb({ className = '' }) {
   const svg =
@@ -108,15 +97,10 @@ function Tibeb({ className = '' }) {
   return <div aria-hidden="true" className={`h-3 w-full ${className}`} style={{ backgroundImage: `url("data:image/svg+xml,${svg}")`, backgroundSize: '24px 12px' }} />
 }
 
-function Eyebrow({ children, dark = false }) {
-  return <p className={`text-xs font-bold uppercase tracking-[0.16em] ${dark ? 'text-[#e8c48f]' : 'text-[#8a5a1f]'}`}>{children}</p>
-}
-
-function SectionHead({ eyebrow, title, sub, dark = false, className = '', align = 'center' }) {
+function SectionHead({ title, sub, dark = false, className = '' }) {
   return (
-    <Reveal className={`${align === 'center' ? 'mx-auto max-w-2xl text-center' : 'max-w-xl'} ${className}`}>
-      {eyebrow && <Eyebrow dark={dark}>{eyebrow}</Eyebrow>}
-      <h2 className="mt-3 text-balance font-display text-3xl font-bold tracking-tight sm:text-4xl">{title}</h2>
+    <Reveal className={`max-w-2xl ${className}`}>
+      <h2 className="text-balance font-display text-3xl font-semibold tracking-tight sm:text-4xl">{title}</h2>
       {sub && <p className={`mt-4 text-lg ${dark ? 'text-white/75' : 'text-[#5d655f]'}`}>{sub}</p>}
     </Reveal>
   )
@@ -179,7 +163,7 @@ function Nav() {
         <Logo />
         <div className="hidden items-center gap-6 lg:flex">
           {links.map(([href, label]) => (
-            <a key={href} href={href} onClick={jump} className="rounded-md text-sm font-semibold text-[#4f5752] transition-colors hover:text-primary">
+            <a key={href} href={href} onClick={jump} className="rounded-md text-sm font-medium text-[#4f5752] transition-colors hover:text-primary">
               {label}
             </a>
           ))}
@@ -209,7 +193,7 @@ function Nav() {
       </nav>
       <AnimatePresence>
         {open && (
-          <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden border-t border-border bg-white lg:hidden">
+          <motion.div initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }} className="border-t border-border bg-white lg:hidden">
             <div className="space-y-1 px-4 py-4">
               {links.map(([href, label]) => (
                 <a
@@ -237,6 +221,17 @@ function Nav() {
 
 /* ---------------- Hero ---------------- */
 
+// An order as the kitchen sees it: its ticket number and table. Used only where an order is shown.
+function Ticket({ id, table }) {
+  const { t } = useLang()
+  return (
+    <span className="tabular inline-flex shrink-0 items-stretch overflow-hidden rounded-md border border-[#d9cbb5] font-mono text-[11px] text-[#5c3d14]">
+      <span className="bg-[#fbf6ee] px-1.5 py-0.5">{id}</span>
+      <span className="border-l border-[#d9cbb5] px-1.5 py-0.5" title={`${t('menu_table')} ${table}`}>T{table}</span>
+    </span>
+  )
+}
+
 // A still picture of the manager's dashboard, drawn in HTML so it stays sharp and translated
 function DashboardPreview() {
   const { t, lang } = useLang()
@@ -246,8 +241,6 @@ function DashboardPreview() {
   const tile = { free: 'border-success/30 bg-success-soft text-success', busy: 'border-accent/50 bg-accent/15 text-[#7a4f18]', ready: 'border-primary/40 bg-primary text-white' }
   return (
     <div className="relative">
-      {/* A soft gold halo behind the screen */}
-      <div aria-hidden="true" className="absolute -inset-6 -z-10 rounded-[2rem] bg-gradient-to-br from-[#c68b42]/30 via-transparent to-[#2c6b55]/40 blur-2xl" />
       <div className="overflow-hidden rounded-2xl border border-white/20 bg-[#f4f6f5] text-foreground ring-1 ring-white/10">
         <div className="flex items-center gap-2 border-b border-border bg-white px-4 py-2.5">
           <span className="flex gap-1.5" aria-hidden="true">
@@ -261,18 +254,15 @@ function DashboardPreview() {
           </span>
         </div>
         <div className="space-y-3 p-4">
-          <div className="grid grid-cols-3 gap-2.5">
+          <div className="grid grid-cols-[1.5fr_1fr_1fr] gap-2.5">
             {[
-              [TrendingUp, t('mk_sales'), formatETB(12480, lang), 'bg-accent/15 text-[#7a4f18]'],
-              [ShoppingBag, t('mk_orders'), '64', 'bg-[#e8eee9] text-primary'],
-              [Utensils, t('mk_tables'), '5 / 8', 'bg-success-soft text-success'],
-            ].map(([Icon, label, value, tint]) => (
-              <div key={label} className="min-w-0 rounded-xl border border-border bg-white p-2.5">
-                <span className={`grid h-7 w-7 place-items-center rounded-full ${tint}`}>
-                  <Icon size={14} aria-hidden="true" />
-                </span>
-                <p className="mt-1.5 truncate text-[10px] text-[#5d655f]">{label}</p>
-                <p className="tabular truncate text-[11px] font-bold sm:text-sm">{value}</p>
+              [t('mk_sales'), formatETB(12480, lang)],
+              [t('mk_orders'), '64'],
+              [t('mk_tables'), '5 / 8'],
+            ].map(([label, value]) => (
+              <div key={label} className="min-w-0 rounded-xl border border-border bg-white p-2 sm:p-3">
+                <p className="truncate text-[11px] text-[#5d655f]">{label}</p>
+                <p className="tabular mt-1 truncate text-xs font-semibold sm:text-base">{value}</p>
               </div>
             ))}
           </div>
@@ -301,34 +291,26 @@ function DashboardPreview() {
               </ul>
             </div>
           </div>
-          {/* The assistant's morning note, as the manager sees it */}
-          <div className="flex items-start gap-2.5 rounded-xl border border-accent/40 bg-[#fbf6ee] p-3">
-            <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-accent/20 text-[#7a4f18]">
-              <Sparkles size={14} aria-hidden="true" />
+          {/* A guest's order arriving from their phone, as a ticket on the manager's screen */}
+          <div className="flex items-center gap-3 rounded-xl border border-border bg-white p-3">
+            <Ticket id="A-1045" table={4} />
+            <p className="min-w-0 flex-1 text-[11px] leading-snug">
+              <b className="block truncate font-semibold">{t('mk_new_order')}</b>
+              <span className="block truncate text-[#5d655f]">2× Doro Wat · 1× Buna</span>
+            </p>
+            <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-semibold text-success">
+              <CircleCheck size={13} aria-hidden="true" /> <span className="hidden sm:inline">{t('mk_to_kitchen')}</span>
             </span>
+          </div>
+          {/* The assistant's morning note, as the manager sees it */}
+          <div className="flex items-start gap-3 rounded-xl border border-border bg-[#fbf6ee] p-3">
+            <Coffee size={16} className="mt-0.5 shrink-0 text-[#8a5a1f]" aria-hidden="true" />
             <p className="min-w-0 text-[11px] leading-snug">
-              <b className="block">{t('mk_ai_t')}</b>
+              <b className="block font-semibold">{t('mk_ai_t')}</b>
               <span className="text-[#5d655f]">{t('mk_ai_d')}</span>
             </p>
           </div>
         </div>
-      </div>
-      {/* A guest's order arriving from their phone. Shown at once with the rest of the hero: nothing pops in after the page appears */}
-      <div className="absolute -bottom-24 left-4 w-60 rounded-2xl border border-border bg-white p-3 text-foreground sm:-left-8">
-        <div className="flex items-center gap-2.5">
-          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#e8eee9] text-primary">
-            <BellRing size={16} aria-hidden="true" />
-          </span>
-          <div className="min-w-0">
-            <p className="truncate text-xs font-bold">
-              {t('mk_new_order')} · {t('menu_table')} 4
-            </p>
-            <p className="truncate text-[11px] text-[#5d655f]">2× Doro Wat · 1× Buna</p>
-          </div>
-        </div>
-        <p className="mt-2 flex items-center gap-1.5 rounded-lg bg-success-soft px-2 py-1 text-[11px] font-semibold text-success">
-          <CircleCheck size={13} aria-hidden="true" /> {t('mk_to_kitchen')}
-        </p>
       </div>
     </div>
   )
@@ -338,10 +320,9 @@ function Hero() {
   const { t } = useLang()
   return (
     <section className="relative isolate overflow-hidden bg-[#0b231e] text-white">
-      <Backdrop />
       <div className="mx-auto grid max-w-6xl items-center gap-14 px-4 pb-24 pt-12 sm:px-6 sm:pt-14 lg:grid-cols-[1.05fr_1fr] lg:pb-28 lg:pt-20">
         <div>
-          <h1 className="max-w-[16ch] text-balance bg-gradient-to-br from-white via-white to-[#e8c48f] bg-clip-text font-display text-[2.6rem] font-bold leading-[1.05] tracking-tight text-transparent sm:text-5xl lg:text-6xl">{t('hero_title')}</h1>
+          <h1 className="max-w-[16ch] text-balance font-display text-[2.6rem] font-semibold leading-[1.05] tracking-tight text-white sm:text-5xl lg:text-6xl">{t('hero_title')}</h1>
           <p className="mt-6 max-w-xl text-lg leading-relaxed text-white/80">{t('hero_sub')}</p>
           <div className="mt-9 flex flex-col gap-3 sm:flex-row">
             <Button as={Link} to="/register" size="lg" className={GOLD_CTA}>
@@ -359,7 +340,7 @@ function Hero() {
             ))}
           </ul>
         </div>
-        <div className="mx-auto mb-20 w-full max-w-lg lg:mx-0">
+        <div className="mx-auto w-full max-w-lg lg:mx-0">
           <DashboardPreview />
         </div>
       </div>
@@ -370,18 +351,21 @@ function Hero() {
 /* ---------------- What RMG is built to do ---------------- */
 
 function Outcomes() {
-  const { t } = useLang()
-  const facts = [1, 2, 3, 4]
+  const { t, lang } = useLang()
+  // Plain facts about the product, not claims about other restaurants
+  const facts = [['0', t('fact_2_l')], ['3', t('fact_3_l')], ['3', t('fact_pay_l')]]
   const cards = [
     {
       key: 'money',
       Icon: Wallet,
       visual: (
-        <div className="flex h-16 items-end gap-1.5" aria-hidden="true">
-          {[30, 42, 38, 55, 50, 68, 84].map((h, i, a) => (
-            <span key={i} className={`flex-1 rounded-t-md ${i === a.length - 1 ? 'bg-accent' : 'bg-[#dfe7e2]'}`} style={{ height: `${h}%` }} />
-          ))}
-        </div>
+        <p className="flex items-center justify-between gap-3 text-xs">
+          <span className="font-semibold">{t('menu_table')} 4 · telebirr</span>
+          <span className="inline-flex items-center gap-1.5 font-semibold text-success">
+            <span className="tabular text-foreground">{formatETB(1095, lang)}</span>
+            <CircleCheck size={14} aria-hidden="true" />
+          </span>
+        </p>
       ),
     },
     {
@@ -391,10 +375,10 @@ function Outcomes() {
         <div className="space-y-2" aria-hidden="true">
           {[[82, false], [64, false], [16, true]].map(([w, low], i) => (
             <div key={i} className="flex items-center gap-2">
-              <span className="h-2.5 flex-1 overflow-hidden rounded-full bg-[#eef1ef]">
-                <span className={`block h-full rounded-full ${low ? 'bg-accent' : 'bg-[#2c6b55]'}`} style={{ width: `${w}%` }} />
+              <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-[#eef1ef]">
+                <span className={`block h-full rounded-full ${low ? 'bg-accent' : 'bg-[#9fb3aa]'}`} style={{ width: `${w}%` }} />
               </span>
-              {low ? <TriangleAlert size={15} className="text-[#8a5a1f]" /> : <span className="w-[15px]" />}
+              {low ? <TriangleAlert size={14} className="text-[#8a5a1f]" /> : <span className="w-[14px]" />}
             </div>
           ))}
         </div>
@@ -404,8 +388,11 @@ function Outcomes() {
       key: 'orders',
       Icon: ChefHat,
       visual: (
-        <p className="flex items-center gap-2 rounded-xl border border-success/30 bg-success-soft px-3 py-2.5 text-xs font-semibold text-success">
-          <CircleCheck size={15} aria-hidden="true" /> {t('mk_to_kitchen')}
+        <p className="flex items-center gap-3 text-xs">
+          <Ticket id="A-1042" table={4} />
+          <span className="inline-flex min-w-0 items-center gap-1.5 font-semibold text-success">
+            <CircleCheck size={14} className="shrink-0" aria-hidden="true" /> <span className="truncate">{t('mk_to_kitchen')}</span>
+          </span>
         </p>
       ),
     },
@@ -413,35 +400,32 @@ function Outcomes() {
   return (
     <section className="bg-white py-20 sm:py-24">
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
-        {/* Plain facts about the product, not claims about other restaurants */}
-        <Reveal as="dl" className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-border bg-border lg:grid-cols-4">
-          {facts.map((n) => (
-            <div key={n} className="bg-white px-5 py-6 sm:px-6">
-              <dt className="sr-only">{t(`fact_${n}_l`)}</dt>
-              <dd>
-                <span className="block font-display text-3xl font-bold tracking-tight text-primary sm:text-4xl">{t(`fact_${n}_v`)}</span>
-                <span className="mt-1 block text-sm text-[#5d655f]">{t(`fact_${n}_l`)}</span>
-              </dd>
+        <Reveal as="dl" className="grid gap-8 border-b border-border pb-12 sm:grid-cols-3">
+          {facts.map(([value, label]) => (
+            <div key={label} className="flex items-baseline gap-4">
+              <dt className="tabular shrink-0 font-display text-4xl font-medium text-primary">{value}</dt>
+              <dd className="text-sm leading-snug text-[#5d655f]">{label}</dd>
             </div>
           ))}
         </Reveal>
 
-        <SectionHead eyebrow={t('out_eyebrow')} title={t('out_title')} sub={t('out_sub')} className="mt-20" />
-        <ul className="mt-12 grid gap-5 md:grid-cols-3">
-          {cards.map(({ key, Icon, visual }, i) => (
-            <Reveal as="li" key={key} delay={i * 0.06} className="flex flex-col rounded-2xl border border-border bg-[#fafbfa] p-6">
-              <div className="flex items-center gap-3">
-                <span className="grid h-10 w-10 place-items-center rounded-xl bg-primary text-white">
-                  <Icon size={19} aria-hidden="true" />
-                </span>
-                <p className="text-sm font-bold uppercase tracking-[0.12em] text-[#8a5a1f]">{t(`out_${key}_t`)}</p>
-              </div>
-              <h3 className="mt-5 font-display text-xl font-bold">{t(`out_${key}_k`)}</h3>
-              <p className="mt-2 flex-1 text-sm leading-relaxed text-[#5d655f]">{t(`out_${key}_d`)}</p>
-              <div className="mt-6 rounded-xl border border-border bg-white p-4">{visual}</div>
-            </Reveal>
-          ))}
-        </ul>
+        <div className="mt-20 grid gap-12 lg:grid-cols-[0.8fr_1.6fr] lg:gap-16">
+          <SectionHead title={t('out_title')} sub={t('out_sub')} />
+          <ul className="divide-y divide-border border-y border-border">
+            {cards.map(({ key, Icon, visual }, i) => (
+              <Reveal as="li" key={key} delay={i * 0.05} className="grid gap-4 py-6 sm:grid-cols-[1fr_15rem] sm:items-center sm:gap-8">
+                <div>
+                  <p className="flex items-center gap-2 text-sm font-medium text-[#8a5a1f]">
+                    <Icon size={16} aria-hidden="true" /> {t(`out_${key}_t`)}
+                  </p>
+                  <h3 className="mt-2 font-display text-xl font-semibold">{t(`out_${key}_k`)}</h3>
+                  <p className="mt-2 text-sm leading-relaxed text-[#5d655f]">{t(`out_${key}_d`)}</p>
+                </div>
+                <div className="rounded-xl border border-border bg-[#fafbfa] p-4">{visual}</div>
+              </Reveal>
+            ))}
+          </ul>
+        </div>
       </div>
     </section>
   )
@@ -455,9 +439,9 @@ function OldVsNew() {
   return (
     <section className="bg-[#f4f6f5] py-20 sm:py-28">
       <div className="mx-auto max-w-5xl px-4 sm:px-6">
-        <SectionHead eyebrow={t('old_eyebrow')} title={t('old_title')} sub={t('old_sub')} />
+        <SectionHead title={t('old_title')} sub={t('old_sub')} />
         <Reveal className="mt-12 overflow-hidden rounded-2xl border border-border bg-white">
-          <div className="hidden grid-cols-[9rem_1fr_1fr] border-b border-border bg-[#fafbfa] text-xs font-bold uppercase tracking-[0.14em] md:grid">
+          <div className="hidden grid-cols-[9rem_1fr_1fr] border-b border-border bg-[#fafbfa] text-sm font-semibold md:grid">
             <span className="px-5 py-3" />
             <p className="flex items-center gap-2 px-5 py-3 text-[#5d655f]">
               <X size={14} aria-hidden="true" /> {t('old_label')}
@@ -469,7 +453,7 @@ function OldVsNew() {
           <ul className="divide-y divide-border">
             {rows.map((key) => (
               <li key={key} className="grid md:grid-cols-[9rem_1fr_1fr]">
-                <p className="px-5 pt-5 text-sm font-bold text-primary md:py-5">{t(`row_${key}`)}</p>
+                <p className="px-5 pt-5 text-sm font-semibold text-primary md:py-5">{t(`row_${key}`)}</p>
                 <p className="flex items-start gap-3 px-5 pt-3 text-sm text-[#5d655f] md:py-5">
                   <span className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full bg-[#eceeed] text-[#6b716d]">
                     <X size={12} strokeWidth={3} aria-hidden="true" />
@@ -492,8 +476,8 @@ function OldVsNew() {
             ))}
           </ul>
         </Reveal>
-        <Reveal className="mt-8 flex flex-col items-center gap-4 text-center sm:flex-row sm:justify-center">
-          <p className="font-display text-lg font-bold text-primary">{t('old_sum')}</p>
+        <Reveal className="mt-8 flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <p className="font-display text-lg font-medium text-primary">{t('old_sum')}</p>
           <Button as={Link} to="/register" size="sm">
             {t('cta_register')} <ArrowRight size={15} aria-hidden="true" />
           </Button>
@@ -678,7 +662,7 @@ function KitchenMock() {
                 {list.map((k) => (
                   <li key={k.id} className={`rounded-lg border-l-4 bg-white p-2.5 ${border}`}>
                     <p className="flex items-center justify-between text-[11px]">
-                      <b>{k.id} · {t('menu_table')} {k.table}</b>
+                      <Ticket id={k.id} table={k.table} />
                       <span className="inline-flex items-center gap-1 text-[#5d655f]">
                         <Clock size={10} aria-hidden="true" /> {k.time}
                       </span>
@@ -898,7 +882,7 @@ function AiMock() {
           </div>
         </div>
         <div className="flex items-center gap-2 rounded-xl border border-border bg-white px-3 py-2.5 text-sm text-[#5d655f]" aria-hidden="true">
-          <Sparkles size={15} className="shrink-0 text-accent" />
+          <Bot size={15} className="shrink-0 text-[#8a5a1f]" />
           <span className="truncate">{c('ai_input')}</span>
           <span className="ml-auto grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-primary text-white">
             <Send size={13} />
@@ -918,7 +902,7 @@ function Tour() {
     { key: 'kitchen', Icon: ChefHat, Mock: KitchenMock },
     { key: 'qr', Icon: QrCode, Mock: QrMock },
     { key: 'pay', Icon: Wallet, Mock: PayMock },
-    { key: 'ai', Icon: Sparkles, Mock: AiMock },
+    { key: 'ai', Icon: Bot, Mock: AiMock },
   ]
   const current = tabs[tab]
   // Arrow keys, Home and End move between the tabs, as for any tab list
@@ -932,12 +916,11 @@ function Tour() {
   }
   return (
     <section className="relative isolate overflow-hidden bg-[#0b231e] py-20 text-white sm:py-28">
-      <Backdrop />
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
-        <SectionHead eyebrow={t('tour_eyebrow')} title={t('tour_title')} sub={t('tour_sub')} dark />
+        <SectionHead title={t('tour_title')} sub={t('tour_sub')} dark />
 
         <div className="mt-10">
-          <div role="tablist" aria-label={t('tour_title')} onKeyDown={onKey} className="mx-auto flex max-w-full flex-wrap justify-center gap-1.5 rounded-2xl lg:w-max lg:flex-nowrap border border-white/10 bg-white/[0.05] p-1.5">
+          <div role="tablist" aria-label={t('tour_title')} onKeyDown={onKey} className="flex max-w-full flex-wrap gap-1 rounded-xl border border-white/10 bg-white/[0.04] p-1 lg:w-max lg:flex-nowrap">
             {tabs.map(({ key, Icon }, i) => (
               <button
                 key={key}
@@ -948,7 +931,7 @@ function Tour() {
                 aria-controls={`${uid}-panel`}
                 tabIndex={tab === i ? 0 : -1}
                 onClick={() => setTab(i)}
-                className="tour-tab inline-flex min-h-11 cursor-pointer items-center gap-2 whitespace-nowrap rounded-xl border border-transparent px-4 text-sm font-semibold text-white/80 transition-colors hover:bg-white/10 hover:text-white"
+                className="tour-tab inline-flex min-h-10 cursor-pointer items-center gap-2 whitespace-nowrap rounded-lg border border-transparent px-4 text-sm font-medium text-white/75 transition-colors hover:bg-white/10 hover:text-white"
               >
                 <Icon size={16} aria-hidden="true" /> {t(`tour_${key}_t`)}
               </button>
@@ -963,14 +946,11 @@ function Tour() {
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -6 }}
-              transition={{ duration: 0.25 }}
+              transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
               className="grid items-center gap-10 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.4fr)] lg:gap-14"
             >
               <div>
-                <span className="grid h-12 w-12 place-items-center rounded-xl border border-[#c68b42]/40 bg-[#c68b42]/15 text-[#e8c48f]">
-                  <current.Icon size={22} aria-hidden="true" />
-                </span>
-                <h3 className="mt-5 font-display text-2xl font-bold sm:text-3xl">{t(`tour_${current.key}_t`)}</h3>
+                <h3 className="font-display text-2xl font-semibold sm:text-3xl">{t(`tour_${current.key}_t`)}</h3>
                 <p className="mt-3 text-white/80">{t(`tour_${current.key}_d`)}</p>
                 <Ticks dark className="mt-6" items={[1, 2, 3].map((n) => t(`tour_${current.key}_${n}`))} />
               </div>
@@ -989,31 +969,34 @@ function Tour() {
 
 function FeatureGrid() {
   const { t } = useLang()
-  const items = [
-    ['qr', QrCode], ['tablet', Tablet], ['kitchen', ChefHat], ['pay', Wallet],
-    ['stock', Boxes], ['reports', BarChart3], ['roles', Users], ['camera', Video],
-    ['ai', Bot, true], ['cal', CalendarDays], ['offline', WifiOff], ['lang', Languages],
+  const groups = [
+    ['grp_table', [['qr', QrCode], ['tablet', Tablet], ['lang', Languages]]],
+    ['grp_kitchen', [['kitchen', ChefHat], ['stock', Boxes], ['offline', WifiOff]]],
+    ['grp_money', [['pay', Wallet], ['reports', BarChart3], ['cal', CalendarDays]]],
+    ['grp_team', [['roles', Users], ['camera', Video], ['ai', Bot]]],
   ]
   return (
     <section className="bg-white py-20 sm:py-28">
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
-        <SectionHead eyebrow={t('feat_eyebrow')} title={t('feat_title')} sub={t('feat_sub')} />
-        <ul className="mt-14 grid gap-px overflow-hidden rounded-2xl border border-border bg-border sm:grid-cols-2 lg:grid-cols-4">
-          {items.map(([key, Icon, isNew]) => (
-            <li key={key} className="flex gap-4 bg-white p-5 transition-colors hover:bg-[#fafbfa] sm:block sm:p-6">
-              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#e8eee9] text-primary">
-                <Icon size={19} aria-hidden="true" />
-              </span>
-              <div className="min-w-0 sm:mt-4">
-                <h3 className="flex flex-wrap items-center gap-2 font-semibold">
-                  {t(`g_${key}_t`)}
-                  {isNew && <span className="rounded-full bg-accent/20 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#7a4f18]">{t('tag_new')}</span>}
-                </h3>
-                <p className="mt-1.5 text-sm leading-relaxed text-[#5d655f]">{t(`g_${key}_d`)}</p>
-              </div>
-            </li>
+        <SectionHead title={t('feat_title')} sub={t('feat_sub')} />
+        <div className="mt-14 divide-y divide-border border-y border-border">
+          {groups.map(([group, items]) => (
+            <Reveal key={group} className="grid gap-6 py-8 lg:grid-cols-[14rem_1fr] lg:gap-10">
+              <h3 className="font-display text-lg font-semibold text-primary">{t(group)}</h3>
+              <ul className="grid gap-6 sm:grid-cols-3 sm:gap-8">
+                {items.map(([key, Icon]) => (
+                  <li key={key} className="flex gap-3">
+                    <Icon size={18} strokeWidth={1.75} className="mt-0.5 shrink-0 text-[#6b736e]" aria-hidden="true" />
+                    <div className="min-w-0">
+                      <p className="font-medium">{t(`g_${key}_t`)}</p>
+                      <p className="mt-1 text-sm leading-relaxed text-[#5d655f]">{t(`g_${key}_d`)}</p>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </Reveal>
           ))}
-        </ul>
+        </div>
       </div>
     </section>
   )
@@ -1025,19 +1008,17 @@ function Start() {
   const { t } = useLang()
   const included = [
     [BookOpen, 1], [QrCode, 2], [Users, 3], [BarChart3, 4],
-    [Calculator, 5], [WifiOff, 6], [Send, 7], [Sparkles, 8],
+    [Calculator, 5], [WifiOff, 6], [Send, 7], [Plus, 8],
   ]
   return (
     <section className="bg-[#f4f6f5] py-20 sm:py-28">
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
-        <SectionHead eyebrow={t('start_eyebrow')} title={t('start_title')} sub={t('start_sub')} />
-        <ol className="relative mt-14 grid gap-5 md:grid-cols-3">
-          {/* The thread joining the three steps on wide screens */}
-          <span aria-hidden="true" className="absolute left-[16%] right-[16%] top-7 hidden h-px bg-[#c68b42]/40 md:block" />
+        <SectionHead title={t('start_title')} sub={t('start_sub')} />
+        <ol className="mt-14 grid gap-8 md:grid-cols-3">
           {[1, 2, 3].map((n, i) => (
-            <Reveal as="li" key={n} delay={i * 0.06} className="relative rounded-2xl border border-border bg-white p-6 text-center">
-              <span className="relative mx-auto grid h-14 w-14 place-items-center rounded-full border-4 border-[#f4f6f5] bg-primary font-display text-xl font-bold text-white">{n}</span>
-              <h3 className="mt-4 font-display text-lg font-bold">{t(`start_${n}_t`)}</h3>
+            <Reveal as="li" key={n} delay={i * 0.06} className="border-t-2 border-primary pt-5">
+              <span className="tabular font-mono text-sm text-[#8a5a1f]">0{n}</span>
+              <h3 className="mt-2 font-display text-lg font-semibold">{t(`start_${n}_t`)}</h3>
               <p className="mt-2 text-sm leading-relaxed text-[#5d655f]">{t(`start_${n}_d`)}</p>
             </Reveal>
           ))}
@@ -1046,28 +1027,25 @@ function Start() {
         <div className="mt-16 grid items-center gap-10 lg:grid-cols-[1.2fr_0.8fr]">
           <div>
             <Reveal>
-              <h3 className="font-display text-2xl font-bold">{t('join_title')}</h3>
+              <h3 className="font-display text-2xl font-semibold">{t('join_title')}</h3>
               <p className="mt-2 text-[#5d655f]">{t('join_sub')}</p>
             </Reveal>
-            <ul className="mt-6 grid gap-3 sm:grid-cols-2">
+            <ul className="mt-6 grid gap-x-8 sm:grid-cols-2">
               {included.map(([Icon, n], i) => (
-                <Reveal as="li" key={n} delay={i * 0.03} className="flex items-start gap-3 rounded-2xl border border-border bg-white p-4">
-                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#e8eee9] text-primary">
-                    <Icon size={16} aria-hidden="true" />
-                  </span>
-                  <span className="pt-1.5 text-sm font-medium">{t(`join_${n}`)}</span>
+                <Reveal as="li" key={n} delay={Math.min(i, 5) * 0.04} className="flex items-start gap-3 border-b border-border py-3">
+                  <Icon size={18} strokeWidth={1.75} className="mt-0.5 shrink-0 text-[#6b736e]" aria-hidden="true" />
+                  <span className="text-sm">{t(`join_${n}`)}</span>
                 </Reveal>
               ))}
             </ul>
           </div>
           {/* A table's QR card, as a guest would see it */}
-          <Reveal className="relative isolate mx-auto w-full max-w-sm overflow-hidden rounded-3xl bg-[#0b231e] p-8 text-center text-white">
-            <Backdrop />
+          <Reveal className="mx-auto w-full max-w-sm rounded-2xl bg-[#0b231e] p-8 text-center text-white">
             <p className="text-sm font-semibold text-[#e8c48f]">Habesha Kitchen</p>
             <div className="mx-auto mt-5 w-44 rounded-2xl bg-white p-3">
               <FakeQR />
             </div>
-            <p className="mt-5 font-display text-2xl font-bold">{t('menu_table')} 4</p>
+            <p className="mt-5 font-display text-2xl font-semibold">{t('menu_table')} 4</p>
             <p className="mt-1 text-sm text-white/75">{t('join_card')}</p>
             <Button as={Link} to="/register" className={`mt-7 w-full ${GOLD_CTA}`}>
               {t('cta_register')} <ArrowRight size={17} aria-hidden="true" />
@@ -1091,14 +1069,13 @@ function Plans() {
   return (
     <section className="bg-white py-20 sm:py-28">
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
-        <SectionHead eyebrow={t('nav_pricing')} title={t('plans_title')} sub={t('plans_sub')} />
+        <SectionHead title={t('plans_title')} sub={t('plans_sub')} />
         <div className="mt-12 grid items-stretch gap-5 lg:grid-cols-3">
           {plans.map((p, i) => (
-            <Reveal key={p.key} delay={i * 0.06} as="article" className={`relative flex h-full flex-col rounded-2xl border p-7 ${p.popular ? 'border-primary bg-[#f3f7f5] ring-1 ring-primary' : 'border-border bg-white'}`}>
-              {p.popular && <span className="absolute -top-3 left-7 rounded-full bg-primary px-3 py-1 text-xs font-bold text-white">{t('plan_popular')}</span>}
-              <h3 className="font-display text-xl font-bold">{t(`plan_${p.key}`)}</h3>
+            <Reveal key={p.key} delay={i * 0.06} as="article" className={`flex h-full flex-col rounded-2xl border p-7 ${p.popular ? 'border-primary/40 bg-[#f3f7f5]' : 'border-border bg-white'}`}>
+              <h3 className="font-display text-xl font-semibold">{t(`plan_${p.key}`)}</h3>
               <p className="mt-1 text-sm text-[#5d655f]">{t(`plan_${p.key}_d`)}</p>
-              <p className="mt-6 rounded-xl bg-accent/10 px-3 py-2 text-sm font-semibold text-[#7a4f18]">{t('plan_price_tbd')}</p>
+              <p className="mt-6 text-sm font-medium text-[#7a4f18]">{t('plan_price_tbd')}</p>
               <Ticks className="mt-6 flex-1" items={p.features[lang] ?? p.features.en} />
               <Button as={Link} to="/register" variant={p.popular ? 'primary' : 'secondary'} className="mt-8 w-full">
                 {t('plan_choose')}
@@ -1106,7 +1083,7 @@ function Plans() {
             </Reveal>
           ))}
         </div>
-        <p className="mt-8 text-center text-sm text-[#5d655f]">
+        <p className="mt-8 text-sm text-[#5d655f]">
           <ShieldCheck size={16} className="mr-1.5 inline-block align-[-3px] text-success" aria-hidden="true" />
           {t('plans_note')}
         </p>
@@ -1126,7 +1103,7 @@ function Faq() {
     <section className="bg-[#f4f6f5] py-20 sm:py-28">
       <div className="mx-auto grid max-w-6xl gap-12 px-4 sm:px-6 lg:grid-cols-[0.8fr_1.2fr] lg:gap-16">
         <div>
-          <SectionHead align="left" eyebrow={t('faq_eyebrow')} title={t('faq_title')} sub={t('faq_sub')} />
+          <SectionHead title={t('faq_title')} sub={t('faq_sub')} />
           <Reveal className="mt-8">
             <Button as={Link} to="/register">
               {t('cta_register')} <ArrowRight size={17} aria-hidden="true" />
@@ -1184,7 +1161,7 @@ function FinalCta() {
         <div aria-hidden="true" className="absolute inset-0 -z-10 bg-gradient-to-r from-[#102f29] via-[#102f29]/90 to-[#102f29]/60" />
         <div className="grid items-center gap-8 lg:grid-cols-[1fr_auto]">
           <div className="max-w-xl">
-            <h2 className="text-balance font-display text-3xl font-bold tracking-tight sm:text-4xl">{t('cta_title')}</h2>
+            <h2 className="text-balance font-display text-3xl font-semibold tracking-tight sm:text-4xl">{t('cta_title')}</h2>
             <p className="mt-4 text-lg text-white/80">{t('cta_sub')}</p>
             <ul className="mt-6 flex flex-col gap-2 text-sm text-white/85 sm:flex-row sm:flex-wrap sm:gap-x-6">
               {['hero_note_1', 'hero_note_2', 'hero_note_3'].map((key) => (
@@ -1225,14 +1202,14 @@ function Footer() {
             <p className="mt-4 max-w-xs text-sm leading-6 text-muted-foreground">{t('footer_mission')}</p>
           </div>
           <nav aria-label={t('footer_nav')} className="flex flex-col items-start gap-1">
-            <h2 className="mb-2 text-sm font-bold uppercase tracking-[.12em] text-accent">{t('footer_explore')}</h2>
+            <h2 className="mb-2 text-sm font-semibold text-accent">{t('footer_explore')}</h2>
             <Link to="/register" className="inline-flex min-h-10 items-center text-sm hover:text-accent">{t('cta_register')}</Link>
             <Link to="/help" className="inline-flex min-h-10 items-center text-sm hover:text-accent">{t('footer_help')}</Link>
             <Link to="/terms" className="inline-flex min-h-10 items-center text-sm hover:text-accent">{t('footer_terms')}</Link>
             <Link to="/privacy" className="inline-flex min-h-10 items-center text-sm hover:text-accent">{t('footer_privacy')}</Link>
           </nav>
           <div>
-            <h2 className="mb-3 text-sm font-bold uppercase tracking-[.12em] text-accent">{t('footer_contact')}</h2>
+            <h2 className="mb-3 text-sm font-semibold text-accent">{t('footer_contact')}</h2>
             <p className="mb-4 text-sm leading-6 text-muted-foreground">{t('footer_contact_sub')}</p>
             <div className="flex flex-col gap-2">
               <a href={email ? `mailto:${email}` : '/help'} className="inline-flex min-h-11 items-center gap-3 rounded-xl border border-white/10 bg-white/[.04] px-3 text-sm hover:border-accent/50 hover:bg-white/[.08]">
@@ -1246,7 +1223,7 @@ function Footer() {
             </div>
           </div>
           <div>
-            <h2 className="mb-3 text-sm font-bold uppercase tracking-[.12em] text-accent">{t('footer_follow')}</h2>
+            <h2 className="mb-3 text-sm font-semibold text-accent">{t('footer_follow')}</h2>
             <p className="mb-4 text-sm leading-6 text-muted-foreground">{t('footer_follow_sub')}</p>
             <div className="flex flex-wrap gap-2">
               {[[Camera, 'Instagram', instagram], [Music2, 'TikTok', tiktok]].map(([Icon, label, href]) => href ? <a key={label} href={href} aria-label={label} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-white/10 bg-white/[.04] px-3 text-sm font-semibold hover:border-accent/50 hover:bg-white/[.08]"><Icon size={17} className="text-accent" aria-hidden="true" />{label}<ArrowUpRight size={14} aria-hidden="true" /></a> : <span key={label} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-white/10 bg-white/[.04] px-3 text-sm text-muted-foreground"><Icon size={17} className="text-accent" aria-hidden="true" />{label}</span>)}

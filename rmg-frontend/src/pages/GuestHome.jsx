@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { AnimatePresence, motion, useInView, useReducedMotion } from 'framer-motion'
-import { ArrowDown, ArrowRight, Check, Clock3, Menu, MousePointer2, QrCode, Search, ShoppingBag, Store, UtensilsCrossed } from 'lucide-react'
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
+import { ArrowRight, Check, ChevronDown, Clock3, Menu, MousePointer2, QrCode, Search, ShoppingBag, Store, UtensilsCrossed } from 'lucide-react'
 import { Logo, LangToggle, Button } from '../components/ui'
 import RestaurantMenu from '../components/RestaurantMenu'
 import GuestAccountMenu from '../components/GuestAccountMenu'
@@ -24,8 +24,8 @@ const SHOWN = 6
 // What the "how it works" pictures show: the demo restaurant and two of its dishes
 const DEMO_PLACE = restaurants.find((r) => r.id === demoRestaurantId)
 const STEP_DISHES = seedMenu().filter((d) => d.photo && ['doro-wat', 'special-tibs'].includes(d.id))
-// The dish on the hero's order card
-const HERO_DISH = seedMenu().find((item) => item.id === 'doro-wat')
+// What the hero's caption names under the platter
+const HERO_DISH = { name: { en: 'Special Kitfo', am: 'ስፔሻል ክትፎ' }, price: 1800 }
 const TRUST = ['home_trust_account', 'home_trust_pickup', 'home_trust_lang']
 const STEPS = [
   [Store, 'home_step1'],
@@ -62,7 +62,7 @@ function FoodTile({ item, index, big }) {
     >
       <Link
         to="/restaurants"
-        className="food-tile group flex h-full flex-col overflow-hidden rounded-[1.5rem] border border-border bg-card transition duration-300 hover:-translate-y-1 hover:shadow-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        className="food-tile group flex h-full flex-col overflow-hidden rounded-2xl border border-border bg-card transition-colors duration-150 hover:border-foreground/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
       >
         <span className={`relative block min-h-0 flex-1 overflow-hidden ${big ? 'min-h-64 lg:min-h-0' : 'min-h-40 lg:min-h-0'} ${product ? 'food-tile-tint bg-[#eaf1ec]' : 'bg-muted'}`}>
           <img
@@ -70,12 +70,12 @@ function FoodTile({ item, index, big }) {
             alt=""
             loading="lazy"
             decoding="async"
-            className={`absolute inset-0 h-full w-full transition-transform duration-700 ease-out group-hover:scale-[1.06] ${product ? 'object-contain p-5' : 'object-cover'}`}
+            className={`absolute inset-0 h-full w-full ${product ? 'object-contain p-5' : 'object-cover'}`}
           />
         </span>
         <span className="flex items-end justify-between gap-3 p-4 sm:p-5">
           <span className="min-w-0">
-            <span className={`block font-display font-bold leading-tight text-foreground ${big ? 'text-2xl sm:text-3xl' : 'text-lg'}`}>{title}</span>
+            <span className={`block font-display font-semibold leading-tight text-foreground ${big ? 'text-2xl sm:text-3xl' : 'text-lg'}`}>{title}</span>
             <span className={`mt-1 text-sm leading-snug text-muted-foreground ${big ? 'line-clamp-2 max-w-md' : 'line-clamp-1'}`}>{description}</span>
           </span>
           <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-muted text-foreground transition-colors group-hover:bg-primary group-hover:text-white">
@@ -95,8 +95,7 @@ function FoodExperience() {
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="max-w-2xl">
-            <p className="step-accent text-sm font-bold uppercase tracking-[0.16em] text-primary">{t('home_story_heading')}</p>
-            <h2 id="food-heading" className="mt-3 font-display text-3xl font-bold sm:text-4xl">{t('home_food_title')}</h2>
+            <h2 id="food-heading" className="font-display text-3xl font-semibold sm:text-4xl">{t('home_food_title')}</h2>
             <p className="mt-3 text-lg text-muted-foreground">{t('home_food_sub')}</p>
           </div>
           <Link to="/restaurants" className="featured-accent inline-flex min-h-11 items-center gap-2 rounded-xl px-1 font-semibold text-primary hover:underline">
@@ -189,50 +188,36 @@ function CustomerJourney() {
   const { t } = useLang()
   const reduce = useReducedMotion()
   const steps = useRef(null)
-  // The pictures move only while the steps are on screen
-  const inView = useInView(steps, { amount: 0.3 })
-  const play = inView && !reduce
+  // The pictures show each step as a still from the app; nothing loops
+  const play = false
   return (
     <section id="how-it-works" className="border-y border-border bg-background py-14 sm:py-18 lg:py-20">
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
         <div className="max-w-2xl">
-          <p className="step-accent text-sm font-bold uppercase tracking-[0.16em] text-primary">{t('home_easy_title')}</p>
-          <h2 className="mt-3 font-display text-3xl font-bold sm:text-4xl">{t('home_steps')}</h2>
-          <p className="mt-3 text-lg text-muted-foreground">{t('home_benefits_sub')}</p>
+          <h2 className="font-display text-3xl font-semibold sm:text-4xl">{t('home_steps')}</h2>
+          <p className="mt-3 text-lg text-muted-foreground">{t('home_easy_title')}</p>
         </div>
         {/* Three steps side by side, with an arrow from one to the next */}
-        <ol ref={steps} className="mt-10 grid gap-5 lg:grid-cols-3 lg:gap-8">
-          {STEPS.map(([Icon, key], index) => (
+        <ol ref={steps} className="mt-10 grid gap-5 lg:grid-cols-3 lg:gap-6">
+          {STEPS.map(([, key], index) => (
             <motion.li
               key={key}
               initial={reduce ? false : { opacity: 0, y: 16 }}
               whileInView={reduce ? undefined : { opacity: 1, y: 0 }}
               viewport={{ once: true, amount: 0.3 }}
-              transition={{ duration: reduce ? 0 : 0.35, delay: reduce ? 0 : index * 0.12 }}
+              transition={{ duration: reduce ? 0 : 0.35, delay: reduce ? 0 : index * 0.05, ease: [0.22, 1, 0.36, 1] }}
               className="relative"
             >
-              <article className="flex h-full flex-col rounded-[1.5rem] border border-border bg-card p-4 shadow-sm">
+              <article className="flex h-full flex-col rounded-2xl border border-border bg-card p-3">
                 <StepPicture step={index} play={play} />
-                <div className="flex items-start gap-3 px-2 pb-2 pt-5">
-                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary text-white">
-                    <Icon size={19} aria-hidden="true" />
-                  </span>
+                <div className="flex items-baseline gap-3 px-2 pb-2 pt-4">
+                  <span className="tabular w-5 shrink-0 font-mono text-sm text-muted-foreground"><span className="sr-only">{t('home_step_n')} </span>{index + 1}</span>
                   <div className="min-w-0">
-                    <p className="step-accent text-xs font-bold uppercase tracking-[0.12em] text-primary">
-                      {t('home_step_n')} {index + 1}
-                    </p>
-                    <h3 className="mt-0.5 font-display text-xl font-bold text-foreground">{t(`${key}_t`)}</h3>
-                    <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{t(`${key}_d`)}</p>
+                    <h3 className="font-display text-lg font-semibold text-foreground">{t(`${key}_t`)}</h3>
+                    <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{t(`${key}_d`)}</p>
                   </div>
                 </div>
               </article>
-              {index < STEPS.length - 1 && (
-                <span className="absolute -right-6 top-[5.5rem] z-10 hidden h-9 w-9 place-items-center rounded-full border border-border bg-card text-muted-foreground lg:grid" aria-hidden="true">
-                  <motion.span animate={play ? { x: [0, 4, 0] } : {}} transition={{ duration: 1.4, repeat: Infinity, ease: 'easeInOut', delay: index * 0.3 }}>
-                    <ArrowRight size={16} />
-                  </motion.span>
-                </span>
-              )}
             </motion.li>
           ))}
         </ol>
@@ -320,14 +305,10 @@ export default function GuestHome() {
       <main>
         {/* The hero: what RMG does and the search on a calm background, the food as a whole plate beside it */}
         <section className="guest-hero relative isolate overflow-hidden bg-background">
-          <div aria-hidden="true" className="absolute inset-0 -z-20 bg-[radial-gradient(rgb(23_63_53/0.08)_1px,transparent_1.5px)] [background-size:22px_22px]" />
-          <div aria-hidden="true" className="absolute -right-48 top-1/2 -z-10 h-[52rem] w-[52rem] -translate-y-1/2 rounded-full bg-[radial-gradient(circle,rgb(52_117_87/0.22),transparent_62%)] max-lg:-right-64 max-lg:top-[78%]" />
+          <div aria-hidden="true" className="absolute inset-0 -z-10 bg-[radial-gradient(rgb(23_63_53/0.08)_1px,transparent_1.5px)] [background-size:22px_22px]" />
           <div className="mx-auto grid max-w-6xl items-center gap-12 px-4 pb-14 pt-10 sm:px-6 sm:pt-14 lg:min-h-[min(44rem,calc(100svh-4rem))] lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:gap-14 lg:py-16">
             <motion.div initial={reduce ? false : { opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: reduce ? 0 : 0.4 }} className="min-w-0">
-              <p className="hero-accent hero-chip inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/10 px-3.5 py-1.5 text-sm font-semibold text-primary">
-                <Clock3 size={15} aria-hidden="true" /> {t('home_eyebrow')}
-              </p>
-              <h1 className="mt-5 max-w-[15ch] text-balance font-display text-[clamp(2.4rem,4.6vw,4.25rem)] font-bold leading-[1.05] tracking-[-0.035em] text-foreground">{t('home_title')}</h1>
+              <h1 className="max-w-[15ch] text-balance font-display text-[clamp(2.4rem,4.6vw,4.25rem)] font-semibold leading-[1.05] tracking-[-0.03em] text-foreground">{t('home_title')}</h1>
               <p className="mt-5 max-w-[34rem] text-lg leading-relaxed text-muted-foreground">{t('home_sub')}</p>
               <form onSubmit={search} role="search" className="mt-8 flex w-full min-w-0 max-w-[36rem] flex-col gap-3 sm:flex-row sm:items-stretch">
                 <label className="relative min-w-0 flex-1">
@@ -346,88 +327,38 @@ export default function GuestHome() {
                   {t('home_find')} <ArrowRight size={18} aria-hidden="true" />
                 </Button>
               </form>
-              <ul className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-sm font-medium text-foreground">
+              <ul className="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-sm text-muted-foreground">
                 {TRUST.map((key) => (
                   <li key={key} className="inline-flex items-center gap-2">
-                    <span className="grid h-5 w-5 place-items-center rounded-full bg-primary text-white">
-                      <Check size={12} strokeWidth={3} aria-hidden="true" />
-                    </span>
+                    <Check size={16} aria-hidden="true" />
                     {t(key)}
                   </li>
                 ))}
               </ul>
             </motion.div>
 
-            {/* The platter whole, as a plate, with what ordering feels like floating around it */}
-            <div className="relative mx-auto w-full max-w-[22rem] sm:max-w-[30rem] lg:max-w-[34rem]" aria-hidden="true">
-              <div className="rounded-full bg-card/60 p-3 shadow-[0_30px_80px_-30px_rgb(12_24_20/0.55)] ring-1 ring-primary/10 sm:p-4">
-                <motion.img
-                  src={platter}
-                  alt=""
-                  width={760}
-                  height={756}
-                  fetchPriority="high"
-                  loading="eager"
-                  initial={reduce ? false : { rotate: -14, scale: 0.94, opacity: 0 }}
-                  animate={{ rotate: 0, scale: 1, opacity: 1 }}
-                  transition={{ duration: reduce ? 0 : 0.9, ease: [0.22, 1, 0.36, 1] }}
-                  className="aspect-square w-full rounded-full object-cover"
-                />
-              </div>
-              <div className="hero-bob absolute -right-1 top-4 [animation-delay:-1s]">
+            {/* The platter, whole, as the one picture on the page; under it, what it is and what it costs */}
+            <figure className="mx-auto w-full max-w-[22rem] sm:max-w-[30rem] lg:max-w-[34rem]">
               <motion.img
-                src={coffee}
+                src={platter}
                 alt=""
-                initial={reduce ? false : { opacity: 0, scale: 0.7 }}
-                animate={{ opacity: 1, scale: 1 }}
-                transition={{ delay: reduce ? 0 : 0.45, duration: reduce ? 0 : 0.4 }}
-                className="h-20 w-20 rounded-full object-cover shadow-lg ring-4 ring-background sm:h-24 sm:w-24"
-              />
-              </div>
-              <div className="hero-bob absolute -left-3 bottom-10 [animation-delay:-3s]">
-              <motion.img
-                src={burgerPizza}
-                alt=""
-                initial={reduce ? false : { opacity: 0, scale: 0.7 }}
-                animate={{ opacity: 1, scale: 1 }}
-                transition={{ delay: reduce ? 0 : 0.55, duration: reduce ? 0 : 0.4 }}
-                className="h-20 w-20 rounded-full object-cover shadow-lg ring-4 ring-background sm:h-24 sm:w-24"
-              />
-              </div>
-              <motion.div
-                initial={reduce ? false : { opacity: 0, y: 10 }}
+                width={760}
+                height={756}
+                fetchPriority="high"
+                loading="eager"
+                initial={reduce ? false : { opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: reduce ? 0 : 0.7, duration: reduce ? 0 : 0.4 }}
-                className="hero-bob absolute -left-2 top-[12%] flex items-center gap-3 rounded-2xl border border-border bg-card/95 p-3 pr-4 shadow-xl backdrop-blur sm:-left-8"
-              >
-                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary text-white">
-                  <Check size={20} strokeWidth={2.5} />
-                </span>
-                <span className="leading-tight">
-                  <span className="block text-sm font-bold text-foreground">{t('home_card_ready')}</span>
-                  <span className="block text-xs text-muted-foreground">{t('home_card_ready_sub')}</span>
-                </span>
-              </motion.div>
+                transition={{ duration: reduce ? 0 : 0.4, ease: [0.22, 1, 0.36, 1] }}
+                className="aspect-square w-full rounded-full object-cover shadow-[0_24px_48px_-24px_rgb(12_24_20/0.35)]"
+              />
               {HERO_DISH && (
-                <motion.div
-                  initial={reduce ? false : { opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: reduce ? 0 : 0.85, duration: reduce ? 0 : 0.4 }}
-                  className="hero-bob absolute -bottom-4 right-0 flex items-center [animation-delay:-2s] gap-3 rounded-2xl border border-border bg-card/95 p-2.5 pr-4 shadow-xl backdrop-blur sm:-right-6"
-                >
-                  {HERO_DISH.photo && <img loading="lazy" decoding="async" src={HERO_DISH.photo} alt="" className="h-12 w-12 shrink-0 rounded-xl object-cover" />}
-                  <span className="leading-tight">
-                    <span className="block text-sm font-bold text-foreground">{pick(HERO_DISH.name)}</span>
-                    <span className="mt-0.5 flex items-center gap-2 text-xs text-muted-foreground">
-                      <span className="hero-accent tabular font-semibold text-primary">{formatETB(HERO_DISH.price, lang)}</span>
-                      <span className="inline-flex items-center gap-1">
-                        <Clock3 size={12} /> {t('home_card_time')}
-                      </span>
-                    </span>
-                  </span>
-                </motion.div>
+                <figcaption className="mt-5 flex items-center justify-center gap-3 text-sm">
+                  <span className="font-semibold text-foreground">{pick(HERO_DISH.name)}</span>
+                  <span className="hero-accent tabular text-primary">{formatETB(HERO_DISH.price, lang)}</span>
+                  <span className="inline-flex items-center gap-1 text-muted-foreground"><Clock3 size={14} aria-hidden="true" /> {t('home_card_time')}</span>
+                </figcaption>
               )}
-            </div>
+            </figure>
           </div>
         </section>
 
@@ -435,7 +366,7 @@ export default function GuestHome() {
           <div className="mx-auto max-w-6xl px-4 sm:px-6">
             <div className="mb-7 flex flex-wrap items-end justify-between gap-4 sm:mb-9">
               <div className="max-w-2xl">
-                <h2 className="font-display text-3xl font-bold leading-tight sm:text-4xl">{t('home_open')}</h2>
+                <h2 className="font-display text-3xl font-semibold leading-tight sm:text-4xl">{t('home_open')}</h2>
                 <p className="mt-3 text-base leading-relaxed text-muted-foreground sm:text-lg">{t('home_restaurants_sub')}</p>
               </div>
               <Link to="/restaurants" className="featured-accent inline-flex min-h-11 items-center gap-2 rounded-xl px-1 font-semibold text-primary hover:underline">
@@ -455,36 +386,34 @@ export default function GuestHome() {
         <AdBanner />
 
         <section className="border-y border-border bg-background py-14 text-foreground sm:py-16">
-          <div className="mx-auto max-w-6xl px-4 sm:px-6">
-            <div className="max-w-2xl">
-              <h2 className="mt-3 font-display text-3xl font-bold leading-tight sm:text-4xl">{t('home_benefits_title')}</h2>
+          <div className="mx-auto grid max-w-6xl gap-8 px-4 sm:px-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)] lg:gap-16">
+            <div className="max-w-md">
+              <h2 className="font-display text-3xl font-semibold leading-tight sm:text-4xl">{t('home_benefits_title')}</h2>
               <p className="mt-3 text-lg text-muted-foreground">{t('home_benefits_sub')}</p>
             </div>
-            <ol className="mt-8 grid max-w-5xl gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <ul className="divide-y divide-border border-y border-border">
               {benefits.map(([Icon, key], i) => {
                 const isExpanded = expandedBenefit === i
                 return (
-                  <li key={key} className="min-w-0">
-                    <article className="h-full rounded-xl border border-border bg-white p-5 sm:p-6">
-                      <span className="grid h-10 w-10 place-items-center rounded-lg bg-primary text-white"><Icon size={20} aria-hidden="true" /></span>
-                      <p className="mt-4 text-xs font-bold uppercase tracking-[0.12em] text-primary">0{i + 1} · {t('home_benefit_label')}</p>
-                      <h3 className="mt-1 font-display text-lg font-bold sm:text-xl">{t(`${key}_t`)}</h3>
-                      <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{t(`${key}_d`)}</p>
-                      <button type="button" aria-expanded={isExpanded} aria-controls={`guest-benefit-detail-${i}`} onClick={() => setExpandedBenefit(isExpanded ? null : i)} className="mt-4 inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">{isExpanded ? t('home_benefit_less') : t('home_benefit_more')}<ArrowDown size={15} aria-hidden="true" /></button>
-                      <AnimatePresence initial={false}>
-                        {isExpanded && <motion.div id={`guest-benefit-detail-${i}`} initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: reduce ? 0 : 0.18 }} className="overflow-hidden">
-                          <p className="mt-3 border-t border-border pt-3 text-sm leading-relaxed text-muted-foreground">{t(`${key}_more`)}</p>
-                        </motion.div>}
-                      </AnimatePresence>
-                    </article>
+                  <li key={key}>
+                    <button type="button" aria-expanded={isExpanded} aria-controls={`guest-benefit-detail-${i}`} onClick={() => setExpandedBenefit(isExpanded ? null : i)} className="flex w-full cursor-pointer items-start gap-4 py-5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+                      <Icon size={18} strokeWidth={1.75} className="mt-1 shrink-0 text-muted-foreground" aria-hidden="true" />
+                      <span className="min-w-0 flex-1">
+                        <span className="block font-display text-lg font-semibold">{t(`${key}_t`)}</span>
+                        <span className="mt-1 block text-sm leading-relaxed text-muted-foreground">{t(`${key}_d`)}</span>
+                      </span>
+                      <span className="sr-only">{isExpanded ? t('home_benefit_less') : t('home_benefit_more')}</span>
+                      <ChevronDown size={18} className={`mt-1 shrink-0 text-muted-foreground transition-transform duration-150 ${isExpanded ? 'rotate-180' : ''}`} aria-hidden="true" />
+                    </button>
+                    <AnimatePresence initial={false}>
+                      {isExpanded && <motion.p id={`guest-benefit-detail-${i}`} initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: reduce ? 0 : 0.18, ease: [0.22, 1, 0.36, 1] }} className="-mt-2 pb-5 pl-[2.125rem] pr-8 text-sm leading-relaxed text-muted-foreground">
+                        {t(`${key}_more`)}
+                      </motion.p>}
+                    </AnimatePresence>
                   </li>
                 )
               })}
-            </ol>
-            <div className="mt-5 flex flex-wrap gap-x-6 gap-y-2 rounded-xl border border-border bg-white px-4 py-4 text-sm text-foreground sm:px-5">
-              <span className="inline-flex items-center gap-2"><Check size={16} className="text-success" aria-hidden="true" />{t('home_easy_sub')}</span>
-              <span className="inline-flex items-center gap-2"><Check size={16} className="text-success" aria-hidden="true" />{t('home_benefit4_t')}</span>
-            </div>
+            </ul>
           </div>
         </section>
 
@@ -492,14 +421,6 @@ export default function GuestHome() {
 
         <FoodExperience />
 
-        {all.length > 0 && (
-          <section className="mx-auto max-w-6xl px-4 pb-10 pt-6 sm:px-6">
-            <Link to="/restaurants" className="group flex min-h-20 items-center justify-between rounded-xl border border-border bg-white px-5 py-4 text-foreground shadow-sm transition-colors hover:border-primary/40 hover:bg-muted sm:px-6">
-              <span className="font-display text-lg font-bold sm:text-xl">{t('home_all')}</span>
-              <span className="grid h-10 w-10 place-items-center rounded-lg bg-primary text-white transition-transform group-hover:translate-x-1"><ArrowRight size={19} aria-hidden="true" /></span>
-            </Link>
-          </section>
-        )}
 
       </main>
 

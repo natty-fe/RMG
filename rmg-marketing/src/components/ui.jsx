@@ -10,7 +10,7 @@ export function Logo({ to = '/' }) {
       <span className="grid h-9 w-9 place-items-center rounded-xl bg-primary text-on-primary">
         <UtensilsCrossed size={18} aria-hidden="true" />
       </span>
-      <span className="font-display text-xl font-bold tracking-tight">RMG</span>
+      <span className="font-display text-xl font-semibold tracking-tight">RMG</span>
     </Link>
   )
 }
@@ -108,7 +108,7 @@ const statusStyles = {
 export function StatusBadge({ status }) {
   const { t } = useLang()
   return (
-    <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold ${statusStyles[status]}`}>
+    <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${statusStyles[status]}`}>
       <span className="h-1.5 w-1.5 rounded-full bg-current" aria-hidden="true" />
       {t(`status_${status}`)}
     </span>
