@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, CircleUserRound, LogIn, Save, ShieldCheck } from 'lucide-react'
 import { Button, LangToggle, Logo, StatusBadge } from '../components/ui'
 import GuestAccountMenu from '../components/GuestAccountMenu'
@@ -15,7 +15,11 @@ export default function CustomerAccount() {
   const telegramBox = useRef(null)
   const [profile, setProfile] = useState(customerSession)
   const [orders, setOrders] = useState([])
-  const [view, setView] = useState('login')
+  const [params] = useSearchParams()
+  const navigate = useNavigate()
+  // Opened from a table's page: only a way back to that table, never to the rest of the site
+  const back = /^\/order\/[\w-]+\/[\w-]+(\?[\w=&%.-]*)?$/.test(params.get('back') ?? '') ? params.get('back') : null
+  const [view, setView] = useState(params.get('mode') === 'register' ? 'register' : 'login')
   const [email, setEmail] = useState('')
   const [code, setCode] = useState('')
   const [form, setForm] = useState({ name: '', email: '', phone: '', password: '' })
@@ -28,6 +32,11 @@ export default function CustomerAccount() {
     setError('')
     setNotice('')
   }, [])
+  // Signed in from a table: straight back to it
+  const signedInBefore = useRef(Boolean(customerSession()?.token))
+  useEffect(() => {
+    if (back && profile?.token && !signedInBefore.current) navigate(back, { replace: true })
+  }, [back, profile?.token, navigate])
 
   useEffect(() => {
     const current = new URL(window.location.href)
@@ -99,12 +108,12 @@ export default function CustomerAccount() {
     <div className="guest min-h-dvh">
       <header className="glass sticky top-0 z-40 rounded-none border-x-0 border-t-0">
         <div className="mx-auto flex h-16 max-w-5xl items-center justify-between px-4 sm:px-6">
-          <Logo />
-          <div className="flex items-center gap-2"><LangToggle /><GuestAccountMenu /></div>
+          <Logo to={back ? null : '/'} />
+          <div className="flex items-center gap-2"><LangToggle /><GuestAccountMenu back={back} /></div>
         </div>
       </header>
       <main className="mx-auto max-w-3xl px-4 py-8 sm:px-6">
-        <Link to="/" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-muted-foreground hover:text-foreground"><ArrowLeft size={17} />{t('nav_home')}</Link>
+        <Link to={back ?? '/'} className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-muted-foreground hover:text-foreground"><ArrowLeft size={17} />{t(back ? 'acct_back_table' : 'nav_home')}</Link>
         {customerDemo && (
           <p className="mx-auto mt-4 max-w-lg rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">{t('customer_demo_note')}</p>
         )}
@@ -168,7 +177,7 @@ export default function CustomerAccount() {
           </section>
         )}
       </main>
-      <PublicFooter />
+      {!back && <PublicFooter />}
     </div>
   )
 }

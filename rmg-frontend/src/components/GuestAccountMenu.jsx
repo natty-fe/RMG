@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { CircleUserRound, LogOut } from 'lucide-react'
+import { CircleUserRound, LogIn, LogOut, Settings, UserPlus } from 'lucide-react'
 import { useLang } from '../lib/i18n'
 import { customerSession, logoutCustomer, onCustomerSession } from '../lib/customer-account'
 
-export default function GuestAccountMenu({ light = false }) {
+// The account button at the right end of a guest header.
+// Signed out: Log in or Create account. Signed in: Profile settings or Sign out.
+// `back`: the page to come back to from the account page (a table's page, so the guest stays at it).
+export default function GuestAccountMenu({ light = false, back = null }) {
   const { t } = useLang()
   const navigate = useNavigate()
   const [session, setSession] = useState(customerSession)
@@ -26,37 +29,50 @@ export default function GuestAccountMenu({ light = false }) {
     }
   }, [open])
 
-  if (!session) {
-    return <Link to="/account" aria-label={t('profile')} title={t('profile')} className={`guest-profile-trigger grid h-11 w-11 place-items-center rounded-full ${light ? 'text-white' : 'text-primary'}`}><span className="guest-profile-avatar grid h-9 w-9 place-items-center rounded-full"><CircleUserRound size={20} aria-hidden="true" /></span></Link>
-  }
-
+  const to = (mode) => `/account?${new URLSearchParams({ ...(mode && { mode }), ...(back && { back }) })}`
   const signOut = async () => {
     setBusy(true)
     await logoutCustomer()
     setBusy(false)
     setOpen(false)
     setConfirm(false)
-    navigate('/', { replace: true })
+    // At a table the guest stays where they are; elsewhere they go to the home page
+    if (!back) navigate('/', { replace: true })
   }
+  const item = 'flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-lg px-3 text-left text-sm font-medium hover:bg-muted'
+  const initial = session?.name?.trim()?.[0]?.toUpperCase()
 
   return (
     <div className="relative" ref={rootRef}>
-      <button onClick={() => (setOpen(!open), setConfirm(false))} aria-label={t('profile')} aria-expanded={open} className={`guest-profile-trigger grid h-11 w-11 place-items-center rounded-full ${light ? 'text-white' : 'text-primary'}`}><span className="guest-profile-avatar grid h-9 w-9 place-items-center rounded-full"><CircleUserRound size={20} aria-hidden="true" /></span></button>
-      {open && <>
-        <div className="absolute right-0 top-12 z-50 w-64 rounded-xl border border-border bg-white p-3 text-foreground shadow-lg">
-          <p className="px-2 pb-2 text-sm font-semibold">{session.name}</p>
-          {!confirm ? <>
-            <Link to="/account" onClick={() => setOpen(false)} className="flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm font-semibold hover:bg-muted"><CircleUserRound size={17} />{t('profile')}</Link>
-            <button onClick={() => setConfirm(true)} className="mt-1 flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-lg px-2 text-left text-sm font-semibold hover:bg-muted"><LogOut size={17} />{t('staff_signout')}</button>
-          </> : <div role="alert" className="rounded-lg bg-muted p-2">
-            <p className="text-sm font-semibold">{t('signout_question')}</p>
-            <div className="mt-2 flex gap-2">
-              <button onClick={() => setConfirm(false)} className="min-h-10 flex-1 cursor-pointer rounded-lg border border-border bg-white text-sm font-semibold">{t('action_cancel')}</button>
-              <button onClick={signOut} disabled={busy} className="min-h-10 flex-1 cursor-pointer rounded-lg bg-primary px-2 text-sm font-semibold text-white disabled:opacity-60">{t('signout_action')}</button>
+      <button onClick={() => (setOpen(!open), setConfirm(false))} aria-label={t('profile')} aria-expanded={open} aria-haspopup="menu" className={`guest-profile-trigger grid h-11 w-11 cursor-pointer place-items-center rounded-full ${light ? 'text-white' : 'text-primary'}`}>
+        <span className="guest-profile-avatar grid h-9 w-9 place-items-center rounded-full font-semibold">
+          {session && initial ? initial : <CircleUserRound size={20} aria-hidden="true" />}
+        </span>
+      </button>
+      {open && (
+        <div role="menu" className="absolute right-0 top-12 z-50 w-64 rounded-xl border border-border bg-card p-1.5 text-foreground shadow-lg">
+          {!session ? (
+            <>
+              <Link role="menuitem" to={to('login')} onClick={() => setOpen(false)} className={item}><LogIn size={17} className="text-muted-foreground" aria-hidden="true" />{t('staff_signin')}</Link>
+              <Link role="menuitem" to={to('register')} onClick={() => setOpen(false)} className={item}><UserPlus size={17} className="text-muted-foreground" aria-hidden="true" />{t('customer_create')}</Link>
+            </>
+          ) : !confirm ? (
+            <>
+              <p className="truncate px-3 pb-1.5 pt-2 text-sm font-semibold">{session.name}</p>
+              <Link role="menuitem" to={to()} onClick={() => setOpen(false)} className={item}><Settings size={17} className="text-muted-foreground" aria-hidden="true" />{t('acct_settings')}</Link>
+              <button role="menuitem" onClick={() => setConfirm(true)} className={item}><LogOut size={17} className="text-muted-foreground" aria-hidden="true" />{t('staff_signout')}</button>
+            </>
+          ) : (
+            <div role="alert" className="rounded-lg bg-muted p-2">
+              <p className="text-sm font-semibold">{t('signout_question')}</p>
+              <div className="mt-2 flex gap-2">
+                <button onClick={() => setConfirm(false)} className="min-h-10 flex-1 cursor-pointer rounded-lg border border-border bg-card text-sm font-semibold">{t('action_cancel')}</button>
+                <button onClick={signOut} disabled={busy} className="min-h-10 flex-1 cursor-pointer rounded-lg bg-primary px-2 text-sm font-semibold text-white disabled:opacity-60">{t('signout_action')}</button>
+              </div>
             </div>
-          </div>}
+          )}
         </div>
-      </>}
+      )}
     </div>
   )
 }

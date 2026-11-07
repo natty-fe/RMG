@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useRef, useState } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import { motion, AnimatePresence, useMotionValue, useTransform } from 'framer-motion'
 import { MessageSquareWarning, ArrowLeft, ArrowRight, Plus, Minus, ShoppingBag, X, CircleCheck, Clock, ChefHat, AlertTriangle, Utensils, Bell, BellRing, Receipt, HandCoins, Smartphone, Check, Trash2, Search, Info, MapPin, ConciergeBell } from 'lucide-react'
 import GuestUpdates from '../components/GuestUpdates'
@@ -1408,6 +1408,7 @@ function RestaurantOrderPage() {
 function RestaurantPage({ scope }) {
   const [darkTheme, toggleTheme] = useGuestTheme(true)
   const { restaurantId, tableId } = useParams()
+  const location = useLocation()
   const { t, pick, lang } = useLang()
   const { count, subtotal, add, clear, lines: cartLines } = useCart()
   const [clearing, setClearing] = useState(false) // asking before the whole order is removed
@@ -1525,7 +1526,8 @@ function RestaurantPage({ scope }) {
         <div className="mx-auto flex min-h-14 max-w-[1600px] items-center gap-3 px-4 py-0.5 sm:px-6">
           {/* A guest at a table stays on the table's page: no way back to the site from here */}
           {!isTable && <Link to="/restaurants" aria-label={t('nav_back')} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-muted-foreground hover:bg-muted"><ArrowLeft size={20} /></Link>}
-          <Logo to={isTable ? null : '/'} compact />
+          {/* On a phone at a table the bar is full, and the banner below shows whose place this is */}
+          <span className={isTable ? 'max-sm:hidden' : ''}><Logo to={isTable ? null : '/'} compact /></span>
           <span className="hidden h-9 w-px bg-border sm:block" />
           {/* On a phone at a table the banner below already names the restaurant, so the waiter gets this space */}
           <div className={`min-w-0 flex-1 ${tableWaiter && staffName(tableWaiter) ? 'max-sm:sr-only' : ''}`}><h1 className="truncate text-lg font-bold sm:text-xl">{pick(restaurant.name)}</h1><p className="truncate text-sm text-muted-foreground">{pick(restaurant.cuisine)}</p></div>
@@ -1538,7 +1540,7 @@ function RestaurantPage({ scope }) {
             const called = requests.some((r) => r.tableId === tableId && r.kind === 'call' && !r.done)
             return <button onClick={() => (called ? cancelCall(tableId) : callWaiter(tableId))} aria-label={called ? t('waiter_cancel') : t('welcome_call')} className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-xl border border-border px-3 text-sm font-semibold transition-colors hover:bg-muted max-sm:mr-auto"><ConciergeBell size={16} aria-hidden="true" /><span className="max-sm:sr-only">{called ? t('waiter_cancel') : t('welcome_call')}</span></button>
           })()}
-          <div className="ml-auto flex shrink-0 items-center gap-2"><UpdatesBell restaurantId={restaurant.id} onOpenDish={openItem} /><GuestThemeToggle dark={darkTheme} onToggle={toggleTheme} /><LangToggle compact />{!isTable && <GuestAccountMenu />}</div>
+          <div className="ml-auto flex shrink-0 items-center gap-2"><UpdatesBell restaurantId={restaurant.id} onOpenDish={openItem} /><GuestThemeToggle dark={darkTheme} onToggle={toggleTheme} /><LangToggle compact /><GuestAccountMenu back={isTable ? `${location.pathname}${location.search}` : null} /></div>
         </div>
       </header>
       <header className="hidden relative overflow-hidden text-white">

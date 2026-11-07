@@ -970,6 +970,8 @@ export default {
   customer_back_register: 'Gara galmee deebi’i',
   customer_back_login: 'Gara seensaatti deebi’i',
   customer_create: 'Akkaawuntii uumi',
+  acct_settings: 'Qindaa’ina piroofaayilii',
+  acct_back_table: 'Gara gabatee keessaniitti deebi’aa',
   customer_email: 'Teessoo imeelii',
   customer_send_code: 'Koodii mirkaneessaa ergi',
   customer_telegram_setup: 'Seensi Telegram ammaaf hin qophoofne.',
