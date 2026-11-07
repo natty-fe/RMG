@@ -1282,7 +1282,7 @@ const initialsOf = (name) =>
 
 // The restaurant's front: its cover, badge and name, whether it is open, how guests are served,
 // and (for takeaway) the map
-function RestaurantBanner({ restaurant, isTable, tableLabel, darkTheme }) {
+function RestaurantBanner({ restaurant, isTable, tableLabel, waiter, darkTheme }) {
   const { t, pick } = useLang()
   const chips = (
     <div className="flex min-w-0 flex-wrap items-center gap-2 text-sm">
@@ -1290,6 +1290,12 @@ function RestaurantBanner({ restaurant, isTable, tableLabel, darkTheme }) {
         {isTable ? <Utensils size={15} aria-hidden="true" /> : <ShoppingBag size={15} aria-hidden="true" />}
         {isTable ? `${t('menu_table')} ${tableLabel}` : t('dir_takeaway')}
       </span>
+      {waiter && (
+        <span className="inline-flex min-h-9 items-center gap-2 rounded-full bg-muted py-0.5 pl-0.5 pr-3 text-foreground">
+          <Avatar staffId={waiter} name={staffName(waiter)} size={32} />
+          <span className="leading-tight"><span className="block text-[11px] text-muted-foreground">{t('your_waiter')}</span><b>{staffName(waiter)}</b></span>
+        </span>
+      )}
       <span className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-muted px-3 text-muted-foreground">
         <Clock size={15} aria-hidden="true" /> {t('home_card_time')}
       </span>
@@ -1487,9 +1493,7 @@ function RestaurantPage({ scope }) {
           </span>
           <h1 className="mt-4 font-display text-2xl font-bold">{t(`${problem}_title`)}</h1>
           <p className="mt-2 text-muted-foreground">{t(`${problem}_sub`)}</p>
-          <Button as={Link} to={isTable ? '/scan' : '/restaurants'} className="mt-6">
-            {t(isTable ? 'nav_back' : 'nav_directory')}
-          </Button>
+          {!isTable && <Button as={Link} to="/restaurants" className="mt-6">{t('nav_directory')}</Button>}
         </div>
       </div>
     )
@@ -1516,18 +1520,18 @@ function RestaurantPage({ scope }) {
     <div className={`guest guest-order min-h-dvh pb-28 lg:pb-0 ${darkTheme ? 'guest-dark' : ''}`}>
       <header className="glass sticky top-0 z-40 rounded-none border-x-0 border-t-0">
         <div className="mx-auto flex min-h-14 max-w-[1600px] items-center gap-3 px-4 py-0.5 sm:px-6">
-          <Link to={isTable ? '/scan' : '/restaurants'} aria-label={t('nav_back')} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-muted-foreground hover:bg-muted"><ArrowLeft size={20} /></Link>
-          <Logo to="/" compact />
+          {/* A guest at a table stays on the table's page: no way back to the site from here */}
+          {!isTable && <Link to="/restaurants" aria-label={t('nav_back')} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-muted-foreground hover:bg-muted"><ArrowLeft size={20} /></Link>}
+          <Logo to={isTable ? null : '/'} compact />
           <span className="hidden h-9 w-px bg-border sm:block" />
           <div className="min-w-0 flex-1"><h1 className="truncate text-lg font-bold sm:text-xl">{pick(restaurant.name)}</h1><p className="truncate text-sm text-muted-foreground">{pick(restaurant.cuisine)}</p></div>
           {isTable ? <span className="hidden items-center gap-2 rounded-xl bg-primary/10 px-3 py-2 text-sm font-bold text-primary sm:inline-flex"><Utensils size={16} />{t('menu_table')} {tableLabel}</span> : <span className="hidden items-center gap-2 rounded-xl bg-muted px-3 py-2 text-sm font-bold sm:inline-flex"><ShoppingBag size={16} />{t('dir_takeaway')}</span>}
-          {tableWaiter && <span className="hidden items-center gap-2 text-sm xl:inline-flex"><Avatar staffId={tableWaiter} name={staffName(tableWaiter)} size={34} /><span><span className="block text-xs text-muted-foreground">{t('your_waiter')}</span><b>{staffName(tableWaiter)}</b></span></span>}
           {access.code && <span className="hidden rounded-lg bg-muted px-3 py-2 text-xs text-muted-foreground md:inline-block">{t('code_share')}: <b className="tabular text-foreground">{access.code}</b></span>}
           {isTable && settings.guestCall && <>
             <button onClick={() => callWaiter(tableId)} aria-label={requests.some((r) => r.tableId === tableId && r.kind === 'call' && !r.done) ? t('call_sent') : t('welcome_call')} className="hidden min-h-11 items-center gap-2 rounded-xl border border-border px-3 text-sm font-semibold hover:bg-muted sm:inline-flex"><BellRing size={16} />{requests.some((r) => r.tableId === tableId && r.kind === 'call' && !r.done) ? t('call_sent') : t('welcome_call')}</button>
             <button onClick={() => callWaiter(tableId)} aria-label={t('welcome_call')} className="grid h-10 w-10 place-items-center rounded-lg border border-border sm:hidden"><BellRing size={17} /></button>
           </>}
-          <div className="ml-auto flex shrink-0 items-center gap-2"><GuestThemeToggle dark={darkTheme} onToggle={toggleTheme} /><LangToggle compact /><GuestAccountMenu /></div>
+          <div className="ml-auto flex shrink-0 items-center gap-2"><GuestThemeToggle dark={darkTheme} onToggle={toggleTheme} /><LangToggle compact />{!isTable && <GuestAccountMenu />}</div>
         </div>
       </header>
       <header className="hidden relative overflow-hidden text-white">
@@ -1536,10 +1540,10 @@ function RestaurantPage({ scope }) {
         <div className="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent" aria-hidden="true" />
         <div className="relative mx-auto max-w-3xl px-4 pb-7 pt-4">
           <div className="glass-dark sticky top-16 z-30 flex items-center justify-between rounded-xl px-2">
-            <Link to={isTable ? '/scan' : '/restaurants'} aria-label={t('nav_back')} className="grid h-11 w-11 place-items-center rounded-full bg-white/15 hover:bg-white/25">
+            {isTable ? <span /> : <Link to="/restaurants" aria-label={t('nav_back')} className="grid h-11 w-11 place-items-center rounded-full bg-white/15 hover:bg-white/25">
               <ArrowLeft size={20} />
-            </Link>
-            <div className="flex items-center gap-2"><LangToggle className="text-foreground" /><GuestAccountMenu light /></div>
+            </Link>}
+            <div className="flex items-center gap-2"><LangToggle className="text-foreground" />{!isTable && <GuestAccountMenu light />}</div>
           </div>
           <h1 className="mt-4 font-display text-3xl font-bold">{pick(restaurant.name)}</h1>
           <p className="text-white/85">{pick(restaurant.cuisine)}</p>
@@ -1585,16 +1589,14 @@ function RestaurantPage({ scope }) {
         <main className="mx-auto max-w-md px-4 py-10 text-center">
           <p className="font-display text-xl font-bold">{t('rest_offline_title')}</p>
           <p className="mt-2 text-muted-foreground">{t('rest_offline_sub')}</p>
-          <Button as={Link} to={isTable ? '/scan' : '/restaurants'} variant="secondary" className="mt-6">
-            {t(isTable ? 'nav_back' : 'nav_directory')}
-          </Button>
+          {!isTable && <Button as={Link} to="/restaurants" variant="secondary" className="mt-6">{t('nav_directory')}</Button>}
         </main>
       ) : (
         <>
         <main className="mx-auto grid w-full max-w-[1600px] gap-6 px-4 pb-6 pt-3 sm:px-6 lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_360px]">
           <section className="min-w-0">
             {!canOrder && <p role="status" className="mb-4 flex items-center gap-2 rounded-xl bg-warning-soft p-3 text-sm font-semibold text-warning"><Clock size={16} />{t('rest_closed_now')}</p>}
-            <RestaurantBanner restaurant={restaurant} isTable={isTable} tableLabel={tableLabel} darkTheme={darkTheme} />
+            <RestaurantBanner restaurant={restaurant} isTable={isTable} tableLabel={tableLabel} waiter={tableWaiter && staffName(tableWaiter) ? tableWaiter : null} darkTheme={darkTheme} />
             <GuestUpdates restaurantId={restaurant.id} restaurantName={pick(restaurant.name)} onOpenDish={openItem} />
             {liveMine.length > 0 && <ul className="mb-4 space-y-2" aria-label={t('my_orders')}>{liveMine.map((o) => <li key={o.number}><button onClick={() => setViewing(o.number)} className="flex min-h-12 w-full items-center gap-3 rounded-xl border border-border bg-white px-4 text-left text-sm"><ChefHat size={17} className="shrink-0 text-primary" /><span className="flex-1 font-semibold">{t('my_order')} {o.number}</span><StatusBadge status={tickets.find((x) => x.id === o.number)?.status ?? 'pending'} /></button></li>)}</ul>}
             <div className="guest-menu-toolbar sticky top-16 z-30 flex w-full flex-col gap-1 rounded-2xl border border-border bg-white/95 px-2 py-1.5 shadow-sm backdrop-blur-xl">
@@ -1708,6 +1710,8 @@ function RestaurantPage({ scope }) {
   )
 }
 
+// The site's footer links lead off the page, so a guest who scanned a table's QR code doesn't get it
 export default function RestaurantOrder() {
-  return <><RestaurantOrderPage /><PublicFooter /></>
+  const { tableId } = useParams()
+  return <><RestaurantOrderPage />{!tableId && <PublicFooter />}</>
 }

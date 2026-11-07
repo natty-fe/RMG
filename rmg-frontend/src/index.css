@@ -32,6 +32,18 @@
 html {
   font-size: 17px;
   scroll-behavior: smooth;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+/* Phones zoom the page in when a text box under 16px is tapped, and leave it zoomed: on touch
+   screens every text box is at least 16px, so tapping one never zooms */
+@media (pointer: coarse) {
+  input:not([type='checkbox']):not([type='radio']):not([type='range']),
+  textarea,
+  select {
+    font-size: max(16px, 1em) !important;
+  }
 }
 
 /* Minimal canvas: a soft pastel wash that glass surfaces blur over */

@@ -7,7 +7,8 @@ import PublicFooter from '../components/PublicFooter'
 import { useLang } from '../lib/i18n'
 
 // Shared, focused layout for the guest QR entry screens.
-export function Stage({ back, children }) {
+// `table`: the guest scanned a table's QR code, so nothing leads off this table
+export function Stage({ back, table = false, children }) {
   const { t } = useLang()
   return (
     <div className="guest guest-stage relative flex min-h-dvh flex-col overflow-hidden">
@@ -19,10 +20,10 @@ export function Stage({ back, children }) {
         ) : (
           <span />
         )}
-        <div className="flex items-center gap-2"><LangToggle className="text-foreground" /><GuestAccountMenu /></div>
+        <div className="flex items-center gap-2"><LangToggle className="text-foreground" />{!table && <GuestAccountMenu />}</div>
       </header>
       <main className="relative mx-auto flex w-full max-w-sm flex-1 flex-col items-center px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-center">{children}</main>
-      <PublicFooter />
+      {!table && <PublicFooter />}
     </div>
   )
 }
@@ -33,7 +34,7 @@ export function TableCode({ onJoin }) {
   const [code, setCode] = useState('')
   const [wrong, setWrong] = useState(false)
   return (
-    <Stage back="/scan">
+    <Stage table>
       <div className="mt-8 grid h-14 w-14 place-items-center rounded-full bg-muted text-xl font-bold text-foreground"><span aria-hidden="true">#</span></div>
       <form
         className="mt-7 w-full"

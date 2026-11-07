@@ -3,15 +3,17 @@ import { useEffect, useRef, useState } from 'react'
 import { Check, ChevronDown, Languages, UtensilsCrossed } from 'lucide-react'
 import { useLang } from '../lib/i18n'
 
+// to={null} shows the logo without a link (a guest at a table has nowhere else to go)
 export function Logo({ to = '/', light = false, compact = false }) {
   const { t } = useLang()
+  const Box = to === null ? 'span' : Link
   return (
-    <Link to={to} className="flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center gap-2" aria-label={t('nav_home')}>
+    <Box {...(to !== null && { to, 'aria-label': t('nav_home') })} className={`flex min-h-11 min-w-11 shrink-0 items-center gap-2 ${to !== null ? 'cursor-pointer' : ''}`}>
       <span className="grid h-9 w-9 place-items-center rounded-xl bg-primary text-on-primary shadow-sm">
         <UtensilsCrossed size={18} aria-hidden="true" />
       </span>
       <span className={`font-display text-xl font-bold tracking-tight ${light ? 'text-white' : 'text-foreground'} ${compact ? 'hidden sm:inline' : ''}`}>RMG</span>
-    </Link>
+    </Box>
   )
 }
 
