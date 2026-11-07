@@ -48,7 +48,7 @@ export function lookedAt(snapshot) {
 let nextId = Date.now()
 
 // kind: 'ask' (a question), 'briefing' or 'stock'
-export async function sendToAi({ kind, question, label, lang, snapshot }) {
+export async function sendToAi({ kind, question, label, lang, replyLang, snapshot }) {
   if (state.busy) return
   const text = (question ?? '').trim()
   if (kind === 'ask' && !text) return
@@ -59,11 +59,11 @@ export async function sendToAi({ kind, question, label, lang, snapshot }) {
   const mine = { id: nextId++, role: 'user', kind, content: kind === 'ask' ? text : label }
   set({ messages: [...state.messages, mine], busy: true, error: null })
   try {
-    const reply = await askAssistant({ mode: kind, lang, snapshot, question: text, history })
+    const reply = await askAssistant({ mode: kind, lang, replyLang, snapshot, question: text, history })
     // Which service answered goes to the console only, for whoever is debugging
     if (reply.provider) console.debug(`RMG AI answered by ${reply.provider} · ${reply.model ?? ''}`)
     // `fresh` answers are written out on screen once; ones restored after a reload appear at once
-    const answer = { id: nextId++, role: 'assistant', kind, used: lookedAt(snapshot), text: reply.text ?? '', stock: reply.stock ?? null, request: { kind, question: text, label }, fresh: true }
+    const answer = { id: nextId++, role: 'assistant', kind, used: lookedAt(snapshot), text: reply.text ?? '', stock: reply.stock ?? null, request: { kind, question: text, label, replyLang }, fresh: true }
     set({ messages: [...state.messages, answer], busy: false })
   } catch (e) {
     // Take the question back out, so it can be sent again

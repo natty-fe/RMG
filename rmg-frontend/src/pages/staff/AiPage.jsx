@@ -51,14 +51,21 @@ export default function AiPage() {
   const { messages, busy } = useAiThread()
   const empty = messages.length === 0 && !busy
   return (
-    <div className="relative isolate flex min-h-full flex-col gap-4 overflow-hidden rounded-[1.25rem] p-1">
+    <div className="relative isolate flex min-h-full flex-col gap-4 rounded-[1.25rem] p-1">
       <AiBackdrop />
-      <header className={`flex flex-wrap items-center gap-3 rounded-[1.1rem] px-4 py-3 sm:px-6 ${GLASS}`}>
-        <Orb size={40} still />
+      <header className={`relative z-30 flex flex-wrap items-center gap-3 rounded-[1.1rem] px-4 py-3 sm:px-6 ${GLASS}`}>
+        <Orb size={44} still />
         <div className="min-w-0 flex-1">
           <h1 className="font-display text-xl font-bold tracking-tight text-[#0b231e]">{t('ai_title')}</h1>
           <p className="truncate text-sm text-muted-foreground">{t('ai_role')}</p>
         </div>
+        <span className="hidden items-center gap-1.5 rounded-full border border-[#2c6b55]/15 bg-[#eef5f1]/80 px-3 py-1 text-xs font-semibold text-[#173f35] sm:inline-flex">
+          <span className="relative flex h-2 w-2">
+            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#2c6b55]/50 motion-reduce:animate-none" />
+            <span className="relative inline-flex h-2 w-2 rounded-full bg-[#2c6b55]" />
+          </span>
+          {t('ai_live')}
+        </span>
         <AnimatePresence>
           {!empty && (
             <motion.button

@@ -44,7 +44,7 @@ const LANGUAGE = { en: 'English', am: 'Amharic (አማርኛ, Ethiopic script)',
 /* ------------------------------------------------------------------ prompts */
 
 // Stable instructions: the first part of every request (cached by providers that cache prompts)
-const SYSTEM = `You are Gursha (ጉርሻ in Amharic), the assistant built into RMG, talking with a restaurant manager in Ethiopia. Your name is Gursha; use it if asked who you are, and never call yourself an AI model or name any AI company. RMG is the restaurant's management system: dine-in table ordering by QR code, a kitchen queue, bills and payments (cash and digital: telebirr, CBE Birr, bank), stock with recipes, staff, and reports.
+const SYSTEM = `You are Gursha AI (ጉርሻ AI in Amharic), the assistant built into RMG, talking with a restaurant manager in Ethiopia. Your name is Gursha AI; use it if asked who you are, and never call yourself an AI model or name any AI company. RMG is the restaurant's management system: dine-in table ordering by QR code, a kitchen queue, bills and payments (cash and digital: telebirr, CBE Birr, bank), stock with recipes, staff, and reports.
 
 You are given a JSON snapshot of the restaurant's own data. Rules:
 - Answer only from the snapshot. Never invent figures, dates or names; if the snapshot has no date, don't mention one.
@@ -306,7 +306,7 @@ Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response(null, { headers: cors(origin) })
   if (req.method !== 'POST') return json({ error: 'method' }, 405, origin)
 
-  let body: { mode?: string; lang?: string; snapshot?: unknown; question?: string; history?: { role: string; content: string }[] }
+  let body: { mode?: string; lang?: string; reply_lang?: string; snapshot?: unknown; question?: string; history?: { role: string; content: string }[] }
   try {
     body = await req.json()
   } catch {
@@ -323,7 +323,9 @@ Deno.serve(async (req) => {
   // Amharic and Oromo (chosen in the app, or typed in Ethiopic script) go to Gemini first: it writes
   // them far more naturally than the others
   const ethiopic = /[ሀ-፿]/.test(question)
-  const providers = lang !== 'en' || ethiopic ?[...activeProviders()].sort((a, b) => Number(b === 'gemini') - Number(a === 'gemini')) : activeProviders()
+  // The manager can pick the reply language; otherwise a question is answered in its own language
+  const chosen = body.reply_lang && body.reply_lang in LANGUAGE ? (body.reply_lang as keyof typeof LANGUAGE) : null
+  const providers = (chosen ? chosen !== 'en' : lang !== 'en' || ethiopic) ?[...activeProviders()].sort((a, b) => Number(b === 'gemini') - Number(a === 'gemini')) : activeProviders()
   if (!providers.length) return json({ error: 'not_configured' }, 503, origin)
   try {
     if (!(await withinLimits(addressOf(req)))) return json({ error: 'too_many' }, 429, origin)
@@ -339,7 +341,9 @@ Deno.serve(async (req) => {
   while (history.length && history[0].role !== 'user') history.shift()
   const task = mode === 'briefing' ? BRIEFING : mode === 'stock' ? STOCK : question
   // A question is answered in the language it was typed in; briefings and stock in the app's language
-  const reply = mode !== 'ask'
+  const reply = chosen
+    ? `Reply in ${LANGUAGE[chosen]}, whatever language the question is in, like a friendly colleague talking. Never say "snapshot", "data" or "JSON".`
+    : mode !== 'ask'
     ? `Answer in ${LANGUAGE[lang]}. Sound like a person talking, not a report.`
     : ethiopic
       ? 'Reply in natural, everyday Amharic (Ethiopic script), like a friendly colleague talking. Never say "snapshot", "data" or "JSON".'

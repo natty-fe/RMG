@@ -58,14 +58,14 @@ export class AiError extends Error {
 }
 
 // mode: 'ask' | 'briefing' | 'stock'
-export async function askAssistant({ mode, lang, snapshot, question, history }) {
+export async function askAssistant({ mode, lang, replyLang, snapshot, question, history }) {
   if (!aiAvailable) throw new AiError('not_configured')
   let res
   try {
     res = await fetch(`${URL_BASE.replace(/\/$/, '')}/functions/v1/manager-ai`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', apikey: KEY, Authorization: `Bearer ${KEY}` },
-      body: JSON.stringify({ mode, lang, snapshot, question, history }),
+      body: JSON.stringify({ mode, lang, reply_lang: replyLang && replyLang !== 'auto' ? replyLang : undefined, snapshot, question, history }),
       signal: AbortSignal.timeout(120000),
     })
   } catch {

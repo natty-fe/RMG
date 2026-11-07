@@ -17,6 +17,23 @@ const AiPage = lazy(() => import('../pages/staff/AiPage'))
 const AdminConsole = lazy(() => import('../pages/admin/AdminConsole'))
 const SiteInfo = lazy(() => import('../pages/SiteInfo'))
 
+// Every staff screen's code, fetched ahead once someone is signed in, so moving between screens
+// doesn't wait for a download
+export const staffScreens = [
+  () => import('../pages/staff/AppLauncher'),
+  () => import('../pages/staff/Manager'),
+  () => import('../pages/staff/DineIn'),
+  () => import('../pages/staff/Kitchen'),
+  () => import('../pages/staff/Cashier'),
+  () => import('../pages/staff/Team'),
+  () => import('../pages/staff/Settings'),
+  () => import('../pages/staff/MenuAndQR'),
+  () => import('../pages/staff/Inventory'),
+  () => import('../pages/staff/Issues'),
+  () => import('../pages/staff/AiPage'),
+  () => import('../components/AiChat'),
+]
+
 export default (
   <>
     <Route path="/staff" element={<StaffSignIn />} />

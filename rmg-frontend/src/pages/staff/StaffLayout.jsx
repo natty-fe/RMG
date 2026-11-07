@@ -18,6 +18,8 @@ import { staffReport } from '../../lib/platform'
 import { backendOn, fetchStockReports, me } from '../../lib/odoo'
 import { inbox, REPORTS_CHANGED_EVENT, PLATFORM_STORAGE_KEY } from '../../lib/platform'
 import { stockLevel } from '../../lib/stock'
+import { prefetch } from '../../routes/prefetch'
+import { staffScreens } from '../../routes/staff'
 
 const AiFab = lazy(() => import('../../components/AiFab'))
 
@@ -583,6 +585,9 @@ export default function StaffLayout() {
   const { pathname } = useLocation()
   const navigate = useNavigate()
   const session = getSession()
+  // Fetch every staff screen ahead, so a click opens the next screen without waiting
+  const signedIn = Boolean(session)
+  useEffect(() => (signedIn ? prefetch(...staffScreens) : undefined), [signedIn])
 
   // Screen guard for the browser. With the backend, the server also refuses data the person may not see.
   if (!session) return <Navigate to="/staff" replace />

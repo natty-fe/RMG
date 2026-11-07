@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
-import { AlertTriangle, ArrowUp, BarChart3, Bell, Boxes, Check, Copy, Database, Newspaper, PackageSearch, Receipt, RotateCcw, Share2, Sparkles, Sunset, Table2, Wallet, ChevronRight } from 'lucide-react'
+import { AlertTriangle, ArrowUp, Languages, BarChart3, Bell, Boxes, Check, Copy, Database, Newspaper, PackageSearch, Receipt, RotateCcw, Share2, Sparkles, Sunset, Table2, Wallet, ChevronRight } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import GurshaLogo from './GurshaLogo'
 import { formatETB, useLang } from '../lib/i18n'
 import { useStore } from '../lib/store'
 import { getSession } from '../lib/session'
@@ -34,26 +35,33 @@ export function useAiSnapshot() {
 export function useAiSend() {
   const { lang } = useLang()
   const getSnapshot = useAiSnapshot()
-  return (args) => sendToAi({ ...args, lang, snapshot: getSnapshot() })
+  return (args) => sendToAi({ ...args, lang, replyLang: replyLang(), snapshot: getSnapshot() })
 }
 
-// Gursha's mark: a small glowing sphere, gold into deep green, that breathes gently
-export function Orb({ size = 56, still = false }) {
+// Gursha AI's logo with a soft gold-and-green glow that breathes gently. `spin` adds a turning
+// gold ring while Gursha AI is working.
+export function Orb({ size = 56, still = false, spin = false }) {
   const reduce = useReducedMotion()
   const calm = still || reduce
   return (
     <span className="relative inline-grid shrink-0 place-items-center" style={{ width: size, height: size }} aria-hidden="true">
-      <motion.span
-        className="absolute inset-[-35%] rounded-full bg-[radial-gradient(circle,rgb(232_196_143/0.55),rgb(44_107_85/0.18)_45%,transparent_70%)] blur-md"
-        animate={calm ? undefined : { opacity: [0.55, 1, 0.55], scale: [0.92, 1.05, 0.92] }}
-        transition={{ duration: 3.2, repeat: Infinity, ease: 'easeInOut' }}
-      />
-      <motion.span
-        className="relative block h-full w-full rounded-full shadow-[inset_-6px_-8px_16px_rgb(11_35_30/0.55),inset_5px_6px_12px_rgb(255_246_224/0.75),0_8px_24px_-6px_rgb(198_139_66/0.6)]"
-        style={{ background: 'radial-gradient(circle at 32% 28%, #fff7e6 0%, #f1d6a6 18%, #c68b42 42%, #2c6b55 72%, #0b231e 100%)' }}
-        animate={calm ? undefined : { scale: [1, 1.04, 1], rotate: [0, 8, 0] }}
-        transition={{ duration: 4, repeat: Infinity, ease: 'easeInOut' }}
-      />
+      {!still && (
+        <motion.span
+          className="absolute inset-[-40%] rounded-full bg-[radial-gradient(circle,rgb(232_196_143/0.55),rgb(44_107_85/0.22)_45%,transparent_70%)] blur-md"
+          animate={calm ? undefined : { opacity: [0.5, 1, 0.5], scale: [0.9, 1.06, 0.9] }}
+          transition={{ duration: 3.2, repeat: Infinity, ease: 'easeInOut' }}
+        />
+      )}
+      {spin && !reduce && (
+        <motion.span
+          className="absolute inset-[-14%] rounded-[38%] border-2 border-transparent border-r-[#2c6b55]/60 border-t-[#e3b46f]"
+          animate={{ rotate: 360 }}
+          transition={{ duration: 1.1, repeat: Infinity, ease: 'linear' }}
+        />
+      )}
+      <motion.span className="relative block drop-shadow-[0_6px_14px_rgb(11_35_30/0.35)]" animate={calm || spin ? undefined : { y: [0, -3, 0] }} transition={{ duration: 4, repeat: Infinity, ease: 'easeInOut' }}>
+        <GurshaLogo size={size} />
+      </motion.span>
     </span>
   )
 }
@@ -285,9 +293,10 @@ function Answer({ message, compact, last, onTick }) {
   return (
     <motion.li initial={play ? { opacity: 0 } : false} animate={{ opacity: 1 }} transition={{ duration: 0.3 }} className="space-y-4">
       <LookedAt used={message.used} compact={compact} play={play} />
-      <motion.div initial={play ? { opacity: 0, y: 8 } : false} animate={{ opacity: 1, y: 0 }} transition={{ delay: play ? 0.35 : 0, duration: 0.4, ease: EASE }}>
+      <motion.div initial={play ? { opacity: 0, y: 8 } : false} animate={{ opacity: 1, y: 0 }} transition={{ delay: play ? 0.35 : 0, duration: 0.4, ease: EASE }} className={`relative overflow-hidden rounded-2xl border border-white/80 bg-white/75 shadow-[0_10px_30px_-18px_rgb(11_35_30/0.4)] backdrop-blur ${compact ? 'p-3 pl-4' : 'p-4 pl-5 sm:p-5 sm:pl-6'}`}>
+        <span className="absolute inset-y-0 left-0 w-1 bg-gradient-to-b from-[#e3b46f] via-[#c68b42] to-[#2c6b55]" aria-hidden="true" />
         <p className="flex items-center gap-2 text-sm font-semibold text-[#0b231e]">
-          <Orb size={22} still />
+          <Orb size={24} still />
           {t('ai_title')}
         </p>
         <div className="mt-1.5">
@@ -307,7 +316,7 @@ function Thinking() {
   const { t } = useLang()
   return (
     <motion.li initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} role="status" className="flex items-center gap-3 text-sm text-muted-foreground">
-      <Orb size={26} />
+      <Orb size={26} still spin />
       <span className="bg-gradient-to-r from-[#2c6b55] via-[#c68b42] to-[#2c6b55] bg-[length:200%_100%] bg-clip-text text-transparent motion-safe:animate-[ai-shimmer_2s_linear_infinite]">{t('ai_thinking')}</span>
     </motion.li>
   )
@@ -329,8 +338,8 @@ export function AiThread({ compact = false }) {
       {messages.map((m) =>
         m.role === 'user' ? (
           <motion.li key={m.id} initial={{ opacity: 0, y: 12, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ duration: 0.4, ease: EASE }} className="flex justify-end">
-            <p className={`max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-md border border-white/70 bg-gradient-to-br from-[#dcebe3]/90 to-[#eef5f1]/90 px-4 py-2.5 text-[#0b231e] shadow-sm backdrop-blur ${compact ? 'text-sm' : 'text-[0.95rem]'}`}>
-              {m.kind !== 'ask' && <Sparkles size={14} className="mr-1.5 inline text-[#c68b42]" aria-hidden="true" />}
+            <p className={`max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-md bg-gradient-to-br from-[#2c6b55] to-[#173f35] px-4 py-2.5 text-white shadow-[0_10px_24px_-12px_rgb(11_35_30/0.7)] ${compact ? 'text-sm' : 'text-[0.95rem]'}`}>
+              {m.kind !== 'ask' && <Sparkles size={14} className="mr-1.5 inline text-[#e8c48f]" aria-hidden="true" />}
               {m.content}
             </p>
           </motion.li>
@@ -350,6 +359,44 @@ export function AiThread({ compact = false }) {
 }
 
 // Where the manager types. Enter sends; Shift+Enter starts a new line.
+const REPLY_KEY = 'rmg-ai-reply-lang'
+export const replyLang = () => {
+  try {
+    return localStorage.getItem(REPLY_KEY) || 'auto'
+  } catch {
+    return 'auto'
+  }
+}
+
+// Which language Gursha AI answers in: the question's own language (Auto), or always one language
+function ReplyLanguage() {
+  const { t } = useLang()
+  const [value, setValue] = useState(replyLang)
+  return (
+    <label className="relative inline-flex h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border border-[#2c6b55]/15 bg-[#eef5f1]/80 pl-2.5 pr-2 text-xs font-semibold text-[#173f35] hover:bg-[#e3eee8]" title={t('ai_reply_in')}>
+      <Languages size={15} className="text-[#c68b42]" aria-hidden="true" />
+      <span className="sr-only">{t('ai_reply_in')}</span>
+      <select
+        value={value}
+        onChange={(e) => {
+          setValue(e.target.value)
+          try {
+            localStorage.setItem(REPLY_KEY, e.target.value)
+          } catch {
+            // Not saved on this device; it still applies until the page closes
+          }
+        }}
+        className="cursor-pointer appearance-none bg-transparent pr-1 outline-none focus:outline-none"
+      >
+        <option value="auto">{t('ai_reply_auto')}</option>
+        <option value="en">English</option>
+        <option value="am">አማርኛ</option>
+        <option value="om">Afaan Oromoo</option>
+      </select>
+    </label>
+  )
+}
+
 export function AiComposer({ big = false, autoFocus = false }) {
   const { t } = useLang()
   const { busy, messages } = useAiThread()
@@ -371,7 +418,7 @@ export function AiComposer({ big = false, autoFocus = false }) {
         e.preventDefault()
         submit()
       }}
-      className={`flex items-end gap-2 rounded-2xl ${GLASS} transition-shadow focus-within:border-[#c68b42]/50 focus-within:ring-4 focus-within:ring-[#c68b42]/15 ${big ? 'p-3' : 'p-2'}`}
+      className={`flex items-end gap-2 rounded-2xl ${GLASS} transition-shadow focus-within:border-[#2c6b55]/50 focus-within:ring-4 focus-within:ring-[#2c6b55]/15 ${big ? 'p-3' : 'p-2'}`}
     >
       <label className="min-w-0 flex-1">
         <span className="sr-only">{t('ai_ask_label')}</span>
@@ -388,9 +435,10 @@ export function AiComposer({ big = false, autoFocus = false }) {
             }
           }}
           placeholder={messages.length ? t('ai_follow') : t('ai_ask_placeholder')}
-          className={`block max-h-40 w-full resize-none bg-transparent px-2 py-2 outline-none placeholder:text-muted-foreground ${big ? 'text-base' : 'text-sm'}`}
+          className={`block max-h-40 w-full resize-none bg-transparent px-2 py-2 outline-none placeholder:text-muted-foreground focus:outline-none focus-visible:outline-none ${big ? 'text-base' : 'text-sm'}`}
         />
       </label>
+      <ReplyLanguage />
       <button type="submit" disabled={busy || !text.trim()} aria-label={t('ai_send')} className="grid h-10 w-10 shrink-0 cursor-pointer place-items-center rounded-xl bg-gradient-to-br from-[#173f35] to-[#0b231e] text-[#e8c48f] shadow-[0_6px_16px_-6px_rgb(11_35_30/0.7)] transition hover:brightness-125 disabled:cursor-not-allowed disabled:opacity-40">
         <ArrowUp size={18} aria-hidden="true" />
       </button>
@@ -461,11 +509,13 @@ export function AiDisclaimer() {
 // The tinted backdrop behind Gursha: soft green and gold light under white glass
 export function AiBackdrop() {
   return (
-    <div className="pointer-events-none absolute inset-0 -z-10 overflow-hidden" aria-hidden="true">
+    <div className="pointer-events-none absolute inset-0 -z-10 overflow-hidden rounded-[inherit]" aria-hidden="true">
       <div className="absolute inset-0 bg-[linear-gradient(160deg,#eef6f1_0%,#ffffff_45%,#fbf5ea_100%)]" />
       <div className="absolute -left-24 -top-24 h-80 w-80 rounded-full bg-[#2c6b55]/20 blur-3xl" />
       <div className="absolute -bottom-28 right-0 h-96 w-96 rounded-full bg-[#c68b42]/20 blur-3xl" />
       <div className="absolute left-1/3 top-1/3 h-64 w-64 rounded-full bg-[#9fd0b8]/20 blur-3xl" />
+      {/* A faint woven diamond pattern, like the border of a tibeb cloth */}
+      <div className="absolute inset-0 opacity-[0.06]" style={{ backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Cpath d='M14 2l12 12-12 12L2 14z' fill='none' stroke='%23173f35' stroke-width='1.2'/%3E%3Cpath d='M14 9l5 5-5 5-5-5z' fill='%23c68b42'/%3E%3C/svg%3E")` }} />
     </div>
   )
 }

@@ -295,7 +295,7 @@ body {
   accent-color: var(--color-foreground);
 }
 .staff :focus-visible {
-  outline-color: #2563eb;
+  outline-color: #2c6b55;
 }
 
 /* Guest ordering: quiet, editorial surfaces with the existing red brand accent. */
@@ -825,7 +825,7 @@ body {
 }
 
 .guest-stage :focus-visible {
-  outline-color: #2563eb;
+  outline-color: #2c6b55;
 }
 
 /* The home hero's floating cards and photos drift gently; `translate` leaves their entrance transform alone */
