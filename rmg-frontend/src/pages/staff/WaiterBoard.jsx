@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { motion } from 'framer-motion'
-import { Search, LayoutGrid, Map as MapIcon, ChevronRight, BellRing, PlusCircle } from 'lucide-react'
+import { Search, LayoutGrid, Map as MapIcon, ChevronRight, BellRing, PlusCircle, CircleSlash } from 'lucide-react'
 import { useLang, formatETB } from '../../lib/i18n'
 import { formatTime } from '../../lib/dates'
 
@@ -74,6 +74,7 @@ export function BoardToolbar({ filter, setFilter, counts, query, setQuery, mode,
           {[
             ['cards', t('board_cards'), LayoutGrid],
             ['floor', t('fp_floor'), MapIcon],
+            ['unavailable', t('na_tab'), CircleSlash],
           ].map(([id, label, Icon]) => (
             <button
               key={id}

@@ -96,12 +96,12 @@ function keepSession(answer) {
   localStorage.setItem(SB_SESSION, JSON.stringify({ access: answer.access_token, refresh: answer.refresh_token, expiresAt }))
 }
 
-async function sbFetch(path, body, token) {
+async function sbFetch(path, body, token, method = 'POST') {
   if (!sbUrl || !sbKey) throw new BackendError('The server address isn’t set up in this build.', { code: 'server' })
   let res
   try {
     res = await fetch(`${sbUrl}${path}`, {
-      method: 'POST',
+      method,
       headers: { apikey: sbKey, Authorization: `Bearer ${token || sbKey}`, 'Content-Type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body),
       signal: AbortSignal.timeout(TIMEOUT_MS),
@@ -184,7 +184,25 @@ async function signOutSupabase() {
   return true
 }
 
+// A PIN on a trusted device: the staff-pin Edge Function checks it and opens a session for that
+// person (see supabase/functions/staff-pin). Answers the profile, or null for a wrong ID, PIN or device.
+async function signInPinSupabase(params) {
+  const staff_id = String(params?.staff_id ?? '').trim()
+  if (!staff_id || !params?.pin || !params?.device) return null
+  const { res, answer } = await sbFetch('/functions/v1/staff-pin', { staff_id, pin: String(params.pin), device: params.device })
+  if (!res.ok || answer?.error) {
+    throw new BackendError(answer?.error || `Server error (${res.status})`, { code: answer?.code || (res.status === 429 ? 'access_denied' : 'server'), status: res.status })
+  }
+  if (!answer?.session?.access_token || !answer.profile) return null
+  // The person who used the tablet before is signed out of it
+  const before = sbSession()?.access
+  keepSession(answer.session)
+  if (before && before !== answer.session.access_token) sbFetch('/auth/v1/logout?scope=local', undefined, before).catch(() => null)
+  return answer.profile
+}
+
 function callSupabase(path, params) {
+  if (path === '/gebeta/login/pin') return signInPinSupabase(params)
   if (SIGN_IN[path]) return signInSupabase(params, SIGN_IN[path])
   if (SIGN_OUT.has(path)) return signOutSupabase()
   return rpc(`gebeta_${path.replace(/^\/gebeta\//, '').replace(/[^A-Za-z0-9]+/g, '_')}`, params)
@@ -211,6 +229,83 @@ export const fetchTeam = () => call('/gebeta/team/list')
 export const addTeamMember = (person) => call('/gebeta/team/add', { person })
 export const updateTeamMember = (id, values) => call('/gebeta/team/update', { id, values })
 export const setTeamMemberActive = (id, active) => call('/gebeta/team/active', { id, active })
+
+// --- The signed-in person's own name and password ---------------------------------------------
+
+const STAFF_SESSION = 'gebeta-staff' // kept by lib/session.js
+function rememberName(name) {
+  try {
+    const session = JSON.parse(sessionStorage.getItem(STAFF_SESSION))
+    if (session) sessionStorage.setItem(STAFF_SESSION, JSON.stringify({ ...session, name }))
+  } catch {
+    // nothing saved to update
+  }
+  window.dispatchEvent(new Event('gebeta-session'))
+}
+const signedInId = () => {
+  try {
+    return JSON.parse(sessionStorage.getItem(STAFF_SESSION))?.id ?? ''
+  } catch {
+    return ''
+  }
+}
+
+// The person's own name, 1 to 60 characters. Resolves to { name }.
+export async function updateMyName(name) {
+  const clean = String(name ?? '').trim()
+  if (!clean || clean.length > 60) throw new BackendError('Use a name of 1 to 60 characters.', { code: 'access_denied' })
+  if (kind === 'odoo') throw new BackendError('Changing your name isn’t available on this server yet. Ask your manager.', { code: 'access_denied' })
+  if (supabaseOn) {
+    const profile = await call('/gebeta/me/update', { name: clean })
+    rememberName(profile.name)
+    return { name: profile.name }
+  }
+  rememberName(clean) // the demo: this device only
+  return { name: clean }
+}
+
+// The same rules the server uses for staff passwords (gebeta_password_problem)
+const COMMON_PASSWORDS = new Set(['password', 'password1', 'password12', 'password123', 'password1234', 'passw0rd123', '1234567890', '0123456789', '12345678910', '1234512345', '0987654321', '1111111111', '0000000000', '1122334455', 'qwertyuiop', 'qwerty1234', 'qwerty12345', '1q2w3e4r5t', 'asdfghjkl1', 'iloveyou12', 'letmein123', 'welcome123', 'welcome1234', 'admin12345', 'administrator', 'abc1234567', 'abcdefghij', 'changeme123', 'football12', 'sunshine12', 'princess12', 'monkey1234', 'ethiopia123', 'ethiopia1234', 'addisababa', 'addisababa1', 'habesha123', 'habesha1234', 'gebeta1234', 'gebeta12345', 'rmg1234567', 'demo123456', 'demo1234567', 'restaurant', 'restaurant1', 'manager123', 'manager1234', 'waiter1234', 'kitchen123', 'cashier123', 'staff12345'])
+export function passwordProblem(password, staffId = '') {
+  const pw = String(password ?? '')
+  const low = pw.toLowerCase()
+  const id = String(staffId).toLowerCase()
+  if (pw.length < 10) return 'Use a password of at least 10 characters.'
+  if (pw.length > 72) return 'Use a password of at most 72 characters.'
+  if (id && (low.includes(id) || low.includes(id.replace('-', '')))) return 'Don’t put the staff ID in the password.'
+  if (/^(.)\1*$/.test(low) || COMMON_PASSWORDS.has(low)) return 'This password is too easy to guess. Pick another.'
+  return null
+}
+
+// The person's own password: the current one is checked first by signing in with it.
+export async function changePassword(current, next) {
+  if (!supabaseOn) {
+    throw new BackendError(kind === 'odoo' ? 'Changing your password isn’t available on this server yet. Ask your manager.' : 'Changing the password isn’t available in the demo.', { code: 'access_denied' })
+  }
+  const id = signedInId()
+  if (!id) throw ended()
+  if (!current) throw new BackendError('Enter your current password.', { code: 'access_denied' })
+  const problem = passwordProblem(next, id)
+  if (problem) throw new BackendError(problem, { code: 'access_denied' })
+  if (next === current) throw new BackendError('The new password must be different from the current one.', { code: 'access_denied' })
+
+  const signIn = await sbFetch('/auth/v1/token?grant_type=password', { email: staffEmail(id), password: current })
+  if (!signIn.res.ok) {
+    if (signIn.res.status === 429) throw new BackendError('Too many tries. Please wait a few minutes.', { code: 'access_denied', status: 429 })
+    if (signIn.res.status >= 400 && signIn.res.status < 500) throw new BackendError('Your current password isn’t right.', { code: 'access_denied', status: signIn.res.status })
+    throw new BackendError(`Server error (${signIn.res.status})`, { code: 'server', status: signIn.res.status })
+  }
+  keepSession(signIn.answer)
+  const { res, answer } = await sbFetch('/auth/v1/user', { password: next }, signIn.answer.access_token, 'PUT')
+  if (!res.ok) {
+    if (res.status === 429) throw new BackendError('Too many tries. Please wait a few minutes.', { code: 'access_denied', status: 429 })
+    const said = answer?.msg || answer?.message || answer?.error_description || ''
+    if (/different from the old/i.test(said)) throw new BackendError('The new password must be different from the current one.', { code: 'access_denied', status: res.status })
+    if (/weak|pwned|leaked|at least/i.test(said)) throw new BackendError('This password is too easy to guess. Pick another.', { code: 'access_denied', status: res.status })
+    throw new BackendError(said || `Server error (${res.status})`, { code: res.status >= 500 ? 'server' : 'access_denied', status: res.status })
+  }
+  // The session made with the current password stays this device's session
+}
 
 // --- The floor (areas, tables, waiter assignments) -----------------------------------------
 

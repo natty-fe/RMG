@@ -8,7 +8,8 @@ import { useStore, billDue, confirmedPaid, fromCents, areaName } from '../../lib
 import { FloorCanvas, useLayoutDraft, pendingLayout, floorStatuses, floorStyle, TableList, ManagerPanel, TableFormModal, AreasModal, QuickActionModal, EditBar } from './FloorPlan'
 import { useDialog } from '../../lib/useDialog'
 import { BillTaxLines } from './TaxReceipts'
-import { dishOut, ingredientName } from '../../lib/stock'
+import { dishOut } from '../../lib/stock'
+import UnavailableBoard from '../../components/UnavailableBoard'
 import { getSession, waiters, staffName } from '../../lib/session'
 import Cashier, { BillDetail } from './Cashier'
 import { PageHeader } from '../../components/StaffChrome'
@@ -76,7 +77,7 @@ function MenuPicker({ table }) {
                 className="flex min-h-16 w-full cursor-pointer touch-manipulation flex-col items-start justify-center clay-sm p-3 text-left transition-colors active:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <span className="text-sm font-bold leading-snug">{pick(item.name)}</span>
-                <span className="tabular text-xs text-primary">{out ? t('stock_out') : item.available ? formatETB(item.price, lang) : t('menu_unavailable')}</span>
+                <span className="tabular text-xs text-primary">{!out && item.available ? formatETB(item.price, lang) : t('menu_unavailable')}</span>
               </button>
               <AnimatePresence>
                 {choosing === item.id && (
@@ -130,7 +131,7 @@ function TicketHead({ ticket }) {
 
 function TablePanel({ table, startAdding = false, onClose, onPay }) {
   const { t, pick, lang } = useLang()
-  const { tickets, drafts, setDraftQty, sendToKitchen, moveTicket, openBillFor, tableStatus, clearTable, requests, resolveRequest, ingredients, setTableService, tables, splitTable } = useStore()
+  const { tickets, drafts, setDraftQty, sendToKitchen, moveTicket, openBillFor, tableStatus, clearTable, requests, resolveRequest, setTableService, tables, splitTable } = useStore()
   const session = getSession()
   const ref = useDialog(onClose)
   const isManager = session.roles.includes('manager')
@@ -449,7 +450,7 @@ function TablePanel({ table, startAdding = false, onClose, onPay }) {
           <motion.div initial={{ y: 80 }} animate={{ y: 0 }} exit={{ y: 80 }} className="border-t border-border p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:p-4">
             {sendError && (
               <p className="mb-2 flex gap-2 rounded-xl bg-danger-soft p-3 text-sm font-semibold text-primary" role="alert">
-                <AlertTriangle size={16} className="mt-0.5 shrink-0" aria-hidden="true" /> {t('stock_cart_problem')} {sendError.map((i) => pick(ingredientName(ingredients, i))).join(', ')}
+                <AlertTriangle size={16} className="mt-0.5 shrink-0" aria-hidden="true" /> {t('order_some_unavailable')}
               </p>
             )}
             <Button size="lg" className="w-full justify-between" onClick={send} disabled={sending} aria-busy={sending}>
@@ -779,7 +780,9 @@ export default function DineIn() {
 
       <AnimatePresence>{assigning && <AssignBar activeWaiter={activeWaiter} setActiveWaiter={setActiveWaiter} onDone={() => setAssigning(false)} />}</AnimatePresence>
 
-      {isWaiter && mode === 'cards' ? (
+      {isWaiter && mode === 'unavailable' ? (
+        <UnavailableBoard />
+      ) : isWaiter && mode === 'cards' ? (
         <div className="mt-4">
           <OrderCards tables={boardTables} info={info} orders={liveTicketsFor} areaLabel={areaLabel} mine={(id) => isManager && assignedTables.includes(id)} onOpen={open} canOpen={canOpen} ownerName={(id) => waiterName(waiterFor(id))} />
         </div>

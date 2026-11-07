@@ -292,7 +292,6 @@ function ItemSheet({ item: picked, editing, stock, onClose, onOpen, canOrder = t
   const short = stock ? shortages(menu, stock, [...others, plate]) : []
   const canAdd = canOrder && !short.length && !(option && choiceOut(option))
   const unit = item.price + (option?.price ?? 0) + usableUpgrades.reduce((s, u) => s + u.price, 0)
-  const outUpgrades = (item.upgrades ?? []).filter(upgradeOut)
   // "Goes well with": every drink and every food that can be ordered now (available, not sold out),
   // so after closing it the guest doesn't have to search the menu for the rest of their order
   const drinkIds = new Set(settings.categories.filter((c) => c.drink).map((c) => c.id))
@@ -372,14 +371,6 @@ function ItemSheet({ item: picked, editing, stock, onClose, onOpen, canOrder = t
         <p className="mt-1.5 text-muted-foreground">{pick(item.desc)}</p>
       </div>
 
-      {(outOptional.length > 0 || outUpgrades.length > 0) && (
-        <p className="mt-4 flex gap-2 rounded-2xl bg-warning-soft p-3 text-sm font-semibold text-warning" role="status">
-          <AlertTriangle size={17} className="mt-0.5 shrink-0" aria-hidden="true" />
-          <span>
-            {t('stock_left_out')} {[...outOptional.map((i) => pick(ingName(i))), ...outUpgrades.map((u) => pick(u.name))].join(', ')}
-          </span>
-        </p>
-      )}
 
       {item.options && (
         <fieldset className="mt-6">
@@ -397,12 +388,11 @@ function ItemSheet({ item: picked, editing, stock, onClose, onOpen, canOrder = t
                   disabled={out}
                   onClick={() => setOption(c)}
                   className={`min-h-11 cursor-pointer rounded-full px-4 text-sm font-bold transition-colors disabled:cursor-not-allowed ${
-                    on ? 'clay-btn bg-foreground text-white' : out ? 'border-2 border-dashed border-border text-muted-foreground line-through' : 'clay-sm clay-press rounded-full'
+                    on ? 'clay-btn bg-foreground text-white' : out ? 'cursor-not-allowed border border-border text-muted-foreground opacity-40' : 'clay-sm clay-press rounded-full'
                   }`}
                 >
                   {pick(c.name)}
                   {c.price !== 0 && <span className="tabular ml-1 font-semibold opacity-75">{c.price > 0 ? '+' : '−'}{formatETB(Math.abs(c.price), lang)}</span>}
-                  {out && <span className="ml-1 no-underline">· {t('stock_out')}</span>}
                 </button>
               )
             })}
@@ -483,7 +473,7 @@ function ItemSheet({ item: picked, editing, stock, onClose, onOpen, canOrder = t
                   >
                     <Plus size={15} aria-hidden="true" />
                     {pick(u.name)}
-                    <span className="tabular opacity-75">{out ? `· ${t('stock_out')}` : `+${formatETB(u.price, lang)}`}</span>
+                    {!out && <span className="tabular opacity-75">+{formatETB(u.price, lang)}</span>}
                   </button>
                 )
               return (
@@ -515,7 +505,7 @@ function ItemSheet({ item: picked, editing, stock, onClose, onOpen, canOrder = t
       {short.length > 0 && (
         <p className="mt-5 flex gap-2 rounded-2xl bg-danger-soft p-3 text-sm font-semibold text-primary" role="alert">
           <AlertTriangle size={17} className="mt-0.5 shrink-0" aria-hidden="true" />
-          {t('stock_short')} {short.map((i) => pick(ingName(i))).join(', ')}
+          {t('stock_short_quiet')}
         </p>
       )}
 
@@ -662,7 +652,7 @@ function CartSheet({ open, onClose, mode, stock, onPlaced, onEdit }) {
                   {ran.length > 0 && (
                     <div className="mt-2">
                       <p className="flex items-center gap-1.5 text-sm font-bold text-primary">
-                        <AlertTriangle size={15} aria-hidden="true" /> {t('stock_cart_problem')} {ran.map((i) => pick(ingName(i))).join(', ')}
+                        <AlertTriangle size={15} aria-hidden="true" /> {t('cart_line_unavailable')}
                       </p>
                       <div className="mt-2 flex gap-2">
                         <Button type="button" size="sm" variant="secondary" onClick={() => onEdit(l)}>
@@ -751,33 +741,6 @@ function CartSidebar({ onReview }) {
       )}
     </section>
   )
-}
-
-// Alerts the guest when something already in their basket runs out while they are ordering
-function StockWatcher({ stock }) {
-  const { t } = useLang()
-  const { lines } = useCart()
-  const { menu } = useStore()
-  const short = stock ? shortages(menu, stock, lines.map(toPlate)) : []
-  const key = short.sort().join()
-  const prev = useRef(key)
-  const [toast, setToast] = useState(null)
-
-  useEffect(() => {
-    const before = new Set(prev.current ? prev.current.split(',') : [])
-    prev.current = key
-    if (!key || key.split(',').every((i) => before.has(i))) return
-    setToast({ title: t('stock_ran_out_t'), body: t('stock_ran_out_d'), tone: 'danger', status: 'stock' })
-    navigator.vibrate?.([150, 80, 150])
-  }, [key, t])
-
-  useEffect(() => {
-    if (!toast) return
-    const id = setTimeout(() => setToast(null), 8000)
-    return () => clearTimeout(id)
-  }, [toast])
-
-  return <AnimatePresence>{toast && <Toast key="stock" toast={toast} onClose={() => setToast(null)} />}</AnimatePresence>
 }
 
 // Follows the order live from the kitchen (only restaurants that are live online take orders)
@@ -1389,7 +1352,7 @@ const DishCard = memo(function DishCard({ item, index, out, canOrder, isTable, a
           <DishImage item={item} size="h-full w-full" shape="rounded-none" sizes="(min-width: 1280px) 22vw, (min-width: 1024px) 30vw, (min-width: 360px) 50vw, 100vw" className={`aspect-auto shadow-none transition-transform duration-500 ${open ? 'group-hover:scale-[1.06]' : 'opacity-50 grayscale'}`} />
           <span className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/45 to-transparent" aria-hidden="true" />
           <span className="dish-price tabular absolute bottom-3 left-3 rounded-full bg-white/95 px-3 py-1 text-sm font-bold text-foreground shadow-sm">{formatETB(item.price, lang)}</span>
-          {!open && <span className="absolute left-3 top-3 rounded-full bg-white/95 px-2.5 py-1 text-xs font-bold text-muted-foreground">{out ? t('stock_out') : t('menu_unavailable')}</span>}
+          {!open && <span className="absolute left-3 top-3 rounded-full bg-white/95 px-2.5 py-1 text-xs font-bold text-muted-foreground">{t('menu_unavailable')}</span>}
         </div>
         <div className="px-4 pt-3.5">
           <h3 className="line-clamp-1 font-bold">{pick(item.name)}</h3>
@@ -1415,7 +1378,7 @@ const DishCard = memo(function DishCard({ item, index, out, canOrder, isTable, a
             </AnimatePresence>
           </motion.button>
         ) : (
-          <p className="grid min-h-11 place-items-center rounded-xl bg-muted text-sm font-medium text-muted-foreground">{out ? t('stock_out') : t('menu_unavailable')}</p>
+          <p className="grid min-h-11 place-items-center rounded-xl bg-muted text-sm font-medium text-muted-foreground">{t('menu_unavailable')}</p>
         )}
       </div>
       {added && <span role="status" className="sr-only">{pick(item.name)} · {t('item_added')}</span>}
@@ -1707,7 +1670,6 @@ function RestaurantPage({ scope }) {
       <GuestReport branch={restaurantId} tableId={tableId} />
       <ItemSheet item={selected?.item ?? null} editing={selected?.editing} stock={liveStock} canOrder={canOrder} onClose={() => setSelected(null)} onOpen={(next) => setSelected({ item: next })} />
       <AboutDishSheet item={aboutItem} onClose={() => setAboutItem(null)} />
-      <StockWatcher stock={liveStock} />
       <CartSheet
         open={cartOpen}
         onClose={() => setCartOpen(false)}
@@ -1733,7 +1695,7 @@ function RestaurantPage({ scope }) {
             })
             // Something ran out at the last moment, or the server refused: keep the basket so the guest
             // can fix it, and say what ran out
-            if (result.missing) return `${t('stock_cart_problem')} ${result.missing.map((i) => pick(ingredientName(ingredients, i))).join(', ')}`
+            if (result.missing) return t('order_some_unavailable')
             if (result.error) return result.error
             setPlaced({ ...o, number: result.ticketId, mode, tableId: isTable ? tableId : null })
           }
