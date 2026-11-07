@@ -1072,3 +1072,9 @@ html.boot-dark {
 .map-tiles-dark {
   filter: invert(1) hue-rotate(180deg) brightness(0.92) contrast(0.88) saturate(0.7);
 }
+
+/* Gursha: the "looking at your numbers" line shimmers from green to gold */
+@keyframes ai-shimmer {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}

@@ -9,7 +9,7 @@ const EMPTY = { messages: [], busy: false, error: null }
 function load() {
   try {
     const saved = JSON.parse(sessionStorage.getItem(KEY))
-    return saved?.messages ? { ...EMPTY, messages: saved.messages } : EMPTY
+    return saved?.messages ? { ...EMPTY, messages: saved.messages.map((m) => ({ ...m, fresh: false })) } : EMPTY
   } catch {
     return EMPTY
   }
@@ -62,12 +62,26 @@ export async function sendToAi({ kind, question, label, lang, snapshot }) {
     const reply = await askAssistant({ mode: kind, lang, snapshot, question: text, history })
     // Which service answered goes to the console only, for whoever is debugging
     if (reply.provider) console.debug(`RMG AI answered by ${reply.provider} · ${reply.model ?? ''}`)
-    const answer = { id: nextId++, role: 'assistant', kind, used: lookedAt(snapshot), text: reply.text ?? '', stock: reply.stock ?? null }
+    // `fresh` answers are written out on screen once; ones restored after a reload appear at once
+    const answer = { id: nextId++, role: 'assistant', kind, used: lookedAt(snapshot), text: reply.text ?? '', stock: reply.stock ?? null, request: { kind, question: text, label }, fresh: true }
     set({ messages: [...state.messages, answer], busy: false })
   } catch (e) {
     // Take the question back out, so it can be sent again
     set({ messages: state.messages.filter((m) => m.id !== mine.id), busy: false, error: { code: e.code ?? 'server', retry: { kind, question: text, label } } })
   }
+}
+
+// Ask the last question again: its answer and question come out, and it is sent once more
+export function askLastAgain({ lang, snapshot }) {
+  const at = state.messages.findLastIndex((m) => m.role === 'assistant')
+  const request = state.messages[at]?.request
+  if (at < 1 || !request || state.busy) return
+  set({ messages: state.messages.slice(0, at - 1) })
+  return sendToAi({ ...request, lang, snapshot })
+}
+
+export const markAiPlayed = (id) => {
+  if (state.messages.some((m) => m.id === id && m.fresh)) set({ messages: state.messages.map((m) => (m.id === id ? { ...m, fresh: false } : m)) })
 }
 
 export const clearAiThread = () => set({ messages: [], error: null })

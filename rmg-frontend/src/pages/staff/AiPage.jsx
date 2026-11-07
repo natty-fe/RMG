@@ -1,23 +1,24 @@
 import { useContext } from 'react'
-import { Plus, Sparkles, Wallet, Receipt, BarChart3, Table2, Boxes, Bell, Database } from 'lucide-react'
+import { AnimatePresence, motion } from 'framer-motion'
+import { Plus, Wallet, Receipt, BarChart3, Table2, Boxes, Bell, Database } from 'lucide-react'
 import { formatETB, useLang } from '../../lib/i18n'
 import { HeaderActions } from '../../components/StaffChrome'
-import { AiComposer, AiDisclaimer, AiQuestions, AiTasks, AiThread, useAiSnapshot } from '../../components/AiChat'
+import { AiBackdrop, AiComposer, AiDisclaimer, AiQuestions, AiTasks, AiThread, GLASS, Greeting, Orb, Rise, useAiSnapshot } from '../../components/AiChat'
 import { clearAiThread, lookedAt, useAiThread } from '../../lib/ai-thread'
-import { getSession } from '../../lib/session'
 
 const ICONS = { sales: Wallet, bills: Receipt, orders: BarChart3, tables: Table2, stock: Boxes, calls: Bell }
+const EASE = [0.22, 1, 0.36, 1]
 
-function Panel({ title, children }) {
+function Panel({ title, children, delay = 0 }) {
   return (
-    <section className="rounded-[1rem] border border-border bg-white p-4">
-      <h2 className="text-sm font-semibold text-foreground">{title}</h2>
+    <motion.section initial={{ opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0 }} transition={{ delay, duration: 0.5, ease: EASE }} className={`rounded-[1.1rem] p-4 ${GLASS}`}>
+      <h2 className="text-sm font-semibold text-[#0b231e]">{title}</h2>
       <div className="mt-3">{children}</div>
-    </section>
+    </motion.section>
   )
 }
 
-// What the assistant can see right now: the same figures it is sent with every question
+// What Gursha can see right now: the same figures it is sent with every question
 function Glance() {
   const { t, lang } = useLang()
   const getSnapshot = useAiSnapshot()
@@ -28,11 +29,11 @@ function Glance() {
         {items.map((s) => {
           const Icon = ICONS[s.id] ?? Database
           return (
-            <li key={s.id} className="rounded-xl bg-[#f6f8f7] px-3 py-2.5">
+            <li key={s.id} className="rounded-xl border border-white/80 bg-gradient-to-br from-white/90 to-[#eef5f1]/80 px-3 py-2.5">
               <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
                 <Icon size={13} className="text-[#c68b42]" aria-hidden="true" /> {t(`ai_src_${s.id}`)}
               </span>
-              <span className="tabular mt-0.5 block truncate text-sm font-semibold">{s.money ? formatETB(s.value ?? 0, lang) : s.value}</span>
+              <span className="tabular mt-0.5 block truncate text-sm font-semibold text-[#0b231e]">{s.money ? formatETB(s.value ?? 0, lang) : s.value}</span>
             </li>
           )
         })}
@@ -42,80 +43,87 @@ function Glance() {
   )
 }
 
-// The AI assistant as its own page: the conversation in the middle, ready-made tasks and questions
-// at the side. It shares one conversation with the floating button.
+// Gursha as its own page. An empty conversation is a greeting with the question box in the middle;
+// once the manager asks, the conversation takes over and the side column slides in.
 export default function AiPage() {
   const { t } = useLang()
   const actions = useContext(HeaderActions)
   const { messages, busy } = useAiThread()
-  const session = getSession()
   const empty = messages.length === 0 && !busy
-  const first = session?.name?.split(' ')[0]
   return (
-    <div className="flex min-h-full flex-col gap-4">
-      <header className="flex flex-wrap items-center gap-3 rounded-[1rem] bg-white px-4 py-3 sm:px-6">
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-[#0b231e] to-[#2c6b55] text-[#e8c48f]">
-          <Sparkles size={19} aria-hidden="true" />
-        </span>
+    <div className="relative isolate flex min-h-full flex-col gap-4 overflow-hidden rounded-[1.25rem] p-1">
+      <AiBackdrop />
+      <header className={`flex flex-wrap items-center gap-3 rounded-[1.1rem] px-4 py-3 sm:px-6 ${GLASS}`}>
+        <Orb size={40} still />
         <div className="min-w-0 flex-1">
-          <h1 className="font-display text-xl font-bold tracking-tight">{t('ai_title')}</h1>
-          <p className="truncate text-sm text-muted-foreground">{t('ai_note')}</p>
+          <h1 className="font-display text-xl font-bold tracking-tight text-[#0b231e]">{t('ai_title')}</h1>
+          <p className="truncate text-sm text-muted-foreground">{t('ai_role')}</p>
         </div>
-        {messages.length > 0 && (
-          <button type="button" onClick={clearAiThread} disabled={busy} className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-xl bg-[#0b231e] px-4 text-sm font-semibold text-white hover:bg-[#173f35] disabled:opacity-50">
-            <Plus size={16} aria-hidden="true" /> {t('ai_new')}
-          </button>
-        )}
+        <AnimatePresence>
+          {!empty && (
+            <motion.button
+              initial={{ opacity: 0, scale: 0.9 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.9 }}
+              type="button"
+              onClick={clearAiThread}
+              disabled={busy}
+              className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-xl bg-gradient-to-br from-[#173f35] to-[#0b231e] px-4 text-sm font-semibold text-white shadow-[0_8px_20px_-8px_rgb(11_35_30/0.7)] hover:brightness-125 disabled:opacity-50"
+            >
+              <Plus size={16} className="text-[#e8c48f]" aria-hidden="true" /> {t('ai_new')}
+            </motion.button>
+          )}
+        </AnimatePresence>
         <div className="flex items-center gap-1">{actions}</div>
       </header>
 
-      <div className="grid min-h-0 flex-1 gap-4 xl:grid-cols-[minmax(0,1fr)_20rem]">
-        <section className="flex min-h-[32rem] flex-col rounded-[1rem] bg-white lg:h-[calc(100dvh-13rem)]" aria-label={t('ai_title')}>
+      <div className={`grid min-h-0 flex-1 gap-4 ${empty ? '' : 'xl:grid-cols-[minmax(0,1fr)_20rem]'}`}>
+        <motion.section layout transition={{ duration: 0.5, ease: EASE }} className={`flex min-h-[32rem] flex-col rounded-[1.1rem] lg:h-[calc(100dvh-13rem)] ${GLASS}`} aria-label={t('ai_title')}>
           <div className="min-h-0 flex-1 overflow-y-auto px-4 py-6 sm:px-10">
-            {empty ? (
-              <div className="mx-auto flex h-full max-w-2xl flex-col justify-center py-6">
-                <span className="grid h-14 w-14 place-items-center rounded-2xl bg-[#173f35] text-[#e8c48f] shadow-[0_12px_30px_-10px_rgb(23_63_53/0.6)]">
-                  <Sparkles size={26} aria-hidden="true" />
-                </span>
-                <h2 className="mt-5 font-display text-3xl font-bold tracking-tight">
-                  {first ? `${t('ai_hello')}, ${first}` : t('ai_hello')}
-                </h2>
-                <p className="mt-2 text-muted-foreground">{t('ai_hello_d')}</p>
-                <div className="mt-6">
-                  <AiComposer big autoFocus />
-                </div>
-                <div className="mt-4 xl:hidden">
-                  <AiTasks row />
-                </div>
-                <div className="mt-3">
-                  <AiQuestions row />
-                </div>
-              </div>
-            ) : (
-              <div className="mx-auto max-w-3xl">
-                <AiThread />
-              </div>
-            )}
+            <AnimatePresence mode="wait">
+              {empty ? (
+                <motion.div key="hello" exit={{ opacity: 0, y: -16, transition: { duration: 0.25 } }} className="mx-auto flex h-full max-w-2xl flex-col justify-center py-6">
+                  <Greeting />
+                  <Rise delay={1.25} className="mt-8">
+                    <AiComposer big autoFocus />
+                  </Rise>
+                  <div className="mt-5">
+                    <AiTasks row delay={1.5} />
+                  </div>
+                  <div className="mt-3">
+                    <AiQuestions row delay={1.7} />
+                  </div>
+                </motion.div>
+              ) : (
+                <motion.div key="chat" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mx-auto max-w-3xl">
+                  <AiThread />
+                </motion.div>
+              )}
+            </AnimatePresence>
           </div>
           {!empty && (
-            <div className="mx-auto w-full max-w-3xl px-4 pb-4 sm:px-10">
+            <motion.div initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.45, ease: EASE }} className="mx-auto w-full max-w-3xl px-4 pb-3 sm:px-10">
               <AiComposer />
-            </div>
+            </motion.div>
           )}
           <div className="mx-auto w-full max-w-3xl px-4 pb-4 sm:px-10">
             <AiDisclaimer />
           </div>
-        </section>
+        </motion.section>
 
-        <aside className="space-y-4" aria-label={t('ai_tasks')}>
-          <Glance />
-          <Panel title={t('ai_tasks')}>
-            <AiTasks />
-          </Panel>
-          <Panel title={t('ai_questions')}>
-            <AiQuestions />
-          </Panel>
-        </aside>
+        <AnimatePresence>
+          {!empty && (
+            <motion.aside key="side" exit={{ opacity: 0, x: 24 }} className="space-y-4" aria-label={t('ai_tasks')}>
+              <Glance />
+              <Panel title={t('ai_tasks')} delay={0.1}>
+                <AiTasks />
+              </Panel>
+              <Panel title={t('ai_questions')} delay={0.2}>
+                <AiQuestions />
+              </Panel>
+            </motion.aside>
+          )}
+        </AnimatePresence>
       </div>
     </div>
   )
