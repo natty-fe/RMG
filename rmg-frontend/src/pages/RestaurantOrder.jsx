@@ -1,8 +1,9 @@
 import { memo, useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { motion, AnimatePresence, useMotionValue, useTransform } from 'framer-motion'
-import { MessageSquareWarning, ArrowLeft, ArrowRight, Plus, Minus, ShoppingBag, X, CircleCheck, Clock, ChefHat, AlertTriangle, Utensils, Bell, BellRing, Receipt, HandCoins, Smartphone, Check, Trash2, Search, Info, MapPin } from 'lucide-react'
+import { MessageSquareWarning, ArrowLeft, ArrowRight, Plus, Minus, ShoppingBag, X, CircleCheck, Clock, ChefHat, AlertTriangle, Utensils, Bell, BellRing, Receipt, HandCoins, Smartphone, Check, Trash2, Search, Info, MapPin, ConciergeBell } from 'lucide-react'
 import GuestUpdates from '../components/GuestUpdates'
+import { UpdatesBell, WaiterButton } from '../components/GuestHeaderMenus'
 import { LangToggle, Button, StatusBadge, Logo } from '../components/ui'
 import GuestAccountMenu from '../components/GuestAccountMenu'
 import PublicFooter from '../components/PublicFooter'
@@ -1527,22 +1528,15 @@ function RestaurantPage({ scope }) {
           {/* On a phone at a table the banner below already names the restaurant, so the waiter gets this space */}
           <div className={`min-w-0 flex-1 ${tableWaiter && staffName(tableWaiter) ? 'max-sm:sr-only' : ''}`}><h1 className="truncate text-lg font-bold sm:text-xl">{pick(restaurant.name)}</h1><p className="truncate text-sm text-muted-foreground">{pick(restaurant.cuisine)}</p></div>
           {isTable ? <span className="hidden items-center gap-2 rounded-xl bg-primary/10 px-3 py-2 text-sm font-bold text-primary sm:inline-flex"><Utensils size={16} />{t('menu_table')} {tableLabel}</span> : <span className="hidden items-center gap-2 rounded-xl bg-muted px-3 py-2 text-sm font-bold sm:inline-flex"><ShoppingBag size={16} />{t('dir_takeaway')}</span>}
-          {/* The table's waiter, on every screen size, with room around it so the name reads */}
-          {tableWaiter && staffName(tableWaiter) && (
-            <span className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-muted py-1 pl-1 pr-3 max-sm:mr-auto sm:mx-1">
-              <Avatar staffId={tableWaiter} name={staffName(tableWaiter)} size={30} />
-              <span className="leading-tight">
-                <span className="block text-xs text-muted-foreground">{t('your_waiter')}</span>
-                <b className="block text-sm">{staffName(tableWaiter)}</b>
-              </span>
-            </span>
-          )}
+          {/* The table's waiter: tap for their profile or to call them */}
+          {tableWaiter && staffName(tableWaiter) && <WaiterButton staffId={tableWaiter} tableId={tableId} tableLabel={tableLabel} restaurantName={pick(restaurant.name)} />}
           {access.code && <span className="hidden rounded-lg bg-muted px-3 py-2 text-xs text-muted-foreground md:inline-block">{t('code_share')}: <b className="tabular text-foreground">{access.code}</b></span>}
-          {isTable && settings.guestCall && <>
-            <button onClick={() => callWaiter(tableId)} aria-label={requests.some((r) => r.tableId === tableId && r.kind === 'call' && !r.done) ? t('call_sent') : t('welcome_call')} className="hidden min-h-11 items-center gap-2 rounded-xl border border-border px-3 text-sm font-semibold hover:bg-muted sm:inline-flex"><BellRing size={16} />{requests.some((r) => r.tableId === tableId && r.kind === 'call' && !r.done) ? t('call_sent') : t('welcome_call')}</button>
-            <button onClick={() => callWaiter(tableId)} aria-label={t('welcome_call')} className="grid h-10 w-10 place-items-center rounded-lg border border-border sm:hidden"><BellRing size={17} /></button>
-          </>}
-          <div className="ml-auto flex shrink-0 items-center gap-2"><GuestThemeToggle dark={darkTheme} onToggle={toggleTheme} /><LangToggle compact />{!isTable && <GuestAccountMenu />}</div>
+          {/* No waiter assigned yet: the table can still call one */}
+          {isTable && settings.guestCall && !(tableWaiter && staffName(tableWaiter)) && (() => {
+            const called = requests.some((r) => r.tableId === tableId && r.kind === 'call' && !r.done)
+            return <button onClick={() => !called && callWaiter(tableId)} aria-label={called ? t('waiter_called') : t('welcome_call')} className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-xl border border-border px-3 text-sm font-semibold transition-colors hover:bg-muted max-sm:mr-auto"><ConciergeBell size={16} aria-hidden="true" /><span className="max-sm:sr-only">{called ? t('waiter_called') : t('welcome_call')}</span></button>
+          })()}
+          <div className="ml-auto flex shrink-0 items-center gap-2"><UpdatesBell restaurantId={restaurant.id} onOpenDish={openItem} /><GuestThemeToggle dark={darkTheme} onToggle={toggleTheme} /><LangToggle compact />{!isTable && <GuestAccountMenu />}</div>
         </div>
       </header>
       <header className="hidden relative overflow-hidden text-white">
