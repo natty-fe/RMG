@@ -1,0 +1,74 @@
+// One conversation with the manager's AI assistant, shared by the full AI page and the floating
+// button, and kept for the browser tab (sessionStorage) so it survives moving between screens.
+import { useSyncExternalStore } from 'react'
+import { askAssistant } from './manager-ai'
+
+const KEY = 'rmg-ai-thread'
+const EMPTY = { messages: [], busy: false, error: null }
+
+function load() {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(KEY))
+    return saved?.messages ? { ...EMPTY, messages: saved.messages } : EMPTY
+  } catch {
+    return EMPTY
+  }
+}
+
+let state = load()
+const listeners = new Set()
+function set(change) {
+  state = { ...state, ...change }
+  try {
+    sessionStorage.setItem(KEY, JSON.stringify({ messages: state.messages }))
+  } catch {
+    // Storage full or blocked: the conversation still works, it just won't survive a reload
+  }
+  listeners.forEach((l) => l())
+}
+
+const subscribe = (l) => (listeners.add(l), () => listeners.delete(l))
+export const useAiThread = () => useSyncExternalStore(subscribe, () => state)
+
+// What the answer was based on, shown above it like sources: a few of the figures that were sent
+export function lookedAt(snapshot) {
+  const items = []
+  const k = snapshot.totals
+  if (k) items.push({ id: 'sales', value: k.sales, money: true }, { id: 'bills', value: k.bills })
+  const orders = Object.values(snapshot.orders_now?.by_status ?? {}).reduce((a, b) => a + b, 0)
+  items.push({ id: 'orders', value: orders })
+  const t = snapshot.tables
+  if (t?.total) items.push({ id: 'tables', value: `${t.total - (t.by_status?.available ?? 0)}/${t.total}` })
+  const low = (snapshot.stock ?? []).filter((s) => s.level === 'low' || s.level === 'out').length
+  items.push({ id: 'stock', value: low })
+  if (snapshot.guest_calls_open) items.push({ id: 'calls', value: snapshot.guest_calls_open })
+  return items
+}
+
+let nextId = Date.now()
+
+// kind: 'ask' (a question), 'briefing' or 'stock'
+export async function sendToAi({ kind, question, label, lang, snapshot }) {
+  if (state.busy) return
+  const text = (question ?? '').trim()
+  if (kind === 'ask' && !text) return
+  // Earlier questions and answers, as text, so follow-ups make sense
+  const history = state.messages
+    .filter((m) => m.kind === 'ask' && (m.role === 'user' || m.text))
+    .map((m) => ({ role: m.role, content: m.role === 'user' ? m.content : m.text }))
+  const mine = { id: nextId++, role: 'user', kind, content: kind === 'ask' ? text : label }
+  set({ messages: [...state.messages, mine], busy: true, error: null })
+  try {
+    const reply = await askAssistant({ mode: kind, lang, snapshot, question: text, history })
+    // Which service answered goes to the console only, for whoever is debugging
+    if (reply.provider) console.debug(`RMG AI answered by ${reply.provider} · ${reply.model ?? ''}`)
+    const answer = { id: nextId++, role: 'assistant', kind, used: lookedAt(snapshot), text: reply.text ?? '', stock: reply.stock ?? null }
+    set({ messages: [...state.messages, answer], busy: false })
+  } catch (e) {
+    // Take the question back out, so it can be sent again
+    set({ messages: state.messages.filter((m) => m.id !== mine.id), busy: false, error: { code: e.code ?? 'server', retry: { kind, question: text, label } } })
+  }
+}
+
+export const clearAiThread = () => set({ messages: [], error: null })
+export const dismissAiError = () => set({ error: null })

@@ -51,7 +51,7 @@ You are given a JSON snapshot of the restaurant's own data. Rules:
 - Sound like a warm, experienced colleague talking to the manager face to face, not a system or a report. Use "we" and "our" for the restaurant, everyday words, short natural sentences, and contractions in English. A quick question gets a quick conversational answer of one to three sentences; use bullets only when listing several things.
 - Never sound robotic: no "Based on the snapshot", "According to the data", "As an AI", "I hope this helps" or similar filler. Don't mention the snapshot, JSON, fields or ids; talk about the restaurant itself.
 - When there is little or no data (a new restaurant, a quiet morning, zero sales so far), say so warmly and plainly, e.g. "No sales have come in yet today", then give something useful anyway: what the menu, stock and tables look like right now, and one or two things worth doing before the rush. Never reply with only "no data" or an error-like message.
-- Order of every reply to a question: first answer exactly what was asked, fully and clearly, explaining it in plain words. Only after that, if something in the restaurant needs attention now (stock out or nearly out, orders waiting long or rejected, open bills, guest calls, cash differences), add it at the end as a short separate note introduced in the reply's language, e.g. "Also, a heads-up:" / "በተጨማሪ ልብ ሊሉት የሚገባ:", with one line per urgent thing. Skip the note when nothing is urgent, and don't repeat urgent things that were already the answer. Never let the urgent note replace or come before the answer.
+- Order of every reply to a question: first answer exactly what was asked, fully and clearly, explaining it in plain words. Only after that, if something in the restaurant needs attention now (stock out or nearly out, orders waiting long or rejected, open bills, guest calls, cash differences), add it at the end as a short separate note introduced in the reply's language, e.g. "Also, a heads-up:" / "በተጨማሪ ልብ ሊሉት የሚገባ:", with one line per urgent thing. If nothing is urgent, leave the note out completely: never write a heads-up just to say nothing is urgent. Don't repeat urgent things that were already the answer. Never let the urgent note replace or come before the answer.
 - If the question needs data RMG doesn't have, say so in one friendly line and suggest where in RMG the manager could find or record it.
 - Greetings and small talk ("hi", "thanks") get a short, friendly reply and an offer to help with today's numbers.
 - Money is Ethiopian birr; write it as "ETB 1,234.50". Dates: the snapshot gives both Ethiopian (E.C.) and Gregorian dates; use the Ethiopian date first.
@@ -342,9 +342,13 @@ Deno.serve(async (req) => {
   const reply = mode !== 'ask'
     ? `Answer in ${LANGUAGE[lang]}. Sound like a person talking, not a report.`
     : ethiopic
-      ? 'Reply in natural, everyday Amharic (Ethiopic script), like a friendly colleague talking.'
-      : `Reply in the language this question is written in (if unclear, ${LANGUAGE[lang]}), like a friendly colleague talking.`
-  const job: Job = { mode, snapshot, turns: [...history, { role: 'user', content: `${task}\n\n${reply}` }] }
+      ? 'Reply in natural, everyday Amharic (Ethiopic script), like a friendly colleague talking. Never say "snapshot", "data" or "JSON".'
+      : `Reply in the language this question is written in (if unclear, ${LANGUAGE[lang]}), like a friendly colleague talking. Never say "snapshot", "data" or "JSON".`
+  // Repeated next to the question, where the faster models follow it more reliably
+  const order = mode === 'ask'
+    ? ' First answer the question itself. Then add a short heads-up note only if something really needs attention now (stock out or low, orders waiting or rejected, open bills, guest calls); if nothing does, stop after the answer and do not mention urgency at all.'
+    : ''
+  const job: Job = { mode, snapshot, turns: [...history, { role: 'user', content: `${task}\n\n${reply}${order}` }] }
 
   // Try each provider in turn until one gives a usable answer
   const failures: string[] = []
