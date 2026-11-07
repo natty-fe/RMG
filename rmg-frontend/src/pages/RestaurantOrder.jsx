@@ -1353,9 +1353,13 @@ function RestaurantBanner({ restaurant, isTable, tableLabel, darkTheme }) {
           {restaurant.open ? t('dir_open') : t('dir_closed')}
         </span>
         <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15, duration: 0.45 }} className="absolute inset-x-0 bottom-0 flex items-end gap-4 p-4 sm:p-5">
-          <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl border-[3px] border-white/90 bg-primary font-display text-lg font-bold text-white shadow-lg sm:h-16 sm:w-16 sm:text-xl" aria-hidden="true">
-            {initialsOf(restaurant.name.en ?? pick(restaurant.name))}
-          </span>
+          {restaurant.logo ? (
+            <img src={restaurant.logo} alt="" className="h-14 w-14 shrink-0 rounded-2xl border-[3px] border-white/90 bg-white object-cover shadow-lg sm:h-16 sm:w-16" />
+          ) : (
+            <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl border-[3px] border-white/90 bg-primary font-display text-lg font-bold text-white shadow-lg sm:h-16 sm:w-16 sm:text-xl" aria-hidden="true">
+              {initialsOf(restaurant.name.en ?? pick(restaurant.name))}
+            </span>
+          )}
           <div className="min-w-0 text-white">
             <h2 className="truncate font-display text-2xl font-bold leading-tight drop-shadow sm:text-3xl">{pick(restaurant.name)}</h2>
             <p className="truncate text-sm text-white/85">{pick(restaurant.cuisine)}</p>

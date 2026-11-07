@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
-import { MapPin, Plus, Trash2 } from 'lucide-react'
+import { ImagePlus, MapPin, Plus, Save, Trash2 } from 'lucide-react'
 import { Button } from '../../components/ui'
 import { PinPicker } from '../../components/Maps'
 import { useLang } from '../../lib/i18n'
 import { useStore } from '../../lib/store'
 import { myPlace, saveMyPlace } from '../../lib/platform'
+import { photo, photoOf } from '../../lib/data'
 
 const INPUT = 'clay-inset h-11 min-w-0 flex-1 rounded-xl border-0 px-3 text-sm outline-none focus:ring-4 focus:ring-primary/15'
 const newId = (name, list) => {
@@ -155,6 +156,109 @@ function Limits() {
   )
 }
 
+// A photo from the manager's device, shrunk to a sensible size and saved as a JPEG, so a 10 MB phone
+// picture doesn't fill the device's storage
+function shrink(file, maxSide) {
+  return new Promise((resolve, reject) => {
+    if (!file?.type?.startsWith('image/')) return reject(new Error('type'))
+    const url = URL.createObjectURL(file)
+    const img = new Image()
+    img.onload = () => {
+      const scale = Math.min(1, maxSide / Math.max(img.width, img.height))
+      const canvas = document.createElement('canvas')
+      canvas.width = Math.round(img.width * scale)
+      canvas.height = Math.round(img.height * scale)
+      canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height)
+      URL.revokeObjectURL(url)
+      resolve(canvas.toDataURL('image/jpeg', 0.82))
+    }
+    img.onerror = () => {
+      URL.revokeObjectURL(url)
+      reject(new Error('read'))
+    }
+    img.src = url
+  })
+}
+
+function PhotoPicker({ label, desc, value, fallback, maxSide, square, onChange, onError }) {
+  const { t } = useLang()
+  const pick = async (e) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    try {
+      onChange(await shrink(file, maxSide))
+    } catch {
+      onError()
+    }
+  }
+  const shown = value || fallback
+  return (
+    <div className="flex items-center gap-3">
+      <div className={`grid shrink-0 place-items-center overflow-hidden rounded-xl bg-muted text-sm font-bold text-muted-foreground ${square ? 'h-16 w-16' : 'h-16 w-28'}`}>
+        {shown ? <img src={shown} alt="" className="h-full w-full object-cover" /> : fallback === null && <ImagePlus size={20} aria-hidden="true" />}
+      </div>
+      <div className="min-w-0 flex-1">
+        <p className="text-sm font-semibold">{label}</p>
+        <p className="text-xs text-muted-foreground">{desc}</p>
+        <div className="mt-1.5 flex flex-wrap gap-2">
+          <label className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-border px-3 text-sm font-semibold hover:bg-muted focus-within:ring-4 focus-within:ring-primary/15">
+            <ImagePlus size={15} aria-hidden="true" /> {value ? t('set_brand_change') : t('set_brand_upload')}
+            <input type="file" accept="image/*" onChange={pick} className="sr-only" />
+          </label>
+          {value && (
+            <button type="button" onClick={() => onChange(null)} className="min-h-9 cursor-pointer rounded-lg px-3 text-sm text-muted-foreground hover:bg-muted">
+              {t('set_brand_reset')}
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// The restaurant's name, cover photo and logo, as guests see them
+function Brand() {
+  const { t } = useLang()
+  const [place, setPlace] = useState(null)
+  const [state, setState] = useState(null)
+  useEffect(() => {
+    myPlace().then(setPlace, (e) => setState(e.message))
+  }, [])
+  if (!place) return null
+  const set = (change) => {
+    setPlace({ ...place, ...change })
+    setState(null)
+  }
+  const save = async () => {
+    if (!place.name?.en?.trim()) return setState(t('set_brand_need_name'))
+    try {
+      const name = { en: place.name.en.trim(), am: place.name.am?.trim() || place.name.en.trim() }
+      await saveMyPlace({ name, cover: place.cover ?? null, logo: place.logo ?? null })
+      setState('saved')
+      window.dispatchEvent(new Event('gebeta-session'))
+    } catch (e) {
+      setState(e.message)
+    }
+  }
+  return (
+    <Card title={t('set_brand')} desc={t('set_brand_d')}>
+      <div className="flex flex-wrap gap-2">
+        <input value={place.name?.en ?? ''} onChange={(e) => set({ name: { ...place.name, en: e.target.value } })} placeholder={t('set_brand_name_en')} aria-label={t('set_brand_name_en')} className={INPUT} />
+        <input value={place.name?.am ?? ''} onChange={(e) => set({ name: { ...place.name, am: e.target.value } })} placeholder={t('set_brand_name_am')} aria-label={t('set_brand_name_am')} className={INPUT} />
+      </div>
+      <PhotoPicker label={t('set_brand_cover')} desc={t('set_brand_cover_d')} value={place.cover} fallback={photo(photoOf(place.id), 480)} maxSide={1600} onChange={(cover) => set({ cover })} onError={() => setState(t('set_brand_bad'))} />
+      <PhotoPicker label={t('set_brand_logo')} desc={t('set_brand_logo_d')} value={place.logo} fallback={null} maxSide={400} square onChange={(logo) => set({ logo })} onError={() => setState(t('set_brand_bad'))} />
+      <div className="flex items-center gap-3 pt-1">
+        <Button size="sm" onClick={save}>
+          <Save size={15} aria-hidden="true" /> {t('set_brand_save')}
+        </Button>
+        {state && <p role="status" className="text-sm font-semibold">{state === 'saved' ? t('set_place_saved') : state}</p>}
+      </div>
+    </Card>
+  )
+}
+
 // Where the restaurant is, for the map guests see
 function Place() {
   const { t } = useLang()
@@ -197,6 +301,7 @@ function Place() {
 export default function BranchSetup() {
   return (
     <>
+      <Brand />
       <Place />
       <Categories />
       <Stations />

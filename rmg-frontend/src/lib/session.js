@@ -71,7 +71,10 @@ export function signIn(staffId, password) {
 
 export function getSession() {
   try {
-    return JSON.parse(sessionStorage.getItem(KEY))
+    const session = JSON.parse(sessionStorage.getItem(KEY))
+    // In the demo, the restaurant name the manager set in Settings (kept by lib/platform.js)
+    const saved = !backendOn && session && JSON.parse(localStorage.getItem('gebeta-demo-platform'))?.places?.['habesha-kitchen']?.name?.en
+    return saved ? { ...session, branch: saved } : session
   } catch {
     return null
   }
