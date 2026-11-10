@@ -15,9 +15,9 @@ const newId = (prefix) => `${prefix}-${Date.now().toString(36)}${Math.random().t
 
 function Switch({ checked, onChange, label }) {
   return (
-    <button type="button" role="switch" aria-checked={checked} aria-label={label} onClick={() => onChange(!checked)} className="grid h-11 w-16 shrink-0 cursor-pointer place-items-center">
-      <span className={`relative h-8 w-14 rounded-full transition-colors duration-200 ${checked ? 'bg-success' : 'bg-stone-300'}`}>
-        <motion.span className="absolute top-1 h-6 w-6 rounded-full bg-white shadow" animate={{ left: checked ? 28 : 4 }} transition={{ type: 'spring', stiffness: 500, damping: 32 }} />
+    <button type="button" role="switch" aria-checked={checked} aria-label={label} onClick={() => onChange(!checked)} className="grid h-11 w-16 shrink-0 cursor-pointer place-items-center rounded-full border-0 bg-transparent p-0 shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2">
+      <span className={`relative h-8 w-14 rounded-full border border-black/10 transition-colors duration-150 ${checked ? 'bg-success' : 'bg-stone-300'}`}>
+        <motion.span className="absolute top-1 h-6 w-6 rounded-full bg-white shadow-sm" animate={{ left: checked ? 28 : 4 }} transition={{ type: 'tween', duration: 0.14, ease: 'easeOut' }} />
       </span>
     </button>
   )
@@ -422,13 +422,13 @@ export default function MenuEditor() {
               key={c.id}
               onClick={() => setCat(c.id)}
               aria-pressed={cat === c.id}
-              className={`min-h-11 shrink-0 cursor-pointer rounded-full px-4 text-sm font-bold ${cat === c.id ? 'clay-btn bg-foreground text-white' : 'clay-sm clay-press rounded-full text-muted-foreground'}`}
+              className={`min-h-11 shrink-0 cursor-pointer rounded-full border px-4 text-sm font-bold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 ${cat === c.id ? 'border-primary bg-primary text-white shadow-sm' : 'border-border bg-white text-muted-foreground hover:border-primary/40 hover:bg-muted hover:text-foreground'}`}
             >
               {pick(c.name)} <span className="tabular opacity-70">{c.id === 'all' ? menu.length : menu.filter((m) => m.category === c.id).length}</span>
             </button>
           ))}
         </div>
-        <Button onClick={() => setEditing('new')}>
+        <Button onClick={() => setEditing('new')} className="rounded-xl shadow-sm hover:-translate-y-0.5 hover:shadow-md">
           <Plus size={17} aria-hidden="true" /> {t('menu_add_dish')}
         </Button>
       </div>
@@ -441,9 +441,10 @@ export default function MenuEditor() {
               <motion.li
                 key={d.id}
                 layout
-                initial={{ opacity: 0, scale: 0.9, y: 16 }}
-                animate={{ opacity: 1, scale: 1, y: 0, transition: { type: 'spring', stiffness: 300, damping: 22 } }}
-                exit={{ opacity: 0, scale: 0.95 }}
+                initial={{ opacity: 0, y: 5 }}
+                animate={{ opacity: 1, y: 0, transition: { duration: 0.16, ease: 'easeOut' } }}
+                exit={{ opacity: 0, y: -3, transition: { duration: 0.12, ease: 'easeIn' } }}
+                transition={{ layout: { duration: 0.16, ease: 'easeOut' } }}
                 className="group clay p-3 sm:p-4"
               >
                 <div className="flex items-center gap-3">
@@ -475,10 +476,10 @@ export default function MenuEditor() {
                   </div>
                 ) : (
                   <div className="mt-3 grid grid-cols-2 gap-2">
-                    <Button size="sm" variant="secondary" onClick={() => setEditing(d)}>
+                    <Button size="sm" variant="secondary" className="rounded-xl shadow-none hover:shadow-sm" onClick={() => setEditing(d)}>
                       <Pencil size={15} aria-hidden="true" /> {t('edit')}
                     </Button>
-                    <Button size="sm" variant="ghost" onClick={() => setConfirm(d.id)}>
+                    <Button size="sm" variant="ghost" className="rounded-xl border border-red-200 bg-red-50 text-red-700 hover:border-red-300 hover:bg-red-100 hover:text-red-800" onClick={() => setConfirm(d.id)}>
                       <Trash2 size={15} aria-hidden="true" /> {t('remove')}
                     </Button>
                   </div>

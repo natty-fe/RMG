@@ -203,7 +203,7 @@ export default function Dish({ kind, label, className = '' }) {
 // A menu dish's picture: its photo, else its illustration, else a plain injera plate.
 // If the photo can't load (offline, removed), the illustration takes its place.
 // A dish served on a raised plate that sits proud of its card: rim, cast shadow and shine.
-// Put it inside an element with the `group` class; hovering that tilts the plate up towards the guest.
+// Keep the hover movement gentle so the food stays easy to look at while browsing.
 // With `cycle`, a dish with several photos turns to the next one by itself and can be swiped.
 export function DishPlate({ item, dim = false, cycle = false, className = '' }) {
   const photos = cycle && item.photo ? [item.photo, ...(item.gallery ?? [])] : []
@@ -254,9 +254,9 @@ export function DishPlate({ item, dim = false, cycle = false, className = '' }) 
 
   return (
     <span className={`block [perspective:700px] ${many ? 'touch-pan-y' : ''} ${className}`} {...swipe}>
-      <span className="relative block h-full w-full transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:[transform:rotateX(16deg)_rotateZ(-8deg)_translateY(-8px)_scale(1.06)] group-active:scale-95 motion-reduce:transition-none">
+      <span className="relative block h-full w-full transition-transform duration-200 ease-out group-hover:[transform:rotateX(3deg)_rotateZ(-2deg)_translateY(-2px)_scale(1.02)] group-active:scale-[0.99] motion-reduce:transition-none">
         {/* Shadow the plate casts on the card */}
-        <span className="absolute left-1/2 top-[84%] h-[22%] w-[78%] -translate-x-1/2 rounded-[50%] bg-[#3b1206]/40 blur-md transition-[translate,scale,background-color] duration-500 group-hover:translate-y-[36%] group-hover:scale-x-[0.82] group-hover:bg-[#3b1206]/25" aria-hidden="true" />
+        <span className="absolute left-1/2 top-[84%] h-[22%] w-[78%] -translate-x-1/2 rounded-[50%] bg-[#3b1206]/40 blur-md transition-[translate,scale,background-color] duration-200 group-hover:translate-y-[10%] group-hover:scale-x-[0.96] group-hover:bg-[#3b1206]/32" aria-hidden="true" />
         {/* Plate rim */}
         <span className="absolute inset-0 rounded-full bg-gradient-to-br from-white via-[#f6eee6] to-[#d9c7b6] shadow-[0_14px_24px_-10px_rgb(60_20_10/0.55),inset_0_3px_5px_rgb(255_255_255/0.95),inset_0_-5px_10px_rgb(90_50_20/0.18)]" aria-hidden="true" />
         {/* Food in the well of the plate */}
@@ -270,22 +270,22 @@ export function DishPlate({ item, dim = false, cycle = false, className = '' }) 
                 draggable={false}
                 custom={dir}
                 variants={{
-                  enter: (d) => ({ rotate: 120 * d, scale: 0.7, opacity: 0 }),
-                  center: { rotate: 0, scale: 1.1, opacity: 1 },
-                  exit: (d) => ({ rotate: -120 * d, scale: 0.7, opacity: 0 }),
+                  enter: (d) => ({ x: 8 * d, scale: 0.98, opacity: 0 }),
+                  center: { x: 0, scale: 1, opacity: 1 },
+                  exit: (d) => ({ x: -8 * d, scale: 0.98, opacity: 0 }),
                 }}
                 initial="enter"
                 animate="center"
                 exit="exit"
-                transition={{ type: 'spring', stiffness: 160, damping: 20 }}
+                transition={{ duration: 0.18, ease: 'easeOut' }}
                 className={`absolute inset-0 h-full w-full select-none rounded-full object-cover ${dim ? 'grayscale' : ''}`}
               />
             </AnimatePresence>
           ) : (
-            <DishImage item={item} size="h-full w-full" className={`scale-110 shadow-none transition-transform duration-500 group-hover:scale-125 ${dim ? 'grayscale' : ''}`} />
+            <DishImage item={item} size="h-full w-full" className={`scale-105 shadow-none transition-transform duration-200 group-hover:scale-110 ${dim ? 'grayscale' : ''}`} />
           )}
           <span className="absolute inset-0 rounded-full shadow-[inset_0_6px_12px_rgb(0_0_0/0.45),inset_0_-3px_6px_rgb(255_255_255/0.2)]" aria-hidden="true" />
-          <span className="absolute inset-0 rounded-full bg-[radial-gradient(circle_at_30%_22%,rgb(255_255_255/0.5),transparent_42%)] opacity-80 transition-opacity duration-500 group-hover:opacity-100" aria-hidden="true" />
+          <span className="absolute inset-0 rounded-full bg-[radial-gradient(circle_at_30%_22%,rgb(255_255_255/0.5),transparent_42%)] opacity-80 transition-opacity duration-200 group-hover:opacity-90" aria-hidden="true" />
         </span>
         {many && (
           <span className="absolute inset-x-0 -bottom-1 flex justify-center gap-1" aria-hidden="true">
