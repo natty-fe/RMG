@@ -7,7 +7,8 @@ function Oops() {
   return (
     <div className="grid min-h-dvh place-items-center px-4 text-center">
       <div className="max-w-sm">
-        <h1 className="font-display text-2xl font-bold">{t('err_title')}</h1>
+        <p className="font-display text-6xl font-bold tracking-tight text-primary" aria-label="500">500</p>
+        <h1 className="mt-2 font-display text-2xl font-bold">{t('err_title')}</h1>
         <p className="mt-2 text-muted-foreground">{t('err_sub')}</p>
         <Button className="mt-6" onClick={() => window.location.reload()}>
           {t('err_reload')}

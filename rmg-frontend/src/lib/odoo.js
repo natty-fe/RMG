@@ -25,10 +25,30 @@ export const guestScope = () => scope
 
 export class BackendError extends Error {
   constructor(message, { code, status } = {}) {
-    super(message)
+    const normalized = status && (status === 402 || status === 404 || status >= 500) ? httpErrorMessage(status) : message
+    super(normalized)
     this.code = code // e.g. 'session_expired', 'access_denied', 'not_found'
     this.status = status
   }
+}
+
+function httpErrorMessage(status) {
+  const code = Number(status)
+  const messages = {
+    400: 'Bad request (400). Check the information and try again.',
+    401: 'Sign-in required (401). Please sign in again to continue.',
+    402: 'Payment required (402). Complete the payment or contact support.',
+    403: 'Access denied (403). Your account can’t perform this action.',
+    404: 'Not found (404). The requested page or item may have moved or been removed.',
+    408: 'Request timed out (408). Check your connection and try again.',
+    409: 'Conflict (409). Refresh the page and try again.',
+    429: 'Too many requests (429). Wait a moment, then try again.',
+    500: 'Server error (500). We’re having trouble right now. Please try again shortly.',
+    502: 'Service error (502). Please try again shortly.',
+    503: 'Service unavailable (503). Please try again shortly.',
+    504: 'Request timed out (504). Please try again shortly.',
+  }
+  return messages[code] ?? `Request failed (${code}). Please try again. If the problem continues, contact support.`
 }
 
 const TIMEOUT_MS = 20000
@@ -51,7 +71,7 @@ async function callOdoo(path, params) {
   } catch {
     throw new BackendError('The server can’t be reached. Check the connection.', { code: 'offline' })
   }
-  if (!res.ok) throw new BackendError(`Server error (${res.status})`, { status: res.status })
+  if (!res.ok) throw new BackendError(httpErrorMessage(res.status), { code: 'server', status: res.status })
   let body
   try {
     body = await res.json()
@@ -158,7 +178,7 @@ async function rpc(name, params, retried = false) {
   // A function's own refusal: raise exception '<message>' using hint = '<code>'. PostgREST's own
   // errors put advice in the hint, so only a code-like hint counts.
   if (answer?.message) throw new BackendError(answer.message, { code: /^[a-z_]{1,40}$/.test(answer.hint ?? '') ? answer.hint : 'server', status: res.status })
-  throw new BackendError(`Server error (${res.status})`, { code: 'server', status: res.status })
+  throw new BackendError(httpErrorMessage(res.status), { code: 'server', status: res.status })
 }
 
 // Staff ID + password. Answers the profile, or null for a wrong ID or password (as Odoo did).
@@ -169,7 +189,7 @@ async function signInSupabase(params, infoFunction) {
   if (!res.ok) {
     if (res.status === 429) throw new BackendError('Too many tries. Please wait a few minutes.', { code: 'access_denied', status: 429 })
     if (res.status >= 400 && res.status < 500) return null
-    throw new BackendError(answer?.msg || answer?.message || `Server error (${res.status})`, { code: 'server', status: res.status })
+    throw new BackendError(answer?.msg || answer?.message || httpErrorMessage(res.status), { code: 'server', status: res.status })
   }
   keepSession(answer)
   const profile = await rpc(infoFunction, {})
@@ -192,7 +212,7 @@ async function signInPinSupabase(params) {
   if (!staff_id || !params?.pin || !params?.device) return null
   const { res, answer } = await sbFetch('/functions/v1/staff-pin', { staff_id, pin: String(params.pin), device: params.device })
   if (!res.ok || answer?.error) {
-    throw new BackendError(answer?.error || `Server error (${res.status})`, { code: answer?.code || (res.status === 429 ? 'access_denied' : 'server'), status: res.status })
+    throw new BackendError(answer?.error || httpErrorMessage(res.status), { code: answer?.code || (res.status === 429 ? 'access_denied' : 'server'), status: res.status })
   }
   if (!answer?.session?.access_token || !answer.profile) return null
   // The person who used the tablet before is signed out of it
@@ -211,7 +231,7 @@ const authError = (answer, status) => {
   if (/email not confirmed/i.test(text)) return new BackendError('Confirm your email first: enter the code we sent you.', { code: 'access_denied', status })
   if (/already registered|already exists/i.test(text)) return new BackendError('An account with this email already exists. Sign in instead.', { code: 'access_denied', status })
   if (/token has expired|invalid/i.test(text)) return new BackendError('That code is wrong or has expired.', { code: 'access_denied', status })
-  return new BackendError(text || `Server error (${status})`, { code: status >= 500 ? 'server' : 'access_denied', status })
+  return new BackendError(text || httpErrorMessage(status), { code: status >= 500 ? 'server' : 'access_denied', status })
 }
 
 // Signs the customer in with a Supabase session and answers { token, profile } for the account page
@@ -265,7 +285,7 @@ async function customerGoogleFinish() {
 // Telegram: the customer-telegram Edge Function checks Telegram's signature and opens a session
 async function customerTelegram({ identity }) {
   const { res, answer } = await sbFetch('/functions/v1/customer-telegram', { identity })
-  if (!res.ok || !answer?.session?.access_token) throw new BackendError(answer?.error || `Server error (${res.status})`, { code: answer?.code || 'server', status: res.status })
+  if (!res.ok || !answer?.session?.access_token) throw new BackendError(answer?.error || httpErrorMessage(res.status), { code: answer?.code || 'server', status: res.status })
   return customerSignedIn(answer.session)
 }
 
@@ -371,7 +391,7 @@ export async function changePassword(current, next) {
   if (!signIn.res.ok) {
     if (signIn.res.status === 429) throw new BackendError('Too many tries. Please wait a few minutes.', { code: 'access_denied', status: 429 })
     if (signIn.res.status >= 400 && signIn.res.status < 500) throw new BackendError('Your current password isn’t right.', { code: 'access_denied', status: signIn.res.status })
-    throw new BackendError(`Server error (${signIn.res.status})`, { code: 'server', status: signIn.res.status })
+    throw new BackendError(httpErrorMessage(signIn.res.status), { code: 'server', status: signIn.res.status })
   }
   keepSession(signIn.answer)
   const { res, answer } = await sbFetch('/auth/v1/user', { password: next }, signIn.answer.access_token, 'PUT')
@@ -380,7 +400,7 @@ export async function changePassword(current, next) {
     const said = answer?.msg || answer?.message || answer?.error_description || ''
     if (/different from the old/i.test(said)) throw new BackendError('The new password must be different from the current one.', { code: 'access_denied', status: res.status })
     if (/weak|pwned|leaked|at least/i.test(said)) throw new BackendError('This password is too easy to guess. Pick another.', { code: 'access_denied', status: res.status })
-    throw new BackendError(said || `Server error (${res.status})`, { code: res.status >= 500 ? 'server' : 'access_denied', status: res.status })
+    throw new BackendError(said || httpErrorMessage(res.status), { code: res.status >= 500 ? 'server' : 'access_denied', status: res.status })
   }
   // The session made with the current password stays this device's session
 }
