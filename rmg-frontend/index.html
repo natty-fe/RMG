@@ -25,7 +25,6 @@
       .boot-card { height: 8rem; border: 1px solid #dfe5e2; background: #fff; padding: 1.25rem; box-sizing: border-box; }
       .boot-card:before, .boot-card:after { content: ''; display: block; height: .75rem; margin: .4rem 0 1rem; border-radius: 1rem; background: #edf0ef; }
       @media (max-width: 640px) { .boot-hero { grid-template-columns: 1fr; min-height: 0; } .boot-photo { min-height: 11rem; } .boot-cards { grid-template-columns: 1fr; } .boot-card { height: 5rem; } }
-      @media (prefers-reduced-motion: no-preference) { .boot-copy > *, .boot-photo, .boot-card { animation: boot-pulse 1.4s ease-in-out infinite alternate; } @keyframes boot-pulse { to { opacity: .55; } } }
       .js .boot-fallback { display: none; }
       /* Guests who see the dark theme get a dark skeleton too, so the page doesn't flash light then dark */
       html.boot-dark { background: #07100c; color: #edf3ee; }

@@ -37,7 +37,7 @@ const shell = (
   <div className="min-h-dvh bg-background px-5 pb-12" role="status" aria-label="Loading page">
     <span className="sr-only">Loading page…</span>
     <div className="-mx-5 h-16 border-b border-primary/15 bg-background/90" />
-    <div className="mx-auto mt-10 max-w-6xl animate-pulse">
+    <div className="mx-auto mt-10 max-w-6xl">
       <div className="grid min-h-[42vh] gap-8 rounded-3xl border border-border bg-card p-6 sm:grid-cols-2 sm:items-center sm:p-12">
         <div className="space-y-5"><div className="h-4 w-28 rounded bg-muted" /><div className="h-10 max-w-lg rounded bg-muted" /><div className="h-10 max-w-sm rounded bg-muted" /><div className="h-4 max-w-md rounded bg-muted" /><div className="h-12 max-w-sm rounded-xl bg-muted" /></div>
         <div className="min-h-56 rounded-2xl bg-muted" />
