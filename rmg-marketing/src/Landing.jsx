@@ -348,6 +348,25 @@ function Hero() {
   )
 }
 
+function CustomerDiscovery() {
+  const { t } = useLang()
+  const customerUrl = import.meta.env.VITE_CUSTOMER_URL || 'https://rmg-psi.vercel.app/'
+  return (
+    <section className="border-b border-border bg-[#f7f4ee] px-4 py-12 sm:px-6 sm:py-14">
+      <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-5 rounded-3xl border border-[#e8dfd0] bg-white p-6 shadow-sm sm:flex-row sm:items-center sm:p-9">
+        <div>
+          <p className="text-sm font-semibold uppercase tracking-[.14em] text-accent">{t('customer_discovery_eyebrow')}</p>
+          <h2 className="mt-2 max-w-2xl text-balance font-display text-2xl font-semibold tracking-tight text-[#17372f] sm:text-3xl">{t('customer_discovery_title')}</h2>
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground sm:text-base">{t('customer_discovery_sub')}</p>
+        </div>
+        <Button as="a" href={customerUrl} size="lg" className="shrink-0">
+          {t('customer_discovery_cta')} <ArrowUpRight size={17} aria-hidden="true" />
+        </Button>
+      </div>
+    </section>
+  )
+}
+
 /* ---------------- What RMG is built to do ---------------- */
 
 function Outcomes() {
@@ -1191,6 +1210,7 @@ function Footer() {
   const telegram = import.meta.env.VITE_RMG_TELEGRAM_URL
   const instagram = import.meta.env.VITE_RMG_INSTAGRAM_URL
   const tiktok = import.meta.env.VITE_RMG_TIKTOK_URL
+  const customerUrl = import.meta.env.VITE_CUSTOMER_URL || 'https://rmg-psi.vercel.app/'
   return (
     <footer className="site-footer rounded-none border-x-0 border-b-0">
       <Tibeb />
@@ -1204,6 +1224,7 @@ function Footer() {
           <nav aria-label={t('footer_nav')} className="flex flex-col items-start gap-1">
             <h2 className="mb-2 text-sm font-semibold text-accent">{t('footer_explore')}</h2>
             <Link to="/register" className="inline-flex min-h-10 items-center text-sm hover:text-accent">{t('cta_register')}</Link>
+            <a href={customerUrl} className="inline-flex min-h-10 items-center gap-1 text-sm font-semibold hover:text-accent">{t('footer_customer_page')} <ArrowUpRight size={14} aria-hidden="true" /></a>
             <Link to="/help" className="inline-flex min-h-10 items-center text-sm hover:text-accent">{t('footer_help')}</Link>
             <Link to="/terms" className="inline-flex min-h-10 items-center text-sm hover:text-accent">{t('footer_terms')}</Link>
             <Link to="/privacy" className="inline-flex min-h-10 items-center text-sm hover:text-accent">{t('footer_privacy')}</Link>
@@ -1262,6 +1283,7 @@ export default function Landing() {
         <LazySection id="features" minHeight={900}>
           <FeatureGrid />
         </LazySection>
+        <CustomerDiscovery />
         <LazySection id="start" minHeight={1100}>
           <Start />
         </LazySection>
