@@ -4,7 +4,7 @@
 //
 // Request (POST, JSON):
 //   { mode: "ask" | "briefing" | "stock", lang: "en" | "am" | "om",
-//     snapshot: {...restaurant figures...}, question?: string, history?: [{ role, content }] }
+//     question?: string, history?: [{ role, content }] }
 // Answer: { text, provider, model } for ask/briefing, { stock: { summary, items[] }, provider, model }
 // for stock, or { error }.
 //
@@ -16,11 +16,11 @@
 //     AI_PROVIDERS=groq,gemini,openrouter,anthropic        (order to try)
 //     GROQ_MODEL, GEMINI_MODEL, OPENROUTER_MODEL, ANTHROPIC_MODEL   (override the default models)
 //   Deploy:
-//     npx supabase functions deploy manager-ai --no-verify-jwt
+//     npx supabase functions deploy manager-ai
 //
-// While RMG runs as the public demo, anyone can call this, so it is rate-limited per address and per
-// day (table ai_requests). Once staff sign in through Supabase (roadmap stage 0), it must also check
-// that the caller is a manager and build the snapshot from the database instead of trusting the page.
+// The gateway's built-in JWT check is disabled for this function. The handler validates the
+// Supabase JWT and an active manager/owner row before accepting prompts or calling an AI provider.
+// Requests remain rate-limited per address and per day (table ai_requests).
 import Anthropic from 'npm:@anthropic-ai/sdk'
 import { createClient } from 'npm:@supabase/supabase-js@2'
 
@@ -30,6 +30,7 @@ const PER_ADDRESS_PER_HOUR = 30
 const ALL_PER_DAY = 1_500
 const TIMEOUT_MS = 60_000
 const COMPATIBLE_TIMEOUT_MS = 30_000
+const HEADS_UP_MARKER = '[[HEADS_UP]]'
 
 const ALLOWED_ORIGINS = [/^https:\/\/rmg-psi\.vercel\.app$/, /^https:\/\/rmg-wuk3\.vercel\.app$/, /^http:\/\/localhost(:\d+)?$/, /^http:\/\/127\.0\.0\.1(:\d+)?$/]
 const cors = (origin: string | null) => ({
@@ -48,10 +49,10 @@ const SYSTEM = `You are Gursha AI (ጉርሻ AI in Amharic), the assistant built
 
 You are given a JSON snapshot of the restaurant's own data. Rules:
 - Answer only from the snapshot. Never invent figures, dates or names; if the snapshot has no date, don't mention one.
-- Sound like a warm, experienced colleague talking to the manager face to face, not a system or a report. Use "we" and "our" for the restaurant, everyday words, short natural sentences, and contractions in English. A quick question gets a quick conversational answer of one to three sentences; use bullets only when listing several things.
+- Sound like a warm, experienced colleague talking to the manager face to face, not a system or a report. Use everyday words, short natural sentences, and contractions in English. Answer the exact question directly and conversationally; do not add general advice, a summary, or related facts the manager did not ask for.
 - Never sound robotic: no "Based on the snapshot", "According to the data", "As an AI", "I hope this helps" or similar filler. Don't mention the snapshot, JSON, fields or ids; talk about the restaurant itself.
-- When there is little or no data (a new restaurant, a quiet morning, zero sales so far), say so warmly and plainly, e.g. "No sales have come in yet today", then give something useful anyway: what the menu, stock and tables look like right now, and one or two things worth doing before the rush. Never reply with only "no data" or an error-like message.
-- Order of every reply to a question: first answer exactly what was asked, fully and clearly, explaining it in plain words. Only after that, if something in the restaurant needs attention now (stock out or nearly out, orders waiting long or rejected, open bills, guest calls, cash differences), add it at the end as a short separate note introduced in the reply's language, e.g. "Also, a heads-up:" / "በተጨማሪ ልብ ሊሉት የሚገባ:", with one line per urgent thing. If nothing is urgent, leave the note out completely: never write a heads-up just to say nothing is urgent. Don't repeat urgent things that were already the answer. Never let the urgent note replace or come before the answer.
+- When there is little or no data (a new restaurant, a quiet morning, zero sales so far), say so warmly and plainly, then answer only what can be answered from the available figures. Never invent a related suggestion just to fill space.
+- For a manager question, answer only what was asked in plain conversational language. If a separate urgent issue matters, add a new line with marker [[HEADS_UP]], followed by one short note. The app displays that note separately. Do not add general advice or unrelated facts.
 - If the question needs data RMG doesn't have, say so in one friendly line and suggest where in RMG the manager could find or record it.
 - Greetings and small talk ("hi", "thanks") get a short, friendly reply and an offer to help with today's numbers.
 - Money is Ethiopian birr; write it as "ETB 1,234.50". Dates: the snapshot gives both Ethiopian (E.C.) and Gregorian dates; use the Ethiopian date first.
@@ -244,6 +245,15 @@ const PROVIDERS = {
 } as const
 type ProviderName = keyof typeof PROVIDERS
 
+function splitHeadsUp(text: string) {
+  const marker = text.indexOf(HEADS_UP_MARKER)
+  if (marker < 0) return { text: text.trim(), heads_up: null }
+  return {
+    text: text.slice(0, marker).trim(),
+    heads_up: text.slice(marker + HEADS_UP_MARKER.length).trim() || null,
+  }
+}
+
 // The providers that have a key, in the configured order
 function activeProviders(): ProviderName[] {
   const order = (Deno.env.get('AI_PROVIDERS') || 'groq,gemini,openrouter,anthropic').split(',').map((s) => s.trim().toLowerCase())
@@ -286,6 +296,35 @@ const json = (body: unknown, status: number, origin: string | null) =>
 // The last address in x-forwarded-for is the one Supabase's proxy saw
 const addressOf = (req: Request) => req.headers.get('x-forwarded-for')?.split(',').at(-1)?.trim() || 'unknown'
 
+function timingSafeTextEqual(left: string, right: string) {
+  const a = new TextEncoder().encode(left)
+  const b = new TextEncoder().encode(right)
+  let diff = a.length ^ b.length
+  for (let i = 0; i < Math.max(a.length, b.length); i += 1) diff |= (a[i] ?? 0) ^ (b[i] ?? 0)
+  return diff === 0
+}
+
+async function managerUser(req: Request) {
+  const authorization = req.headers.get('authorization') ?? ''
+  if (!/^Bearer\s+\S+$/i.test(authorization)) return { ok: false as const, status: 401 }
+  const supabaseUrl = Deno.env.get('SUPABASE_URL')
+  const anonKey = Deno.env.get('SUPABASE_ANON_KEY')
+  const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
+  if (!supabaseUrl || !anonKey || !serviceKey) return { ok: false as const, status: 500 }
+
+  const accessToken = authorization.replace(/^Bearer\s+/i, '')
+  const authClient = createClient(supabaseUrl, anonKey, { auth: { persistSession: false, autoRefreshToken: false } })
+  const { data: { user }, error: authError } = await authClient.auth.getUser(accessToken)
+  if (authError || !user) return { ok: false as const, status: 401 }
+
+  const db = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } })
+  const { data: staff, error } = await db.from('staff').select('roles,branch_id').eq('user_id', user.id).eq('active', true)
+  if (error) return { ok: false as const, status: 500 }
+  const manager = staff?.some((row) => Array.isArray(row.roles) && row.roles.some((role: string) => role === 'manager' || role === 'owner'))
+  const managerStaff = staff?.find((row) => Array.isArray(row.roles) && row.roles.some((role: string) => role === 'manager' || role === 'owner'))
+  return manager && managerStaff ? { ok: true as const, userId: user.id, branchId: managerStaff.branch_id } : { ok: false as const, status: 403 }
+}
+
 async function withinLimits(address: string) {
   const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } })
   const hourAgo = new Date(Date.now() - 3_600_000).toISOString()
@@ -306,7 +345,15 @@ Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response(null, { headers: cors(origin) })
   if (req.method !== 'POST') return json({ error: 'method' }, 405, origin)
 
-  let body: { mode?: string; lang?: string; reply_lang?: string; snapshot?: unknown; question?: string; history?: { role: string; content: string }[] }
+  let caller: Awaited<ReturnType<typeof managerUser>>
+  try {
+    caller = await managerUser(req)
+  } catch {
+    return json({ error: 'authentication' }, 401, origin)
+  }
+  if (!caller.ok) return json({ error: caller.status === 403 ? 'access_denied' : caller.status === 401 ? 'authentication' : 'server' }, caller.status, origin)
+
+  let body: { mode?: string; lang?: string; reply_lang?: string; question?: string; history?: { role: string; content: string }[] }
   try {
     body = await req.json()
   } catch {
@@ -314,11 +361,50 @@ Deno.serve(async (req) => {
   }
   const mode = body.mode as Job['mode']
   const lang = (body.lang && body.lang in LANGUAGE ? body.lang : 'en') as keyof typeof LANGUAGE
-  const snapshot = JSON.stringify(body.snapshot ?? {})
   const question = String(body.question ?? '').trim().slice(0, MAX_QUESTION)
   if (!['ask', 'briefing', 'stock'].includes(mode)) return json({ error: 'bad_request' }, 400, origin)
-  if (snapshot.length > MAX_SNAPSHOT) return json({ error: 'too_large' }, 413, origin)
   if (mode === 'ask' && !question) return json({ error: 'bad_request' }, 400, origin)
+  const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false, autoRefreshToken: false } })
+  const [reportResult, branchResult, dishResult, ingredientResult, stockResult, ticketResult, tableResult, callResult] = await Promise.all([
+    db.rpc('gebeta_mp_report', { p_branch: caller.branchId, p_days: 1, p_user: caller.userId }),
+    db.from('branches').select('name').eq('id', caller.branchId).single(),
+    db.from('dishes').select('key,name,category,price,available,recipe').eq('branch_id', caller.branchId).eq('archived', false).limit(500),
+    db.from('ingredients').select('id,key,name,kind,low_level,full_level').eq('branch_id', caller.branchId).eq('active', true).limit(500),
+    db.from('ingredient_stock').select('ingredient_id,on_hand').eq('branch_id', caller.branchId).limit(500),
+    db.from('tickets').select('status,type,taken_by,ready_at,created_at').eq('branch_id', caller.branchId).order('created_at', { ascending: false }).limit(1000),
+    db.from('tables').select('service').eq('branch_id', caller.branchId).eq('active', true).limit(500),
+    db.from('requests').select('id').eq('branch_id', caller.branchId).eq('done', false).limit(500),
+  ])
+  if ([reportResult, branchResult, dishResult, ingredientResult, stockResult, ticketResult, tableResult, callResult].some((result) => result.error)) {
+    return json({ error: 'server' }, 500, origin)
+  }
+  const stockById = new Map((stockResult.data ?? []).map((row) => [row.ingredient_id, row.on_hand]))
+  const tickets = ticketResult.data ?? []
+  const countBy = (rows: Record<string, unknown>[], key: string) => rows.reduce<Record<string, number>>((counts, row) => {
+    const value = String(row[key] ?? 'unknown')
+    counts[value] = (counts[value] ?? 0) + 1
+    return counts
+  }, {})
+  const snapshot = JSON.stringify({
+    restaurant: branchResult.data?.name?.en ?? 'Restaurant',
+    totals: reportResult.data?.kpis ?? null,
+    sales_over_time: reportResult.data?.series ?? [],
+    best_sellers: reportResult.data?.best ?? [],
+    payments: reportResult.data?.methods ?? null,
+    kitchen: reportResult.data?.kitchen ?? null,
+    orders_now: { by_status: countBy(tickets, 'status'), by_type: countBy(tickets, 'type'), guest_phone_orders: tickets.filter((ticket) => ticket.taken_by === null).length },
+    tables: { total: (tableResult.data ?? []).length, by_status: countBy(tableResult.data ?? [], 'service') },
+    guest_calls_open: (callResult.data ?? []).length,
+    menu: (dishResult.data ?? []).map((dish) => ({ id: dish.key, dish: dish.name?.en ?? '', category: dish.category, price: dish.price / 100, available: dish.available, recipe: (dish.recipe ?? []).filter((item: { optional?: boolean }) => !item.optional).map((item: { ing: string }) => item.ing) })),
+    stock: (ingredientResult.data ?? []).map((ingredient) => ({
+      id: ingredient.key, name: ingredient.name?.en ?? '', kind: ingredient.kind,
+      have: stockById.get(ingredient.id) ?? 0, low_at: ingredient.low_level, full_at: ingredient.full_level,
+      level: (stockById.get(ingredient.id) ?? 0) <= ingredient.low_level ? 'low' : 'ok', unit: 'portions',
+    })),
+    shifts: (reportResult.data?.shifts ?? []).slice(0, 5).map(({ expected, counted, difference }: { expected: number; counted: number; difference: number }) => ({ expected, counted, difference })),
+    corrections: [],
+  })
+  if (snapshot.length > MAX_SNAPSHOT) return json({ error: 'too_large' }, 413, origin)
 
   // Amharic and Oromo (chosen in the app, or typed in Ethiopic script) go to Gemini first: it writes
   // them far more naturally than the others
@@ -350,7 +436,7 @@ Deno.serve(async (req) => {
       : `Reply in the language this question is written in (if unclear, ${LANGUAGE[lang]}), like a friendly colleague talking. Never say "snapshot", "data" or "JSON".`
   // Repeated next to the question, where the faster models follow it more reliably
   const order = mode === 'ask'
-    ? ' First answer the question itself. Then add a short heads-up note only if something really needs attention now (stock out or low, orders waiting or rejected, open bills, guest calls); if nothing does, stop after the answer and do not mention urgency at all.'
+    ? ` Answer only the manager's question in a human, conversational way. Keep unrelated urgent issues out of the answer. If the snapshot shows a separate urgent issue needing attention now (stock out or low, an order waiting unusually long or rejected, an open bill, or a guest call), append a new line with exactly ${HEADS_UP_MARKER}, then one short note. Otherwise do not append anything.`
     : ''
   const job: Job = { mode, snapshot, turns: [...history, { role: 'user', content: `${task}\n\n${reply}${order}` }] }
 
@@ -365,7 +451,7 @@ Deno.serve(async (req) => {
         if (!stock) throw new ProviderError(name, 502, 'unreadable stock answer')
         return json({ stock, provider: name, model }, 200, origin)
       }
-      return json({ text, provider: name, model }, 200, origin)
+      return json({ ...splitHeadsUp(text), provider: name, model }, 200, origin)
     } catch (error) {
       const e = error instanceof ProviderError ? error : new ProviderError(name, 500, String(error))
       failures.push(`${name}:${e.status}`)
@@ -379,7 +465,8 @@ Deno.serve(async (req) => {
   // Which providers failed stays in the server log; the page only learns that it didn't work
   // With the private debug token (secret AI_DEBUG_TOKEN), the caller also gets each provider's error.
   // Without it, nothing about the providers leaves the server.
-  const debugToken = Deno.env.get('AI_DEBUG_TOKEN')
-  const debug = Boolean(debugToken) && req.headers.get('x-rmg-debug') === debugToken
+  const debugToken = Deno.env.get('AI_DEBUG_TOKEN') ?? ''
+  const suppliedDebugToken = req.headers.get('x-rmg-debug') ?? ''
+  const debug = Boolean(debugToken.trim()) && timingSafeTextEqual(suppliedDebugToken, debugToken)
   return json(debug ? { error: code, details } : { error: code }, 502, origin)
 })

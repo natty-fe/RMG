@@ -4,6 +4,15 @@
 # working directory name when running `supabase init`.
 project_id = "RMG"
 
+[functions.platform-auth]
+# Login and recovery begin before a user has a session; the function checks both factors.
+verify_jwt = false
+
+[functions.manager-ai]
+# The gateway's legacy JWT check can reject current signing keys. The handler verifies the
+# Supabase user token itself and confirms the caller is an active manager or owner.
+verify_jwt = false
+
 [api]
 enabled = true
 # Port to use for the API URL.
@@ -178,8 +187,8 @@ enable_signup = true
 enable_anonymous_sign_ins = false
 # Allow/disallow testing manual linking of accounts
 enable_manual_linking = false
-# Passwords shorter than this value will be rejected as weak. Minimum 6, recommended 8 or more.
-minimum_password_length = 6
+# Require longer passwords for new accounts and password changes.
+minimum_password_length = 12
 # Passwords that do not meet the following requirements will be rejected as weak. Supported values
 # are: `letters_digits`, `lower_upper_letters_digits`, `lower_upper_letters_digits_symbols`
 password_requirements = ""
@@ -227,9 +236,9 @@ double_confirm_changes = true
 # RMG customers confirm with the 6-digit code in the email (see the confirmation template below).
 enable_confirmations = true
 # If enabled, users will need to reauthenticate or have logged in recently to change their password.
-secure_password_change = false
+secure_password_change = true
 # Controls the minimum amount of time that must pass before sending another signup confirmation or password reset email.
-max_frequency = "1s"
+max_frequency = "60s"
 # Number of characters used in the email OTP.
 otp_length = 6
 # Number of seconds before the email OTP expires (defaults to 1 hour).
