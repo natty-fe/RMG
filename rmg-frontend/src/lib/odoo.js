@@ -165,6 +165,28 @@ async function accessToken() {
   return sbSession()?.access ?? null
 }
 
+// The manager AI Edge Function verifies this JWT and the manager role server-side.
+export const supabaseAccessToken = ({ refresh = false } = {}) => {
+  if (!usesSupabase) return Promise.resolve(null)
+  if (!refresh) return accessToken()
+  return refreshSession().then((ok) => (ok ? sbSession()?.access ?? null : null))
+}
+
+// The admin/moderator MFA flow gets its session only after the server verifies both factors.
+export function acceptPlatformSession(session) {
+  if (!usesSupabase || !session?.access_token) throw new BackendError('Platform sign-in did not finish.', { code: 'server' })
+  keepSession(session)
+}
+
+export async function clearPlatformAuthSession() {
+  if (!usesSupabase) return
+  const token = await accessToken()
+  try {
+    if (token && sbUrl && sbKey) await fetch(`${sbUrl}/auth/v1/logout`, { method: 'POST', headers: { apikey: sbKey, Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(5000) })
+  } catch { /* local logout must still finish if the network is unavailable */ }
+  keepSession(null)
+}
+
 async function rpc(name, params, retried = false) {
   const token = await accessToken()
   const { res, answer } = await sbFetch(`/rest/v1/rpc/${name}`, { p: params ?? {} }, token)

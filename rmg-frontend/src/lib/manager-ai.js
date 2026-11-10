@@ -1,14 +1,15 @@
 // The manager's AI assistant: builds a compact summary of the restaurant's own figures and sends it,
 // with the manager's question, to the manager-ai Edge Function on Supabase (which calls Claude).
-// No guest names, phone numbers or staff IDs are sent: only business figures.
+// Business figures are assembled by the authenticated server from the manager's assigned branch.
 import { stockLevel, fullAt, kindOf } from './stock'
 import { toEthiopian } from './dates'
+import { supabaseAccessToken, usesSupabase } from './odoo'
 
 const URL_BASE = import.meta.env.VITE_SUPABASE_URL
 const KEY = import.meta.env.VITE_SUPABASE_ANON_KEY
 
 // Whether this build knows where the assistant lives
-export const aiAvailable = Boolean(URL_BASE && KEY)
+export const aiAvailable = Boolean(usesSupabase && URL_BASE && KEY)
 
 const en = (name) => (typeof name === 'string' ? name : name?.en ?? '')
 
@@ -58,16 +59,24 @@ export class AiError extends Error {
 }
 
 // mode: 'ask' | 'briefing' | 'stock'
-export async function askAssistant({ mode, lang, replyLang, snapshot, question, history }) {
+export async function askAssistant({ mode, lang, replyLang, question, history }) {
   if (!aiAvailable) throw new AiError('not_configured')
+  const access = await supabaseAccessToken()
+  if (!access) throw new AiError('not_configured')
+  const request = (token) => fetch(`${URL_BASE.replace(/\/$/, '')}/functions/v1/manager-ai`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', apikey: KEY, Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ mode, lang, reply_lang: replyLang && replyLang !== 'auto' ? replyLang : undefined, question, history }),
+    signal: AbortSignal.timeout(120000),
+  })
   let res
   try {
-    res = await fetch(`${URL_BASE.replace(/\/$/, '')}/functions/v1/manager-ai`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', apikey: KEY, Authorization: `Bearer ${KEY}` },
-      body: JSON.stringify({ mode, lang, reply_lang: replyLang && replyLang !== 'auto' ? replyLang : undefined, snapshot, question, history }),
-      signal: AbortSignal.timeout(120000),
-    })
+    res = await request(access)
+    // A page can outlive its auth token. Refresh it once on 401 and retry the same request.
+    if (res.status === 401) {
+      const fresh = await supabaseAccessToken({ refresh: true })
+      if (fresh && fresh !== access) res = await request(fresh)
+    }
   } catch {
     // Offline, or online but the service didn't answer (not deployed yet, blocked, or down)
     throw new AiError(typeof navigator !== 'undefined' && navigator.onLine === false ? 'offline' : 'unreachable')
