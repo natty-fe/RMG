@@ -413,11 +413,9 @@ export function AiComposer({ big = false, autoFocus = false }) {
   }
   if (!aiAvailable) return <Problem error={{ code: 'not_configured' }} />
   return (
-    <form
-      onSubmit={(e) => {
-        e.preventDefault()
-        submit()
-      }}
+    <div
+      role="group"
+      aria-label={t('ai_ask_label')}
       // A solid box with a clear edge, so it is obvious where to type
       className={`flex flex-wrap items-end gap-2 rounded-2xl border-2 border-[#173f35]/30 bg-white shadow-[0_8px_24px_-14px_rgb(11_35_30/0.35)] transition-[border-color,box-shadow] focus-within:border-[#2c6b55] focus-within:ring-4 focus-within:ring-[#2c6b55]/15 ${big ? 'p-3' : 'p-2'}`}
     >
@@ -442,11 +440,11 @@ export function AiComposer({ big = false, autoFocus = false }) {
       {/* On a phone these sit on their own row, so the message gets the full width */}
       <div className="ml-auto flex shrink-0 items-center gap-2">
       <ReplyLanguage />
-      <button type="submit" disabled={busy || !text.trim()} aria-label={t('ai_send')} className="grid h-10 w-10 shrink-0 cursor-pointer place-items-center rounded-xl bg-gradient-to-br from-[#173f35] to-[#0b231e] text-[#e8c48f] shadow-[0_6px_16px_-6px_rgb(11_35_30/0.7)] transition hover:brightness-125 disabled:cursor-not-allowed disabled:opacity-40">
+      <button type="button" onClick={submit} disabled={busy || !text.trim()} aria-label={t('ai_send')} className="grid h-10 w-10 shrink-0 cursor-pointer place-items-center rounded-xl bg-gradient-to-br from-[#173f35] to-[#0b231e] text-[#e8c48f] shadow-[0_6px_16px_-6px_rgb(11_35_30/0.7)] transition hover:brightness-125 disabled:cursor-not-allowed disabled:opacity-40">
         <ArrowUp size={18} aria-hidden="true" />
       </button>
       </div>
-    </form>
+    </div>
   )
 }
 
