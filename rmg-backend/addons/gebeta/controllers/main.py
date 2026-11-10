@@ -97,6 +97,10 @@ def _floor(config, user=None):
             record = by_key[t['id']]
             t['code'] = record.gebeta_visit_code or None
             if manager:
+                # Older Odoo databases may not have passed through the table-secret migration.
+                # Give those tables a stable secret before rendering their QR codes.
+                if not record.gebeta_secret:
+                    record.sudo().write({'gebeta_secret': secrets.token_urlsafe(16)})
                 t['secret'] = record.gebeta_secret
     # A fingerprint of the answer, so the app only redraws when something really changed
     data['stamp'] = hashlib.sha1(json.dumps(data, sort_keys=True, default=str).encode()).hexdigest()

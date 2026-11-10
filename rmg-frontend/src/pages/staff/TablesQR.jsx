@@ -264,12 +264,19 @@ export default function TablesQR({ embedded = false }) {
   const [printIds, setPrintIds] = useState([])
   const [justMade, setJustMade] = useState(null)
   const [freshTables, setFreshTables] = useState(null)
+  const [qrLoadError, setQrLoadError] = useState(false)
   useEffect(() => {
     if (!backendOn) return
     let active = true
     fetchFloor(getSession()?.branchId).then((floor) => {
-      if (active) setFreshTables(floor.tables ?? [])
-    }).catch((error) => console.error('Could not refresh QR table access:', error))
+      if (active) {
+        setFreshTables(floor.tables ?? [])
+        setQrLoadError(false)
+      }
+    }).catch((error) => {
+      if (active) setQrLoadError(true)
+      console.error('Could not refresh QR table access:', error)
+    })
     return () => { active = false }
   }, [])
   const urlFor = (id) => {
@@ -322,6 +329,13 @@ export default function TablesQR({ embedded = false }) {
         <div>
           {!embedded && <h1 className="font-display text-2xl font-bold sm:text-3xl">{t('f_menu_t')}</h1>}
           <p className="text-muted-foreground">{t('qr_sub')}</p>
+          {backendOn && (qrLoadError || (freshTables && sorted.some((table) => !urlFor(table.id)))) && (
+            <p role="alert" className="mt-2 text-sm font-semibold text-destructive">
+              {qrLoadError
+                ? 'QR codes could not load from the server. Check your connection and manager access, then refresh.'
+                : 'The server did not provide QR access for these tables. Ask a manager to refresh the table setup.'}
+            </p>
+          )}
         </div>
         <div className="flex flex-wrap gap-2">
           <Button variant="secondary" onClick={downloadAll} disabled={downloadingAll || !sorted.length}>
@@ -378,7 +392,7 @@ export default function TablesQR({ embedded = false }) {
                   <button onClick={() => setPreview(table.id)} aria-label={`${t('qr_preview')} ${t('menu_table')} ${table.name}`} className="clay-sm shrink-0 cursor-pointer rounded-2xl p-1.5">
                     {urlFor(table.id)
                       ? <QR value={urlFor(table.id)} className="h-20 w-20 overflow-hidden rounded-xl" />
-                      : <span className="grid h-20 w-20 place-items-center text-center text-xs text-muted-foreground">QR loading…</span>}
+                      : <span className="grid h-20 w-20 place-items-center px-1 text-center text-xs text-muted-foreground">{qrLoadError ? 'QR unavailable' : freshTables ? 'QR access missing' : 'QR loading…'}</span>}
                   </button>
                   <div className="min-w-0">
                     <p className="whitespace-nowrap font-display text-2xl font-bold">
