@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { Lock, IdCard } from 'lucide-react'
 import { Logo, LangToggle, Button } from '../components/ui'
@@ -212,9 +212,6 @@ export default function StaffSignIn() {
             </ul>
           </div>
           )}
-          <Link to="/admin" className="mt-4 block text-center text-sm font-semibold text-muted-foreground hover:text-foreground">
-            {t('adm_link')}
-          </Link>
         </motion.form>
         )}
       </main>
