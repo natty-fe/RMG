@@ -22,14 +22,11 @@ if (import.meta.env.PROD && !fileBuild && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => null))
 }
 
-// A tab left open across a deploy can't fetch its old page chunks: reload once to pick up the new ones
+// A missing page chunk must not hard-reload the current route and discard what the manager typed.
+// Let the route error boundary show the failure so the manager can choose when to reload.
 window.addEventListener('vite:preloadError', (e) => {
-  const at = Number(sessionStorage.getItem('gebeta-reloaded') ?? 0)
-  if (Date.now() - at > 10000) {
-    e.preventDefault()
-    sessionStorage.setItem('gebeta-reloaded', String(Date.now()))
-    window.location.reload()
-  }
+  e.preventDefault()
+  console.error('RMG: A page module failed to load. The current page was kept open.', e.payload)
 })
 
 // While a page's code loads: the same background and header bar as index.html, so nothing flashes
