@@ -698,16 +698,27 @@ export function StoreProvider({ children }) {
   // `current`: the stations the worker takes now, when that differs from what is saved (a barista's default)
   const toggleStation = (workerId, stationId, current) => {
     const list = current ?? load().stations[workerId] ?? []
-    const stations = { ...load().stations, [workerId]: list.includes(stationId) ? list.filter((x) => x !== stationId) : [...list, stationId] }
+    setWorkerStations(workerId, list.includes(stationId) ? list.filter((x) => x !== stationId) : [...list, stationId])
+  }
+
+  const setWorkerStations = (workerId, list) => {
+    const stations = { ...load().stations, [workerId]: list }
     update((s) => ({ ...s, stations }))
     if (backendOn) call('/gebeta/stations/save', { stations }).catch((e) => setSyncError(e.message))
   }
 
   // Add a table or change one; its QR code follows its id, so the number stays fixed once made
   const saveTable = (table) => {
+    const { waiterId, ...tableData } = table
     const apply = (s) => ({
       ...s,
-      tables: s.tables.some((t) => t.id === table.id) ? s.tables.map((t) => (t.id === table.id ? { ...t, ...table } : t)) : [...s.tables, table],
+      tables: s.tables.some((t) => t.id === tableData.id) ? s.tables.map((t) => (t.id === tableData.id ? { ...t, ...tableData } : t)) : [...s.tables, tableData],
+      ...(Object.hasOwn(table, 'waiterId') && {
+        assignments: Object.fromEntries([
+          ...Object.entries(s.assignments).map(([id, list]) => [id, list.filter((tableId) => tableId !== tableData.id)]),
+          ...(waiterId ? [[waiterId, [...(s.assignments[waiterId] ?? []).filter((tableId) => tableId !== tableData.id), tableData.id]]] : []),
+        ]),
+      }),
     })
     if (!backendOn || !getSession()) {
       update(apply)
@@ -951,6 +962,15 @@ export function StoreProvider({ children }) {
       return { ...s, assignments: next }
     })
 
+  // Set a table's waiter directly, in one update so reassignment never briefly unassigns it.
+  const setTableWaiter = (tableId, waiterId) => update((s) => ({
+    ...s,
+    assignments: Object.fromEntries([
+      ...Object.entries(s.assignments).map(([id, list]) => [id, list.filter((id) => id !== tableId)]),
+      ...(waiterId ? [[waiterId, [...(s.assignments[waiterId] ?? []).filter((id) => id !== tableId), tableId]]] : []),
+    ]),
+  }))
+
   // Only in the demo: with a backend everything here is the restaurant's real data
   const resetDemo = () => !backendOn && update(() => initialState())
 
@@ -1003,9 +1023,9 @@ export function StoreProvider({ children }) {
       value={{
         tickets, bills, drafts, assignments, requests, stations, profiles, settings, stock, tables, menu, ingredients, areas, tax: tax ?? demoTax,
         addDraft, setDraftQty, sendToKitchen, placeOrder, moveTicket, addPayment, confirmPayment, clearTable,
-        callWaiter, cancelCall, guestPay, resolveRequest, cancelOrder, toggleStation, setPhoto, updateSetting, setStock, saveTable, removeTable, saveDish, deleteDish, saveIngredient, deleteIngredient,
+        callWaiter, cancelCall, guestPay, resolveRequest, cancelOrder, toggleStation, setWorkerStations, setPhoto, updateSetting, setStock, saveTable, removeTable, saveDish, deleteDish, saveIngredient, deleteIngredient,
         saveLayout, setTableService, saveArea, removeArea, moveGuests, mergeTables, splitTable, restoreTables, voidPayment, unvoidPayment, reversePayment, guestPayCancel,
-        toggleAssignment, resetDemo, waiterFor, openBillFor, liveTicketsFor, tableStatus, floorStatus, discountBill, compItem, loadBranches,
+        toggleAssignment, setTableWaiter, resetDemo, waiterFor, openBillFor, liveTicketsFor, tableStatus, floorStatus, discountBill, compItem, loadBranches,
         loaded: state.loaded, branches: state.branches, branchesAt: state.branchesAt, offline, waiting, visitEnded, guestWaiter: state.guestWaiter,
         isBusy: (id) => index.live.has(id) || index.openBill.has(id),
         syncError,

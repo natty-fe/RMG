@@ -1,5 +1,4 @@
-import { Link } from 'react-router-dom'
-import { ChefHat, LayoutGrid, Users, Check, Plus, ArrowRight, Crown, UserRoundCog, UserRoundX } from 'lucide-react'
+import { ChefHat, LayoutGrid, Users, Check, Plus, Crown, UserRoundCog, UserRoundX } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { Button } from '../../components/ui'
 import Avatar from '../../components/Avatar'
@@ -118,9 +117,9 @@ function ManagerAccess() {
 // Each kitchen worker with the kinds of work they do; tap a chip to give or take it away
 export function StationAssign() {
   const { t, pick } = useLang()
-  const { stations: assigned, toggleStation, settings, updateSetting } = useStore()
+  const { stations: assigned, toggleStation, setWorkerStations, settings, updateSetting } = useStore()
   const { stations, categories } = settings
-  const uncovered = stations.filter((st) => !kitchenStaff.some((k) => stationsFor(k, assigned, stations).includes(st.id)))
+  const uncovered = stations.filter((st) => !kitchenStaff.some((k) => (!(assigned[k.id] ?? []).length && !k.roles.includes('barista')) || stationsFor(k, assigned, stations).includes(st.id)))
   const [adding, setAdding] = useState(false)
   const [name, setName] = useState('')
   const [nameAm, setNameAm] = useState('')
@@ -197,7 +196,10 @@ export function StationAssign() {
         </form>
       )}
       {kitchenStaff.map((k) => {
-        const mine = stationsFor(k, assigned, stations)
+        const saved = assigned[k.id] ?? []
+        const defaultsToAll = !saved.length && !k.roles.includes('barista')
+        const allWork = defaultsToAll || (stations.length > 0 && stations.every((station) => saved.includes(station.id)))
+        const mine = allWork ? stations.map((station) => station.id) : stationsFor(k, assigned, stations)
         return (
           <div key={k.id} className="clay p-4">
             <div className="flex items-center gap-3">
@@ -208,11 +210,19 @@ export function StationAssign() {
                 </p>
                 <p className="text-sm text-muted-foreground">
                   {k.roles.includes('barista') && `${t('role_barista')} · `}
-                  {mine.length} / {stations.length} {t('kw_types')}
+                  {allWork ? t('kw_all_work') : `${mine.length} / ${stations.length} ${t('kw_types')}`}
                 </p>
               </div>
             </div>
             <div className="mt-3 flex flex-wrap gap-2">
+              <button type="button" aria-pressed={allWork} onClick={() => setWorkerStations(k.id, stations.map((station) => station.id))} className={`min-h-10 rounded-xl border px-3 text-sm font-bold ${allWork ? 'border-primary bg-primary text-white' : 'border-border bg-card text-foreground'}`}>
+                {t('kw_all_work')}
+              </button>
+              <button type="button" aria-pressed={!allWork} onClick={() => !allWork && saved.length ? null : setWorkerStations(k.id, mine)} className={`min-h-10 rounded-xl border px-3 text-sm font-bold ${!allWork ? 'border-primary bg-primary text-white' : 'border-border bg-card text-foreground'}`}>
+                {t('kw_choose_types')}
+              </button>
+            </div>
+            {!allWork && <div className="mt-3 flex flex-wrap gap-2">
               {stations.map((st) => {
                 const on = mine.includes(st.id)
                 return (
@@ -220,9 +230,10 @@ export function StationAssign() {
                     key={st.id}
                     role="switch"
                     aria-checked={on}
+                    disabled={on && mine.length === 1}
                     onClick={() => toggleStation(k.id, st.id, mine)}
-                    className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-full border-2 px-4 text-sm font-bold transition-colors ${
-                      on ? 'border-success bg-success-soft text-success' : 'border-dashed border-border text-muted-foreground hover:border-foreground/30'
+                    className={`flex min-h-11 items-center gap-2 rounded-full border-2 px-4 text-sm font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
+                      on ? 'border-success bg-success-soft text-success' : 'cursor-pointer border-dashed border-border text-muted-foreground hover:border-foreground/30'
                     }`}
                   >
                     {on ? <Check size={15} aria-hidden="true" /> : <Plus size={15} aria-hidden="true" />}
@@ -230,7 +241,7 @@ export function StationAssign() {
                   </button>
                 )
               })}
-            </div>
+            </div>}
           </div>
         )
       })}
@@ -245,9 +256,10 @@ export function StationAssign() {
 
 export default function Team() {
   const { t } = useLang()
-  const { assignments, tables } = useStore()
-  const tableName = (id) => tables.find((x) => x.id === id)?.name
+  const { assignments, tables, setTableWaiter } = useStore()
   const others = demoStaffIds.filter((s) => !s.roles.includes('waiter') && !kitchenStaff.includes(s))
+  const sortedTables = [...tables].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))
+  const assignedWaiter = (tableId) => Object.keys(assignments).find((id) => assignments[id]?.includes(tableId)) ?? ''
 
   return (
     <div className="space-y-8">
@@ -266,31 +278,22 @@ export default function Team() {
       <section>
         <div className="flex flex-wrap items-end justify-between gap-2">
           <h2 className="text-lg font-bold">{t('role_waiter')}</h2>
-          <Link to="/staff/dine-in" className="flex min-h-11 items-center gap-1 text-sm font-bold text-primary">
-            {t('assign_btn')} <ArrowRight size={15} aria-hidden="true" />
-          </Link>
+          <p className="text-sm text-muted-foreground">{t('assign_simple_hint')}</p>
         </div>
-        <div className="mt-3 grid gap-3 sm:grid-cols-2">
-          {waiters.map((w) => (
-            <div key={w.id} className="flex items-center gap-3 clay p-4">
-              <Avatar staffId={w.id} name={w.name} size={44} />
-              <div className="min-w-0">
-                <p className="font-bold">
-                  {w.name} <span className="font-mono text-xs text-muted-foreground">{w.id}</span>
-                </p>
-                <p className="mt-1 flex flex-wrap gap-1">
-                  {(assignments[w.id] ?? []).length ? (
-                    assignments[w.id].map((id) => (
-                      <span key={id} className="rounded-md bg-muted px-2 py-0.5 text-xs font-bold">
-                        {t('menu_table')} {tableName(id)}
-                      </span>
-                    ))
-                  ) : (
-                    <span className="text-sm text-muted-foreground">0 {t('assign_tables')}</span>
-                  )}
-                </p>
-              </div>
-            </div>
+        <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          {sortedTables.map((table) => (
+            <label key={table.id} className="clay flex items-center justify-between gap-3 p-3">
+              <span className="font-semibold">{t('menu_table')} {table.name}</span>
+              <select
+                aria-label={`Waiter for table ${table.name}`}
+                value={assignedWaiter(table.id)}
+                onChange={(event) => setTableWaiter(table.id, event.target.value)}
+                className="clay-inset min-h-11 min-w-0 max-w-44 rounded-xl border-0 px-3 text-sm font-semibold outline-none focus:ring-2 focus:ring-primary/20"
+              >
+                <option value="">{t('assign_unassigned')}</option>
+                {waiters.map((waiter) => <option key={waiter.id} value={waiter.id}>{waiter.name}</option>)}
+              </select>
+            </label>
           ))}
         </div>
       </section>

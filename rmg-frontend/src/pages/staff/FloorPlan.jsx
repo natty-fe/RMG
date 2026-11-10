@@ -373,8 +373,11 @@ function ShapeIcon({ shape }) {
 // Add or change a table's number, shape and area; the number is fixed once made
 export function TableFormModal({ editing, defaultArea, onClose, onSaved }) {
   const { t, pick } = useLang()
-  const { tables, areas, saveTable, saveLayout } = useStore()
-  const [form, setForm] = useState(editing ?? { name: '', area: defaultArea, seats: 4, shape: 'square' })
+  const { tables, areas, assignments, saveTable, saveLayout } = useStore()
+  const [form, setForm] = useState(() => ({
+    name: '', area: defaultArea, seats: 4, shape: 'square', ...editing,
+    waiterId: Object.keys(assignments).find((id) => assignments[id]?.includes(editing?.id)) ?? '',
+  }))
   const [error, setError] = useState('')
   const set = (k, v) => (setForm((f) => ({ ...f, [k]: v })), setError(''))
 
@@ -395,7 +398,7 @@ export function TableFormModal({ editing, defaultArea, onClose, onSaved }) {
       spot = keep && !collides(keepInside(keep), others) ? spotOf(keepInside(keep)) : { ...size, ...findSpot({ ...form, ...size, id }, others) }
       saveLayout(Object.fromEntries(others.map((x) => [x.id, spotOf(x)])))
     }
-    saveTable({ id, name, area: form.area, seats: form.seats, shape: form.shape, ...spot })
+    saveTable({ id, name, area: form.area, seats: form.seats, shape: form.shape, waiterId: form.waiterId, ...spot })
     onSaved?.(id, form.area)
     onClose()
   }
@@ -442,6 +445,13 @@ export function TableFormModal({ editing, defaultArea, onClose, onSaved }) {
                 {areaName(a, t, pick)}
               </option>
             ))}
+          </select>
+        </label>
+        <label className="block">
+          <span className="text-sm font-bold">{t('assign_waiter')}</span>
+          <select value={form.waiterId} onChange={(e) => set('waiterId', e.target.value)} className={`${field} mt-1.5 cursor-pointer`}>
+            <option value="">{t('assign_unassigned')}</option>
+            {waiters.map((waiter) => <option key={waiter.id} value={waiter.id}>{waiter.name}</option>)}
           </select>
         </label>
         {error && (

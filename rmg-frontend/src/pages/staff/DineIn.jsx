@@ -472,11 +472,10 @@ function TablePanel({ table, startAdding = false, onClose, onPay }) {
 }
 
 // Manager picks a waiter, then taps tables on the floor to give or take them away
-function AssignBar({ activeWaiter, setActiveWaiter, onDone }) {
+function AssignBar({ onDone }) {
   const { t } = useLang()
-  const { assignments, tables: allTables } = useStore()
-  const unassigned = allTables.filter((x) => !Object.values(assignments).some((list) => list.includes(x.id)))
-  const nameOf = (id) => allTables.find((x) => x.id === id)?.name
+  const { assignments, tables, setTableWaiter } = useStore()
+  const assignedWaiter = (tableId) => Object.keys(assignments).find((id) => assignments[id]?.includes(tableId)) ?? ''
 
   return (
     <motion.section
@@ -487,51 +486,22 @@ function AssignBar({ activeWaiter, setActiveWaiter, onDone }) {
     >
       <div className="mt-5 rounded-2xl border-2 border-foreground/10 bg-card p-4">
         <div className="flex items-start justify-between gap-3">
-          <p className="text-sm font-semibold text-muted-foreground">{t('assign_hint')}</p>
+          <p className="text-sm font-semibold text-muted-foreground">{t('assign_simple_hint')}</p>
           <Button size="sm" variant="dark" onClick={onDone} className="shrink-0">
             <Check size={16} aria-hidden="true" /> {t('assign_done')}
           </Button>
         </div>
-        <div role="radiogroup" aria-label={t('role_waiter')} className="-mx-4 mt-3 flex gap-3 overflow-x-auto px-4 pb-1">
-          {waiters.map((w) => {
-            const list = assignments[w.id] ?? []
-            const active = activeWaiter === w.id
-            return (
-              <button
-                key={w.id}
-                role="radio"
-                aria-checked={active}
-                onClick={() => setActiveWaiter(w.id)}
-                className={`flex min-w-56 shrink-0 cursor-pointer items-start gap-3 rounded-2xl border-2 p-3 text-left transition-colors ${
-                  active ? 'border-foreground bg-muted' : 'border-border hover:bg-muted/60'
-                }`}
-              >
-                <Avatar staffId={w.id} name={w.name} size={44} />
-                <span className="min-w-0">
-                  <span className="block font-bold">
-                    {w.name} <span className="font-mono text-xs text-muted-foreground">{w.id}</span>
-                  </span>
-                  <span className="mt-1 flex flex-wrap gap-1">
-                    {list.length ? (
-                      list.map((id) => (
-                        <span key={id} className="rounded-md bg-card px-1.5 py-0.5 text-xs font-bold shadow-sm">
-                          {nameOf(id)}
-                        </span>
-                      ))
-                    ) : (
-                      <span className="text-xs text-muted-foreground">0 {t('assign_tables')}</span>
-                    )}
-                  </span>
-                </span>
-              </button>
-            )
-          })}
+        <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          {tables.map((table) => (
+            <label key={table.id} className="flex items-center justify-between gap-3 rounded-xl border border-border bg-background p-2.5">
+              <span className="font-semibold">{t('menu_table')} {table.name}</span>
+              <select value={assignedWaiter(table.id)} onChange={(event) => setTableWaiter(table.id, event.target.value)} aria-label={`Waiter for table ${table.name}`} className="min-h-10 max-w-40 rounded-lg border border-border bg-card px-2 text-sm font-semibold">
+                <option value="">{t('assign_unassigned')}</option>
+                {waiters.map((waiter) => <option key={waiter.id} value={waiter.id}>{waiter.name}</option>)}
+              </select>
+            </label>
+          ))}
         </div>
-        {unassigned.length > 0 && (
-          <p className="mt-3 text-sm font-semibold text-warning">
-            {t('unassigned')}: {unassigned.map((x) => x.name).join(', ')}
-          </p>
-        )}
       </div>
     </motion.section>
   )
@@ -540,7 +510,7 @@ function AssignBar({ activeWaiter, setActiveWaiter, onDone }) {
 
 export default function DineIn() {
   const { t, pick } = useLang()
-  const { tableStatus, floorStatus, openBillFor, addPayment, confirmPayment, assignments, waiterFor, toggleAssignment, requests, tables, areas, liveTicketsFor, setTableService, removeTable, restoreTables } = useStore()
+  const { tableStatus, floorStatus, openBillFor, addPayment, confirmPayment, assignments, waiterFor, requests, tables, areas, liveTicketsFor, setTableService, removeTable, restoreTables } = useStore()
   const [params, setParams] = useSearchParams()
   const session = getSession()
   const isManager = session.roles.includes('manager')
@@ -571,7 +541,6 @@ export default function DineIn() {
   const [addingFor, setAddingFor] = useState(null) // a table opened from "Add order" starts on the menu
   const [paying, setPaying] = useState(false)
   const [assigning, setAssigning] = useState(false)
-  const [activeWaiter, setActiveWaiter] = useState(waiters[0]?.id)
   const [editing, setEditing] = useState(Boolean(kept) && isManager)
   const [undo, setUndo] = useState(null) // tables just removed, offered back for a few seconds
   const [selectedId, setSelectedId] = useState(null)
@@ -657,7 +626,7 @@ export default function DineIn() {
     setAddingFor(adding ? id : null)
     setOpenId(id)
   }
-  const tapTable = (id) => (assigning ? toggleAssignment(activeWaiter, id) : canOpen(id) && open(id))
+  const tapTable = (id) => (assigning ? null : canOpen(id) && open(id))
   // Jumping to a table in another area would drop unsaved layout edits, so it waits until editing ends
   const goTo = (id, adding = false) => {
     if (editing) return
@@ -797,7 +766,7 @@ export default function DineIn() {
 
       )}
 
-      <AnimatePresence>{assigning && <AssignBar activeWaiter={activeWaiter} setActiveWaiter={setActiveWaiter} onDone={() => setAssigning(false)} />}</AnimatePresence>
+      <AnimatePresence>{assigning && <AssignBar onDone={() => setAssigning(false)} />}</AnimatePresence>
 
       {isWaiter && mode === 'unavailable' ? (
         <UnavailableBoard />

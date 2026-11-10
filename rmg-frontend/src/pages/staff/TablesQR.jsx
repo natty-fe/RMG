@@ -7,7 +7,7 @@ import { useLang } from '../../lib/i18n'
 import { useStore, areaName } from '../../lib/store'
 import { demoRestaurantId, findRestaurant } from '../../lib/data'
 import { backendOn, fetchFloor } from '../../lib/odoo'
-import { getSession } from '../../lib/session'
+import { getSession, waiters } from '../../lib/session'
 
 // The address a table's QR code opens: the restaurant's public site if set, otherwise this device.
 // With the backend it carries the table's secret, so a table's address can't be guessed.
@@ -163,8 +163,13 @@ const blank = { name: '', seats: 4, shape: 'square' }
 
 function TableForm({ editing, onDone }) {
   const { t, pick } = useLang()
-  const { tables, saveTable, areas } = useStore()
-  const [form, setForm] = useState(editing ?? { ...blank, area: areas[0]?.id })
+  const { tables, saveTable, areas, assignments } = useStore()
+  const [form, setForm] = useState(() => ({
+    ...blank,
+    area: areas[0]?.id,
+    ...editing,
+    waiterId: Object.keys(assignments).find((id) => assignments[id]?.includes(editing?.id)) ?? '',
+  }))
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }))
@@ -181,7 +186,7 @@ function TableForm({ editing, onDone }) {
     setSaving(true)
     setError('')
     try {
-      const saved = await saveTable({ id, name, area: form.area, seats: form.seats, shape: form.shape, ...(moved && { x: undefined, y: undefined, w: undefined, h: undefined }) })
+      const saved = await saveTable({ id, name, area: form.area, seats: form.seats, shape: form.shape, waiterId: form.waiterId, ...(moved && { x: undefined, y: undefined, w: undefined, h: undefined }) })
       if (backendOn && !saved?.secret) {
         setError('The table was saved, but its QR code could not be created. Refresh the page or ask a manager to check table access.')
         return
@@ -240,6 +245,18 @@ function TableForm({ editing, onDone }) {
           />
         </div>
       </div>
+      <label className="block">
+        <span className="text-sm font-bold">{t('assign_waiter')}</span>
+        <select
+          value={form.waiterId}
+          onChange={(e) => set('waiterId', e.target.value)}
+          className="clay-inset mt-1.5 h-12 w-full rounded-2xl border-0 px-4 font-semibold outline-none focus:ring-4 focus:ring-primary/15"
+        >
+          <option value="">{t('assign_unassigned')}</option>
+          {waiters.map((waiter) => <option key={waiter.id} value={waiter.id}>{waiter.name}</option>)}
+        </select>
+        <span className="mt-1 block text-xs text-muted-foreground">{t('qr_waiter_help')}</span>
+      </label>
       <div className="flex gap-2 pt-1">
         {editing && (
           <Button type="button" variant="secondary" className="flex-1" onClick={() => onDone(null)}>
