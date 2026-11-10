@@ -37,17 +37,22 @@ for (const [name, { page, project }] of Object.entries(SITES)) {
   if (existsSync(dir)) for (const entry of ['index.html', 'css', 'js', 'fonts', 'images', 'vercel.json']) rmSync(join(dir, entry), { recursive: true, force: true })
   mkdirSync(join(dir, 'css'), { recursive: true })
   mkdirSync(join(dir, 'js'), { recursive: true })
-  writeFileSync(join(dir, 'index.html'), readFileSync(join(HTML, `${page}.html`)))
+  const indexHtml = readFileSync(join(HTML, `${page}.html`), 'utf8').replace('<head>', '<head>\n    <base href="/" />')
+  writeFileSync(join(dir, 'index.html'), indexHtml)
   cpSync(join(HTML, `css/${page}.css`), join(dir, `css/${page}.css`))
   cpSync(join(HTML, 'css/fonts.css'), join(dir, 'css/fonts.css'))
   cpSync(join(HTML, `js/${page}.js`), join(dir, `js/${page}.js`))
   cpSync(join(HTML, 'fonts'), join(dir, 'fonts'), { recursive: true })
   cpSync(join(HTML, 'images'), join(dir, 'images'), { recursive: true })
   // The staff site stays out of search engines
-  const staffOnly = name === 'staff' ? [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }] : []
-  writeFileSync(join(dir, 'vercel.json'), JSON.stringify({ cleanUrls: true, headers: [{ source: '/(.*)', headers: [...HEADERS, ...staffOnly] }] }, null, 2))
+  const privateConsole = ['staff', 'admin'].includes(name) ? [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }] : []
+  writeFileSync(join(dir, 'vercel.json'), JSON.stringify({
+    rewrites: [{ source: '/(.*)', destination: '/index.html' }],
+    headers: [{ source: '/(.*)', headers: [...HEADERS, ...privateConsole] }],
+  }, null, 2))
 
   console.log(`\n== ${project} ==`)
-  const { status } = spawnSync('npx', ['vercel', 'deploy', '--prod', '--yes'], { cwd: dir, stdio: 'inherit', shell: true })
+  const npx = process.platform === 'win32' ? 'npx.cmd' : 'npx'
+  const { status } = spawnSync(npx, ['vercel', 'deploy', '--prod', '--yes'], { cwd: dir, stdio: 'inherit', shell: true })
   if (status !== 0) process.exit(status ?? 1)
 }
