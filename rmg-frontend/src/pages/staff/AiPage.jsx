@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { Plus, Wallet, Receipt, BarChart3, Table2, Boxes, Bell, Database } from 'lucide-react'
 import { formatETB, useLang } from '../../lib/i18n'
 import { HeaderActions } from '../../components/StaffChrome'
-import { AiBackdrop, AiComposer, AiDisclaimer, AiQuestions, AiTasks, AiThread, GLASS, Greeting, Orb, Rise, useAiSnapshot } from '../../components/AiChat'
+import { AiBackdrop, AiComposer, AiDisclaimer, AiQuestions, AiTasks, AiThread, GLASS, Greeting, Orb, useAiSnapshot } from '../../components/AiChat'
 import { clearAiThread, lookedAt, useAiThread } from '../../lib/ai-thread'
 
 const ICONS = { sales: Wallet, bills: Receipt, orders: BarChart3, tables: Table2, stock: Boxes, calls: Bell }
@@ -91,10 +91,7 @@ export default function AiPage() {
               {empty ? (
                 <motion.div key="hello" exit={{ opacity: 0, y: -16, transition: { duration: 0.25 } }} className="mx-auto flex h-full max-w-2xl flex-col justify-center py-6">
                   <Greeting />
-                  <Rise delay={1.25} className="mt-8">
-                    <AiComposer big autoFocus />
-                  </Rise>
-                  <div className="mt-5">
+                  <div className="mt-8">
                     <AiTasks row delay={1.5} />
                   </div>
                   <div className="mt-3">
@@ -108,11 +105,9 @@ export default function AiPage() {
               )}
             </AnimatePresence>
           </div>
-          {!empty && (
-            <motion.div initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.45, ease: EASE }} className="mx-auto w-full max-w-3xl px-4 pb-3 sm:px-10">
-              <AiComposer />
-            </motion.div>
-          )}
+          <motion.div layout className="mx-auto w-full max-w-3xl px-4 pb-3 sm:px-10">
+            <AiComposer big={empty} autoFocus={empty} />
+          </motion.div>
           <div className="mx-auto w-full max-w-3xl px-4 pb-4 sm:px-10">
             <AiDisclaimer />
           </div>
