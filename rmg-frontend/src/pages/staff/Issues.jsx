@@ -7,7 +7,7 @@ import { useLang } from '../../lib/i18n'
 import { formatDateTime } from '../../lib/dates'
 import { forwardReport, handleReport, inbox, staffReport } from '../../lib/platform'
 
-export const reportStatus = { new: 'bg-warning-soft text-warning', handled: 'bg-muted text-muted-foreground', forwarded: 'bg-info-soft text-info', in_progress: 'bg-info-soft text-info', resolved: 'bg-success-soft text-success' }
+import { reportStatus } from '../../lib/report-status'
 
 function Report({ report, onChanged }) {
   const { t, lang } = useLang()

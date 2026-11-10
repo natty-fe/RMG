@@ -2,13 +2,14 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 
-// `npm run build:files` makes the four separate HTML pages that open straight from disk, with their
+// `npm run build:files` makes five separate HTML pages that open straight from disk, with their
 // styles, scripts, fonts and photos in css/, js/, fonts/ and images/. RMG_SITE says which area this
 // build is for; only that area's pages go into its page and script.
 const TITLES = {
   customer: 'RMG — Order food from restaurants near you',
   qr: 'RMG — Order from your table',
   staff: 'RMG — Staff sign-in',
+  admin: 'RMG — Admin console',
 }
 
 function siteFile(site) {
@@ -24,8 +25,8 @@ function siteFile(site) {
             .replace(/\s*<link rel="manifest"[^>]*>/, ''),
       },
     },
-    // The public files carry none of the staff or admin wording
-    site !== 'staff' && {
+    // Public files carry none of the staff or admin wording.
+    !['staff', 'admin'].includes(site) && {
       name: 'rmg-public-strings',
       enforce: 'pre',
       transform(code, id) {
@@ -53,15 +54,27 @@ export default defineConfig(({ mode }) => {
   return {
     test: { environment: 'jsdom' },
     plugins: [react(), tailwindcss(), leafletWebp, ...(mode === 'file' ? siteFile(site) : [])],
-    // False only in the customer and QR files, which must carry nothing about the staff area
-    define: { __STAFF_AREA__: JSON.stringify(mode !== 'file' || site === 'staff') },
+    // Only public customer and QR files omit staff/platform capabilities.
+    define: { __STAFF_AREA__: JSON.stringify(mode !== 'file' || ['staff', 'admin'].includes(site)) },
+    build: {
+      rolldownOptions: {
+        output: {
+          manualChunks(id) {
+            if (id.includes('/node_modules/react/') || id.includes('/node_modules/react-dom/') || id.includes('/node_modules/react-router-dom/')) return 'vendor-react'
+            if (id.includes('/node_modules/framer-motion/')) return 'vendor-motion'
+            if (id.includes('/node_modules/lucide-react/')) return 'vendor-icons'
+            if (id.includes('/node_modules/qrcode/')) return 'vendor-qrcode'
+          },
+        },
+      },
+    },
     server: {
       proxy: {
         '/odoo': { target: process.env.GEBETA_ODOO ?? 'http://127.0.0.1:8069', changeOrigin: true, rewrite: (path) => path.replace(/^\/odoo/, '') },
       },
     },
     // The service worker and app manifest only make sense on a server
-    ...(mode === 'file' && { base: './', publicDir: false, experimental: { renderBuiltUrl: fileUrl }, build: fileBuild(site, { customer: 'customer', qr: 'qr-menu', staff: 'staff' }[site]) }),
+    ...(mode === 'file' && { base: './', publicDir: false, experimental: { renderBuiltUrl: fileUrl }, build: fileBuild(site, { customer: 'customer', qr: 'qr-menu', staff: 'staff', admin: 'admin' }[site]) }),
   }
 })
 

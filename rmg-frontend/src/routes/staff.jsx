@@ -16,7 +16,6 @@ const Issues = lazy(() => import('../pages/staff/Issues'))
 const AiPage = lazy(() => import('../pages/staff/AiPage'))
 const Cameras = lazy(() => import('../pages/staff/Cameras'))
 const Updates = lazy(() => import('../pages/staff/Updates'))
-const AdminConsole = lazy(() => import('../pages/admin/AdminConsole'))
 const SiteInfo = lazy(() => import('../pages/SiteInfo'))
 
 // Every staff screen's code, fetched ahead once someone is signed in, so moving between screens
@@ -59,7 +58,6 @@ export default (
       <Route path="/staff/terms" element={<SiteInfo staff embedded />} />
       <Route path="/staff/privacy" element={<SiteInfo staff embedded />} />
     </Route>
-    <Route path="/admin" element={<AdminConsole />} />
     <Route path="/help" element={<SiteInfo staff />} />
     <Route path="/terms" element={<SiteInfo staff />} />
     <Route path="/privacy" element={<SiteInfo staff />} />

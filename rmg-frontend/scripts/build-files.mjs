@@ -1,5 +1,5 @@
-// Makes the four separate pages in ../html, which open from disk and work offline:
-//   marketing.html  customer.html  qr-menu.html  staff.html
+// Makes the five separate pages in ../html, which open from disk and work offline:
+//   marketing.html  customer.html  qr-menu.html  staff.html  admin.html
 //   css/     each page's styles, and fonts.css
 //   js/      each page's script
 //   fonts/   the font files
@@ -76,6 +76,7 @@ const sites = [
   ['customer', 'dist-file/customer', { RMG_SITE: 'customer' }, '.'],
   ['qr-menu', 'dist-file/qr', { RMG_SITE: 'qr' }, '.'],
   ['staff', 'dist-file/staff', { RMG_SITE: 'staff' }, '.'],
+  ['admin', 'dist-file/admin', { RMG_SITE: 'admin' }, '.'],
   ['marketing', join(MARKETING, 'dist-file'), {}, MARKETING],
 ]
 
@@ -89,7 +90,7 @@ for (const [name, dist, env, cwd] of sites) {
   const own = [`js/${name}.js`, `css/${name}.css`]
   for (const file of own) if (!existsSync(join(dist, file))) fail(`${dist} has no ${file}`)
   // The promise this build makes: nothing outside staff's own files points at the staff area
-  if (name !== 'staff') {
+  if (!['staff', 'admin'].includes(name)) {
     const text = html + own.map((file) => readFileSync(join(dist, file), 'utf8')).join('\n')
     if (/staff sign|\/staff\/(apps|kitchen)|admin sign/i.test(text) || /\b(P-000\d|[KCMO]-[1-3]\d{3}|B-5\d{3})\b/.test(text)) fail(`${name} mentions staff sign-in or staff IDs`)
   }

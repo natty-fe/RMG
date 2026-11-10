@@ -1,7 +1,7 @@
-// Puts the four pages from html/ online as four separate Vercel projects, so the public sites hold
+// Puts the five pages from html/ online as five separate Vercel projects, so the public sites hold
 // none of the staff area's files. Run `npm run build:files` in rmg-frontend first, then:
-//   node scripts/deploy-vercel.mjs            all four
-//   node scripts/deploy-vercel.mjs customer   just one (customer, qr, staff, marketing)
+//   node scripts/deploy-vercel.mjs            all five
+//   node scripts/deploy-vercel.mjs customer   just one (customer, qr, staff, admin, marketing)
 // Needs the Vercel CLI signed in (`npx vercel login`). Each folder name becomes the project name.
 import { spawnSync } from 'node:child_process'
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -13,6 +13,7 @@ const SITES = {
   customer: { page: 'customer', project: 'rmg-customer' },
   qr: { page: 'qr-menu', project: 'rmg-qr' },
   staff: { page: 'staff', project: 'rmg-staff' },
+  admin: { page: 'admin', project: 'rmg-admin' },
   marketing: { page: 'marketing', project: 'rmg-marketing' },
 }
 

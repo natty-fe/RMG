@@ -6,7 +6,7 @@ import { useLang } from '../../lib/i18n'
 import PublicFooter from '../../components/PublicFooter'
 import { backendOn } from '../../lib/odoo'
 import { formatDateTime } from '../../lib/dates'
-import { reportStatus } from '../staff/Issues'
+import { reportStatus } from '../../lib/report-status'
 import * as api from '../../lib/platform'
 
 const INPUT = 'clay-inset h-12 w-full rounded-2xl border-0 px-3 outline-none focus:ring-4 focus:ring-primary/15'
@@ -50,7 +50,7 @@ function SignIn({ onDone }) {
   }
   return (
     <div className="staff flex min-h-dvh flex-col">
-      <header className="glass sticky top-0 z-40 rounded-none border-x-0 border-t-0"><div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6"><Logo to="/staff" /><LangToggle /></div></header>
+      <header className="glass sticky top-0 z-40 rounded-none border-x-0 border-t-0"><div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6"><Logo to="/" /><LangToggle /></div></header>
       <main className="grid flex-1 place-items-center px-4">
       <form onSubmit={submit} className="w-full max-w-sm">
         <h1 className="mt-4 text-2xl font-semibold tracking-tight">{t('adm_signin')}</h1>
@@ -559,7 +559,7 @@ export default function AdminConsole() {
     <div className="staff min-h-dvh">
       <header className="glass sticky top-0 z-40 rounded-none border-x-0 border-t-0">
         <div className="mx-auto flex h-14 max-w-5xl items-center gap-2 px-3">
-          <Logo to="/staff" compact />
+          <Logo to="/" compact />
           <span className="rounded-lg bg-muted px-2.5 py-1 text-xs font-bold">{t(`adm_role_${person.role}`)}</span>
           <span className="ml-auto" />
           <LangToggle />
