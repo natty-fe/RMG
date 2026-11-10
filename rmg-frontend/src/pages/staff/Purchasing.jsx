@@ -192,7 +192,7 @@ export function PurchasingPanel() {
             className={`-mb-px flex min-h-11 cursor-pointer items-center gap-2 border-b-2 px-3 text-sm font-semibold ${tab === id ? 'border-primary text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground'}`}
           >
             <Icon size={15} aria-hidden="true" /> {label}
-            {badge > 0 && <span className="tabular rounded-full bg-muted px-2 py-0.5 text-xs font-bold">{badge}</span>}
+            {badge > 0 && <span className={`tabular rounded-full px-2 py-0.5 text-xs font-bold ${tab === id ? 'bg-white text-[#173f35]' : 'bg-muted text-foreground'}`}>{badge}</span>}
           </button>
         ))}
       </div>
