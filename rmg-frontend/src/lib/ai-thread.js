@@ -48,26 +48,33 @@ export function lookedAt(snapshot) {
 let nextId = Date.now()
 
 // kind: 'ask' (a question), 'briefing' or 'stock'
-export async function sendToAi({ kind, question, label, lang, replyLang, snapshot }) {
+export async function sendToAi({ kind, question, label, lang, replyLang, snapshot, retryMessageId }) {
   if (state.busy) return
   const text = (question ?? '').trim()
   if (kind === 'ask' && !text) return
+  const retrying = retryMessageId != null
+  const mine = retrying
+    ? state.messages.find((m) => m.id === retryMessageId)
+    : null
+  if (retrying && (!mine || mine.role !== 'user')) return
   // Earlier questions and answers, as text, so follow-ups make sense
   const history = state.messages
+    .filter((m) => m.id !== retryMessageId)
     .filter((m) => m.kind === 'ask' && (m.role === 'user' || m.text))
     .map((m) => ({ role: m.role, content: m.role === 'user' ? m.content : m.text }))
-  const mine = { id: nextId++, role: 'user', kind, content: kind === 'ask' ? text : label }
-  set({ messages: [...state.messages, mine], busy: true, error: null })
+  const userMessage = mine ?? { id: nextId++, role: 'user', kind, content: kind === 'ask' ? text : label }
+  set({ messages: retrying ? state.messages : [...state.messages, userMessage], busy: true, error: null })
   try {
     const reply = await askAssistant({ mode: kind, lang, replyLang, snapshot, question: text, history })
     // Which service answered goes to the console only, for whoever is debugging
     if (reply.provider) console.debug(`RMG AI answered by ${reply.provider} · ${reply.model ?? ''}`)
     // `fresh` answers are written out on screen once; ones restored after a reload appear at once
-    const answer = { id: nextId++, role: 'assistant', kind, used: lookedAt(snapshot), text: reply.text ?? '', stock: reply.stock ?? null, request: { kind, question: text, label, replyLang }, fresh: true }
+    const answer = { id: nextId++, role: 'assistant', kind, used: lookedAt(snapshot), text: reply.text ?? '', heads_up: reply.heads_up ?? null, stock: reply.stock ?? null, request: { kind, question: text, label, replyLang }, fresh: true }
     set({ messages: [...state.messages, answer], busy: false })
   } catch (e) {
-    // Take the question back out, so it can be sent again
-    set({ messages: state.messages.filter((m) => m.id !== mine.id), busy: false, error: { code: e.code ?? 'server', retry: { kind, question: text, label } } })
+    // Keep the question visible when the service fails, with a retry that reuses it instead
+    // of taking the conversation back to its empty greeting or adding a duplicate message.
+    set({ messages: state.messages, busy: false, error: { code: e.code ?? 'server', retry: { kind, question: text, label, retryMessageId: userMessage.id } } })
   }
 }
 
