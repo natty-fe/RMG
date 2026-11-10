@@ -87,7 +87,7 @@ export default function AiFab() {
                 <X size={18} aria-hidden="true" />
               </button>
             </header>
-            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4">
+            <div data-ai-scroll-container className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4">
               {empty ? (
                 <div>
                   <div className="pt-2">

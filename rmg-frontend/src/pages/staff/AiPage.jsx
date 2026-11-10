@@ -86,7 +86,7 @@ export default function AiPage() {
 
       <div className={`grid min-h-0 flex-1 gap-4 ${empty ? '' : 'xl:grid-cols-[minmax(0,1fr)_20rem]'}`}>
         <motion.section layout transition={{ duration: 0.5, ease: EASE }} className={`flex min-h-[32rem] flex-col rounded-[1.1rem] lg:h-[calc(100dvh-13rem)] ${GLASS}`} aria-label={t('ai_title')}>
-          <div className="min-h-0 flex-1 overflow-y-auto px-4 py-6 sm:px-10">
+          <div data-ai-scroll-container className="min-h-0 flex-1 overflow-y-auto px-4 py-6 sm:px-10">
             <AnimatePresence mode="wait">
               {empty ? (
                 <motion.div key="hello" exit={{ opacity: 0, y: -16, transition: { duration: 0.25 } }} className="mx-auto flex h-full max-w-2xl flex-col justify-center py-6">

@@ -327,10 +327,13 @@ export function AiThread({ compact = false }) {
   const { messages, busy, error } = useAiThread()
   const send = useAiSend()
   const end = useRef(null)
-  const follow = useRef(() => end.current?.scrollIntoView({ block: 'end' })).current
-  // Braces matter: newer browsers return a promise from scrollIntoView, which React would take for a clean-up
+  const follow = useRef(() => {
+    const container = end.current?.closest('[data-ai-scroll-container]')
+    if (container) container.scrollTop = container.scrollHeight
+  }).current
   useEffect(() => {
-    end.current?.scrollIntoView({ block: 'end', behavior: 'smooth' })
+    const container = end.current?.closest('[data-ai-scroll-container]')
+    if (container) container.scrollTo({ top: container.scrollHeight, behavior: 'smooth' })
   }, [messages.length, busy])
   const lastAnswer = messages.findLast((m) => m.role === 'assistant')?.id
   return (
