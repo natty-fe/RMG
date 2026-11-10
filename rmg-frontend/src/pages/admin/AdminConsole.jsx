@@ -3,7 +3,6 @@ import { Activity, CircleCheck, CircleUserRound, Image as ImageIcon, LogOut, Meg
 import { Button, LangToggle, Logo } from '../../components/ui'
 import { PinPicker, PlacesMap } from '../../components/Maps'
 import { useLang } from '../../lib/i18n'
-import PublicFooter from '../../components/PublicFooter'
 import { backendOn } from '../../lib/odoo'
 import { formatDateTime } from '../../lib/dates'
 import { reportStatus } from '../../lib/report-status'
@@ -11,6 +10,10 @@ import * as api from '../../lib/platform'
 
 const INPUT = 'clay-inset h-12 w-full rounded-2xl border-0 px-3 outline-none focus:ring-4 focus:ring-primary/15'
 const label = 'block text-sm font-semibold'
+
+function AdminFooter() {
+  return <footer className="mt-auto border-t border-border px-4 py-4 text-center text-xs text-muted-foreground">© {new Date().getFullYear()} RMG. All rights reserved.</footer>
+}
 
 // Loads something now, and again every so often so the screen stays live
 function useLive(load, ms = 15000) {
@@ -76,7 +79,7 @@ function SignIn({ onDone }) {
         {!backendOn && <p className="mt-4 rounded-lg border border-border p-3 text-sm text-muted-foreground">{t('adm_demo_ids')}</p>}
       </form>
       </main>
-      <PublicFooter staff standalone />
+      <AdminFooter />
     </div>
   )
 }
@@ -610,7 +613,7 @@ export default function AdminConsole() {
         {tab === 'team' && <Team me={person} />}
         {tab === 'health' && <Health />}
       </main>
-      <PublicFooter staff />
+      <AdminFooter />
     </div>
   )
 }
