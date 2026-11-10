@@ -82,6 +82,8 @@ const variants = {
   // Outlined so it is clearly a button, not a card
   secondary: 'clay-btn btn-secondary',
   ghost: 'border-2 border-transparent text-foreground underline-offset-4 hover:border-foreground/15 hover:bg-white/60',
+  danger: 'border border-red-200 bg-white text-red-700 shadow-none hover:border-red-300 hover:bg-red-50 hover:text-red-800',
+  'danger-solid': 'bg-red-700 text-white shadow-sm hover:bg-red-800',
   success: 'clay-btn bg-success text-white hover:brightness-110',
   dark: 'clay-btn bg-foreground text-white hover:bg-black',
 }

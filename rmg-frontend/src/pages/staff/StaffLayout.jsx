@@ -83,18 +83,20 @@ function DenseRoot() {
   return null
 }
 
-// Calls and food-ready items: a waiter hears only about their own tables; a manager about every table.
+// Waiters hear about their own tables and active guest work on unassigned tables; managers hear all.
 function useAlerts(session) {
   const { tickets, requests, ingredients, stock, assignments } = useStore()
   const canServe = session.roles.some((r) => ['waiter', 'manager'].includes(r))
   if (!canServe) return { enabled: false, calls: [], ready: [], lowStock: [] }
   const mine = assignments[session.id] ?? []
-  const inScope = (tableId) => session.roles.includes('manager') || mine.includes(tableId)
+  const isManager = session.roles.includes('manager')
+  const assigned = new Set(Object.values(assignments).flat())
+  const inScope = (tableId) => isManager || mine.includes(tableId) || !assigned.has(tableId)
   return {
     enabled: true,
     calls: requests.filter((r) => !r.done && inScope(r.tableId)),
     ready: tickets.filter((x) => x.status === 'ready' && x.tableId && inScope(x.tableId)),
-    lowStock: session.roles.includes('manager')
+    lowStock: isManager
       ? ingredients.filter((i) => ['out', 'low'].includes(stockLevel(stock, i))).map((ingredient) => ({ ingredient, level: stockLevel(stock, ingredient) }))
       : [],
   }
@@ -411,7 +413,7 @@ function UserMenu({ session, onSignOut, card = false }) {
                   <p className="text-sm font-semibold">{t('signout_question')}</p>
                   <div className="mt-3 flex gap-2">
                     <button onClick={() => setConfirmingSignOut(false)} className="min-h-11 flex-1 cursor-pointer rounded-lg border border-border bg-white font-semibold hover:bg-muted">{t('action_cancel')}</button>
-                    <button onClick={onSignOut} className="min-h-11 flex-1 cursor-pointer rounded-lg bg-primary px-3 font-semibold text-white hover:bg-primary-hover">{t('signout_action')}</button>
+                    <button onClick={onSignOut} className="min-h-11 flex-1 cursor-pointer rounded-xl bg-red-700 px-3 font-semibold text-white shadow-sm transition-colors hover:bg-red-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600 focus-visible:ring-offset-2">{t('signout_action')}</button>
                   </div>
                 </div>
               ) : (
@@ -419,7 +421,7 @@ function UserMenu({ session, onSignOut, card = false }) {
                   <button onClick={() => (setOpen(false), setProfileOpen(true))} className="flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 clay-sm clay-press font-semibold">
                     <CircleUserRound size={17} aria-hidden="true" /> {t('profile')}
                   </button>
-                  <button onClick={() => setConfirmingSignOut(true)} className="flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 clay-sm clay-press font-semibold">
+                  <button onClick={() => setConfirmingSignOut(true)} className="flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-red-200 bg-white font-semibold text-red-700 transition-colors hover:border-red-300 hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600 focus-visible:ring-offset-2">
                     <LogOut size={17} aria-hidden="true" /> {t('staff_signout')}
                   </button>
                 </div>

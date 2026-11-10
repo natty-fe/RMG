@@ -3,7 +3,7 @@ import { Activity, CircleCheck, CircleUserRound, Image as ImageIcon, LogOut, Meg
 import { Button, LangToggle, Logo } from '../../components/ui'
 import { PinPicker, PlacesMap } from '../../components/Maps'
 import { useLang } from '../../lib/i18n'
-import { backendOn } from '../../lib/odoo'
+import { backendOn, usesSupabase } from '../../lib/odoo'
 import { formatDateTime } from '../../lib/dates'
 import { reportStatus } from '../../lib/report-status'
 import * as api from '../../lib/platform'
@@ -40,15 +40,36 @@ function SignIn({ onDone }) {
   const { t } = useLang()
   const [id, setId] = useState('')
   const [password, setPassword] = useState('')
+  const [challenge, setChallenge] = useState(null)
+  const [code, setCode] = useState('')
+  const [securityAnswer, setSecurityAnswer] = useState('')
+  const [securityQuestion, setSecurityQuestion] = useState('first_pet')
+  const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const submit = async (e) => {
     e.preventDefault()
+    setBusy(true)
     try {
-      const person = await api.consoleSignIn(id, password)
-      if (person) onDone(person)
-      else setError(t('staff_wrong'))
+      if (!challenge) {
+        const result = await api.beginConsoleSignIn(id, password)
+        if (result.person) onDone(result.person)
+        else if (result.challengeId) setChallenge(result)
+        else setError(t('staff_wrong'))
+      } else {
+        const person = await api.completeConsoleSignIn({
+          challenge_id: challenge.challengeId,
+          staff_id: id,
+          password,
+          code,
+          security_answer: securityAnswer,
+          ...(challenge.needsSetup && { security_question: securityQuestion }),
+        })
+        onDone(person)
+      }
     } catch (err) {
       setError(err.message)
+    } finally {
+      setBusy(false)
     }
   }
   return (
@@ -60,22 +81,31 @@ function SignIn({ onDone }) {
         <p className="mt-1 text-muted-foreground">{t('adm_signin_d')}</p>
         <label className={`${label} mt-5`}>
           {t('staff_id')}
-          <input value={id} onChange={(e) => (setId(e.target.value), setError(''))} autoComplete="username" autoCapitalize="characters" className={`${INPUT} mt-1 uppercase`} />
+          <input required pattern="[A-Za-z]{1,3}-[0-9]{3,6}" title="Use a staff ID such as P-1001." value={id} onChange={(e) => (setId(e.target.value), setError(''))} autoComplete="username" autoCapitalize="characters" className={`${INPUT} mt-1 uppercase`} />
         </label>
         {backendOn && (
           <label className={`${label} mt-3`}>
             {t('staff_password')}
-            <input type="password" value={password} onChange={(e) => (setPassword(e.target.value), setError(''))} autoComplete="current-password" className={`${INPUT} mt-1`} />
+            <input required type="password" value={password} onChange={(e) => (setPassword(e.target.value), setError(''))} autoComplete="current-password" className={`${INPUT} mt-1`} />
           </label>
         )}
+        {challenge && <>
+          <p className="mt-4 rounded-xl bg-muted p-3 text-sm">Enter the six-digit code sent to <strong>{challenge.emailHint}</strong>.</p>
+          <label className={`${label} mt-3`}>Email code<input inputMode="numeric" autoComplete="one-time-code" maxLength={6} required value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} className={`${INPUT} mt-1`} /></label>
+          <label className={`${label} mt-3`}>{challenge.needsSetup ? 'Choose a security question' : 'Security question'}
+            {challenge.needsSetup ? <select value={securityQuestion} onChange={(e) => setSecurityQuestion(e.target.value)} className={`${INPUT} mt-1`}>{Object.entries(api.PLATFORM_SECURITY_QUESTIONS).map(([key, question]) => <option key={key} value={key}>{question}</option>)}</select> : <p className="mt-1 rounded-xl bg-muted p-3 text-sm">{challenge.question}</p>}
+          </label>
+          <label className={`${label} mt-3`}>Your answer<input required autoComplete="off" value={securityAnswer} onChange={(e) => setSecurityAnswer(e.target.value)} className={`${INPUT} mt-1`} /></label>
+        </>}
         {error && (
           <p role="alert" className="mt-2 text-sm font-semibold text-primary">
             {error}
           </p>
         )}
-        <Button type="submit" size="lg" className="mt-4 w-full" disabled={!id.trim()}>
-          {t('staff_signin')}
+        <Button type="submit" size="lg" className="mt-4 w-full" disabled={!id.trim() || busy || (backendOn && !password) || (challenge && (code.length !== 6 || !securityAnswer.trim()))}>
+          {busy ? 'Please wait…' : challenge ? 'Verify and sign in' : t('staff_signin')}
         </Button>
+        {challenge && <button type="button" className="mt-3 w-full text-sm underline" onClick={() => { setChallenge(null); setCode(''); setSecurityAnswer(''); setError('') }}>Start over</button>}
         {!backendOn && <p className="mt-4 rounded-lg border border-border p-3 text-sm text-muted-foreground">{t('adm_demo_ids')}</p>}
       </form>
       </main>
@@ -401,7 +431,6 @@ function Ads() {
 function Team({ me }) {
   const { t } = useLang()
   const { data, setData, error, setError } = useLive(api.consoleTeam, 0)
-  const [form, setForm] = useState({ id: '', name: '', role: 'moderator', password: '' })
   return (
     <>
       <Oops text={error} />
@@ -421,46 +450,38 @@ function Team({ me }) {
           </li>
         ))}
       </ul>
-      <form
-        className="clay grid gap-3 p-4 sm:grid-cols-2"
-        onSubmit={async (e) => {
-          e.preventDefault()
-          try {
-            setData(await api.addTeam(form))
-            setForm({ id: '', name: '', role: 'moderator', password: '' })
-          } catch (err) {
-            setError(err.message)
-          }
-        }}
-      >
-        <h2 className="font-bold sm:col-span-2">{t('adm_team_add')}</h2>
-        <label className={label}>
-          {t('staff_id')}
-          <input required placeholder="P-1001" value={form.id} onChange={(e) => setForm({ ...form, id: e.target.value })} autoComplete="off" className={`${INPUT} mt-1 uppercase`} />
-        </label>
-        <label className={label}>
-          {t('adm_person')}
-          <input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} autoComplete="off" className={`${INPUT} mt-1`} />
-        </label>
-        <label className={label}>
-          {t('adm_role')}
-          <select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })} className={`${INPUT} mt-1`}>
-            <option value="moderator">{t('adm_role_moderator')}</option>
-            <option value="admin">{t('adm_role_admin')}</option>
-          </select>
-        </label>
-        {backendOn && (
-          <label className={label}>
-            {t('staff_password')}
-            <input required type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} autoComplete="new-password" className={`${INPUT} mt-1`} />
-          </label>
-        )}
-        <Button type="submit" className="sm:col-span-2">
-          {t('adm_team_add')}
-        </Button>
-      </form>
+      {backendOn && <p className="rounded-xl border border-border p-4 text-sm text-muted-foreground">Create administrator and moderator accounts from the project terminal with <code>npm.cmd run make -- admin</code> or <code>npm.cmd run make -- moderator</code>.</p>}
     </>
   )
+}
+
+function AdminPasswordChange() {
+  const [current, setCurrent] = useState('')
+  const [next, setNext] = useState('')
+  const [confirm, setConfirm] = useState('')
+  const [message, setMessage] = useState('')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const submit = async (event) => {
+    event.preventDefault()
+    setError(''); setMessage('')
+    if (next.length < 12 || next.length > 72) return setError('Use a new password between 12 and 72 characters.')
+    if (next !== confirm) return setError('The new passwords do not match.')
+    setBusy(true)
+    try {
+      await api.platformAuthAction({ action: 'change_password', current_password: current, new_password: next })
+      setCurrent(''); setNext(''); setConfirm(''); setMessage('Password updated.')
+    } catch (reason) { setError(reason.message) } finally { setBusy(false) }
+  }
+  if (!usesSupabase) return null
+  return <form onSubmit={submit} className="mt-5 space-y-3 border-t border-border pt-4">
+    <h3 className="font-bold">Change password</h3>
+    <label className={label}>Current password<input required type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} className={`${INPUT} mt-1`} /></label>
+    <label className={label}>New password<input required type="password" autoComplete="new-password" minLength={12} maxLength={72} value={next} onChange={(e) => setNext(e.target.value)} className={`${INPUT} mt-1`} /></label>
+    <label className={label}>Confirm new password<input required type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} className={`${INPUT} mt-1`} /></label>
+    {error && <Oops text={error} />}{message && <p role="status" className="text-sm font-semibold text-success">{message}</p>}
+    <Button type="submit" disabled={busy}>{busy ? 'Saving…' : 'Update password'}</Button>
+  </form>
 }
 
 const levels = { ok: ['text-success', 'bg-success-soft'], warn: ['text-warning', 'bg-warning-soft'], bad: ['text-primary', 'bg-danger-soft'] }
@@ -577,13 +598,13 @@ export default function AdminConsole() {
                     <p className="px-1 text-sm font-semibold">{t('signout_question')}</p>
                     <div className="mt-3 flex gap-2">
                       <button onClick={() => setConfirmingSignOut(false)} className="min-h-10 flex-1 cursor-pointer rounded-lg border border-border font-semibold hover:bg-muted">{t('action_cancel')}</button>
-                      <button onClick={() => { api.consoleSignOut(); setPerson(null) }} className="min-h-10 flex-1 cursor-pointer rounded-lg bg-primary px-2 font-semibold text-white hover:bg-primary-hover">{t('signout_action')}</button>
+                      <button onClick={() => { api.consoleSignOut(); setPerson(null) }} className="min-h-10 flex-1 cursor-pointer rounded-lg bg-red-700 px-2 font-semibold text-white transition-colors hover:bg-red-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600 focus-visible:ring-offset-2">{t('signout_action')}</button>
                     </div>
                   </div>
                 ) : (
                   <div className="space-y-2">
                     <button onClick={() => (setAccountOpen(false), setProfileOpen(true))} className="flex min-h-10 w-full cursor-pointer items-center gap-2 rounded-lg px-3 text-left text-sm font-semibold hover:bg-muted"><CircleUserRound size={17} />{t('profile')}</button>
-                    <button onClick={() => setConfirmingSignOut(true)} className="flex min-h-10 w-full cursor-pointer items-center gap-2 rounded-lg px-3 text-left text-sm font-semibold hover:bg-muted"><LogOut size={17} />{t('staff_signout')}</button>
+                    <button onClick={() => setConfirmingSignOut(true)} className="flex min-h-10 w-full cursor-pointer items-center gap-2 rounded-lg px-3 text-left text-sm font-semibold text-red-700 transition-colors hover:bg-red-50 hover:text-red-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600"><LogOut size={17} />{t('staff_signout')}</button>
                   </div>
                 )}
               </div>
@@ -603,6 +624,7 @@ export default function AdminConsole() {
           <section role="dialog" aria-modal="true" aria-labelledby="admin-profile-title" className="w-full max-w-md rounded-xl border border-border bg-white p-5 text-foreground shadow-xl">
             <div className="flex items-start justify-between gap-4"><div><h2 id="admin-profile-title" className="text-xl font-bold">{t('profile')}</h2><p className="mt-1 text-sm text-muted-foreground">{person.name} · {person.id}</p></div><button onClick={() => setProfileOpen(false)} aria-label={t('fp_close')} className="grid h-10 w-10 cursor-pointer place-items-center rounded-lg hover:bg-muted"><X size={18} /></button></div>
             <div className="mt-5 flex justify-between rounded-lg border border-border px-3 py-3 text-sm"><span className="text-muted-foreground">{t('profile_role')}</span><span className="font-semibold">{t(`adm_role_${person.role}`)}</span></div>
+            <AdminPasswordChange />
           </section>
         </div>
       )}

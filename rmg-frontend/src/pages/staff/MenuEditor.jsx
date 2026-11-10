@@ -469,7 +469,7 @@ export default function MenuEditor() {
                       <Button size="sm" variant="secondary" className="flex-1" onClick={() => setConfirm(null)}>
                         {t('qr_cancel')}
                       </Button>
-                      <Button size="sm" className="flex-1" onClick={() => (deleteDish(d.id), setConfirm(null))}>
+                      <Button size="sm" variant="danger-solid" className="flex-1 rounded-xl" onClick={() => (deleteDish(d.id), setConfirm(null))}>
                         <Trash2 size={15} aria-hidden="true" /> {t('remove')}
                       </Button>
                     </div>
@@ -479,7 +479,7 @@ export default function MenuEditor() {
                     <Button size="sm" variant="secondary" className="rounded-xl shadow-none hover:shadow-sm" onClick={() => setEditing(d)}>
                       <Pencil size={15} aria-hidden="true" /> {t('edit')}
                     </Button>
-                    <Button size="sm" variant="ghost" className="rounded-xl border border-red-200 bg-red-50 text-red-700 hover:border-red-300 hover:bg-red-100 hover:text-red-800" onClick={() => setConfirm(d.id)}>
+                    <Button size="sm" variant="danger" className="rounded-xl" onClick={() => setConfirm(d.id)}>
                       <Trash2 size={15} aria-hidden="true" /> {t('remove')}
                     </Button>
                   </div>

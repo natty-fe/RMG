@@ -60,14 +60,14 @@ export default function GuestAccountMenu({ light = false, back = null }) {
             <>
               <p className="truncate px-3 pb-1.5 pt-2 text-sm font-semibold">{session.name}</p>
               <Link role="menuitem" to={to()} onClick={() => setOpen(false)} className={item}><Settings size={17} className="text-muted-foreground" aria-hidden="true" />{t('acct_settings')}</Link>
-              <button role="menuitem" onClick={() => setConfirm(true)} className={item}><LogOut size={17} className="text-muted-foreground" aria-hidden="true" />{t('staff_signout')}</button>
+              <button role="menuitem" onClick={() => setConfirm(true)} className={`${item} text-red-700 hover:bg-red-50 hover:text-red-800`}><LogOut size={17} className="text-red-600" aria-hidden="true" />{t('staff_signout')}</button>
             </>
           ) : (
             <div role="alert" className="rounded-lg bg-muted p-2">
               <p className="text-sm font-semibold">{t('signout_question')}</p>
               <div className="mt-2 flex gap-2">
                 <button onClick={() => setConfirm(false)} className="min-h-10 flex-1 cursor-pointer rounded-lg border border-border bg-card text-sm font-semibold">{t('action_cancel')}</button>
-                <button onClick={signOut} disabled={busy} className="min-h-10 flex-1 cursor-pointer rounded-lg bg-primary px-2 text-sm font-semibold text-white disabled:opacity-60">{t('signout_action')}</button>
+                <button onClick={signOut} disabled={busy} className="min-h-10 flex-1 cursor-pointer rounded-lg bg-red-700 px-2 text-sm font-semibold text-white transition-colors hover:bg-red-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600 focus-visible:ring-offset-2 disabled:opacity-60">{t('signout_action')}</button>
               </div>
             </div>
           )}
