@@ -2,6 +2,7 @@ import { Link, useLocation } from 'react-router-dom'
 import { ArrowLeft, BookOpen, CircleHelp, ShieldCheck, Store } from 'lucide-react'
 import { LangToggle, Logo } from '../components/ui'
 import GuestAccountMenu from '../components/GuestAccountMenu'
+import GuestThemeToggle, { useGuestTheme } from '../components/GuestThemeToggle'
 import PublicFooter from '../components/PublicFooter'
 import { useLang } from '../lib/i18n'
 
@@ -13,15 +14,16 @@ const content = {
 
 export default function SiteInfo({ staff = false, embedded = false }) {
   const { t } = useLang()
+  const [darkTheme, toggleTheme] = useGuestTheme()
   const { pathname } = useLocation()
   const page = content[pathname.split('/').pop()] ?? content.help
   const Icon = page.icon
   return (
-    <div className={`${staff ? 'staff' : 'guest'} ${embedded ? '' : 'flex min-h-dvh flex-col'}`}>
+    <div className={`${staff ? 'staff' : `guest ${darkTheme ? 'guest-dark' : ''}`} ${embedded ? '' : 'flex min-h-dvh flex-col'}`}>
       {!embedded && <header className="glass sticky top-0 z-40 rounded-none border-x-0 border-t-0">
         <div className="mx-auto flex h-16 max-w-5xl items-center justify-between px-4 sm:px-6">
           <Logo to={staff ? '/staff' : '/'} />
-          <div className="flex items-center gap-2"><LangToggle />{!staff && <GuestAccountMenu />}</div>
+          <div className="flex items-center gap-2">{!staff && <GuestThemeToggle dark={darkTheme} onToggle={toggleTheme} />}<LangToggle />{!staff && <GuestAccountMenu />}</div>
         </div>
       </header>}
       <main className={`mx-auto w-full max-w-3xl px-4 py-10 sm:px-6 ${embedded ? 'min-h-[60vh]' : 'flex-1'}`}>

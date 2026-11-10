@@ -264,6 +264,7 @@ class GebetaTicket(models.Model):
     config_id = fields.Many2one('pos.config', 'Branch', required=True, index=True, ondelete='cascade')
     order_id = fields.Many2one('pos.order', 'Bill', index=True, ondelete='set null')
     table_id = fields.Many2one('restaurant.table', 'Table', index=True, ondelete='set null')
+    visit_token = fields.Char(copy=False, index=True)
     type = fields.Selection([('dinein', 'Dine-in'), ('takeaway', 'Takeaway')], required=True, default='dinein')
     status = fields.Selection([(s, s.capitalize()) for s in ('pending', 'accepted', 'preparing', 'ready', 'completed', 'rejected', 'cancelled')], required=True, default='pending', index=True)
     items = fields.Json('Dishes for the kitchen', required=True)
@@ -287,6 +288,7 @@ class GebetaTicket(models.Model):
             'restaurantId': self.restaurant_key or None,
             'status': self.status,
             'createdAt': ms(self.create_date),
+            'updatedAt': ms(self.write_date),
             'items': self.items or [],
             'used': self.used or {},
         }
@@ -428,10 +430,12 @@ class PosConfig(models.Model):
                 r = Request.search([('config_id', '=', self.id), ('table_id', '=', table.id), ('done', '=', False)])
             else:
                 o, r = Order, Request
+        waiter = table.sudo().gebeta_waiter_id if not staff and table else self.env['res.users']
         return {
             'tickets': [x.gebeta_ticket(guest=not staff) for x in t.sorted('id')],
             'bills': [x.gebeta_bill() for x in o.sorted('id')],
             'requests': [x.gebeta_request() for x in r.sorted('id')],
+            **({'waiter': waiter.gebeta_public_profile()} if waiter and waiter.gebeta_staff_id and waiter.active else ({'waiter': None} if not staff and table else {})),
         }
 
     @api.model

@@ -1,7 +1,7 @@
 import { memo, useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import { motion, AnimatePresence, useMotionValue, useTransform } from 'framer-motion'
-import { MessageSquareWarning, ArrowLeft, ArrowRight, Plus, Minus, ShoppingBag, X, CircleCheck, Clock, ChefHat, AlertTriangle, Utensils, Bell, BellRing, Receipt, HandCoins, Smartphone, Check, Trash2, Search, Info, MapPin, ConciergeBell } from 'lucide-react'
+import { MessageSquareWarning, ArrowLeft, ArrowRight, Plus, Minus, ShoppingBag, X, CircleCheck, Clock, ChefHat, AlertTriangle, Utensils, Bell, BellRing, Receipt, Smartphone, Check, Trash2, Search, Info, MapPin, ConciergeBell, QrCode } from 'lucide-react'
 import GuestUpdates from '../components/GuestUpdates'
 import { UpdatesBell, WaiterButton } from '../components/GuestHeaderMenus'
 import { LangToggle, Button, StatusBadge, Logo } from '../components/ui'
@@ -11,7 +11,7 @@ import { customerSession } from '../lib/customer-account'
 import { useLang, formatETB } from '../lib/i18n'
 import { useCart, CartProvider } from '../lib/cart'
 import { useDialog } from '../lib/useDialog'
-import { TableCode } from './TableWelcome'
+import { TableCode, TableConfirm, TableRating } from './TableWelcome'
 import ReportDialog from '../components/ReportDialog'
 import { WhereToFind } from '../components/Maps'
 import { demoDirectory, guestReport } from '../lib/platform'
@@ -356,7 +356,9 @@ function ItemSheet({ item: picked, editing, stock, onClose, onOpen, canOrder = t
       label={pick(item.name)}
       hero={hero}
       expandOnScroll
-      footer={
+      footer={!canOrder ? (
+          <Button variant="secondary" size="lg" className="w-full" onClick={onClose}>{t('fp_close')}</Button>
+        ) : (
         <div className="flex items-center gap-3">
           <QtyStepper value={qty} onChange={(v) => setQty(Math.max(1, v))} label={t('item_qty')} />
           <Button className="flex-1" disabled={!canAdd} onClick={save}>
@@ -365,7 +367,7 @@ function ItemSheet({ item: picked, editing, stock, onClose, onOpen, canOrder = t
             <span className="hidden sm:inline">{editing ? t('item_save') : t('item_add_to_order')}</span> · <span className="tabular whitespace-nowrap">{formatETB(unit * qty, lang)}</span>
           </Button>
         </div>
-      }
+        )}
     >
       <div className="item-sheet-intro">
         <h2 className="pr-10 font-display text-2xl font-bold">{pick(item.name)}</h2>
@@ -573,6 +575,7 @@ function CartSheet({ open, onClose, mode, stock, onPlaced, onEdit }) {
   const placingRef = useRef(false)
   const [placeError, setPlaceError] = useState('')
   const [confirmClear, setConfirmClear] = useState(false)
+  const account = customerSession()
   const live = lines.filter((l) => !l.gone)
   const short = stock ? shortages(menu, stock, live.map(toPlate)) : []
   const lineShort = (l) => [...new Set(plateNeeds(menu, toPlate(l)))].filter((ing) => short.includes(ing))
@@ -584,11 +587,12 @@ function CartSheet({ open, onClose, mode, stock, onPlaced, onEdit }) {
     setPlacing(true)
     setPlaceError('')
     try {
-      const form = new FormData(e.currentTarget)
-      const field = (k) => String(form.get(k) ?? '').trim() || undefined
       // For takeaway, name and phone go with the order, so the restaurant can call when it's ready
-      const account = customerSession()
-      const customer = mode === 'dinein' ? undefined : { name: field('name') ?? account?.name, phone: field('phone') ?? account?.phone }
+      if (mode !== 'dinein' && (!account?.token || !account.phone)) {
+        setPlaceError(t('cart_takeaway_account'))
+        return
+      }
+      const customer = mode === 'dinein' ? undefined : { name: account.name, phone: account.phone }
       // The order is checked once more (stock, menu, prices) when it is placed
       const result = await onPlaced({ lines: live, subtotal, note: note.trim() || undefined, customer })
       if (result === true) {
@@ -682,17 +686,9 @@ function CartSheet({ open, onClose, mode, stock, onPlaced, onEdit }) {
           </label>
 
           {mode !== 'dinein' && (
-            <div className="mt-4 grid gap-3">
-              {[
-                ['name', t('cart_name'), 'text', 'name'],
-                ['phone', t('cart_phone'), 'tel', 'tel'],
-              ].map(([id, label, type, ac]) => (
-                <label key={id} className="block">
-                  <span className="font-bold">{label}</span>
-                  <input required name={id} type={type} autoComplete={ac} defaultValue={id === 'name' ? customerSession()?.name ?? '' : customerSession()?.phone ?? ''} className="clay-inset mt-2 h-12 w-full rounded-2xl border-0 px-3 outline-none focus:ring-4 focus:ring-primary/15" />
-                </label>
-              ))}
-            </div>
+            account?.token && account.phone
+              ? <p className="mt-4 rounded-xl bg-muted p-3 text-sm">{t('cart_takeaway_for')} <b>{account.name}</b> · <b>{account.phone}</b></p>
+              : <p className="mt-4 rounded-xl bg-warning-soft p-3 text-sm">{t('cart_takeaway_account')} <Link to="/account" className="font-bold underline">{t('customer_back_login')}</Link></p>
           )}
 
           <div className="mt-6 flex items-center justify-between text-lg font-bold">
@@ -705,7 +701,7 @@ function CartSheet({ open, onClose, mode, stock, onPlaced, onEdit }) {
               {placeError}
             </p>
           )}
-          <Button type="submit" size="lg" className="mt-5 w-full" disabled={short.length > 0 || gone.length > 0 || placing} aria-busy={placing}>
+          <Button type="submit" size="lg" className="mt-5 w-full" disabled={short.length > 0 || gone.length > 0 || placing || (mode !== 'dinein' && (!account?.token || !account.phone))} aria-busy={placing}>
             {placing ? t('cart_placing') : t('cart_place')}
           </Button>
         </form>
@@ -745,11 +741,6 @@ function CartSidebar({ onReview }) {
 }
 
 // Follows the order live from the kitchen (only restaurants that are live online take orders)
-function useOrderStatus(order) {
-  const { tickets } = useStore()
-  return tickets.find((x) => x.id === order.number)?.status ?? 'pending'
-}
-
 // A clock that ticks while `on`, so time limits on screen count down by themselves
 function useNow(on) {
   const [now, setNow] = useState(Date.now())
@@ -759,207 +750,6 @@ function useNow(on) {
     return () => clearInterval(id)
   }, [on])
   return now
-}
-
-function Toast({ toast, onClose }) {
-  const { t } = useLang()
-  const Icon = toast.tone === 'danger' ? AlertTriangle : toast.status === 'ready' ? BellRing : CircleCheck
-  return (
-    <motion.div
-      role="alert"
-      initial={{ y: -120, opacity: 0 }}
-      animate={{ y: 0, opacity: 1 }}
-      exit={{ y: -120, opacity: 0 }}
-      transition={{ type: 'spring', damping: 24, stiffness: 300 }}
-      className="fixed inset-x-3 top-[max(0.75rem,env(safe-area-inset-top))] z-[70] mx-auto max-w-md"
-    >
-      <div className={`flex items-start gap-3 rounded-2xl p-4 text-white shadow-2xl ${toast.tone === 'danger' ? 'bg-primary' : 'bg-success'}`}>
-        <motion.span
-          initial={{ rotate: -20, scale: 0.6 }}
-          animate={{ rotate: [0, -12, 12, -8, 0], scale: 1 }}
-          transition={{ duration: 0.7 }}
-          className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white/20"
-        >
-          <Icon size={20} aria-hidden="true" />
-        </motion.span>
-        <div className="min-w-0 flex-1">
-          <p className="font-bold">{toast.title}</p>
-          <p className="text-sm text-white/90">{toast.body}</p>
-        </div>
-        <button onClick={onClose} aria-label={t('fp_close')} className="-m-1 grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-full hover:bg-white/15">
-          <X size={18} />
-        </button>
-      </div>
-    </motion.div>
-  )
-}
-
-function OrderPlaced({ order, onBack }) {
-  const { t, lang } = useLang()
-  const status = useOrderStatus(order)
-  const [toast, setToast] = useState(null)
-  const [perm, setPerm] = useState(() => ('Notification' in window ? Notification.permission : 'unsupported'))
-  const prev = useRef(status)
-
-  // Tell the customer when the kitchen accepts, finishes or rejects their order
-  useEffect(() => {
-    if (prev.current === status) return
-    prev.current = status
-    const pickup = order.mode === 'dinein' ? t('notify_ready_dinein') : t('notify_ready_pickup')
-    const msg = {
-      accepted: [t('notify_accepted_t'), t('notify_accepted_d'), 'success'],
-      ready: [t('notify_ready_t'), pickup, 'success'],
-      rejected: [t('notify_rejected_t'), t('notify_rejected_d'), 'danger'],
-    }[status]
-    if (!msg) return
-    const [title, body, tone] = msg
-    setToast({ title, body, tone, status })
-    navigator.vibrate?.([150, 80, 150])
-    if (perm === 'granted') {
-      try {
-        new Notification(title, { body })
-      } catch {
-        // Some browsers only allow notifications from a service worker; the on-page alert still shows
-      }
-    }
-  }, [status, order.mode, perm, t])
-
-  // Tell the guest when the waiter confirms their table's bill is fully paid
-  const { openBillFor, cancelOrder, settings, tickets } = useStore()
-  const ticket = tickets.find((x) => x.id === order.number)
-  const [confirmCancel, setConfirmCancel] = useState(false)
-  const now = useNow(status === 'pending')
-  const cancelLeft = ticket && settings.cancelMinutes > 0 ? settings.cancelMinutes * 60000 - (now - (ticket.createdAt ?? now)) : 0
-  const canCancel = ticket && status === 'pending' && cancelLeft > 0
-  const clock = `${Math.floor(cancelLeft / 60000)}:${String(Math.floor((cancelLeft % 60000) / 1000)).padStart(2, '0')}`
-  const tableBill = order.tableId ? openBillFor(order.tableId) : null
-  const settled = tableBill ? billDue(tableBill) === confirmedPaid(tableBill) : false
-  const wasSettled = useRef(settled)
-  useEffect(() => {
-    if (settled && !wasSettled.current) {
-      setToast({ title: t('notify_paid_t'), body: t('notify_paid_d'), tone: 'success', status: 'paid' })
-      navigator.vibrate?.([150, 80, 150])
-      if (perm === 'granted') {
-        try {
-          new Notification(t('notify_paid_t'), { body: t('notify_paid_d') })
-        } catch {
-          // On-page alert still shows
-        }
-      }
-    }
-    wasSettled.current = settled
-  }, [settled, perm, t])
-
-  useEffect(() => {
-    if (!toast) return
-    const id = setTimeout(() => setToast(null), 8000)
-    return () => clearTimeout(id)
-  }, [toast])
-
-  const askPermission = async () => {
-    try {
-      setPerm(await Notification.requestPermission())
-    } catch {
-      setPerm('denied')
-    }
-  }
-
-  const flow = ['pending', 'accepted', 'preparing', 'ready']
-  const step = status === 'completed' ? 3 : flow.indexOf(status)
-  const icons = [Clock, CircleCheck, ChefHat, BellRing]
-
-  return (
-    <>
-      <AnimatePresence>{toast && <Toast key={toast.status} toast={toast} onClose={() => setToast(null)} />}</AnimatePresence>
-      <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="mx-auto max-w-md px-4 py-10 text-center">
-        <span className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-success-soft text-success">
-          <CircleCheck size={32} aria-hidden="true" />
-        </span>
-        <h1 className="mt-5 font-display text-2xl font-bold sm:text-3xl">{t('placed_title')}</h1>
-        <p className="mt-2 text-muted-foreground">{t('placed_sub')}</p>
-
-        {perm === 'default' && (
-          <Button variant="secondary" className="mt-5 w-full" onClick={askPermission}>
-            <Bell size={17} aria-hidden="true" /> {t('notify_enable')}
-          </Button>
-        )}
-        {perm === 'granted' && (
-          <p className="mt-5 flex items-center justify-center gap-2 text-sm font-semibold text-success">
-            <Bell size={15} aria-hidden="true" /> {t('notify_on')}
-          </p>
-        )}
-
-        <div className="mt-6 clay p-5 text-left">
-          <div className="flex justify-between gap-3">
-            <span className="text-muted-foreground">{t('placed_number')}</span>
-            <span className="font-bold">{order.number}</span>
-          </div>
-          <div className="mt-2 flex justify-between gap-3">
-            <span className="text-muted-foreground">{t('cart_subtotal')}</span>
-            <span className="tabular font-bold">{formatETB(order.subtotal, lang)}</span>
-          </div>
-          {status === 'cancelled' ? (
-            <p className="mt-6 flex gap-2 rounded-xl bg-muted p-3 font-semibold" role="status">
-              <X size={18} className="mt-0.5 shrink-0" aria-hidden="true" /> {t('status_cancelled')}
-            </p>
-          ) : status === 'rejected' ? (
-            <p className="mt-6 flex gap-2 rounded-xl bg-danger-soft p-3 font-semibold text-primary" role="status">
-              <AlertTriangle size={18} className="mt-0.5 shrink-0" aria-hidden="true" /> {t('notify_rejected_t')}. {t('notify_rejected_d')}
-            </p>
-          ) : (
-            <ol className="mt-6 space-y-4" aria-live="polite">
-              {flow.map((s, i) => {
-                const Icon = icons[i]
-                const done = i <= step
-                return (
-                  <li key={s} className="flex items-center gap-3">
-                    <motion.span
-                      animate={done ? { scale: [1, 1.25, 1] } : { scale: 1 }}
-                      transition={{ duration: 0.4 }}
-                      className={`grid h-10 w-10 shrink-0 place-items-center rounded-full transition-colors duration-300 ${done ? 'bg-success text-white' : 'bg-muted text-muted-foreground'}`}
-                    >
-                      <Icon size={17} aria-hidden="true" />
-                    </motion.span>
-                    <span className={`flex-1 ${done ? 'font-semibold' : 'text-muted-foreground'}`}>{s === 'pending' ? t('placed_title') : t(`status_${s}`)}</span>
-                    {i === step && <StatusBadge status={s} />}
-                  </li>
-                )
-              })}
-            </ol>
-          )}
-        </div>
-
-        {order.mode === 'dinein' && order.tableId && <TableBill tableId={order.tableId} />}
-
-        {canCancel && (
-          <div className="mt-4">
-            {confirmCancel ? (
-              <div className="flex flex-wrap items-center gap-2 rounded-xl bg-muted p-3 text-left text-sm">
-                <span className="flex-1 font-semibold">{t('cancel_q')}</span>
-                <Button size="sm" variant="secondary" onClick={() => setConfirmCancel(false)}>
-                  {t('cancel_keep')}
-                </Button>
-                <Button size="sm" onClick={async () => (await cancelOrder(order.number), setConfirmCancel(false))}>
-                  <X size={15} aria-hidden="true" /> {t('cancel_order')}
-                </Button>
-              </div>
-            ) : (
-              <Button variant="secondary" className="w-full" onClick={() => setConfirmCancel(true)}>
-                <X size={17} aria-hidden="true" /> {t('cancel_order')}
-              </Button>
-            )}
-            <p className="tabular mt-1.5 text-xs text-muted-foreground" aria-live="off">
-              {t('cancel_left')} {clock}
-            </p>
-          </div>
-        )}
-
-        <Button variant="secondary" className="mt-6 w-full sm:w-auto" onClick={onBack}>
-          {t('placed_back')}
-        </Button>
-      </motion.div>
-    </>
-  )
 }
 
 // The table's running bill on the guest's phone: call the waiter, or pay digitally for the waiter to confirm
@@ -993,7 +783,7 @@ function TableBill({ tableId }) {
   // The guest can call their waiter at any time, not only to pay
   const callButton = !settings.guestCall ? null : called ? (
     <p className="mt-4 flex items-center gap-3 rounded-xl bg-info-soft p-3 text-sm font-semibold text-info" role="status">
-      {waiterId ? <Avatar staffId={waiterId} name={staffName(waiterId)} size={36} /> : <HandCoins size={17} aria-hidden="true" />}
+      {waiterId ? <Avatar staffId={waiterId} name={staffName(waiterId)} size={36} /> : <ConciergeBell size={17} aria-hidden="true" />}
       <span>
         {waiterId && <b className="block">{staffName(waiterId)}</b>}
         {t('call_sent')}
@@ -1001,7 +791,7 @@ function TableBill({ tableId }) {
     </p>
   ) : (
     <Button className="mt-4 w-full" variant="secondary" onClick={() => callWaiter(tableId)}>
-      <HandCoins size={18} aria-hidden="true" /> {t('call_waiter')}
+      <ConciergeBell size={18} aria-hidden="true" /> {t('call_waiter')}
     </Button>
   )
 
@@ -1189,7 +979,7 @@ function useTableAccess(branch, tableId) {
   const [params] = useSearchParams()
   const { visitEnded } = useStore()
   const needed = backendOn && Boolean(tableId)
-  const [state, setState] = useState(needed ? 'joining' : 'ok')
+  const [state, setState] = useState(() => tableId ? (needed && visitFor(branch, tableId)?.visit ? 'joining' : 'confirm') : 'ok')
   const [code, setCode] = useState(null)
 
   const join = async (typed) => {
@@ -1212,11 +1002,29 @@ function useTableAccess(branch, tableId) {
     return null
   }
 
+  const confirmTable = () => {
+    if (needed) setState('joining')
+    else setState('ok')
+  }
+
   useEffect(() => {
-    if (needed) join()
+    if (needed && state === 'joining') join()
     // eslint-disable-next-line react-hooks/exhaustive-deps -- when the table changes, or the visit ends
-  }, [branch, tableId, visitEnded])
-  return { state, code, join }
+  }, [branch, tableId, visitEnded, state])
+  useEffect(() => {
+    if (needed && visitEnded) setState('rate')
+  }, [needed, visitEnded])
+  const finishRating = (rating) => {
+    if (Number.isInteger(rating) && rating >= 1 && rating <= 5) {
+      try {
+        localStorage.setItem('rmg_guest_experience_rating', JSON.stringify({ branch, tableId, rating, at: Date.now() }))
+      } catch {
+        // The guest can continue if this browser blocks local storage.
+      }
+    }
+    setState('confirm')
+  }
+  return { state, code, join, confirmTable, finishRating }
 }
 
 function Waiting({ title, sub, onRetry }) {
@@ -1242,12 +1050,15 @@ function GuestReport({ branch, tableId }) {
   const [open, setOpen] = useState(false)
   const visit = tableId ? visitFor(branch, tableId)?.visit : null
   const account = customerSession()
+  if (!tableId && !account?.token) {
+    return <Link to="/account" className="inline-flex min-h-9 items-center rounded-full border border-border px-3 text-sm font-semibold text-muted-foreground hover:bg-muted">{t('rep_signin')}</Link>
+  }
   return (
     <>
       <button type="button" onClick={() => setOpen(true)} className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full border border-border px-3 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
         <MessageSquareWarning size={15} aria-hidden="true" /> {t('rep_button')}
       </button>
-      {open && <ReportDialog title={t('rep_button')} who={t('rep_to_manager_guest')} contact onSend={(text, contact) => guestReport(branch, text, contact, tableId, visit, account)} onClose={() => setOpen(false)} />}
+      {open && <ReportDialog title={t('rep_button')} who={t('rep_to_manager_guest')} onSend={(text) => guestReport(branch, text, undefined, tableId, visit, account)} onClose={() => setOpen(false)} />}
     </>
   )
 }
@@ -1281,25 +1092,18 @@ const initialsOf = (name) =>
     .map((w) => w[0].toUpperCase())
     .join('')
 
-// The restaurant's front: its cover, badge and name, whether it is open, how guests are served,
-// and (for takeaway) the map
+// The restaurant's front: its cover, badge and name, whether it is open, and its location.
 function RestaurantBanner({ restaurant, isTable, tableLabel, waiter, report, darkTheme }) {
   const { t, pick } = useLang()
   const chips = (
     <div className="flex min-w-0 flex-wrap items-center gap-2 text-sm">
-      <span className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-muted px-3 font-semibold text-foreground">
-        {isTable ? <Utensils size={15} aria-hidden="true" /> : <ShoppingBag size={15} aria-hidden="true" />}
-        {isTable ? `${t('menu_table')} ${tableLabel}` : t('dir_takeaway')}
-      </span>
+      {isTable && <span className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-muted px-3 font-semibold text-foreground"><Utensils size={15} aria-hidden="true" />{t('menu_table')} {tableLabel}</span>}
       {waiter && (
         <span className="inline-flex min-h-9 items-center gap-2 rounded-full bg-muted py-0.5 pl-0.5 pr-3 text-foreground">
           <Avatar staffId={waiter} name={staffName(waiter)} size={32} />
           <span className="leading-tight"><span className="block text-[11px] text-muted-foreground">{t('your_waiter')}</span><b>{staffName(waiter)}</b></span>
         </span>
       )}
-      <span className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-muted px-3 text-muted-foreground">
-        <Clock size={15} aria-hidden="true" /> {t('home_card_time')}
-      </span>
       {pick(restaurant.area) && (
         <span className="hidden min-h-9 sm:inline-flex items-center gap-1.5 rounded-full bg-muted px-3 text-muted-foreground">
           <MapPin size={15} aria-hidden="true" /> {pick(restaurant.area)}
@@ -1356,28 +1160,28 @@ const DishCard = memo(function DishCard({ item, index, out, canOrder, isTable, a
       transition={{ duration: 0.35, delay: Math.min(index, 8) * 0.04 }}
       className="guest-menu-item group relative flex flex-col overflow-hidden rounded-2xl border border-border bg-white transition-colors duration-150 hover:border-foreground/20"
     >
-      <button type="button" onClick={() => onOpen(item)} className="block w-full cursor-pointer text-left" aria-label={`${t('item_choose')} · ${pick(item.name)}`}>
+      <button type="button" onClick={() => (isTable ? onOpen(item) : onAbout(item))} className="block w-full cursor-pointer text-left" aria-label={`${t(isTable ? 'item_choose' : 'item_about')} · ${pick(item.name)}`}>
         <div className={`guest-menu-item-image relative aspect-[4/3] overflow-hidden bg-muted ${!isTable ? 'guest-takeaway-image' : ''}`}>
           <DishImage item={item} size="h-full w-full" shape="rounded-none" sizes="(min-width: 1280px) 22vw, (min-width: 1024px) 30vw, (min-width: 360px) 50vw, 100vw" className={`aspect-auto shadow-none ${open ? '' : 'opacity-50 grayscale'}`} />
           <span className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/45 to-transparent" aria-hidden="true" />
           <span className="dish-price tabular absolute bottom-3 left-3 rounded-full bg-white/95 px-3 py-1 text-sm font-bold text-foreground shadow-sm">{formatETB(item.price, lang)}</span>
           {!open && <span className="absolute left-3 top-3 rounded-full bg-white/95 px-2.5 py-1 text-xs font-bold text-muted-foreground">{t('menu_unavailable')}</span>}
         </div>
-        <div className="px-4 pt-3.5">
-          <h3 className="line-clamp-1 font-bold">{pick(item.name)}</h3>
-          <p className="mt-1 min-h-10 line-clamp-2 text-sm text-muted-foreground">{pick(item.desc) || t('item_no_description')}</p>
+        <div className="px-3 pt-3 sm:px-4 sm:pt-3.5">
+          <h3 className="line-clamp-1 text-sm font-bold sm:text-base">{pick(item.name)}</h3>
+          <p className="mt-1 min-h-9 line-clamp-2 text-xs text-muted-foreground sm:min-h-10 sm:text-sm">{pick(item.desc) || t('item_no_description')}</p>
         </div>
       </button>
       <button type="button" onClick={() => onAbout(item)} aria-label={`${t('item_about')} · ${pick(item.name)}`} title={t('item_about')} className="dish-info absolute right-3 top-3 grid h-9 w-9 cursor-pointer place-items-center rounded-full bg-white/90 text-foreground shadow-sm transition-colors hover:bg-white">
         <Info size={17} aria-hidden="true" />
       </button>
-      <div className="mt-auto px-4 pb-4 pt-3">
+      <div className="mt-auto px-3 pb-3 pt-2 sm:px-4 sm:pb-4 sm:pt-3">
         {open && canOrder ? (
           <motion.button
             type="button"
             whileTap={{ scale: 0.95 }}
             onClick={() => onAdd(item)}
-            className={`dish-add flex min-h-11 w-full cursor-pointer items-center justify-center rounded-xl text-sm font-semibold text-white transition-colors ${added ? 'is-added bg-success' : 'bg-primary hover:bg-primary-hover'}`}
+            className={`dish-add flex min-h-10 w-full cursor-pointer items-center justify-center rounded-xl text-[0.8rem] font-semibold text-white transition-colors sm:min-h-11 sm:text-sm ${added ? 'is-added bg-success' : 'bg-primary hover:bg-primary-hover'}`}
           >
             <AnimatePresence mode="wait" initial={false}>
               <motion.span key={added ? 'added' : 'add'} initial={{ scale: 0.5, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.5, opacity: 0 }} transition={{ duration: 0.18 }} className="inline-flex items-center gap-1.5">
@@ -1386,9 +1190,9 @@ const DishCard = memo(function DishCard({ item, index, out, canOrder, isTable, a
               </motion.span>
             </AnimatePresence>
           </motion.button>
-        ) : (
+        ) : isTable ? (
           <p className="grid min-h-11 place-items-center rounded-xl bg-muted text-sm font-medium text-muted-foreground">{t('menu_unavailable')}</p>
-        )}
+        ) : null}
       </div>
       {added && <span role="status" className="sr-only">{pick(item.name)} · {t('item_added')}</span>}
     </motion.li>
@@ -1406,14 +1210,14 @@ function RestaurantOrderPage() {
 }
 
 function RestaurantPage({ scope }) {
-  const [darkTheme, toggleTheme] = useGuestTheme(true)
+  const [darkTheme, toggleTheme] = useGuestTheme()
   const { restaurantId, tableId } = useParams()
   const location = useLocation()
   const { t, pick, lang } = useLang()
   const { count, subtotal, add, clear, lines: cartLines } = useCart()
   const [clearing, setClearing] = useState(false) // asking before the whole order is removed
   const [justAdded, setJustAdded] = useState(null) // dish id, for a moment, after a quick add
-  const { placeOrder, waiterFor, stock, tables, menu, ingredients, settings, branches, branchesAt, loadBranches, loaded, refresh, offline, callWaiter, cancelCall, requests } = useStore()
+  const { placeOrder, cancelOrder, waiterFor, stock, tables, menu, ingredients, settings, branches, branchesAt, loadBranches, loaded, refresh, offline, callWaiter, cancelCall, requests } = useStore()
   const branch = branches.find((b) => b.id === restaurantId)
   const restaurant = backendOn ? branch && liveRestaurant(branch) : demoDirectory().find((r) => r.id === restaurantId)
   const isTable = Boolean(tableId)
@@ -1430,8 +1234,8 @@ function RestaurantPage({ scope }) {
   const tableWaiter = isTable && isDemo ? waiterFor(tableId) : null
   // Only the demo branch has live stock; other restaurants skip stock checks
   const liveStock = isDemo ? stock : null
-  // A table QR code orders to the table; from the directory it is takeaway
-  const mode = isTable ? 'dinein' : 'takeaway'
+  // Orders are only available to guests who arrived through a table QR code.
+  const mode = 'dinein'
   const [cat, setCat] = useState('all')
   const [menuQuery, setMenuQuery] = useState('')
   const [selected, setSelected] = useState(null)
@@ -1441,15 +1245,17 @@ function RestaurantPage({ scope }) {
   // Orders from this phone that the kitchen hasn't finished with, newest first
   const [mine, setMine] = useState(() => placedFor(scope))
   const liveMine = mine.filter((o) => !['completed', 'rejected', 'cancelled'].includes(tickets.find((x) => x.id === o.number)?.status)).reverse()
-  const [viewing, setViewing] = useState(null) // order number being tracked
-  const placed = viewing ? mine.find((o) => o.number === viewing) : null
+  const [sentOrder, setSentOrder] = useState(null)
+  const [cancelConfirm, setCancelConfirm] = useState(null)
+  const [cancelError, setCancelError] = useState('')
+  const now = useNow(liveMine.some((o) => tickets.find((x) => x.id === o.number)?.status === 'pending'))
   const setPlaced = (order) => {
     if (order) {
       const next = [...mine.filter((o) => o.number !== order.number), order]
       setMine(next)
       rememberPlaced(scope, next)
+      setSentOrder(order.number)
     }
-    setViewing(order?.number ?? null)
   }
   // Quick add reads the latest cart and stock through a ref, so every dish card keeps the same handler
   const latest = useRef(null)
@@ -1472,6 +1278,7 @@ function RestaurantPage({ scope }) {
     if (access.state === 'code') return <TableCode onJoin={access.join} />
     if (!branchesAt || access.state === 'joining' || (restaurant && !loaded)) return <Waiting />
   }
+  if (isTable && access.state === 'rate') return <TableRating onFinish={access.finishRating} />
 
   // A table QR is valid only for an active restaurant and one of its tables (the demo branch's tables are live)
   const tableIds = isDemo ? tables.map((x) => x.id) : restaurant?.tables ?? []
@@ -1503,10 +1310,15 @@ function RestaurantPage({ scope }) {
     )
   }
 
+  if (isTable && access.state === 'confirm') {
+    const label = tables.find((x) => x.id === tableId)?.name ?? tableId.replace(/^t/i, '')
+    return <TableConfirm tableLabel={label} onContinue={access.confirmTable} />
+  }
+
   // Only the restaurant that is live online takes orders; the others are listed but not yet ordering,
   // and a closed restaurant shows its menu without taking orders
   const online = isDemo
-  const canOrder = online && restaurant.open && settings.open && (isTable || settings.takeaway)
+  const canOrder = isTable && online && restaurant.open && settings.open
   const items = menu.filter((m) => (cat === 'all' || m.category === cat) && (!menuQuery.trim() || `${pick(m.name)} ${m.desc ? pick(m.desc) : ''}`.toLowerCase().includes(menuQuery.trim().toLowerCase())))
   const baseCategories = [...defaultCategories, ...additionalCategories]
   const configuredCategories = new Map(settings.categories.map((category) => [category.id, category]))
@@ -1531,7 +1343,7 @@ function RestaurantPage({ scope }) {
           <span className="hidden h-9 w-px bg-border sm:block" />
           {/* On a phone at a table the banner below already names the restaurant, so the waiter gets this space */}
           <div className={`min-w-0 flex-1 ${tableWaiter && staffName(tableWaiter) ? 'max-sm:sr-only' : ''}`}><h1 className="truncate text-lg font-bold sm:text-xl">{pick(restaurant.name)}</h1><p className="truncate text-sm text-muted-foreground">{pick(restaurant.cuisine)}</p></div>
-          {isTable ? <span className="hidden items-center gap-2 rounded-xl bg-primary/10 px-3 py-2 text-sm font-bold text-primary sm:inline-flex"><Utensils size={16} />{t('menu_table')} {tableLabel}</span> : <span className="hidden items-center gap-2 rounded-xl bg-muted px-3 py-2 text-sm font-bold sm:inline-flex"><ShoppingBag size={16} />{t('dir_takeaway')}</span>}
+          {isTable && <span className="hidden items-center gap-2 rounded-xl bg-primary/10 px-3 py-2 text-sm font-bold text-primary sm:inline-flex"><Utensils size={16} />{t('menu_table')} {tableLabel}</span>}
           {/* The table's waiter: tap for their profile or to call them */}
           {tableWaiter && staffName(tableWaiter) && <WaiterButton staffId={tableWaiter} tableId={tableId} tableLabel={tableLabel} restaurantName={pick(restaurant.name)} />}
           {access.code && <span className="hidden rounded-lg bg-muted px-3 py-2 text-xs text-muted-foreground md:inline-block">{t('code_share')}: <b className="tabular text-foreground">{access.code}</b></span>}
@@ -1540,7 +1352,7 @@ function RestaurantPage({ scope }) {
             const called = requests.some((r) => r.tableId === tableId && r.kind === 'call' && !r.done)
             return <button onClick={() => (called ? cancelCall(tableId) : callWaiter(tableId))} aria-label={called ? t('waiter_cancel') : t('welcome_call')} className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-xl border border-border px-3 text-sm font-semibold transition-colors hover:bg-muted max-sm:mr-auto"><ConciergeBell size={16} aria-hidden="true" /><span className="max-sm:sr-only">{called ? t('waiter_cancel') : t('welcome_call')}</span></button>
           })()}
-          <div className="ml-auto flex shrink-0 items-center gap-2"><UpdatesBell restaurantId={restaurant.id} onOpenDish={openItem} /><GuestThemeToggle dark={darkTheme} onToggle={toggleTheme} /><LangToggle compact /><GuestAccountMenu back={isTable ? `${location.pathname}${location.search}` : null} /></div>
+          <div className="ml-auto flex shrink-0 items-center gap-2"><UpdatesBell restaurantId={restaurant.id} onOpenDish={isTable ? openItem : setAboutItem} /><GuestThemeToggle dark={darkTheme} onToggle={toggleTheme} /><LangToggle compact /><GuestAccountMenu back={isTable ? `${location.pathname}${location.search}` : null} /></div>
         </div>
       </header>
       <header className="hidden relative overflow-hidden text-white">
@@ -1575,11 +1387,7 @@ function RestaurantPage({ scope }) {
                 </motion.p>
               )}
             </div>
-          ) : (
-            <p className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-xl bg-white px-4 text-sm font-bold text-foreground">
-              <ShoppingBag size={15} aria-hidden="true" /> {t('dir_takeaway')}
-            </p>
-          )}
+          ) : null}
           {access.code && (
             <p className="mt-3 text-sm text-white/90">
               {t('code_share')}: <b className="tabular">{access.code}</b> · {t('code_share_d')}
@@ -1589,25 +1397,43 @@ function RestaurantPage({ scope }) {
       </header>
       <GuestNotice />
 
-      {placed ? (
-        <>
-          <OrderPlaced order={placed} onBack={() => setPlaced(null)} />
-          {!isTable && <WhereToFind restaurant={restaurant} className="mx-auto mb-6 max-w-md" darkTheme={darkTheme} />}
-        </>
-      ) : !online ? (
-        <main className="mx-auto max-w-md px-4 py-10 text-center">
-          <p className="font-display text-xl font-bold">{t('rest_offline_title')}</p>
-          <p className="mt-2 text-muted-foreground">{t('rest_offline_sub')}</p>
-          {!isTable && <Button as={Link} to="/restaurants" variant="secondary" className="mt-6">{t('nav_directory')}</Button>}
-        </main>
-      ) : (
-        <>
         <main className="mx-auto grid w-full max-w-[1600px] gap-6 px-4 pb-6 pt-3 sm:px-6 lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_360px]">
           <section className="min-w-0">
-            {!canOrder && <p role="status" className="mb-4 flex items-center gap-2 rounded-xl bg-warning-soft p-3 text-sm font-semibold text-warning"><Clock size={16} />{t('rest_closed_now')}</p>}
+            {!isTable ? (
+              <p role="status" className="mb-4 flex items-center gap-2 rounded-xl bg-primary/10 p-3 text-sm font-semibold text-primary"><QrCode size={18} aria-hidden="true" />{t('menu_scan_table_qr')}</p>
+            ) : !canOrder ? (
+              <p role="status" className="mb-4 flex items-center gap-2 rounded-xl bg-warning-soft p-3 text-sm font-semibold text-warning"><Clock size={16} />{t('rest_closed_now')}</p>
+            ) : null}
             <RestaurantBanner restaurant={restaurant} isTable={isTable} tableLabel={tableLabel} report={<GuestReport branch={restaurantId} tableId={tableId} />} darkTheme={darkTheme} />
-            <GuestUpdates restaurantId={restaurant.id} restaurantName={pick(restaurant.name)} onOpenDish={openItem} />
-            {liveMine.length > 0 && <ul className="mb-4 space-y-2" aria-label={t('my_orders')}>{liveMine.map((o) => <li key={o.number}><button onClick={() => setViewing(o.number)} className="flex min-h-12 w-full items-center gap-3 rounded-xl border border-border bg-white px-4 text-left text-sm"><ChefHat size={17} className="shrink-0 text-primary" /><span className="flex-1 font-semibold">{t('my_order')} {o.number}</span><StatusBadge status={tickets.find((x) => x.id === o.number)?.status ?? 'pending'} /></button></li>)}</ul>}
+            <GuestUpdates restaurantId={restaurant.id} restaurantName={pick(restaurant.name)} onOpenDish={isTable ? openItem : setAboutItem} />
+            {sentOrder && <p role="status" className="my-3 flex items-center gap-2 rounded-xl border border-success/20 bg-success-soft px-4 py-3 text-sm font-semibold text-success"><CircleCheck size={17} aria-hidden="true" />{t('placed_title')} · {t('placed_number')} {sentOrder}</p>}
+            {liveMine.length > 0 && <ul className="mb-4 space-y-2" aria-label={t('my_orders')}>
+              {liveMine.map((o) => {
+                const ticket = tickets.find((x) => x.id === o.number)
+                const canCancel = ticket?.status === 'pending' && settings.cancelMinutes > 0 && now - (ticket.createdAt ?? now) < settings.cancelMinutes * 60000
+                return (
+                  <li key={o.number} className="rounded-xl border border-border bg-white px-3 py-2 sm:px-4">
+                    <div className="flex min-h-10 items-center gap-2 text-sm">
+                      <ChefHat size={17} className="shrink-0 text-primary" />
+                      <span className="min-w-0 flex-1 truncate font-semibold">{t('my_order')} {o.number}</span>
+                      <StatusBadge status={ticket?.status ?? 'pending'} />
+                      {canCancel && (cancelConfirm === o.number ? (
+                        <span className="flex shrink-0 items-center gap-1">
+                          <button className="min-h-9 cursor-pointer rounded-lg px-2 text-xs font-semibold text-muted-foreground hover:bg-muted" onClick={() => { setCancelConfirm(null); setCancelError('') }}>{t('action_cancel')}</button>
+                          <Button size="sm" variant="danger-solid" className="min-h-9 rounded-lg px-2.5 text-xs" onClick={async () => {
+                            const result = await cancelOrder(o.number)
+                            if (result?.error) setCancelError(result.error)
+                            else { setCancelConfirm(null); setCancelError('') }
+                          }}>{t('cancel_order')}</Button>
+                        </span>
+                      ) : <button className="min-h-9 shrink-0 cursor-pointer rounded-lg px-2 text-xs font-semibold text-red-700 hover:bg-red-50" onClick={() => { setCancelConfirm(o.number); setCancelError('') }}>{t('cancel_order')}</button>)}
+                    </div>
+                    {cancelConfirm === o.number && cancelError && <p role="alert" className="mt-1 text-xs font-semibold text-red-700">{cancelError}</p>}
+                  </li>
+                )
+              })}
+            </ul>}
+            {isTable && <TableBill tableId={tableId} />}
             <div className="guest-menu-toolbar sticky top-16 z-30 flex w-full flex-col gap-1 rounded-2xl border border-border bg-white/95 px-2 py-1.5 shadow-sm backdrop-blur-xl">
               <label className="relative block min-w-0"><span className="sr-only">{t('menu_search')}</span><Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" /><input value={menuQuery} onChange={(e) => setMenuQuery(e.target.value)} placeholder={t('menu_search')} className="guest-menu-search h-10 w-full rounded-lg border border-border bg-muted/50 pl-9 pr-3 text-sm outline-none focus:border-primary" /></label>
               <div className="guest-menu-categories flex gap-2 overflow-x-auto" role="group" aria-label={t('menu_categories')}>
@@ -1634,13 +1460,10 @@ function RestaurantPage({ scope }) {
               })}
             </ul>
           </section>
-          <aside className="hidden lg:block"><CartSidebar onReview={() => setCartOpen(true)} /></aside>
+          {isTable && <aside className="hidden lg:block"><CartSidebar onReview={() => setCartOpen(true)} /></aside>}
         </main>
-        </>
-      )}
-
       <AnimatePresence>
-        {count > 0 && !placed && canOrder && (
+        {isTable && count > 0 && canOrder && (
           <motion.div
             initial={{ y: 100 }}
             animate={{ y: 0 }}

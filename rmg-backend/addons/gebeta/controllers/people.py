@@ -8,18 +8,15 @@ from odoo import _, http
 from odoo.exceptions import AccessError, UserError
 from odoo.http import request
 
-from .main import _staff
+from .main import staff_branch
 from .platform import _platform
-from .service import _need
 
 ROLE_GROUPS = {'waiter': 'gebeta.group_waiter', 'kitchen': 'gebeta.group_kitchen', 'barista': 'gebeta.group_barista', 'cashier': 'gebeta.group_cashier', 'manager': 'gebeta.group_manager'}
 
 
 class GebetaPeople(http.Controller):
     def _branch(self):
-        user = _staff()
-        _need(user, {'manager'})
-        return user, user.gebeta_branch_id.sudo()
+        return staff_branch({'manager'})
 
     def _people(self, config):
         found = request.env['res.users'].sudo().with_context(active_test=False).search([('gebeta_branch_id', '=', config.id), ('gebeta_staff_id', '!=', False)], order='name')
@@ -64,13 +61,15 @@ class GebetaPeople(http.Controller):
             vals['name'] = str(values['name']).strip()[:80]
         if 'phone' in values:
             vals['gebeta_phone'] = str(values['phone'] or '').strip()[:30] or False
+        if values.get('password') and person.sudo().gebeta_platform_role():
+            raise AccessError(_('This login also works on the platform team. Ask an admin to change its password.'))
         if values.get('roles'):
             base = request.env.ref('base.group_user').id
             vals['groups_id'] = [(6, 0, [base, *[request.env.ref(g).id for g in self._groups(user, values['roles'])]])]
-        if len(str(values.get('password') or '')) >= 8:
+        if len(str(values.get('password') or '')) >= 12:
             vals['password'] = values['password']
         elif values.get('password'):
-            raise UserError(_('Use a password of at least 8 characters.'))
+            raise UserError(_('Use a password of at least 12 characters.'))
         person.write(vals)
         return self._people(config)
 

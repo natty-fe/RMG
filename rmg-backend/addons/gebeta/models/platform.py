@@ -70,8 +70,8 @@ class ResUsers(models.Model):
             raise UserError(_('A staff ID looks like P-1001.'))
         if not name:
             raise UserError(_('Give the person’s name.'))
-        if len(str(password or '')) < 8:
-            raise UserError(_('Use a password of at least 8 characters.'))
+        if len(str(password or '')) < 12:
+            raise UserError(_('Use a password of at least 12 characters.'))
         if self.sudo().with_context(active_test=False).search_count(['|', ('login', '=', staff_id), ('gebeta_staff_id', '=', staff_id)]):
             raise UserError(_('Another account already has this staff ID.'))
         return self.sudo().with_context(no_reset_password=True).create({

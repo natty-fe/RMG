@@ -7,8 +7,9 @@ from odoo.exceptions import AccessDenied, AccessError, UserError
 from odoo.http import request
 
 from ..models.access import client_ip
-from .main import _branch, _staff, public_input
-from .service import _guest_table, _hit, _need, _text
+from .main import _branch, _staff, public_input, staff_branch
+from .service import _guest_table, _hit, _text
+from .customer_account import _account
 
 MANAGERS = {'manager', 'owner'}
 
@@ -34,9 +35,7 @@ class GebetaReports(http.Controller):
     """From the restaurant's side."""
 
     def _manager(self):
-        user = _staff()
-        _need(user, MANAGERS)
-        return user, user.gebeta_branch_id.sudo()
+        return staff_branch(MANAGERS)
 
     @http.route('/gebeta/report/guest', type='json', auth='public', methods=['POST'], csrf=False)
     @public_input
@@ -48,18 +47,23 @@ class GebetaReports(http.Controller):
         if not text:
             raise UserError(_('Say what went wrong.'))
         t = _guest_table(config, table, visit) if table else None
-        account = request.env['gebeta.customer.session'].gebeta_account_for_token(account_token) if account_token else request.env['gebeta.customer.account']
-        contact = _text(contact, 80)
-        customer = request.env['gebeta.customer'].gebeta_for(account.name if account else None, contact or (account.phone if account else None))
+        if table and not t:
+            raise AccessError(_('Join a table or sign in before sending a report.'))
+        account = _account(account_token)[0] if account_token else request.env['gebeta.customer.account']
+        if not t and not account:
+            raise AccessError(_('Sign in before sending a report.'))
+        # A table visit identifies an anonymous guest; account details come only from its session.
+        contact = (account.phone or account.email or False) if account else False
+        customer = request.env['gebeta.customer'].gebeta_for(account.name, account.phone) if account else request.env['gebeta.customer']
         _reports().create({
             'config_id': config.id,
             'kind': 'complaint',
             'source': 'guest',
-            'author': (account.name if account else contact) or '',
+            'author': account.name if account else _('Guest at table %s', t.gebeta_name),
             'author_id': False,
-            'customer_id': customer.id,
-            'customer_account_id': account.id,
-            'contact': contact or False,
+            'customer_id': customer.id if account else False,
+            'customer_account_id': account.id if account else False,
+            'contact': contact,
             'service_mode': 'dinein' if t else 'takeaway',
             'table_name': t.gebeta_name if t else False,
             'text': text,

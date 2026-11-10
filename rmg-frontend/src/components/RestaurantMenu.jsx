@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { Link } from 'react-router-dom'
-import { ArrowRight, Clock3, MapPin, ShoppingBag } from 'lucide-react'
+import { ArrowRight, MapPin } from 'lucide-react'
 import { useLang } from '../lib/i18n'
 import { photo, photoOf } from '../lib/data'
 
@@ -50,14 +50,6 @@ function RestaurantProfile({ r, dishes }) {
               <MapPin size={14} aria-hidden="true" /> {pick(r.area)}
             </span>
           )}
-          {r.takeaway && (
-            <span className="inline-flex items-center gap-1">
-              <ShoppingBag size={14} aria-hidden="true" /> {t('dir_takeaway')}
-            </span>
-          )}
-          <span className="inline-flex items-center gap-1">
-            <Clock3 size={14} aria-hidden="true" /> {t('home_card_time')}
-          </span>
         </p>
 
         {dishes.length > 0 && (

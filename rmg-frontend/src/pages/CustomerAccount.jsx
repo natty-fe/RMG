@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, CircleUserRound, LogIn, Save, ShieldCheck } from 'lucide-react'
 import { Button, LangToggle, Logo, StatusBadge } from '../components/ui'
 import GuestAccountMenu from '../components/GuestAccountMenu'
+import GuestThemeToggle, { useGuestTheme } from '../components/GuestThemeToggle'
 import PublicFooter from '../components/PublicFooter'
 import { useLang } from '../lib/i18n'
 import { formatDate } from '../lib/dates'
@@ -12,6 +13,7 @@ const field = 'mt-1 h-12 w-full rounded-lg border border-border bg-white px-3 ou
 
 export default function CustomerAccount() {
   const { t, lang } = useLang()
+  const [darkTheme, toggleTheme] = useGuestTheme()
   const [profile, setProfile] = useState(customerSession)
   const [orders, setOrders] = useState([])
   const [params] = useSearchParams()
@@ -94,11 +96,11 @@ export default function CustomerAccount() {
   const submitLogin = (e) => { e.preventDefault(); run(async () => accept(await loginCustomer(email, form.password))) }
 
   return (
-    <div className="guest min-h-dvh">
+    <div className={`guest min-h-dvh ${darkTheme ? 'guest-dark' : ''}`}>
       <header className="glass sticky top-0 z-40 rounded-none border-x-0 border-t-0">
         <div className="mx-auto flex h-16 max-w-5xl items-center justify-between px-4 sm:px-6">
           <Logo to={back ? null : '/'} />
-          <div className="flex items-center gap-2"><LangToggle /><GuestAccountMenu back={back} /></div>
+          <div className="flex items-center gap-2"><GuestThemeToggle dark={darkTheme} onToggle={toggleTheme} /><LangToggle /><GuestAccountMenu back={back} /></div>
         </div>
       </header>
       <main className="mx-auto max-w-3xl px-4 py-8 sm:px-6">
@@ -160,7 +162,7 @@ export default function CustomerAccount() {
                 {view === 'register' && <label className="block text-sm font-semibold">{t('cart_name')}<input required autoComplete="name" className={field} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>}
                 <label className="block text-sm font-semibold">{t('customer_email')}<input required type="email" autoComplete="email" className={field} value={view === 'login' ? email : form.email} onChange={(e) => view === 'login' ? setEmail(e.target.value) : setForm({ ...form, email: e.target.value })} /></label>
                 {view === 'register' && <label className="block text-sm font-semibold">{t('cart_phone')}<input type="tel" autoComplete="tel" className={field} value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></label>}
-                <label className="block text-sm font-semibold">{t('staff_password')}<input required minLength={view === 'register' ? 10 : 1} type="password" autoComplete={view === 'register' ? 'new-password' : 'current-password'} className={field} value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} /></label>
+                <label className="block text-sm font-semibold">{t('staff_password')}<input required minLength={view === 'register' ? 12 : 1} type="password" autoComplete={view === 'register' ? 'new-password' : 'current-password'} className={field} value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} /></label>
                 <Button className="w-full" disabled={busy}><LogIn size={17} />{view === 'register' ? t('customer_send_code') : t('staff_signin')}</Button>
               </form>
             </>}

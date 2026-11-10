@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
-import { LocateFixed, Map as MapIcon, Search } from 'lucide-react'
+import { ArrowUpRight, LocateFixed, Map as MapIcon, Search } from 'lucide-react'
 import { Logo, LangToggle } from '../components/ui'
 import RestaurantCard from '../components/RestaurantCard'
 import GuestAccountMenu from '../components/GuestAccountMenu'
@@ -32,7 +32,7 @@ export default function Directory() {
   const [nearError, setNearError] = useState(false)
   const [params] = useSearchParams()
   const [q, setQ] = useState(params.get('q') ?? '') // a search started on the home page
-  const [filter, setFilter] = useState('all')
+  const marketingUrl = import.meta.env.VITE_MARKETING_URL || 'https://rmg-wuk3.vercel.app/'
 
   const query = q.trim().toLowerCase()
   const matchesRestaurant = (restaurant) => [restaurant.name, restaurant.cuisine, restaurant.city, restaurant.area, restaurant.address]
@@ -45,11 +45,7 @@ export default function Directory() {
   const restaurants = backendOn ? branches.map(liveRestaurant) : demoDirectory()
   const mapStyle = satellite ? 'satellite' : darkTheme ? 'dark' : 'standard'
   const away = (r) => (me && r.lat && r.lng ? distanceKm(me, r) : null)
-  const list = restaurants.filter((r) => {
-    if (filter === 'takeaway' && !r.takeaway) return false
-    if (!query) return true
-    return matchesRestaurant(r)
-  })
+  const list = restaurants.filter((r) => !query || matchesRestaurant(r))
   if (me) list.sort((a, b) => (away(a) ?? Infinity) - (away(b) ?? Infinity))
   const findMe = () => {
     setNearError(false)
@@ -73,6 +69,17 @@ export default function Directory() {
         <h1 className="font-display text-3xl font-bold sm:text-4xl">{t('dir_title')}</h1>
         <p className="mt-2 text-muted-foreground">{t('dir_sub')}</p>
 
+        <section className="mt-6 flex flex-col items-start justify-between gap-4 rounded-3xl border border-border bg-card p-5 sm:flex-row sm:items-center sm:p-6">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-[.14em] text-primary">RMG restaurants</p>
+            <h2 className="mt-1 text-balance font-display text-xl font-bold sm:text-2xl">Great local food. All in one place.</h2>
+            <p className="mt-1 max-w-2xl text-sm text-muted-foreground">Explore restaurants using RMG, then visit one and scan your table QR code to order.</p>
+          </div>
+          <a href={marketingUrl} className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl bg-primary px-4 font-semibold text-white hover:bg-primary-hover">
+            Bring your restaurant to RMG <ArrowUpRight size={16} aria-hidden="true" />
+          </a>
+        </section>
+
         <div className="mt-8 flex flex-col gap-3 sm:flex-row">
           <label className="relative flex-1">
             <span className="sr-only">{t('dir_search')}</span>
@@ -85,22 +92,7 @@ export default function Directory() {
               className="clay-inset h-12 w-full rounded-2xl border-0 pl-11 pr-4 outline-none focus:ring-4 focus:ring-primary/15"
             />
           </label>
-          <div role="group" aria-label={t('menu_mode')} className="flex flex-wrap gap-2">
-            {[
-              ['all', t('menu_all')],
-              ['takeaway', t('dir_takeaway')],
-            ].map(([key, label]) => (
-              <button
-                key={key}
-                onClick={() => setFilter(key)}
-                aria-pressed={filter === key}
-                className={`guest-directory-control h-12 cursor-pointer rounded-xl border px-4 font-semibold transition-colors duration-200 ${
-                  filter === key ? 'border-foreground bg-foreground text-white' : 'border-border bg-card hover:bg-muted'
-                }`}
-              >
-                {label}
-              </button>
-            ))}
+          <div className="flex flex-wrap gap-2">
             <button onClick={() => setShowMap(!showMap)} aria-pressed={showMap} className={`guest-directory-control flex h-12 cursor-pointer items-center gap-1.5 rounded-xl border px-4 font-semibold ${showMap ? 'border-foreground bg-foreground text-white' : 'border-border bg-card hover:bg-muted'}`}>
               <MapIcon size={16} aria-hidden="true" /> {t('map_show')}
             </button>

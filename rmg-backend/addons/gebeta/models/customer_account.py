@@ -1,11 +1,21 @@
 """Customer accounts and revocable browser sessions."""
 
 import hashlib
+import re
 import secrets
 from datetime import timedelta
 
 from odoo import _, api, fields, models
 from odoo.exceptions import UserError
+
+EMAIL = re.compile(r'^[^@\r\n\s]+@[^@\r\n\s]+\.[^@\r\n\s]+$')
+
+
+def clean_email(value):
+    email = str(value or '').strip().lower()
+    if len(email) > 254 or not EMAIL.fullmatch(email):
+        raise UserError(_('Enter a valid email address.'))
+    return email
 
 
 def token_hash(value):
@@ -38,11 +48,9 @@ class GebetaCustomerAccount(models.Model):
 
     @api.model
     def gebeta_issue_email_code(self, email, name, phone, password):
-        email = str(email or '').strip().lower()[:254]
-        if '@' not in email or len(email) < 6:
-            raise UserError(_('Enter a valid email address.'))
-        if len(str(password or '')) < 10:
-            raise UserError(_('Use a password with at least 10 characters.'))
+        email = clean_email(email)
+        if len(str(password or '')) < 12:
+            raise UserError(_('Use a password with at least 12 characters.'))
         if not str(name or '').strip():
             raise UserError(_('Enter your name.'))
         account = self.sudo().search([('email', '=', email)], limit=1)
@@ -67,7 +75,8 @@ class GebetaCustomerAccount(models.Model):
         intro = _('Your RMG verification code is:')
         expiry = _('It expires in 10 minutes.')
         mail = self.env['mail.mail'].sudo().create({
-            'email_to': email,
+            # Defense in depth at the mail boundary in case a future caller skips validation.
+            'email_to': re.sub(r'[\r\n]', '', email),
             'subject': _('Your RMG verification code'),
             'body_html': f'<p>{intro}</p><p style="font-size:24px;font-weight:bold">{code}</p><p>{expiry}</p>',
             'auto_delete': True,
@@ -76,7 +85,7 @@ class GebetaCustomerAccount(models.Model):
         return True
 
     def gebeta_verify_email(self, email, code, password=None):
-        email = str(email or '').strip().lower()[:254]
+        email = clean_email(email)
         account = self.sudo().search([('email', '=', email)], limit=1)
         if not account or account.email_verified or not account.email_code_expires or account.email_code_expires < fields.Datetime.now():
             raise UserError(_('That verification code is invalid or expired.'))
@@ -91,7 +100,7 @@ class GebetaCustomerAccount(models.Model):
         return True
 
     def gebeta_email_login(self, email, password):
-        email = str(email or '').strip().lower()[:254]
+        email = clean_email(email)
         account = self.sudo().search([('email', '=', email), ('email_verified', '=', True)], limit=1)
         valid = bool(account and account.password_hash and self.env['res.users']._crypt_context().verify(str(password or ''), account.password_hash))
         if not valid:
@@ -113,7 +122,7 @@ class GebetaCustomerAccount(models.Model):
     @api.model
     def gebeta_google_account(self, subject, email, name):
         subject = str(subject or '')[:255]
-        email = str(email or '').strip().lower()[:254]
+        email = clean_email(email)
         name = str(name or '').strip()[:80]
         if not subject or '@' not in email:
             raise UserError(_('Google sign-in could not be verified.'))

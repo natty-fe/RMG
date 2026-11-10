@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
-import { ClipboardList, ChefHat, BellRing, Users, X, Send, Plus, PlusCircle, Minus, CircleCheck, Receipt, Sparkles, UserCog, Check, HandCoins, Smartphone, AlertTriangle, LayoutGrid, Search, Map as MapIcon, List, Layers, Move, Ban, Unlink, Undo2, MoreHorizontal } from 'lucide-react'
+import { ClipboardList, ChefHat, BellRing, ConciergeBell, Users, X, Send, Plus, PlusCircle, Minus, CircleCheck, Receipt, Sparkles, UserCog, Check, Smartphone, AlertTriangle, LayoutGrid, Search, Map as MapIcon, List, Layers, Move, Ban, Unlink, Undo2, MoreHorizontal } from 'lucide-react'
 import { Button, StatusBadge } from '../../components/ui'
 import { useLang, formatETB } from '../../lib/i18n'
 import { useStore, billDue, confirmedPaid, fromCents, areaName } from '../../lib/store'
@@ -140,8 +140,9 @@ function TablePanel({ table, startAdding = false, onClose, onPay }) {
   // Open on the bill when that is the next job (payment due or a guest paid by phone), else on the order
   const [tab, setTab] = useState(() => (['bill', 'paid'].includes(tableStatus(table.id)) || requests.some((r) => r.tableId === table.id && r.kind === 'paid' && !r.done) ? 'bill' : 'order'))
   const nameOf = (id) => tables.find((x) => x.id === id)?.name ?? id
-  // Waiters take payment for their own tables (they only ever see those); cashiers and managers for any
-  const canTakePayment = session.roles.some((r) => ['waiter', 'cashier', 'manager'].includes(r))
+  // Managers and owners can inspect bills; only cashier staff can handle payment actions.
+  const canTakePayment = session.roles.includes('cashier') && !session.roles.some((r) => ['manager', 'owner'].includes(r))
+  const canClearTable = session.roles.some((r) => ['waiter', 'cashier'].includes(r)) && !session.roles.some((r) => ['manager', 'owner'].includes(r))
   const calls = requests.filter((r) => r.tableId === table.id && !r.done)
   const status = tableStatus(table.id)
   const bill = openBillFor(table.id)
@@ -255,21 +256,25 @@ function TablePanel({ table, startAdding = false, onClose, onPay }) {
                 className="flex items-start gap-3 rounded-2xl border-2 border-primary/30 bg-danger-soft p-3"
               >
                 <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary text-white">
-                  {r.kind === 'paid' ? <Smartphone size={18} aria-hidden="true" /> : <HandCoins size={18} aria-hidden="true" />}
+                  {r.kind === 'paid' ? <Smartphone size={18} aria-hidden="true" /> : <ConciergeBell size={18} aria-hidden="true" />}
                 </span>
                 <div className="min-w-0 flex-1">
                   <p className="font-bold">
                     {r.kind === 'paid' ? `${formatETB(fromCents(r.amount), lang)} · ${t('req_paid')}` : t('req_call')}
                   </p>
                   <div className="mt-2 flex flex-wrap gap-2">
-                    {canTakePayment && bill && (
+                    {r.kind === 'paid' && canTakePayment && bill && (
                       <Button size="sm" onClick={onPay}>
                         {t('t_split_pay')}
                       </Button>
                     )}
-                    <Button size="sm" variant="secondary" onClick={() => resolveRequest(r.id)}>
-                      <Check size={15} aria-hidden="true" /> {t('assign_done')}
-                    </Button>
+                    {r.kind !== 'paid' || canTakePayment ? (
+                      <Button size="sm" variant="secondary" onClick={() => resolveRequest(r.id)}>
+                        <Check size={15} aria-hidden="true" /> {r.kind === 'call' ? t('req_answered') : t('assign_done')}
+                      </Button>
+                    ) : (
+                      <span className="self-center text-xs font-semibold text-muted-foreground">{t('t_bill_cashier')}</span>
+                    )}
                   </div>
                 </div>
               </motion.div>
@@ -423,7 +428,7 @@ function TablePanel({ table, startAdding = false, onClose, onPay }) {
                   </div>
                 )}
               </dl>
-              {status === 'paid' ? (
+              {status === 'paid' && canClearTable ? (
                 <Button variant="dark" className="mt-3 w-full" onClick={() => clearTable(table.id)}>
                   <Sparkles size={16} aria-hidden="true" /> {t('t_clear')}
                 </Button>
@@ -544,7 +549,11 @@ export default function DineIn() {
   // A waiter sees only the tables the manager gave them, so no waiter sees another's orders or bills
   const visibleTables = isManager ? tables : tables.filter((x) => assignedTables.includes(x.id))
   // Everyone sees the whole floor, to know which tables are free; a waiter opens and changes only their own
-  const canOpen = (id) => isManager || assignedTables.includes(id)
+  const canOpen = (id) => isManager || assignedTables.includes(id) || (isWaiter && !waiterFor(id) && (
+    requests.some((r) => r.tableId === id && r.kind === 'call' && !r.done) ||
+    liveTicketsFor(id).some((ticket) => !ticket.by) ||
+    Boolean(openBillFor(id))
+  ))
   const areaLabel = (id) => areaName(areas.find((a) => a.id === id), t, pick)
   const usedAreas = areas.filter((a) => tables.some((x) => x.area === a.id))
 
@@ -593,10 +602,20 @@ export default function DineIn() {
     return open.some((r) => r.kind === 'paid') ? 'paid' : open.length ? 'call' : null
   }
 
-  // Search covers the table number, area, waiter, bill and order numbers, and dishes on order
+  // Search covers table numbers and service state on every table, plus order details on your own tables.
   const found = (x) => {
     if (!q) return true
-    // Another waiter's table is found by its number and area only, never by its orders
+    const tableNumber = String(x.name).toLowerCase()
+    const numberQuery = q.replace(/^(?:table|t)\s*/, '')
+    if (numberQuery === tableNumber) return true
+    const status = floorStatus(x.id)
+    const statusAliases = status === 'available'
+      ? ['free', 'available', t('fs_available').toLowerCase()]
+      : status === 'occupied'
+        ? ['occupied', t('fs_occupied').toLowerCase()]
+        : []
+    if (statusAliases.some((word) => word.includes(q))) return true
+    // Another waiter's table is found by its number, area and service state only, never its orders.
     if (!canOpen(x.id)) return [x.name, `t${x.name}`, areaLabel(x.area)].join(' ').toLowerCase().includes(q)
     const bill = openBillFor(x.id)
     const orders = liveTicketsFor(x.id)
@@ -618,7 +637,7 @@ export default function DineIn() {
       amount: bill && canOpen(id) ? fromCents(billDue(bill) - confirmedPaid(bill)) : 0,
       waiterId: owner,
       showWaiter: isManager,
-      calling: canOpen(id) ? callingFor(id) : null,
+      calling: callingFor(id),
       dim: !editing && !assigning && table && !passes(table),
       assigning,
       mine: owner === activeWaiter,
@@ -678,12 +697,12 @@ export default function DineIn() {
         { label: t('dine_tables'), value: ids.length, icon: LayoutGrid },
         { label: t('stat_free_all'), value: tables.filter((x) => floorStatus(x.id) === 'available').length, icon: CircleCheck, tone: 'text-success' },
         ...['ordering', 'kitchen', 'ready', 'bill'].map((status) => ({ label: t(`tstat_${status}`), value: boardCounts[status], tone: orderTone[status], icon: { ordering: ClipboardList, kitchen: ChefHat, ready: BellRing, bill: Receipt }[status] })),
-        { label: t('stat_calling'), value: calls, alert: calls > 0, icon: HandCoins },
+        { label: t('stat_calling'), value: calls, alert: calls > 0, icon: ConciergeBell },
       ]
     : [
         { label: t('dine_tables'), value: ids.length, icon: LayoutGrid },
         { label: t('stat_occupied'), value: counts.occupied + counts.attention, icon: Users, tone: 'text-warning' },
-        { label: t('stat_calling'), value: calls, alert: calls > 0, icon: HandCoins },
+        { label: t('stat_calling'), value: calls, alert: calls > 0, icon: ConciergeBell },
         { label: t('tstat_ready'), value: ready, alert: ready > 0, icon: BellRing },
       ]
   const unpaid = ids.filter((id) => {

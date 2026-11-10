@@ -61,16 +61,6 @@ class GebetaAccess(http.Controller):
         device.active = False
         return {'devices': request.env['gebeta.device'].gebeta_list(config)}
 
-    @http.route('/gebeta/device/staff', type='json', auth='public', methods=['POST'], csrf=False)
-    @public_input
-    def device_staff(self, device):
-        """Who can sign in with a PIN on this device: names to tap, not IDs to type."""
-        found = request.env['gebeta.device'].gebeta_find(device)
-        if not found:
-            return None
-        people = request.env['res.users'].sudo().search([('gebeta_branch_id', '=', found.config_id.id), ('gebeta_staff_id', '!=', False), ('active', '=', True), ('gebeta_pin', '!=', False)])
-        return [{'id': u.gebeta_staff_id, 'name': u.name} for u in people]
-
     @http.route('/gebeta/pin/set', type='json', auth='user', methods=['POST'], csrf=False)
     def set_pin(self, pin):
         _staff().gebeta_set_pin(pin)

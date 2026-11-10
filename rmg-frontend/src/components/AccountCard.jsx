@@ -110,10 +110,10 @@ function PasswordForm() {
         {field('acc-again', t('acc_pw_again'), again, setAgain, 'new-password')}
       </div>
       <ul className="space-y-0.5 text-xs text-muted-foreground">
-        <li className={next && next.length >= 10 ? 'text-success' : ''}>• {t('acc_pw_rule_len')}</li>
+        <li className={next && next.length >= 12 ? 'text-success' : ''}>• {t('acc_pw_rule_len')}</li>
         <li>• {t('acc_pw_rule_id')}</li>
         {mismatch && <li className="font-semibold text-danger">• {t('acc_pw_mismatch')}</li>}
-        {problem && next.length >= 10 && <li className="font-semibold text-danger">• {t(problem)}</li>}
+        {problem && next.length >= 12 && <li className="font-semibold text-danger">• {t(problem)}</li>}
       </ul>
       <div className="flex flex-wrap items-center gap-3">
         <button type="submit" disabled={state === 'busy'} className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl bg-primary px-4 text-sm font-semibold text-white hover:bg-primary-hover disabled:opacity-50">

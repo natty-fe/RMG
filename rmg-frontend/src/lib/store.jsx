@@ -1,8 +1,12 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
-import { initialTickets, initialBills, initialStock, floor, seedMenu, ingredients as seedIngredients, defaultCategories, defaultStations, defaultProviders } from './data'
 import { usage, shortages, usedBy } from './stock'
 import { backendOn, STORE_KEY, call, guestScope, poll, fetchBranches, floorChanges, applyFloor, fetchFloor, myTickets, rememberTicket, tokenFor, wireLine, visitFor, forgetVisit, requestKey, clearRequestKey, outbox, queueAction, flushOutbox, saveDishApi, deleteDishApi, saveIngredientApi, deleteIngredientApi, setStockApi } from './odoo'
-import { getSession, setDirectory } from './session'
+import { getSession, setDirectory, setStaffProfile, setSessionPhoto } from './session'
+
+// Demo fixtures are only needed by builds without a backend. Keep them out of the regular app's
+// initial bundle; the offline/file build still loads the same fixtures before the store initializes.
+let demoData = null
+const demoDataPromise = backendOn ? null : import('./data').then((module) => (demoData = module))
 
 // Shared state for customers, dine-in, kitchen and cashier. It is saved in the browser and
 // synced between tabs, so a customer tab sees the kitchen accept its order.
@@ -70,6 +74,7 @@ const emptyState = () => ({
   requests: [],
   stations: {},
   profiles: {},
+  guestWaiter: null,
   stock: {},
   menu: [],
   ingredients: [],
@@ -79,21 +84,22 @@ const emptyState = () => ({
 })
 
 const demoState = () => ({
-  loaded: true,
+  loaded: Boolean(demoData),
   branches: [],
-  tickets: initialTickets,
-  bills: initialBills,
+  tickets: demoData?.initialTickets ?? [],
+  bills: demoData?.initialBills ?? [],
   drafts: {}, // tableId -> unsent lines
   assignments: { 'W-4001': ['t1', 't2', 't3', 't4'], 'W-4002': ['t5', 't6', 't7', 't8'] }, // waiter -> tables
   requests: [], // guests calling their waiter: { id, tableId, kind: 'call' | 'paid', amount, at, done }
-  stations: __STAFF_AREA__ ? { 'K-1001': ['hot', 'fasting'], 'K-1002': ['drinks'] } : {}, // kitchen worker -> kinds of work
+  stations: __STAFF_AREA__ && demoData ? { 'K-1001': ['hot', 'fasting'], 'K-1002': ['drinks'] } : {}, // kitchen worker -> kinds of work
   profiles: {}, // staffId -> { photo }
-  stock: initialStock, // ingredientId -> portions left
-  menu: seedMenu(), // dishes as the manager edits them
-  ingredients: seedIngredients, // { id, name: { en, am }, low }
+  guestWaiter: null,
+  stock: demoData?.initialStock ?? {}, // ingredientId -> portions left
+  menu: demoData?.seedMenu() ?? [], // dishes as the manager edits them
+  ingredients: demoData?.ingredients ?? [], // { id, name: { en, am }, low }
   // { id, name, area, seats, shape, x, y, w, h, service } — x/y/w/h is the saved floor-plan spot,
   // service is 'cleaning' or 'out' (out of service), kept apart from the table's order status
-  tables: floor.flatMap((a) => a.tables.map((t) => ({ ...t, area: a.id }))),
+  tables: demoData?.floor.flatMap((a) => a.tables.map((t) => ({ ...t, area: a.id }))) ?? [],
   areas: defaultAreas.map((id) => ({ id })), // { id, name?: { en, am } } — built-in areas have no name, they use translations
   settings: {
     cash: true, // accept cash
@@ -108,9 +114,9 @@ const demoState = () => ({
     undoMinutes: 10, // how long whoever took a payment may undo it
     maxWaiting: 8, // guest orders a table may have waiting for the kitchen
     maxQty: 50, // of one dish on one order
-    categories: defaultCategories,
-    stations: defaultStations,
-    providers: defaultProviders,
+    categories: demoData?.defaultCategories ?? [],
+    stations: demoData?.defaultStations ?? [],
+    providers: demoData?.defaultProviders ?? [],
   },
 })
 
@@ -121,7 +127,7 @@ function load() {
     // Fill in anything added since the data was saved
     const saved = JSON.parse(localStorage.getItem(KEY)) ?? {}
     const fresh = initialState()
-    const seedStories = new Map(seedMenu().map((dish) => [dish.id, dish.story]))
+    const seedStories = new Map((demoData?.seedMenu() ?? []).map((dish) => [dish.id, dish.story]))
     const menu = saved.menu?.map((dish) => ({
       ...dish,
       story: dish.story ?? seedStories.get(dish.id) ?? { en: '', am: '' },
@@ -185,7 +191,16 @@ function closeSettledRequests(s) {
     const bill = s.bills.find((b) => b.tableId === tableId && !b.closed)
     return !bill || billDue(bill) === confirmedPaid(bill)
   }
-  return { ...s, requests: s.requests.map((r) => (!r.done && settled(r.tableId) ? { ...r, done: true } : r)) }
+  const release = new Set(s.bills.filter((bill) => {
+    if (!bill.tableId || bill.closed || !bill.items.length || billDue(bill) !== confirmedPaid(bill) || s.drafts[bill.tableId]?.length) return false
+    return !s.tickets.some((ticket) => ticket.tableId === bill.tableId && !['completed', 'rejected', 'cancelled'].includes(ticket.status))
+  }).map((bill) => bill.tableId))
+  return {
+    ...s,
+    bills: s.bills.map((bill) => release.has(bill.tableId) ? { ...bill, closed: true } : bill),
+    tables: s.tables.map((table) => release.has(table.id) && !table.service ? { ...table, service: 'cleaning' } : table),
+    requests: s.requests.map((r) => (!r.done && (settled(r.tableId) || release.has(r.tableId)) ? { ...r, done: true } : r)),
+  }
 }
 
 // An open bill or food still on its way ties guests to a table
@@ -239,6 +254,15 @@ export function StoreProvider({ children }) {
   const pending = useRef(0) // changes on their way to the server
   const changes = useRef(0) // bumped by every change, so a check that started before one doesn't undo it
 
+  useEffect(() => {
+    if (!demoDataPromise) return
+    let active = true
+    demoDataPromise.then(() => {
+      if (active) setState(load())
+    }).catch((error) => console.error('Could not load demo data:', error))
+    return () => { active = false }
+  }, [])
+
   // Puts the server's floor into the store (and the tab's saved copy) without sending it back
   const takeFloor = (floor) => {
     stamps.current.floor = floor.stamp
@@ -252,7 +276,13 @@ export function StoreProvider({ children }) {
   // Puts the server's orders, bills and calls into the store
   const takeService = (svc) => {
     if (!svc || !Array.isArray(svc.tickets)) return
-    const next = { ...load(), tickets: svc.tickets, bills: svc.bills, requests: svc.requests, ...(svc.tax && { tax: svc.tax }) }
+    const latest = load()
+    const waiter = svc.waiter ?? null
+    if (waiter) setStaffProfile(waiter)
+    const profiles = waiter?.id && Object.hasOwn(waiter, 'photo')
+      ? { ...latest.profiles, [waiter.id]: { ...latest.profiles?.[waiter.id], photo: waiter.photo || null } }
+      : latest.profiles
+    const next = { ...latest, tickets: svc.tickets, bills: svc.bills, requests: svc.requests, profiles, guestWaiter: waiter, ...(svc.tax && { tax: svc.tax }) }
     localStorage.setItem(KEY, JSON.stringify(next))
     setState(next)
   }
@@ -275,7 +305,7 @@ export function StoreProvider({ children }) {
   // One action done by the server. Its answer replaces the local orders and bills (and the floor,
   // when tables changed state). On failure the reason is shown and the local copy is left alone.
   // With `queue`, staff work that can't reach the server waits in the outbox instead of failing.
-  const serve = async (path, params, { floor = false, stock = false, queue = false } = {}) => {
+  const serve = async (path, params, { floor = false, stock = false, queue = false, reportError = true } = {}) => {
     pending.current++
     changes.current++
     let answer
@@ -291,7 +321,7 @@ export function StoreProvider({ children }) {
         setOffline(true)
         return { queued: true }
       }
-      setSyncError(e.message)
+      if (reportError) setSyncError(e.message)
       return { error: e.message }
     } finally {
       pending.current--
@@ -388,6 +418,7 @@ export function StoreProvider({ children }) {
       const answer = await applyFloor(changes)
       takeFloor(answer.floor)
       setSyncError(answer.refused?.length ? answer.refused.join(' ') : null)
+      return !answer.refused?.length
     } catch (e) {
       setSyncError(e.message)
       try {
@@ -395,6 +426,7 @@ export function StoreProvider({ children }) {
       } catch {
         // still offline: keep the local copy and try again on the next check
       }
+      return false
     } finally {
       pending.current--
     }
@@ -415,6 +447,11 @@ export function StoreProvider({ children }) {
     const next = fn(prev)
     localStorage.setItem(KEY, JSON.stringify(next))
     setState(next)
+    if (!backendOn) {
+      const scope = guestScope()
+      const ended = prev.bills.some((bill) => bill.tableId === scope?.table && !bill.closed && next.bills.some((saved) => saved.id === bill.id && saved.closed))
+      if (ended) setVisitEnded((n) => n + 1)
+    }
     // Staff changes to the floor go to the server; guests never change it
     if (backendOn && getSession()) {
       const changes = floorChanges(prev, next)
@@ -502,7 +539,11 @@ export function StoreProvider({ children }) {
       const ticket = s.tickets.find((x) => x.id === id)
       // A rejected order was never cooked, so its ingredients go back into stock
       const stock = status === 'rejected' && ticket?.status !== 'rejected' ? restock(s.stock, ticket?.used) : s.stock
-      return { ...s, stock, tickets: s.tickets.map((x) => (x.id === id ? { ...x, status } : x)) }
+      return closeSettledRequests({
+        ...s,
+        stock,
+        tickets: s.tickets.map((x) => (x.id === id ? { ...x, status } : x)),
+      })
     })
   }
 
@@ -598,7 +639,7 @@ export function StoreProvider({ children }) {
   // The server decides who may: whoever took it, within a few minutes, or a manager.
   const reversePayment = (billId, key, reason) =>
     backendOn
-      ? serve('/gebeta/payment/reverse', { bill: billId, key, reason })
+      ? serve('/gebeta/payment/reverse', { bill: billId, key, reason }, { reportError: false })
       : update((s) => ({
           ...s,
           bills: s.bills.map((b) => (b.id === billId && !b.closed ? { ...b, payments: b.payments.map((p) => (p.key === key && p.status === 'confirmed' ? { ...p, status: 'reversed', reason } : p)) } : b)),
@@ -663,11 +704,33 @@ export function StoreProvider({ children }) {
   }
 
   // Add a table or change one; its QR code follows its id, so the number stays fixed once made
-  const saveTable = (table) =>
-    update((s) => ({
+  const saveTable = (table) => {
+    const apply = (s) => ({
       ...s,
       tables: s.tables.some((t) => t.id === table.id) ? s.tables.map((t) => (t.id === table.id ? { ...t, ...table } : t)) : [...s.tables, table],
-    }))
+    })
+    if (!backendOn || !getSession()) {
+      update(apply)
+      return Promise.resolve(load().tables.find((t) => t.id === table.id))
+    }
+
+    // QR codes need the server-issued table secret. Save the floor change, then fetch the
+    // authoritative table before the form opens its QR preview.
+    const prev = load()
+    const next = apply(prev)
+    localStorage.setItem(KEY, JSON.stringify(next))
+    setState(next)
+    const floorDiff = floorChanges(prev, next)
+    return pushFloor(floorDiff).then(async () => {
+      // A batch can report a refusal for another floor change while still saving this table.
+      // Confirm this table itself from the server instead of treating any batch warning as failure.
+      const floor = await fetchFloor(staffBranch())
+      takeFloor(floor)
+      const savedTable = floor.tables.find((t) => t.id === table.id)
+      if (!savedTable) throw new Error('The server did not return the saved table.')
+      return savedTable
+    })
+  }
 
   // A table with an open bill or food in progress can't be removed. Returns what was removed
   // (the table and its waiter) so the screen can offer Undo, or false if it was kept.
@@ -850,7 +913,13 @@ export function StoreProvider({ children }) {
   // A stock count by the kitchen or a manager
   const setStock = (ing, qty) => (backendOn ? viaServer(setStockApi(ing, Math.max(0, qty))) : update((s) => ({ ...s, stock: { ...s.stock, [ing]: Math.max(0, qty) } })))
 
-  const setPhoto = (staffId, photo) => update((s) => ({ ...s, profiles: { ...s.profiles, [staffId]: { ...s.profiles[staffId], photo } } }))
+  const setPhoto = (staffId, photo) => {
+    const save = backendOn ? call('/gebeta/me/photo', { photo }).then((answer) => answer?.photo ?? photo) : Promise.resolve(photo)
+    return save.then((savedPhoto) => {
+      if (getSession()?.id === staffId) setSessionPhoto(savedPhoto)
+      update((s) => ({ ...s, profiles: { ...s.profiles, [staffId]: { ...s.profiles[staffId], photo: savedPhoto } } }))
+    })
+  }
   // Shown at once; with the backend, sent a moment after the last change (the address is typed)
   const settingsTimer = useRef(null)
   const updateSetting = (key, value) => {
@@ -900,7 +969,11 @@ export function StoreProvider({ children }) {
     return { live, openBill, calling, byId, waiter }
   }, [tickets, bills, requests, tables, assignments])
 
-  const waiterFor = (tableId) => index.waiter.get(tableId)
+  const waiterFor = (tableId) => {
+    const scope = guestScope()
+    if (scope?.table === tableId && state.guestWaiter?.id) return state.guestWaiter.id
+    return index.waiter.get(tableId)
+  }
   const openBillFor = (tableId) => index.openBill.get(tableId)
   const liveTicketsFor = (tableId) => index.live.get(tableId) ?? []
 
@@ -933,7 +1006,7 @@ export function StoreProvider({ children }) {
         callWaiter, cancelCall, guestPay, resolveRequest, cancelOrder, toggleStation, setPhoto, updateSetting, setStock, saveTable, removeTable, saveDish, deleteDish, saveIngredient, deleteIngredient,
         saveLayout, setTableService, saveArea, removeArea, moveGuests, mergeTables, splitTable, restoreTables, voidPayment, unvoidPayment, reversePayment, guestPayCancel,
         toggleAssignment, resetDemo, waiterFor, openBillFor, liveTicketsFor, tableStatus, floorStatus, discountBill, compItem, loadBranches,
-        loaded: state.loaded, branches: state.branches, branchesAt: state.branchesAt, offline, waiting, visitEnded,
+        loaded: state.loaded, branches: state.branches, branchesAt: state.branchesAt, offline, waiting, visitEnded, guestWaiter: state.guestWaiter,
         isBusy: (id) => index.live.has(id) || index.openBill.has(id),
         syncError,
         clearSyncError: () => setSyncError(null),

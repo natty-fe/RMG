@@ -8,8 +8,10 @@
 // * Supabase: each path is a Postgres function (/gebeta/order/place -> gebeta_order_place), called
 //   with { p: params }. Staff sign in through Supabase Auth; see docs/SUPABASE_BUILD.md.
 
-// The pages built by build:files open from disk with no server behind them, so they always run as the demo
-const kind = import.meta.env.MODE !== 'file' && ['odoo', 'supabase'].includes(import.meta.env.VITE_BACKEND) ? import.meta.env.VITE_BACKEND : null
+// File builds stay as an offline demo when double-clicked. The same files can use their configured
+// backend when hosted, so QR orders and waiter calls reach the restaurant from the public QR site.
+const hosted = typeof window !== 'undefined' && window.location.protocol !== 'file:'
+const kind = (import.meta.env.MODE !== 'file' || hosted) && ['odoo', 'supabase'].includes(import.meta.env.VITE_BACKEND) ? import.meta.env.VITE_BACKEND : null
 export const backendOn = kind !== null
 const supabaseOn = kind === 'supabase'
 export const usesSupabase = supabaseOn
@@ -337,7 +339,6 @@ const DEVICE = 'gebeta-device'
 export const deviceToken = () => localStorage.getItem(DEVICE)
 export const trustDevice = async (name) => localStorage.setItem(DEVICE, (await call('/gebeta/device/trust', { name })).device)
 export const untrustDevice = () => localStorage.removeItem(DEVICE)
-export const deviceStaff = () => call('/gebeta/device/staff', { device: deviceToken() })
 export const loginPin = (staffId, pin) => call('/gebeta/login/pin', { staff_id: staffId, pin, device: deviceToken() })
 export const setPin = (pin) => call('/gebeta/pin/set', { pin })
 export const logout = () => call('/gebeta/logout').catch(() => null)
@@ -374,7 +375,11 @@ const signedInId = () => {
 export async function updateMyName(name) {
   const clean = String(name ?? '').trim()
   if (!clean || clean.length > 60) throw new BackendError('Use a name of 1 to 60 characters.', { code: 'access_denied' })
-  if (kind === 'odoo') throw new BackendError('Changing your name isn’t available on this server yet. Ask your manager.', { code: 'access_denied' })
+  if (kind === 'odoo') {
+    const profile = await call('/gebeta/me/update', { name: clean })
+    rememberName(profile.name)
+    return { name: profile.name }
+  }
   if (supabaseOn) {
     const profile = await call('/gebeta/me/update', { name: clean })
     rememberName(profile.name)
@@ -390,7 +395,7 @@ export function passwordProblem(password, staffId = '') {
   const pw = String(password ?? '')
   const low = pw.toLowerCase()
   const id = String(staffId).toLowerCase()
-  if (pw.length < 10) return 'Use a password of at least 10 characters.'
+  if (pw.length < 12) return 'Use a password of at least 12 characters.'
   if (pw.length > 72) return 'Use a password of at most 72 characters.'
   if (id && (low.includes(id) || low.includes(id.replace('-', '')))) return 'Don’t put the staff ID in the password.'
   if (/^(.)\1*$/.test(low) || COMMON_PASSWORDS.has(low)) return 'This password is too easy to guess. Pick another.'

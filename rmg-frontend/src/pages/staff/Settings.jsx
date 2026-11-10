@@ -182,7 +182,8 @@ export default function Settings() {
   const session = getSession()
   const isManager = session.roles.includes('manager')
   const fileRef = useRef(null)
-  const hasPhoto = Boolean(profiles?.[session.id]?.photo)
+  const [photoError, setPhotoError] = useState('')
+  const hasPhoto = Boolean(profiles?.[session.id]?.photo || session.photo)
 
   return (
     <div className="space-y-5 [&>*]:max-w-3xl">
@@ -208,7 +209,14 @@ export default function Settings() {
             className="hidden"
             onChange={async (e) => {
               const file = e.target.files?.[0]
-              if (file) setPhoto(session.id, await toSquareWebp(file))
+              if (file) {
+                setPhotoError('')
+                try {
+                  await setPhoto(session.id, await toSquareWebp(file))
+                } catch (error) {
+                  setPhotoError(error.message || t('acc_failed'))
+                }
+              }
               e.target.value = ''
             }}
           />
@@ -216,11 +224,15 @@ export default function Settings() {
             <Camera size={17} aria-hidden="true" /> {hasPhoto ? t('set_photo_change') : t('set_photo_add')}
           </Button>
           {hasPhoto && (
-            <Button variant="ghost" className="flex-1" onClick={() => setPhoto(session.id, null)}>
+            <Button variant="ghost" className="flex-1" onClick={async () => {
+              setPhotoError('')
+              try { await setPhoto(session.id, null) } catch (error) { setPhotoError(error.message || t('acc_failed')) }
+            }}>
               <Trash2 size={17} aria-hidden="true" /> {t('set_photo_remove')}
             </Button>
           )}
         </div>
+        {photoError && <p role="alert" className="text-sm font-semibold text-danger">{photoError}</p>}
       </section>
 
       <AccountCard />

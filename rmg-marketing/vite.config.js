@@ -41,6 +41,17 @@ export default defineConfig(({ mode }) => ({
   // The hero has no photo, so nothing is preloaded: every picture loads as its section scrolls near
   plugins: [react(), tailwindcss(), ...(mode === 'file' ? [phoneWidthOnly] : [])],
   server: { port: 5180, proxy: { '/api': 'http://127.0.0.1:8787' } },
+  build: {
+    rolldownOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes('/node_modules/react/') || id.includes('/node_modules/react-dom/') || id.includes('/node_modules/react-router-dom/')) return 'vendor-react'
+          if (id.includes('/node_modules/framer-motion/')) return 'vendor-motion'
+          if (id.includes('/node_modules/lucide-react/')) return 'vendor-icons'
+        },
+      },
+    },
+  },
   ...(mode === 'file' && { base: './', publicDir: false, experimental: { renderBuiltUrl: fileUrl }, build: fileBuild }),
 }))
 

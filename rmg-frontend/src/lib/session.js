@@ -41,11 +41,32 @@ export function setDirectory(list) {
   list.forEach((s) => names.set(s.id, s.name))
 }
 
+// A guest QR response can disclose just the waiter assigned to that table. Merge that single
+// public profile into the name/role lookup without replacing the complete staff directory.
+export function setStaffProfile(person) {
+  if (!person?.id || !person.name) return
+  const existing = demoStaffIds.find((s) => s.id === person.id)
+  const next = { ...(existing ?? {}), ...person }
+  if (existing) Object.assign(existing, next)
+  else demoStaffIds.push(next)
+  if (next.roles?.includes('waiter') && !waiters.some((s) => s.id === next.id)) waiters.push(next)
+  names.set(next.id, next.name)
+}
+
+export function setSessionPhoto(photo) {
+  try {
+    const session = JSON.parse(sessionStorage.getItem(KEY))
+    if (session) sessionStorage.setItem(KEY, JSON.stringify({ ...session, photo: photo ?? null }))
+  } catch {
+    // Photo changes still update the app store if session storage is unavailable.
+  }
+}
+
 const KEY = 'gebeta-staff'
 
 function start(p) {
   if (!p) return null
-  const session = { id: p.staff_id, name: p.name, roles: p.roles, branch: p.branch_name, branchId: p.branch }
+  const session = { id: p.staff_id, name: p.name, roles: p.roles, branch: p.branch_name, branchId: p.branch, photo: p.photo ?? null }
   sessionStorage.setItem(KEY, JSON.stringify(session))
   // Another person's bills and tickets may be saved here from before
   window.dispatchEvent(new Event('gebeta-session'))

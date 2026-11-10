@@ -14,18 +14,14 @@ from odoo.exceptions import UserError
 from odoo.http import request
 
 from ..models.fiscal import CANCEL_REASONS
-from .main import _staff
-from .service import _need
+from .main import staff_branch
 
 TIN = re.compile(r'^\d{10}$')  # Ethiopian taxpayer identification numbers have 10 digits
 
 
 class GebetaFiscal(http.Controller):
     def _branch(self, roles=None):
-        user = _staff()
-        if roles:
-            _need(user, roles)
-        return user, user.gebeta_branch_id.sudo()
+        return staff_branch(roles)
 
     @http.route('/gebeta/tax', type='json', auth='user', methods=['POST'], csrf=False)
     def tax(self):

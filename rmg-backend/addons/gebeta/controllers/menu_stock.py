@@ -11,15 +11,12 @@ from odoo.exceptions import UserError
 from odoo.http import request
 
 from ..models.kitchen_stock import b64_image
-from .main import _branch, _is_staff, _staff, public_input
-from .service import _need
+from .main import _branch, _is_staff, _staff, public_input, staff_branch
 
 
 class GebetaMenuStock(http.Controller):
     def _branch_for(self, roles):
-        user = _staff()
-        _need(user, roles)
-        return user.gebeta_branch_id.sudo()
+        return staff_branch(roles)[1]
 
     @http.route('/gebeta/menu', type='json', auth='public', methods=['POST'], csrf=False)
     @public_input

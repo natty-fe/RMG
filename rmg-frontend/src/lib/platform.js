@@ -1,7 +1,7 @@
 // The report chain and the admin and moderator console. With the backend every call goes to Odoo,
 // which decides who may do what. The in-browser demo keeps the same things on this device, so the
 // console can be tried from the page built for disk. The demo can't see a server, so it has no health.
-import { backendOn, call } from './odoo'
+import { acceptPlatformSession, backendOn, call, clearPlatformAuthSession, supabaseAccessToken, usesSupabase } from './odoo'
 import { getSession } from './session'
 import { restaurants as demoRestaurants } from './data'
 
@@ -16,6 +16,43 @@ export function consoleSession() {
 }
 const remember = (person) => (person && sessionStorage.setItem(SESSION, JSON.stringify(person)), person)
 
+export const PLATFORM_SECURITY_QUESTIONS = {
+  first_pet: 'What was the name of your first pet?',
+  first_school: 'What was the name of your first school?',
+  childhood_friend: 'What was the first name of your childhood best friend?',
+  favorite_teacher: 'What was your favorite teacher’s last name?',
+  childhood_city: 'In what city did you spend most of your childhood?',
+}
+
+async function platformAuth(body, accessToken = null) {
+  const response = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/platform-auth`, {
+    method: 'POST',
+    headers: { apikey: import.meta.env.VITE_SUPABASE_ANON_KEY, 'Content-Type': 'application/json', ...(accessToken && { Authorization: `Bearer ${accessToken}` }) },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(20_000),
+  })
+  const answer = await response.json().catch(() => ({}))
+  if (!response.ok) throw new Error(answer.error || `Sign-in failed (${response.status}). Try again.`)
+  return answer
+}
+
+export async function beginConsoleSignIn(id, password) {
+  const staffId = id.trim().toUpperCase()
+  if (!backendOn || !usesSupabase) return { person: await consoleSignIn(staffId, password) }
+  const challenge = await platformAuth({ action: 'start_login', staff_id: staffId, password })
+  return challenge.challengeId ? challenge : { person: null }
+}
+
+export async function completeConsoleSignIn(values) {
+  const result = await platformAuth({ action: 'verify_login', ...values })
+  acceptPlatformSession(result.session)
+  return remember(result.profile)
+}
+
+export async function platformAuthAction(body) {
+  return platformAuth(body, await supabaseAccessToken())
+}
+
 export async function consoleSignIn(id, password) {
   const staffId = id.trim().toUpperCase()
   if (backendOn) return remember(await call('/gebeta/platform/login', { staff_id: staffId, password }))
@@ -24,7 +61,8 @@ export async function consoleSignIn(id, password) {
 
 export function consoleSignOut() {
   sessionStorage.removeItem(SESSION)
-  if (backendOn) call('/gebeta/logout').catch(() => null)
+  if (usesSupabase) clearPlatformAuthSession()
+  else if (backendOn) call('/gebeta/logout').catch(() => null)
 }
 
 // --- The demo's copy, on this device ------------------------------------------------------------

@@ -12,9 +12,11 @@ Permissions are decided here and in the models, never in the browser:
 """
 
 import functools
+import base64
 import hashlib
 import json
 import logging
+import re
 import secrets
 
 import psycopg2
@@ -56,6 +58,16 @@ def _staff():
     if user._is_public() or not user.gebeta_staff_id or not user.gebeta_branch_id:
         raise AccessError(_('This account is not set up as Gebeta staff.'))
     return user
+
+
+def staff_branch(required_roles=None):
+    """Single gate for staff access to the current user's branch."""
+    user = _staff()
+    if required_roles:
+        allowed = set(user.gebeta_roles())
+        if not allowed.intersection(required_roles):
+            raise AccessError(_('Your role can’t do this.'))
+    return user, user.gebeta_branch_id.sudo()
 
 
 def _is_staff(user):
@@ -124,6 +136,34 @@ class GebetaController(http.Controller):
     @http.route('/gebeta/me', type='json', auth='user', methods=['POST'], csrf=False)
     def me(self):
         return _staff().gebeta_profile()
+
+    @http.route('/gebeta/me/update', type='json', auth='user', methods=['POST'], csrf=False)
+    def update_me(self, name=''):
+        user = _staff()
+        clean = re.sub(r'\s+', ' ', str(name or '').strip())
+        if not clean or len(clean) > 60:
+            raise UserError(_('Use a name of 1 to 60 characters.'))
+        if clean != user.name:
+            user.sudo().write({'name': clean})
+        return {'name': user.name}
+
+    @http.route('/gebeta/me/photo', type='json', auth='user', methods=['POST'], csrf=False)
+    def update_my_photo(self, photo=None):
+        user = _staff()
+        encoded = None
+        if photo is not None:
+            match = re.fullmatch(r'data:image/webp;base64,([A-Za-z0-9+/=]+)', str(photo))
+            if not match or len(photo) > 220000:
+                raise UserError(_('Profile photos must be small WebP images.'))
+            try:
+                raw = base64.b64decode(match.group(1), validate=True)
+            except (ValueError, TypeError):
+                raise UserError(_('Choose a valid profile photo.')) from None
+            if len(raw) > 160000 or not raw.startswith(b'RIFF') or raw[8:12] != b'WEBP':
+                raise UserError(_('Choose a valid profile photo.'))
+            encoded = match.group(1)
+        user.sudo().write({'gebeta_photo': encoded})
+        return {'photo': f'data:image/webp;base64,{encoded}' if encoded else None}
 
     # ----------------------------------------------------------------------------------------
     # Floor

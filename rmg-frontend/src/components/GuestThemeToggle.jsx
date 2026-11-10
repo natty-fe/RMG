@@ -3,14 +3,30 @@ import { useEffect, useState } from 'react'
 
 const STORAGE_KEY = 'rmg-guest-theme'
 
-export function useGuestTheme(defaultDark = window.matchMedia?.('(max-width: 640px)').matches ?? false) {
+export function useGuestTheme() {
   const [dark, setDark] = useState(() => {
     try {
       const saved = window.localStorage.getItem(STORAGE_KEY)
       if (saved === 'dark' || saved === 'light') return saved === 'dark'
     } catch { /* storage may be unavailable */ }
-    return defaultDark
+    return false
   })
+
+  useEffect(() => {
+    const syncTheme = (event) => {
+      const value = event?.detail ?? window.localStorage.getItem(STORAGE_KEY)
+      if (value === 'dark' || value === 'light') setDark(value === 'dark')
+    }
+    const onStorage = (event) => {
+      if (event.key === STORAGE_KEY) syncTheme({ detail: event.newValue })
+    }
+    window.addEventListener('rmg-guest-theme-change', syncTheme)
+    window.addEventListener('storage', onStorage)
+    return () => {
+      window.removeEventListener('rmg-guest-theme-change', syncTheme)
+      window.removeEventListener('storage', onStorage)
+    }
+  }, [])
 
   // The page behind the app follows the theme (index.html sets it before the first paint), so
   // overscroll and the loading screen between pages never flash the other colour
@@ -23,7 +39,9 @@ export function useGuestTheme(defaultDark = window.matchMedia?.('(max-width: 640
 
   const toggle = () => setDark((current) => {
     const next = !current
-    try { window.localStorage.setItem(STORAGE_KEY, next ? 'dark' : 'light') } catch { /* storage may be unavailable */ }
+    const value = next ? 'dark' : 'light'
+    try { window.localStorage.setItem(STORAGE_KEY, value) } catch { /* storage may be unavailable */ }
+    window.dispatchEvent(new CustomEvent('rmg-guest-theme-change', { detail: value }))
     return next
   })
 

@@ -83,7 +83,7 @@ function ManagerAccess() {
               <input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className="clay-inset mt-1.5 h-11 w-full rounded-lg border-0 px-3 outline-none focus:ring-2 focus:ring-primary/20" />
             </label>
             <label className="text-sm font-semibold">{t('team_temporary_password')}
-              <input required minLength={8} type="password" autoComplete="new-password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} className="clay-inset mt-1.5 h-11 w-full rounded-lg border-0 px-3 outline-none focus:ring-2 focus:ring-primary/20" />
+              <input required minLength={12} type="password" autoComplete="new-password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} className="clay-inset mt-1.5 h-11 w-full rounded-lg border-0 px-3 outline-none focus:ring-2 focus:ring-primary/20" />
             </label>
             <div className="flex justify-end sm:col-span-3">
               <Button type="submit" size="sm" disabled={busy}><Plus size={15} aria-hidden="true" />{t('owner_add_manager')}</Button>

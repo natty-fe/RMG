@@ -26,6 +26,8 @@
     "build": "vite build",
     "preview": "vite preview",
     "build:files": "node scripts/build-files.mjs",
+    "make": "node scripts/platform-users.mjs make",
+    "reset": "node scripts/platform-users.mjs reset",
     "lint": "eslint src",
     "test": "vitest run",
     "check": "npm run lint && npm run test && npm run build"

@@ -9,6 +9,7 @@
 import { spawnSync } from 'node:child_process'
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join, relative, resolve } from 'node:path'
+import { loadEnv } from 'vite'
 
 const OUT = resolve('../html')
 const ASSETS = 'assets/offline'
@@ -68,7 +69,10 @@ function finish(file) {
 }
 
 function viteBuild(cwd, env) {
-  const { status } = spawnSync(process.execPath, [VITE, 'build', '--mode', 'file', '--logLevel', 'warn'], { cwd, stdio: 'inherit', env: { ...process.env, ...env } })
+  // The bundle remains an offline demo when opened from disk. When hosted on Vercel, these public
+  // values turn the same QR and staff pages into the live Supabase app.
+  const publicEnv = loadEnv('production', cwd, 'VITE_')
+  const { status } = spawnSync(process.execPath, [VITE, 'build', '--mode', 'file', '--logLevel', 'warn'], { cwd, stdio: 'inherit', env: { ...publicEnv, ...process.env, ...env } })
   if (status !== 0) fail(`the build failed in ${cwd}`)
 }
 

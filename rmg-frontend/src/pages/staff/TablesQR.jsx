@@ -6,16 +6,32 @@ import { Button, Logo } from '../../components/ui'
 import { useLang } from '../../lib/i18n'
 import { useStore, areaName } from '../../lib/store'
 import { demoRestaurantId, findRestaurant } from '../../lib/data'
-import { backendOn } from '../../lib/odoo'
+import { backendOn, fetchFloor } from '../../lib/odoo'
 import { getSession } from '../../lib/session'
 
 // The address a table's QR code opens: the restaurant's public site if set, otherwise this device.
 // With the backend it carries the table's secret, so a table's address can't be guessed.
 export function tableUrl(siteUrl, table) {
-  const path = backendOn ? `/order/${getSession().branchId}/${table.id}?k=${table.secret}` : `/order/${demoRestaurantId}/${table.id}`
-  if (siteUrl) return siteUrl.trim().replace(/\/+$/, '') + path
-  if (window.location.protocol === 'file:') return `${window.location.href.split('#')[0].replace(/staff.html$/, 'qr-menu.html')}#${path}`
-  return window.location.origin + path
+  if (backendOn && !table?.secret) return ''
+  const branchId = getSession()?.branchId
+  if (backendOn && !branchId) return ''
+  const path = backendOn ? `/order/${branchId}/${table.id}?k=${encodeURIComponent(table.secret)}` : `/order/${demoRestaurantId}/${table.id}`
+  const requestedBase = String(siteUrl ?? '').trim()
+  if (import.meta.env.MODE === 'file') {
+    if (window.location.protocol === 'file:') return `${window.location.href.split('#')[0].replace(/staff.html$/, 'qr-menu.html')}#${path}`
+    const base = (requestedBase || import.meta.env.VITE_QR_MENU_URL || window.location.origin).replace(/\/+$/, '')
+    return `${base}/#${path}`
+  }
+  const configuredBase = requestedBase || import.meta.env.VITE_QR_MENU_URL || window.location.origin
+  try {
+    const normalized = /^[a-z][a-z\d+.-]*:\/\//i.test(configuredBase) ? configuredBase : `https://${configuredBase}`
+    const parsed = new URL(normalized)
+    if (!['http:', 'https:'].includes(parsed.protocol)) return ''
+    const base = `${parsed.origin}${parsed.pathname}`.replace(/\/+$/, '')
+    return base + path
+  } catch {
+    return ''
+  }
 }
 
 const INK = '#0b231e'
@@ -89,6 +105,10 @@ function QR({ value, className = '' }) {
   const [svg, setSvg] = useState('')
   useEffect(() => {
     let live = true
+    if (!value) {
+      setSvg('')
+      return () => { live = false }
+    }
     QRCode.toString(value, { type: 'svg', margin: 1, errorCorrectionLevel: 'M', color: { dark: INK, light: '#ffffff' } }).then((s) => live && setSvg(s))
     return () => {
       live = false
@@ -146,18 +166,32 @@ function TableForm({ editing, onDone }) {
   const { tables, saveTable, areas } = useStore()
   const [form, setForm] = useState(editing ?? { ...blank, area: areas[0]?.id })
   const [error, setError] = useState('')
+  const [saving, setSaving] = useState(false)
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }))
 
-  const submit = (e) => {
+  const submit = async (e) => {
     e.preventDefault()
+    if (saving) return
     const name = String(form.name).trim()
     if (!/^[\w-]{1,6}$/.test(name)) return setError(t('qr_err_number'))
     const id = editing?.id ?? `t${name.toLowerCase()}`
     if (!editing && tables.some((x) => x.id === id)) return setError(t('qr_err_taken'))
     // A new area, shape or size gets a fresh free spot on the floor plan
     const moved = editing && (editing.area !== form.area || editing.shape !== form.shape || editing.seats !== form.seats)
-    saveTable({ id, name, area: form.area, seats: form.seats, shape: form.shape, ...(moved && { x: undefined, y: undefined, w: undefined, h: undefined }) })
-    onDone(id)
+    setSaving(true)
+    setError('')
+    try {
+      const saved = await saveTable({ id, name, area: form.area, seats: form.seats, shape: form.shape, ...(moved && { x: undefined, y: undefined, w: undefined, h: undefined }) })
+      if (backendOn && !saved?.secret) {
+        setError('The table was saved, but its QR code could not be created. Refresh the page or ask a manager to check table access.')
+        return
+      }
+      onDone(id)
+    } catch (e) {
+      setError(e?.message || 'Could not save the table. Please try again.')
+    } finally {
+      setSaving(false)
+    }
   }
 
   return (
@@ -212,8 +246,8 @@ function TableForm({ editing, onDone }) {
             {t('qr_cancel')}
           </Button>
         )}
-        <Button type="submit" className="flex-1">
-          <QrIcon size={18} aria-hidden="true" /> {editing ? t('item_save') : t('qr_create')}
+        <Button type="submit" className="flex-1" disabled={saving}>
+          <QrIcon size={18} aria-hidden="true" /> {saving ? 'Saving…' : editing ? t('item_save') : t('qr_create')}
         </Button>
       </div>
     </form>
@@ -229,7 +263,20 @@ export default function TablesQR({ embedded = false }) {
   const [busy, setBusy] = useState(null)
   const [printIds, setPrintIds] = useState([])
   const [justMade, setJustMade] = useState(null)
-  const urlFor = (id) => tableUrl(settings.siteUrl, tables.find((x) => x.id === id) ?? { id })
+  const [freshTables, setFreshTables] = useState(null)
+  useEffect(() => {
+    if (!backendOn) return
+    let active = true
+    fetchFloor(getSession()?.branchId).then((floor) => {
+      if (active) setFreshTables(floor.tables ?? [])
+    }).catch((error) => console.error('Could not refresh QR table access:', error))
+    return () => { active = false }
+  }, [])
+  const urlFor = (id) => {
+    const table = tables.find((x) => x.id === id) ?? { id }
+    const fresh = freshTables?.find((x) => x.id === id)
+    return tableUrl(settings.siteUrl, table.secret ? table : fresh?.secret ? { ...table, ...fresh } : table)
+  }
 
   // Render the chosen cards into the print area, then open the print dialog
   useEffect(() => {
@@ -307,7 +354,7 @@ export default function TablesQR({ embedded = false }) {
             <input
               value={settings.siteUrl}
               onChange={(e) => updateSetting('siteUrl', e.target.value)}
-              placeholder={window.location.protocol === 'file:' ? 'https://' : window.location.origin}
+              placeholder={import.meta.env.VITE_QR_MENU_URL || (window.location.protocol === 'file:' ? 'https://' : window.location.origin)}
               inputMode="url"
               className="clay-inset mt-3 h-12 w-full rounded-2xl border-0 px-4 outline-none focus:ring-4 focus:ring-primary/15"
             />
@@ -329,7 +376,9 @@ export default function TablesQR({ embedded = false }) {
               >
                 <div className="flex items-start gap-3">
                   <button onClick={() => setPreview(table.id)} aria-label={`${t('qr_preview')} ${t('menu_table')} ${table.name}`} className="clay-sm shrink-0 cursor-pointer rounded-2xl p-1.5">
-                    <QR value={urlFor(table.id)} className="h-20 w-20 overflow-hidden rounded-xl" />
+                    {urlFor(table.id)
+                      ? <QR value={urlFor(table.id)} className="h-20 w-20 overflow-hidden rounded-xl" />
+                      : <span className="grid h-20 w-20 place-items-center text-center text-xs text-muted-foreground">QR loading…</span>}
                   </button>
                   <div className="min-w-0">
                     <p className="whitespace-nowrap font-display text-2xl font-bold">

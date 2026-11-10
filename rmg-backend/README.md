@@ -136,10 +136,11 @@ can't place orders offline, and other devices can't see waiting work. To keep a 
 through an internet outage, run Odoo on a small computer on the restaurant's own network: nothing
 then depends on the internet except receipt registration, which has its 72-hour queue.
 
-The app's front page (`/`) is for guests at home: it leads to a restaurant, its menu and a takeaway
-order. Accounts are optional. `/account` lets customers verify an email address and sign in, manage
-their name and phone, view their account-linked orders and sign out. Scanning a table's QR code opens
-that table's menu.
+The app's front page (`/`) is for guests at home: it leads to a restaurant and its menu. Dine-in
+orders need only the table QR visit; takeaway orders require a signed-in customer account with a
+phone number, and the server uses the name and phone saved on that account. `/account` lets customers
+verify an email address and sign in, manage their name and phone, view their account-linked orders
+and sign out. Scanning a table's QR code opens that table's menu.
 
 **Customer account setup.** Configure an outgoing mail server in Odoo for email verification codes.
 For Telegram, create a bot with BotFather and register the website domain with that bot. Set

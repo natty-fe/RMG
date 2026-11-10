@@ -1,6 +1,6 @@
 import { useId } from 'react'
 import { useStore } from '../lib/store'
-import { demoStaffIds } from '../lib/session'
+import { demoStaffIds, getSession } from '../lib/session'
 
 // Role colours for the avatar background (matches the role theme)
 const roleBg = {
@@ -63,7 +63,8 @@ function Outfit({ role, skin }) {
 export default function Avatar({ staffId, name, size = 40, className = '' }) {
   const { profiles } = useStore()
   const gid = useId().replace(/:/g, '')
-  const photo = profiles?.[staffId]?.photo
+  const session = getSession()
+  const photo = profiles?.[staffId]?.photo ?? (session?.id === staffId ? session.photo : null)
   const style = { width: size, height: size }
 
   if (photo) return <img loading="lazy" decoding="async" src={photo} alt={name} style={style} className={`shrink-0 rounded-full object-cover ring-2 ring-white ${className}`} />

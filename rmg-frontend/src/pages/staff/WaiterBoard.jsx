@@ -116,6 +116,7 @@ export function OrderCards({ tables, info, orders, areaLabel, mine, onOpen, canO
                   </span>
                   <span className="ml-2 text-xs text-muted-foreground">{areaLabel(x.area)}</span>
                   <span className="block truncate text-xs text-muted-foreground">{owner ? `${t('board_served_by')} ${owner}` : t('unassigned')}</span>
+                  {calling && <span className="mt-2 inline-flex items-center gap-1 font-semibold text-amber-700"><BellRing size={14} aria-hidden="true" />{t('stat_calling')}</span>}
                 </p>
                 <span className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium ${free ? 'bg-success-soft text-success' : 'bg-muted text-muted-foreground'}`}>{t(free ? 'fs_available' : 'fs_occupied')}</span>
               </article>

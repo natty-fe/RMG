@@ -281,7 +281,7 @@ function Thumb({ name }) {
 function RecentOrders() {
   const { t, pick, lang } = useLang()
   const { tickets, bills } = useStore()
-  const recent = useMemo(() => [...tickets].sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0)).slice(0, 5), [tickets])
+  const recent = useMemo(() => [...tickets].sort((a, b) => (b.updatedAt ?? b.createdAt ?? 0) - (a.updatedAt ?? a.createdAt ?? 0)).slice(0, 5), [tickets])
   const totalOf = (ticket) => bills.flatMap((b) => b.items).filter((i) => i.id?.startsWith(`${ticket.id}-`)).reduce((s, i) => s + i.price, 0)
   return (
     <Panel title={t('m_recent')} className="lg:col-span-3">
@@ -318,6 +318,39 @@ function RecentOrders() {
   )
 }
 
+function AcceptedOrders() {
+  const { t, pick } = useLang()
+  const { tickets } = useStore()
+  const accepted = useMemo(
+    () => tickets.filter((ticket) => ticket.status === 'accepted').sort((a, b) => (b.updatedAt ?? b.createdAt ?? 0) - (a.updatedAt ?? a.createdAt ?? 0)),
+    [tickets],
+  )
+
+  return (
+    <Panel title={`${t('status_accepted')} · ${accepted.length}`} className="lg:col-span-3">
+      {accepted.length ? (
+        <ul className="mt-2 divide-y divide-border/70">
+          {accepted.map((ticket) => (
+            <li key={ticket.id} className="flex items-center gap-3 py-2.5">
+              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-info-soft text-info" aria-hidden="true"><ChefHat size={16} /></span>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-semibold">#{ticket.id}</p>
+                <p className="truncate text-xs text-muted-foreground">
+                  {ticket.type === 'dinein' && ticket.table ? `${t('menu_table')} ${ticket.table.slice(1)} · ` : ''}
+                  {ticket.items.map((item) => `${item.qty}× ${pick(item.name)}`).join(', ')}
+                </p>
+              </div>
+              <span className={`rounded-md px-1.5 py-px text-[10px] font-semibold ${STATUS_PILL.accepted}`}>{t('status_accepted')}</span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="mt-4 text-sm text-muted-foreground">{t('rp_nothing')}</p>
+      )}
+    </Panel>
+  )
+}
+
 // `home`: shown as the manager's landing page, with `extra` (the app shortcuts) at the bottom
 export default function Manager({ home = false, extra = null }) {
   const { t, pick, lang } = useLang()
@@ -338,7 +371,7 @@ export default function Manager({ home = false, extra = null }) {
       live = false
       clearInterval(id)
     }
-  }, [days])
+  }, [days, store.tickets])
 
   const r = backendOn ? report : demoReport(store)
   const periods = [
@@ -408,6 +441,7 @@ export default function Manager({ home = false, extra = null }) {
 
             <Occupancy />
             <RecentOrders />
+            <AcceptedOrders />
 
             <Panel title={t('cam_title')} note={t('cam_note')} className="md:col-span-2 lg:col-span-12">
               <Suspense fallback={<div className="mt-4 aspect-[21/6] animate-pulse rounded-xl bg-muted" />}>

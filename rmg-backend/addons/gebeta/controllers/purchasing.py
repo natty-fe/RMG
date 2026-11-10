@@ -12,17 +12,14 @@ from odoo import _, http
 from odoo.exceptions import UserError
 from odoo.http import request
 
-from .main import _staff
-from .service import _need
+from .main import staff_branch
 
 TIN = re.compile(r'^\d{10}$')
 
 
 class GebetaPurchasing(http.Controller):
     def _branch(self, roles):
-        user = _staff()
-        _need(user, roles)
-        return user.gebeta_branch_id.sudo()
+        return staff_branch(roles)[1]
 
     def _answer(self, config):
         return {'purchasing': config.gebeta_purchasing(), 'stock': request.env['product.product'].gebeta_stock_levels(config)}

@@ -26,7 +26,7 @@ const DEMO_PLACE = restaurants.find((r) => r.id === demoRestaurantId)
 const STEP_DISHES = seedMenu().filter((d) => d.photo && ['doro-wat', 'special-tibs'].includes(d.id))
 // What the hero's caption names under the platter
 const HERO_DISH = { name: { en: 'Special Kitfo', am: 'ስፔሻል ክትፎ' }, price: 1800 }
-const TRUST = ['home_trust_account', 'home_trust_pickup', 'home_trust_lang']
+const TRUST = ['home_trust_account', 'home_trust_table', 'home_trust_lang']
 const STEPS = [
   [Store, 'home_step1'],
   [UtensilsCrossed, 'home_step2'],
@@ -249,10 +249,8 @@ export default function GuestHome() {
   useEffect(() => prefetch(() => import('./Directory'), () => import('./RestaurantOrder')), [])
 
   const all = backendOn ? branches.map(liveRestaurant) : demoDirectory()
-  const ordering = (r) => r.open && r.takeaway && (backendOn || r.id === demoRestaurantId)
-  // Those taking orders come first
-  const list = [...all].sort((a, b) => ordering(b) - ordering(a)).slice(0, SHOWN)
-  // A taste of the demo restaurant's menu for its card: dishes with photos that can be ordered
+  const list = all.slice(0, SHOWN)
+  // A taste of the demo restaurant's menu for its card
   const dishes = menu.filter((d) => d.available !== false && d.photo)
   const search = (e) => {
     e.preventDefault()
@@ -267,7 +265,6 @@ export default function GuestHome() {
           <nav aria-label={t('home_main_nav')} className="absolute left-1/2 hidden -translate-x-1/2 items-center justify-center gap-1 lg:flex">
             <a href="#restaurants-nearby" className="rounded-lg px-3 py-2 text-sm font-semibold text-foreground transition-colors hover:bg-white/70 hover:text-primary">{t('nav_restaurants')}</a>
             <a href="#food-experience" className="rounded-lg px-3 py-2 text-sm font-semibold text-foreground transition-colors hover:bg-white/70 hover:text-primary">{t('nav_menus')}</a>
-            <a href="#how-it-works" className="rounded-lg px-3 py-2 text-sm font-semibold text-foreground transition-colors hover:bg-white/70 hover:text-primary">{t('home_steps')}</a>
           </nav>
           <div className="guest-home-controls flex items-center gap-2">
             <button
@@ -288,7 +285,6 @@ export default function GuestHome() {
               <nav aria-label={t('home_main_nav')} className="guest-mobile-nav absolute right-0 top-full z-[60] mt-2 flex min-w-48 flex-col rounded-xl border border-border bg-white p-1.5 text-foreground shadow-lg">
                 <a href="#restaurants-nearby" className="flex min-h-11 items-center rounded-lg px-3 text-sm font-semibold hover:bg-muted">{t('nav_restaurants')}</a>
                 <a href="#food-experience" className="flex min-h-11 items-center rounded-lg px-3 text-sm font-semibold hover:bg-muted">{t('nav_menus')}</a>
-                <a href="#how-it-works" className="flex min-h-11 items-center rounded-lg px-3 text-sm font-semibold hover:bg-muted">{t('home_steps')}</a>
               </nav>
             </details>
             <GuestThemeToggle dark={darkTheme} onToggle={toggleTheme} />
@@ -416,8 +412,6 @@ export default function GuestHome() {
             </ul>
           </div>
         </section>
-
-        <CustomerJourney />
 
         <FoodExperience />
 

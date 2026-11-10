@@ -9,10 +9,16 @@ const EMPTY = { messages: [], busy: false, error: null }
 function load() {
   try {
     const saved = JSON.parse(sessionStorage.getItem(KEY))
-    return saved?.messages ? { ...EMPTY, messages: saved.messages.map((m) => ({ ...m, fresh: false })) } : EMPTY
+    return saved?.messages ? { ...EMPTY, messages: saved.messages.map((m) => ({ ...separateHeadsUp(m), fresh: false })) } : EMPTY
   } catch {
     return EMPTY
   }
+}
+
+function separateHeadsUp(message) {
+  if (message.heads_up || !message.text || message.role !== 'assistant') return message
+  const match = message.text.match(/\n(?:Also,\s*)?a heads-up:\s*\n?/i)
+  return match ? { ...message, text: message.text.slice(0, match.index).trim(), heads_up: message.text.slice(match.index + match[0].length).trim() || null } : message
 }
 
 let state = load()

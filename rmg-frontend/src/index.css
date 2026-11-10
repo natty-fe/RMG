@@ -36,6 +36,11 @@ html {
   text-size-adjust: 100%;
 }
 
+@media (max-width: 639px) {
+  html { font-size: 16px; }
+  .guest.guest-order { font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans Ethiopic', sans-serif; }
+}
+
 /* Phones zoom the page in when a text box under 16px is tapped, and leave it zoomed: on touch
    screens every text box is at least 16px, so tapping one never zooms */
 @media (pointer: coarse) {

@@ -32,15 +32,14 @@
       html.boot-dark .boot-hero, html.boot-dark .boot-card { border-color: #1f3128; background: #0f1a14; }
       html.boot-dark .boot-copy > i, html.boot-dark .boot-copy > b, html.boot-dark .boot-photo, html.boot-dark .boot-card:before, html.boot-dark .boot-card:after { background: #16241c; }
     </style>
-    <!-- Decide the theme before the first paint, the same way the guest pages do: a saved choice wins;
-         otherwise table and restaurant pages are dark, and so is the rest on phones. Staff screens are light. -->
+    <!-- Apply a saved guest theme before first paint. Light is the default across screen sizes and routes. -->
     <script>
       (function () {
         try {
           var path = location.pathname + location.hash
           if (/\/(staff|admin)(\/|$)/.test(path)) return
           var saved = localStorage.getItem('rmg-guest-theme')
-          var dark = saved ? saved === 'dark' : /\/(order|restaurants)\//.test(path) || matchMedia('(max-width: 640px)').matches
+          var dark = saved === 'dark'
           if (dark) {
             document.documentElement.classList.add('boot-dark')
             document.querySelector('meta[name="theme-color"]').setAttribute('content', '#07100c')

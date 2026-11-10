@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowLeft } from 'lucide-react'
+import { ArrowLeft, Star } from 'lucide-react'
 import { Button, LangToggle } from '../components/ui'
 import GuestAccountMenu from '../components/GuestAccountMenu'
+import GuestThemeToggle, { useGuestTheme } from '../components/GuestThemeToggle'
 import PublicFooter from '../components/PublicFooter'
 import { useLang } from '../lib/i18n'
 
@@ -10,8 +11,9 @@ import { useLang } from '../lib/i18n'
 // `table`: the guest scanned a table's QR code, so nothing leads off this table
 export function Stage({ back, table = false, children }) {
   const { t } = useLang()
+  const [darkTheme, toggleTheme] = useGuestTheme()
   return (
-    <div className="guest guest-stage relative flex min-h-dvh flex-col overflow-hidden">
+    <div className={`guest guest-stage relative flex min-h-dvh flex-col overflow-hidden ${darkTheme ? 'guest-dark' : ''}`}>
       <header className="glass sticky top-0 z-40 flex items-center justify-between rounded-none border-x-0 border-t-0 p-4 pt-[max(1rem,env(safe-area-inset-top))]">
         {back ? (
           <Link to={back} aria-label={t('nav_back')} className="grid h-11 w-11 place-items-center rounded-xl border border-border bg-card hover:bg-muted">
@@ -20,7 +22,7 @@ export function Stage({ back, table = false, children }) {
         ) : (
           <span />
         )}
-        <div className="flex items-center gap-2"><LangToggle className="text-foreground" />{!table && <GuestAccountMenu />}</div>
+        <div className="flex items-center gap-2"><GuestThemeToggle dark={darkTheme} onToggle={toggleTheme} /><LangToggle className="text-foreground" />{!table && <GuestAccountMenu />}</div>
       </header>
       <main className="relative mx-auto flex w-full max-w-sm flex-1 flex-col items-center px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-center">{children}</main>
       {!table && <PublicFooter />}
@@ -65,6 +67,52 @@ export function TableCode({ onJoin }) {
           {t('code_join')}
         </Button>
       </form>
+    </Stage>
+  )
+}
+
+// A QR scan starts a table visit only after the guest confirms they are seated here.
+export function TableConfirm({ tableLabel, onContinue }) {
+  const { t } = useLang()
+  return (
+    <Stage table>
+      <div className="mt-10 grid h-14 w-14 place-items-center rounded-full bg-primary/10 text-primary"><span className="text-xl font-bold">{tableLabel}</span></div>
+      <div className="mt-7 w-full">
+        <h1 className="font-display text-xl font-bold sm:text-2xl">{t('table_confirm_title').replace('{table}', tableLabel)}</h1>
+        <p className="mt-2 text-sm text-muted-foreground sm:text-base">{t('table_confirm_sub')}</p>
+        <Button className="mt-5 w-full" onClick={onContinue}>{t('table_confirm_action')}</Button>
+      </div>
+    </Stage>
+  )
+}
+
+// Ask for a quick rating after the restaurant closes the guest's paid table visit.
+export function TableRating({ onFinish }) {
+  const { t } = useLang()
+  const [rating, setRating] = useState(0)
+  const [submitted, setSubmitted] = useState(false)
+
+  return (
+    <Stage table>
+      <div className="mt-10 grid h-14 w-14 place-items-center rounded-full bg-primary/10 text-primary"><Star size={26} fill="currentColor" aria-hidden="true" /></div>
+      <div className="mt-7 w-full">
+        <h1 className="font-display text-xl font-bold sm:text-2xl">{submitted ? t('rating_thanks') : t('rating_title')}</h1>
+        {!submitted && <p className="mt-2 text-sm text-muted-foreground sm:text-base">{t('rating_sub')}</p>}
+        {!submitted ? (
+          <>
+            <div className="mt-5 flex justify-center gap-2" role="group" aria-label={t('rating_title')}>
+              {[1, 2, 3, 4, 5].map((value) => (
+                <button key={value} type="button" onClick={() => { setRating(value); setSubmitted(true) }} aria-label={`${value} ${t('rating_stars')}`} className="grid h-12 w-12 cursor-pointer place-items-center rounded-xl text-amber-500 transition-colors hover:bg-amber-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+                  <Star size={27} fill={rating >= value ? 'currentColor' : 'none'} aria-hidden="true" />
+                </button>
+              ))}
+            </div>
+            <Button variant="secondary" className="mt-4 w-full" onClick={onFinish}>{t('rating_skip')}</Button>
+          </>
+        ) : (
+          <Button className="mt-5 w-full" onClick={() => onFinish(rating)}>{t('table_confirm_action')}</Button>
+        )}
+      </div>
     </Stage>
   )
 }

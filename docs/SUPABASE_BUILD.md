@@ -26,9 +26,13 @@ returns. The frontend must not need screen changes: it keeps calling `call('/geb
   their password (the adapter does this for `/gebeta/login`, then calls `gebeta_login_info`).
   Inside functions, `auth.uid()` → `staff.user_id` gives the staff row, branch and roles.
   Helper: `gebeta_me_staff()` returns the staff row or raises `session_expired`.
-- **Guests** have no account. Guest functions take the branch key and table QR secret / visit token
-  as Odoo did, and check them. They run as `anon`.
+- **Dine-in guests** can order without an account using the branch key and table QR secret / visit
+  token, which the RPC checks; those calls run as `anon`. Takeaway orders require an authenticated
+  customer profile with a phone number; the RPC builds the order's identity from that profile.
 - **Platform team**: `platform_team` row for the auth user.
+- **Manager assistant**: the Edge Function requires a valid Supabase Auth JWT and an active
+  `manager` or `owner` row in `staff`. Deploy `manager-ai` with JWT verification enabled (the default;
+  do not pass `--no-verify-jwt`).
 
 ## Database rules
 

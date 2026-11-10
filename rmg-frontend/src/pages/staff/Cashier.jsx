@@ -34,7 +34,9 @@ function Stepper({ value, onChange, min = 1, label }) {
 export function BillDetail({ bill, onPay, onConfirm }) {
   const { t, pick, lang } = useLang()
   const { settings, voidPayment, unvoidPayment, reversePayment, discountBill, compItem } = useStore()
-  const isManager = getSession()?.roles.includes('manager')
+  const roles = getSession()?.roles ?? []
+  const isManager = roles.includes('manager')
+  const canTakePayment = roles.includes('cashier') && !roles.some((role) => ['manager', 'owner'].includes(role))
   const [digital, setDigital] = useState(null) // { share, provider, ref } while a transaction number is entered
   const [giving, setGiving] = useState(null) // { kind, value, reason } while a discount is entered
   const [comping, setComping] = useState(null) // { id, reason, undo } while a dish is comped
@@ -45,6 +47,7 @@ export function BillDetail({ bill, onPay, onConfirm }) {
   const [assign, setAssign] = useState({}) // itemId -> payer
   const [custom, setCustom] = useState({}) // payer -> birr string
   const [error, setError] = useState('')
+  const [undoError, setUndoError] = useState('')
 
   const due = billDue(bill)
   const paid = confirmedPaid(bill)
@@ -251,8 +254,8 @@ export function BillDetail({ bill, onPay, onConfirm }) {
                       <>
                         <span className="rounded-full bg-success-soft px-2 py-0.5 text-xs font-bold text-success">{t('c_confirmed')}</span>
                         {/* Confirmed by mistake (the money never came): undo it, with a reason */}
-                        {undoing?.key !== p.key && (
-                          <Button size="sm" variant="ghost" onClick={() => setUndoing({ key: p.key, reason: '' })} title={t('c_undo_hint').replace('{n}', settings.undoMinutes)}>
+                        {canTakePayment && undoing?.key !== p.key && (
+                          <Button size="sm" variant="ghost" onClick={() => { setUndoError(''); setUndoing({ key: p.key, reason: '' }) }} title={t('c_undo_hint').replace('{n}', settings.undoMinutes)}>
                             <Undo2 size={14} aria-hidden="true" /> {t('c_undo')}
                           </Button>
                         )}
@@ -265,30 +268,33 @@ export function BillDetail({ bill, onPay, onConfirm }) {
                       <>
                         <span title={p.reason} className="rounded-full bg-muted px-2 py-0.5 text-xs font-bold text-muted-foreground">{t('c_void')}</span>
                         {/* Marked "didn't arrive" by mistake: put it back to waiting */}
-                        <Button size="sm" variant="ghost" onClick={() => unvoidPayment(bill.id, p.key)}>
+                        {canTakePayment && <Button size="sm" variant="ghost" onClick={() => unvoidPayment(bill.id, p.key)}>
                           <Undo2 size={14} aria-hidden="true" /> {t('c_restore')}
-                        </Button>
+                        </Button>}
                       </>
                     ) : (
                       <>
                         {/* A phone payment that never arrived is voided, so the money can be taken another way */}
-                        <Button size="sm" variant="ghost" onClick={() => voidPayment(bill.id, p.key)} title={t('c_void_hint')}>
+                        {canTakePayment && <Button size="sm" variant="ghost" onClick={() => voidPayment(bill.id, p.key)} title={t('c_void_hint')}>
                           <Ban size={14} aria-hidden="true" /> {t('c_void_btn')}
-                        </Button>
-                        <Button size="sm" variant="secondary" onClick={() => onConfirm(bill.id, p.key)} title={t('c_initiated')}>
+                        </Button>}
+                        {canTakePayment && <Button size="sm" variant="secondary" onClick={() => onConfirm(bill.id, p.key)} title={t('c_initiated')}>
                           <Clock size={14} className="text-warning" aria-hidden="true" /> {t('c_confirm')}
-                        </Button>
+                        </Button>}
                       </>
                     )}
                   </span>
-                  {undoing?.key === p.key && (
+                  {canTakePayment && undoing?.key === p.key && (
                     <form
                       className="mt-2 flex w-full flex-wrap items-center gap-2"
                       onSubmit={(e) => {
                         e.preventDefault()
                         if (!undoing.reason.trim()) return
-                        reversePayment(bill.id, p.key, undoing.reason.trim())
-                        setUndoing(null)
+                        setUndoError('')
+                        Promise.resolve(reversePayment(bill.id, p.key, undoing.reason.trim())).then((result) => {
+                          if (result?.error) setUndoError(result.error)
+                          else setUndoing(null)
+                        }).catch((requestError) => setUndoError(requestError.message || t('acc_failed')))
                       }}
                     >
                       <input
@@ -300,13 +306,18 @@ export function BillDetail({ bill, onPay, onConfirm }) {
                         maxLength={120}
                         className="clay-inset h-11 min-w-40 flex-1 rounded-xl border-0 px-3 text-sm outline-none focus:ring-4 focus:ring-primary/15"
                       />
-                      <Button size="sm" variant="secondary" type="button" onClick={() => setUndoing(null)}>
+                      <Button size="sm" variant="secondary" type="button" onClick={() => { setUndoing(null); setUndoError('') }}>
                         {t('qr_cancel')}
                       </Button>
                       <Button size="sm" type="submit" disabled={!undoing.reason.trim()}>
                         {t('c_undo_confirm')}
                       </Button>
                     </form>
+                  )}
+                  {canTakePayment && undoing?.key === p.key && undoError && (
+                    <p role="alert" className="mt-2 w-full rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm font-semibold text-red-800">
+                      {undoError}
+                    </p>
                   )}
                 </motion.li>
               ))}
@@ -316,7 +327,7 @@ export function BillDetail({ bill, onPay, onConfirm }) {
       </section>
 
       {/* Split and collect */}
-      <section className="clay p-5">
+      {canTakePayment ? <section className="clay p-5">
         <h3 className="font-bold">{t('c_split_method')}</h3>
         <div role="tablist" className="mt-3 grid grid-cols-2 gap-1 rounded-xl bg-muted p-1 sm:grid-cols-4">
           {methods.map(([key, label]) => (
@@ -481,7 +492,10 @@ export function BillDetail({ bill, onPay, onConfirm }) {
             {error}
           </p>
         )}
-      </section>
+      </section> : <section className="clay p-5">
+        <h3 className="font-bold">{t('c_split_method')}</h3>
+        <p className="mt-3 text-sm text-muted-foreground">{t('t_bill_cashier')}</p>
+      </section>}
     </div>
   )
 }

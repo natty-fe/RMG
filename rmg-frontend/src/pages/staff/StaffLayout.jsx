@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { NavLink, Outlet, Navigate, Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
-import { LogOut, CircleUserRound, Building2, Bell, BellRing, X, RotateCcw, HandCoins, Smartphone, Settings as SettingsIcon, CloudOff, MessageSquareWarning, AlertTriangle, Boxes, MoreVertical, LayoutGrid, LayoutDashboard, UtensilsCrossed } from 'lucide-react'
+import { LogOut, CircleUserRound, Building2, Bell, BellRing, ConciergeBell, X, RotateCcw, Smartphone, Settings as SettingsIcon, CloudOff, MessageSquareWarning, AlertTriangle, Boxes, MoreVertical, LayoutGrid, LayoutDashboard, UtensilsCrossed } from 'lucide-react'
 import { LangToggle } from '../../components/ui'
 import { useLang, formatETB } from '../../lib/i18n'
 import { useStore, fromCents } from '../../lib/store'
@@ -204,7 +204,7 @@ function AlertsBell({ session }) {
                     <li key={c.id} className="border-b border-border last:border-0">
                       <Link to={`/staff/dine-in?table=${c.tableId}`} onClick={() => setOpen(false)} className="flex min-h-14 items-center gap-3 px-4 py-3 text-sm hover:bg-muted">
                         <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-primary text-white">
-                          {c.kind === 'paid' ? <Smartphone size={16} aria-hidden="true" /> : <HandCoins size={16} aria-hidden="true" />}
+                          {c.kind === 'paid' ? <Smartphone size={16} aria-hidden="true" /> : <ConciergeBell size={16} aria-hidden="true" />}
                         </span>
                         <span className="font-semibold">
                           <CallText call={c} />
@@ -323,7 +323,7 @@ function CallAlerts({ session }) {
               transition={{ duration: 0.7, repeat: 2 }}
               className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white/20"
             >
-              {shown.kind === 'paid' ? <Smartphone size={20} aria-hidden="true" /> : <HandCoins size={20} aria-hidden="true" />}
+              {shown.kind === 'paid' ? <Smartphone size={20} aria-hidden="true" /> : <ConciergeBell size={20} aria-hidden="true" />}
             </motion.span>
             <div className="min-w-0 flex-1">
               <p className="font-bold">

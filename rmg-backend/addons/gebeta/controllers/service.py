@@ -9,8 +9,9 @@ Who may do what:
   kitchen hasn't accepted it, call the waiter, and say they've paid by phone, within what the
   branch's manager allows and within the rate limits;
 * kitchen and barista: accept, reject, start and finish tickets;
-* waiters, cashiers and managers: send orders, take and confirm payments, void unchecked phone
-  payments, mark food served, clear, move, merge and split tables;
+* waiters and managers: send orders, mark food served, move, merge and split tables;
+* waiters and cashiers: mark paid tables for cleaning;
+* cashiers: record and verify payments, and void unchecked payments;
 * managers: discounts and comps, with a reason.
 """
 
@@ -23,9 +24,9 @@ from odoo.http import request
 
 from ..models.access import client_ip, same
 from ..models.service import KITCHEN_MOVES, LIVE, MOVES
-from .main import _branch, _is_staff, _staff, public_input
+from .main import _branch, _is_staff, _staff, public_input, staff_branch
 
-TAKES_PAYMENT = {'waiter', 'cashier', 'manager'}
+TAKES_PAYMENT = {'cashier'}
 SERVES = {'waiter', 'cashier', 'manager', 'kitchen', 'barista'}
 KEY = re.compile(r'^[\w|:.\-"\s]{1,160}$')
 REF = re.compile(r'^[A-Za-z0-9_-]{4,40}$')  # a telebirr or bank transaction number
@@ -168,19 +169,32 @@ def _place(config, kind, table, lines, note=None, customer=None, restaurant=None
     if key:
         again = request.env['gebeta.ticket'].sudo().search([('config_id', '=', config.id), ('request_key', '=', key)], limit=1)
         if again:
-            return again
+            # A request key is supplied by the caller, so it is only idempotent inside the
+            # same table visit or for the same verified takeaway account.
+            if table:
+                same_context = again.table_id == table and bool(table.gebeta_visit and again.visit_token == table.gebeta_visit)
+            elif account:
+                same_context = bool(again.account_id and again.account_id == account)
+            else:
+                same_context = False
+            if same_context:
+                return again
+            raise AccessError(_('That order key is already in use.'))
     Product = request.env['product.product']
     priced = [(line, *Product.gebeta_price_line(line, config)) for line in lines]
     needs = config.gebeta_order_needs(lines)
     missing = config.gebeta_shortages(needs)
     if missing:
         raise Shortage(missing)
+    if table:
+        table.gebeta_open_visit()
     order = (_open_bill(table) if table else None) or _new_bill(config, table, kind)
     ticket = request.env['gebeta.ticket'].sudo().create({
         'name': request.env['ir.sequence'].sudo().next_by_code('gebeta.ticket'),
         'config_id': config.id,
         'order_id': order.id,
         'table_id': table.id if table else False,
+        'visit_token': table.gebeta_visit if table else False,
         'type': kind,
         'items': [{'name': names, 'qty': qty, **({'option': _label(line.get('option'))} if line.get('option') else {}), **({'note': _text(line['note'])} if line.get('note') else {})}
                   for line, product, price, names, option, extras, qty in priced],
@@ -214,7 +228,6 @@ def _place(config, kind, table, lines, note=None, customer=None, restaurant=None
     order.gebeta_refresh_totals()
     config.gebeta_move_stock(needs, ticket.name)
     if table:
-        table.gebeta_open_visit()  # so guests a waiter ordered for can join with the table's code
         if table.gebeta_status == 'cleaning':
             table.gebeta_status = 'available'  # new guests ordering means the table was clean after all
     return ticket
@@ -239,9 +252,8 @@ def _settle_calls(order):
 
 
 def _close_if_done(order):
-    """A takeaway bill has no table to clear: it closes once it is fully paid and its
-    food has been handed over."""
-    if not order or order.table_id or order.state != 'draft':
+    """Close fully paid bills after all food is served; a dine-in table then waits to be cleaned."""
+    if not order or order.state != 'draft':
         return
     live = request.env['gebeta.ticket'].sudo().search_count([('order_id', '=', order.id), ('status', 'in', LIVE)])
     unchecked = order.gebeta_payment_ids.filtered(lambda p: p.status == 'initiated')
@@ -249,6 +261,11 @@ def _close_if_done(order):
         order.gebeta_refresh_totals()
         order.action_pos_order_paid()
         request.env['gebeta.fiscal.document'].gebeta_issue(order)
+        if order.table_id:
+            table = order.table_id
+            if table.gebeta_status == 'available':
+                table.gebeta_status = 'cleaning'
+            table.gebeta_end_visit()
 
 
 def _retarget(config, src, dst):
@@ -279,10 +296,13 @@ class GebetaService(http.Controller):
         return answer(config, user, **guest)
 
     def _staff_branch(self, roles=None):
-        user = _staff()
-        if roles:
-            _need(user, roles)
-        return user, user.gebeta_branch_id.sudo()
+        return staff_branch(roles)
+
+    def _cashier_branch(self):
+        user, config = self._staff_branch(TAKES_PAYMENT)
+        if _roles(user) & {'manager', 'owner'}:
+            raise AccessError(_('Payment actions are available to cashiers only.'))
+        return user, config
 
     # --- Reading --------------------------------------------------------------------------------
     @http.route('/gebeta/service', type='json', auth='public', methods=['POST'], csrf=False)
@@ -326,8 +346,13 @@ class GebetaService(http.Controller):
             if not settings['takeaway']:
                 raise UserError(_('This restaurant isn’t taking takeaway orders.'))
             _hit(f'takeaway:{ip}', 10, 600)
-            if not (isinstance(customer, dict) and _text(customer.get('phone'), 30)):
-                raise UserError(_('A takeaway order needs a phone number.'))
+            account = request.env['gebeta.customer.session'].gebeta_account_for_token(account_token)
+            if not account:
+                raise AccessError(_('Sign in to place a takeaway order.'))
+            if not _text(account.phone, 30):
+                raise UserError(_('Add a phone number to your account before ordering takeaway.'))
+            # Never accept a claimed name or phone from the browser for a takeaway ticket.
+            customer = {'name': account.name, 'phone': account.phone}
         t = _guest_table(config, table, visit) if kind == 'dinein' else None
         if kind == 'dinein' and not t:
             raise UserError(_('Dine-in orders need a table.'))
@@ -335,7 +360,8 @@ class GebetaService(http.Controller):
         if t and not limits_off and request.env['gebeta.ticket'].sudo().search_count([('table_id', '=', t.id), ('status', '=', 'pending'), ('guest_token', '!=', False)]) >= settings['maxWaiting']:
             raise UserError(_('Your table has several orders waiting for the kitchen. Please wait a moment.'))
         try:
-            account = request.env['gebeta.customer.session'].gebeta_account_for_token(account_token) if account_token else None
+            if kind != 'takeaway':
+                account = request.env['gebeta.customer.session'].gebeta_account_for_token(account_token) if account_token else None
             ticket = _place(config, kind, t, lines, note, customer, restaurant, guest=True, key=key, account=account or None)
         except Shortage as e:
             return {**self._answer(config, table=t), 'missing': e.missing}
@@ -382,7 +408,7 @@ class GebetaService(http.Controller):
     # --- Paying ---------------------------------------------------------------------------------
     @http.route('/gebeta/payment/add', type='json', auth='user', methods=['POST'], csrf=False)
     def add_payment(self, bill, payment):
-        user, config = self._staff_branch(TAKES_PAYMENT)
+        user, config = self._cashier_branch()
         config.gebeta_lock_branch()
         order = _bill(config, bill)
         if order.state != 'draft':
@@ -418,7 +444,7 @@ class GebetaService(http.Controller):
 
     @http.route('/gebeta/payment/confirm', type='json', auth='user', methods=['POST'], csrf=False)
     def confirm_payment(self, bill, key):
-        user, config = self._staff_branch(TAKES_PAYMENT)
+        user, config = self._cashier_branch()
         order = _bill(config, bill)
         order.gebeta_payment_ids.filtered(lambda p: p.key == key and p.status == 'initiated').gebeta_confirm()
         _settle_calls(order)
@@ -428,7 +454,7 @@ class GebetaService(http.Controller):
     @http.route('/gebeta/payment/void', type='json', auth='user', methods=['POST'], csrf=False)
     def void_payment(self, bill, key, reason=None):
         """A phone payment that never arrived is voided, so the money can be taken another way."""
-        user, config = self._staff_branch(TAKES_PAYMENT)
+        user, config = self._cashier_branch()
         order = _bill(config, bill)
         p = order.gebeta_payment_ids.filtered(lambda p: p.key == key)
         if p.status != 'initiated':
@@ -439,7 +465,7 @@ class GebetaService(http.Controller):
     @http.route('/gebeta/payment/unvoid', type='json', auth='user', methods=['POST'], csrf=False)
     def unvoid_payment(self, bill, key):
         """A phone payment marked "didn't arrive" by mistake goes back to waiting to be checked."""
-        user, config = self._staff_branch(TAKES_PAYMENT)
+        user, config = self._cashier_branch()
         config.gebeta_lock_branch()
         order = _bill(config, bill)
         if order.state != 'draft':
@@ -456,8 +482,8 @@ class GebetaService(http.Controller):
     @http.route('/gebeta/payment/reverse', type='json', auth='user', methods=['POST'], csrf=False)
     def reverse_payment(self, bill, key, reason=''):
         """A payment confirmed by mistake (the money never came). The person who recorded or confirmed
-        it may undo it within a few minutes; after that, or for anyone else's, a manager must."""
-        user, config = self._staff_branch(TAKES_PAYMENT)
+        it may undo it within the cashier's undo window."""
+        user, config = self._cashier_branch()
         order = _bill(config, bill)
         p = order.gebeta_payment_ids.filtered(lambda p: p.key == key)
         if p.status != 'confirmed':
@@ -470,7 +496,7 @@ class GebetaService(http.Controller):
         own = user in (p.taken_by | p.confirmed_by)
         recent = (p.confirmed_at or p.create_date) >= fields.Datetime.now() - timedelta(minutes=config.gebeta_get_settings()['undoMinutes'])
         if 'manager' not in _roles(user) and not (own and recent):
-            raise AccessError(_('Only a manager can undo this payment now.'))
+            raise AccessError(_('Only the cashier who handled this payment can undo it within the undo window.'))
         p.gebeta_reverse(reason)
         return self._answer(config, user)
 
@@ -524,11 +550,26 @@ class GebetaService(http.Controller):
             Request.create({'config_id': config.id, 'table_id': t.id, 'kind': 'call'})
         return self._answer(config, table=t)
 
+    @http.route('/gebeta/guest/call/cancel', type='json', auth='public', methods=['POST'], csrf=False)
+    @public_input
+    def guest_call_cancel(self, branch, table, visit):
+        """A guest takes back their waiter call before it has been answered."""
+        config = _branch(branch)
+        _hit(f'call:{client_ip()}', 60, 600)
+        t = _guest_table(config, table, visit)
+        request.env['gebeta.request'].sudo().search([
+            ('config_id', '=', config.id), ('table_id', '=', t.id), ('kind', '=', 'call'), ('done', '=', False),
+        ]).write({'done': True})
+        return self._answer(config, table=t)
+
     @http.route('/gebeta/request/resolve', type='json', auth='user', methods=['POST'], csrf=False)
     def resolve(self, id):
         user, config = self._staff_branch(SERVES)
         rid = int(str(id).removeprefix('R-')) if str(id).removeprefix('R-').isdigit() else 0
-        request.env['gebeta.request'].sudo().search([('id', '=', rid), ('config_id', '=', config.id)]).write({'done': True})
+        item = request.env['gebeta.request'].sudo().search([('id', '=', rid), ('config_id', '=', config.id)], limit=1)
+        if item.kind == 'paid' and (not (_roles(user) & {'cashier'}) or (_roles(user) & {'manager', 'owner'})):
+            raise AccessError(_('Only a cashier can verify a payment.'))
+        item.write({'done': True})
         return self._answer(config, user)
 
     # --- Giving something away ------------------------------------------------------------------
@@ -601,7 +642,9 @@ class GebetaService(http.Controller):
     @http.route('/gebeta/table/clear', type='json', auth='user', methods=['POST'], csrf=False)
     def clear(self, table):
         """The guests have gone: a fully paid bill is closed and the table waits to be cleaned."""
-        user, config = self._staff_branch(TAKES_PAYMENT)
+        user, config = self._staff_branch({'waiter', 'cashier'})
+        if _roles(user) & {'manager', 'owner'}:
+            raise AccessError(_('Only waiters and cashiers can clear a table.'))
         t = _table(config, table)
         order = _open_bill(t)
         if order:

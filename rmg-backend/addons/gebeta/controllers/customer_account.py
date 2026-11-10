@@ -173,7 +173,7 @@ class GebetaCustomerAccountController(http.Controller):
     def orders(self, token=''):
         account, _session = _account(token)
         tickets = request.env['gebeta.ticket'].sudo().search([('account_id', '=', account.id)], order='id desc', limit=50)
-        return [ticket.gebeta_ticket(guest=False) for ticket in tickets]
+        return [ticket.gebeta_ticket(guest=True) for ticket in tickets]
 
     @http.route('/gebeta/customer/logout', type='json', auth='public', methods=['POST'], csrf=False)
     @public_input

@@ -15,8 +15,7 @@ from odoo import _, http
 from odoo.exceptions import UserError
 from odoo.http import request
 
-from .main import _staff
-from .service import _need
+from .main import staff_branch
 
 TILL = {'cashier', 'manager'}
 
@@ -58,9 +57,7 @@ def _summary(session):
 
 class GebetaShift(http.Controller):
     def _till(self):
-        user = _staff()
-        _need(user, TILL)
-        return user, user.gebeta_branch_id.sudo()
+        return staff_branch(TILL)
 
     @http.route('/gebeta/shift', type='json', auth='user', methods=['POST'], csrf=False)
     def shift(self):
