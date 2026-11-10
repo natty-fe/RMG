@@ -6,7 +6,9 @@ import { useStore } from '../../lib/store'
 import { getSession } from '../../lib/session'
 import { backendOn, getPurchasing, saveSupplier, archiveSupplier, createPurchase, confirmPurchase, cancelPurchase, receivePurchase } from '../../lib/odoo'
 
-const field = 'clay-inset h-11 w-full rounded-xl border-0 px-3 text-sm font-semibold outline-none focus:ring-4 focus:ring-primary/15'
+// Purchasing inputs sit beside muted inventory rows, so give them a clear white
+// surface and defined edge instead of the same gray inset treatment as the row.
+const field = 'h-11 rounded-xl border border-slate-300 bg-white px-3 text-sm font-semibold text-foreground shadow-sm outline-none transition focus:border-primary focus:ring-4 focus:ring-primary/15'
 const num = `${field} tabular w-24 text-right`
 const stateChip = {
   draft: 'bg-muted text-muted-foreground',
@@ -29,7 +31,8 @@ function Suggestion({ group, supplier, onDone, act }) {
     <li className="rounded-xl border border-border p-3">
       <p className="font-semibold">{supplier ? supplier.name : t('po_no_supplier')}</p>
       {!supplier && <p className="text-sm text-muted-foreground">{t('po_no_supplier_d')}</p>}
-      <table className="mt-2 w-full text-sm">
+      <div className="mt-2 overflow-x-auto rounded-lg">
+      <table className="w-full min-w-[520px] text-sm">
         <thead className="text-left text-xs text-muted-foreground">
           <tr>
             <th className="py-1 font-semibold">{t('po_ingredient')}</th>
@@ -56,6 +59,7 @@ function Suggestion({ group, supplier, onDone, act }) {
           ))}
         </tbody>
       </table>
+      </div>
       {supplier && (
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <span className="tabular mr-auto text-sm font-bold">{formatETB(total, lang)}</span>
@@ -121,12 +125,12 @@ function SupplierForm({ supplier, onDone, onCancel, act }) {
         act(() => saveSupplier(form), onDone)
       }}
     >
-      <input value={form.name} onChange={(e) => set('name', e.target.value)} placeholder={t('po_sup_name')} aria-label={t('po_sup_name')} className={field} />
+      <input value={form.name} onChange={(e) => set('name', e.target.value)} placeholder={t('po_sup_name')} aria-label={t('po_sup_name')} className={`${field} w-full`} />
       <div className="grid gap-2 sm:grid-cols-2">
-        <input value={form.phone} onChange={(e) => set('phone', e.target.value)} placeholder={t('po_sup_phone')} aria-label={t('po_sup_phone')} inputMode="tel" className={field} />
-        <input value={form.tin} onChange={(e) => set('tin', e.target.value.replace(/\D/g, '').slice(0, 10))} placeholder={t('rc_tin')} aria-label={t('rc_tin')} inputMode="numeric" className={`${field} tabular`} />
+        <input value={form.phone} onChange={(e) => set('phone', e.target.value)} placeholder={t('po_sup_phone')} aria-label={t('po_sup_phone')} inputMode="tel" className={`${field} w-full`} />
+        <input value={form.tin} onChange={(e) => set('tin', e.target.value.replace(/\D/g, '').slice(0, 10))} placeholder={t('rc_tin')} aria-label={t('rc_tin')} inputMode="numeric" className={`${field} tabular w-full`} />
       </div>
-      <input value={form.note} onChange={(e) => set('note', e.target.value)} placeholder={t('po_sup_note')} aria-label={t('po_sup_note')} className={field} />
+      <input value={form.note} onChange={(e) => set('note', e.target.value)} placeholder={t('po_sup_note')} aria-label={t('po_sup_note')} className={`${field} w-full`} />
       <div className="flex gap-2">
         <Button size="sm" variant="secondary" type="button" onClick={onCancel}>
           {t('qr_cancel')}
