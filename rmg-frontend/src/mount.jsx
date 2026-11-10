@@ -2,7 +2,7 @@
 import './lib/safe-storage'
 import { lazy, StrictMode, Suspense, useEffect } from 'react'
 import { createRoot } from 'react-dom/client'
-import { BrowserRouter, HashRouter, Routes, Route } from 'react-router-dom'
+import { BrowserRouter, HashRouter, useLocation, useRoutes } from 'react-router-dom'
 import { MotionConfig, MotionGlobalConfig } from 'framer-motion'
 import { LangProvider } from './lib/i18n'
 import { StoreProvider } from './lib/store'
@@ -47,6 +47,11 @@ const shell = (
   </div>
 )
 
+function RouteErrorBoundary({ children }) {
+  const { pathname } = useLocation()
+  return <ErrorBoundary key={pathname}>{children}</ErrorBoundary>
+}
+
 // When a page first replaces the loading skeleton it appears at once, without fading in: a fade
 // right after the skeleton reads as a blink. Entrance animations come back once the first page is
 // on screen, so scrolling and later navigation still animate.
@@ -69,6 +74,7 @@ function AnimationsOn() {
 
 // Starts the app with these routes: all of them on the server, one area in each HTML file
 export function mount(routes) {
+  const routeContent = Array.isArray(routes) ? <RouteConfig routes={[...routes, { path: '*', element: <NotFound /> }]} /> : routes
   createRoot(document.getElementById('root')).render(
     <StrictMode>
       <MotionConfig reducedMotion="user">
@@ -76,14 +82,13 @@ export function mount(routes) {
           <ErrorBoundary>
             <StoreProvider>
               <Router>
-                <Suspense fallback={shell}>
-                  {/* Mounts together with the first page (same Suspense boundary), after its code has loaded */}
-                  <AnimationsOn />
-                  <Routes>
-                    {routes}
-                    <Route path="*" element={<NotFound />} />
-                  </Routes>
-                </Suspense>
+                <RouteErrorBoundary>
+                  <Suspense fallback={shell}>
+                    {/* Mounts together with the first page (same Suspense boundary), after its code has loaded */}
+                    <AnimationsOn />
+                    {routeContent}
+                  </Suspense>
+                </RouteErrorBoundary>
               </Router>
             </StoreProvider>
           </ErrorBoundary>
@@ -91,4 +96,8 @@ export function mount(routes) {
       </MotionConfig>
     </StrictMode>,
   )
+}
+
+function RouteConfig({ routes }) {
+  return useRoutes(routes)
 }

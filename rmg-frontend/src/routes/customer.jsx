@@ -1,5 +1,4 @@
 import { lazy } from 'react'
-import { Route } from 'react-router-dom'
 import platter from '../assets/guest/platter.webp'
 
 // Each area of the app loads when it is opened: a guest scanning a table doesn't download the
@@ -15,14 +14,12 @@ if (window.location.pathname === '/' && !platter.startsWith('data:')) {
   document.head.append(Object.assign(document.createElement('link'), { rel: 'preload', as: 'image', href: platter, fetchPriority: 'high' }))
 }
 
-export default (
-  <>
-    <Route path="/" element={<GuestHome />} />
-    <Route path="/restaurants" element={<Directory />} />
-    <Route path="/restaurants/:restaurantId" element={<RestaurantOrder />} />
-    <Route path="/account" element={<CustomerAccount />} />
-    <Route path="/help" element={<SiteInfo />} />
-    <Route path="/terms" element={<SiteInfo />} />
-    <Route path="/privacy" element={<SiteInfo />} />
-  </>
-)
+export default [
+  { path: '/', element: <GuestHome /> },
+  { path: '/restaurants', element: <Directory /> },
+  { path: '/restaurants/:restaurantId', element: <RestaurantOrder /> },
+  { path: '/account', element: <CustomerAccount /> },
+  { path: '/help', element: <SiteInfo /> },
+  { path: '/terms', element: <SiteInfo /> },
+  { path: '/privacy', element: <SiteInfo /> },
+]

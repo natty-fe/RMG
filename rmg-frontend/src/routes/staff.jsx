@@ -1,5 +1,4 @@
 import { lazy } from 'react'
-import { Route } from 'react-router-dom'
 
 const StaffSignIn = lazy(() => import('../pages/StaffSignIn'))
 const StaffLayout = lazy(() => import('../pages/staff/StaffLayout'))
@@ -37,29 +36,30 @@ export const staffScreens = [
   () => import('../components/AiChat'),
 ]
 
-export default (
-  <>
-    <Route path="/staff" element={<StaffSignIn />} />
-    <Route element={<StaffLayout />}>
-      <Route path="/staff/apps" element={<AppLauncher />} />
-      <Route path="/staff/dine-in" element={<DineIn />} />
-      <Route path="/staff/kitchen" element={<Kitchen />} />
-      <Route path="/staff/cashier" element={<Cashier />} />
-      <Route path="/staff/manager" element={<Manager />} />
-      <Route path="/staff/team" element={<Team />} />
-      <Route path="/staff/settings" element={<Settings />} />
-      <Route path="/staff/menu" element={<MenuAndQR />} />
-      <Route path="/staff/inventory" element={<Inventory />} />
-      <Route path="/staff/issues" element={<Issues />} />
-      <Route path="/staff/ai" element={<AiPage />} />
-      <Route path="/staff/cameras" element={<Cameras />} />
-      <Route path="/staff/updates" element={<Updates />} />
-      <Route path="/staff/help" element={<SiteInfo staff embedded />} />
-      <Route path="/staff/terms" element={<SiteInfo staff embedded />} />
-      <Route path="/staff/privacy" element={<SiteInfo staff embedded />} />
-    </Route>
-    <Route path="/help" element={<SiteInfo staff />} />
-    <Route path="/terms" element={<SiteInfo staff />} />
-    <Route path="/privacy" element={<SiteInfo staff />} />
-  </>
-)
+export default [
+  { path: '/staff', element: <StaffSignIn /> },
+  {
+    element: <StaffLayout />,
+    children: [
+      { path: '/staff/apps', element: <AppLauncher /> },
+      { path: '/staff/dine-in', element: <DineIn /> },
+      { path: '/staff/kitchen', element: <Kitchen /> },
+      { path: '/staff/cashier', element: <Cashier /> },
+      { path: '/staff/manager', element: <Manager /> },
+      { path: '/staff/team', element: <Team /> },
+      { path: '/staff/settings', element: <Settings /> },
+      { path: '/staff/menu', element: <MenuAndQR /> },
+      { path: '/staff/inventory', element: <Inventory /> },
+      { path: '/staff/issues', element: <Issues /> },
+      { path: '/staff/ai', element: <AiPage /> },
+      { path: '/staff/cameras', element: <Cameras /> },
+      { path: '/staff/updates', element: <Updates /> },
+      { path: '/staff/help', element: <SiteInfo staff embedded /> },
+      { path: '/staff/terms', element: <SiteInfo staff embedded /> },
+      { path: '/staff/privacy', element: <SiteInfo staff embedded /> },
+    ],
+  },
+  { path: '/help', element: <SiteInfo staff /> },
+  { path: '/terms', element: <SiteInfo staff /> },
+  { path: '/privacy', element: <SiteInfo staff /> },
+]
