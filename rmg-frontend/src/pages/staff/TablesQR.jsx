@@ -17,11 +17,7 @@ export function tableUrl(siteUrl, table) {
   if (backendOn && !branchId) return ''
   const path = backendOn ? `/order/${branchId}/${table.id}?k=${encodeURIComponent(table.secret)}` : `/order/${demoRestaurantId}/${table.id}`
   const requestedBase = String(siteUrl ?? '').trim()
-  if (import.meta.env.MODE === 'file') {
-    if (window.location.protocol === 'file:') return `${window.location.href.split('#')[0].replace(/staff.html$/, 'qr-menu.html')}#${path}`
-    const base = (requestedBase || import.meta.env.VITE_QR_MENU_URL || window.location.origin).replace(/\/+$/, '')
-    return `${base}/#${path}`
-  }
+  if (window.location.protocol === 'file:') return `${window.location.href.split('#')[0].replace(/staff.html$/, 'qr-menu.html')}#${path}`
   const configuredBase = requestedBase || import.meta.env.VITE_QR_MENU_URL || window.location.origin
   try {
     const normalized = /^[a-z][a-z\d+.-]*:\/\//i.test(configuredBase) ? configuredBase : `https://${configuredBase}`
@@ -273,11 +269,12 @@ function TableForm({ editing, onDone }) {
 
 export default function TablesQR({ embedded = false }) {
   const { t, pick } = useLang()
-  const { tables, settings, updateSetting, removeTable, areas } = useStore()
+  const { tables, settings, updateSetting, removeTableFromQr, areas } = useStore()
   const [editing, setEditing] = useState(null)
   const [preview, setPreview] = useState(null)
   const [confirmRemove, setConfirmRemove] = useState(null)
-  const [busy, setBusy] = useState(null)
+  const [removing, setRemoving] = useState(null)
+  const [removeErrors, setRemoveErrors] = useState({})
   const [printIds, setPrintIds] = useState([])
   const [justMade, setJustMade] = useState(null)
   const [freshTables, setFreshTables] = useState(null)
@@ -339,6 +336,20 @@ export default function TablesQR({ embedded = false }) {
   }
 
   const sorted = [...tables].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))
+  const confirmTableRemoval = async (tableId) => {
+    if (removing) return
+    setRemoving(tableId)
+    setRemoveErrors((current) => ({ ...current, [tableId]: '' }))
+    try {
+      const result = await removeTableFromQr(tableId)
+      if (result.error) setRemoveErrors((current) => ({ ...current, [tableId]: result.error }))
+      else setConfirmRemove(null)
+    } catch (error) {
+      setRemoveErrors((current) => ({ ...current, [tableId]: error?.message || 'Could not remove this table. Please try again.' }))
+    } finally {
+      setRemoving(null)
+    }
+  }
 
   return (
     <div>
@@ -346,13 +357,6 @@ export default function TablesQR({ embedded = false }) {
         <div>
           {!embedded && <h1 className="font-display text-2xl font-bold sm:text-3xl">{t('f_menu_t')}</h1>}
           <p className="text-muted-foreground">{t('qr_sub')}</p>
-          {backendOn && (qrLoadError || (freshTables && sorted.some((table) => !urlFor(table.id)))) && (
-            <p role="alert" className="mt-2 text-sm font-semibold text-destructive">
-              {qrLoadError
-                ? 'QR codes could not load from the server. Check your connection and manager access, then refresh.'
-                : 'The server did not provide QR access for these tables. Ask a manager to refresh the table setup.'}
-            </p>
-          )}
         </div>
         <div className="flex flex-wrap gap-2">
           <Button variant="secondary" onClick={downloadAll} disabled={downloadingAll || !sorted.length}>
@@ -420,18 +424,24 @@ export default function TablesQR({ embedded = false }) {
                     </p>
                   </div>
                 </div>
+                {backendOn && (qrLoadError || (freshTables && !urlFor(table.id))) && (
+                  <p role="alert" className="mt-3 rounded-xl border border-destructive/20 bg-destructive/5 px-3 py-2 text-xs font-semibold text-destructive">
+                    {qrLoadError
+                      ? 'QR access could not load. Check your connection and refresh this table.'
+                      : 'QR access is unavailable for this account. Sign in with a manager account or ask an admin to check its role.'}
+                  </p>
+                )}
                 {confirmRemove === table.id ? (
                   <div className="mt-4">
-                    <p className="text-sm font-semibold">{busy === table.id ? t('qr_busy') : t('qr_remove_q')}</p>
+                    <p className="text-sm font-semibold">{t('qr_remove_q')}</p>
+                    {removeErrors[table.id] && <p role="alert" className="mt-2 rounded-xl border border-destructive/20 bg-destructive/5 px-3 py-2 text-sm font-semibold text-destructive">{removeErrors[table.id]}</p>}
                     <div className="mt-2 flex gap-2">
-                      <Button size="sm" variant="secondary" className="flex-1" onClick={() => (setConfirmRemove(null), setBusy(null))}>
+                      <Button size="sm" variant="secondary" className="flex-1" disabled={removing === table.id} onClick={() => (setConfirmRemove(null), setRemoveErrors((current) => ({ ...current, [table.id]: '' })))}>
                         {t('qr_cancel')}
                       </Button>
-                      {busy !== table.id && (
-                        <Button size="sm" className="flex-1" onClick={() => (removeTable(table.id) ? setConfirmRemove(null) : setBusy(table.id))}>
-                          <Trash2 size={15} aria-hidden="true" /> {t('remove')}
-                        </Button>
-                      )}
+                      <Button size="sm" className="flex-1" disabled={removing === table.id} onClick={() => confirmTableRemoval(table.id)}>
+                        <Trash2 size={15} aria-hidden="true" /> {removing === table.id ? t('qr_removing') : t('remove')}
+                      </Button>
                     </div>
                   </div>
                 ) : (

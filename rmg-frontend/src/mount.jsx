@@ -14,7 +14,9 @@ const NotFound = lazy(() => import('./pages/NotFound'))
 
 // Opened from disk there is no server to handle paths, so fall back to #/ URLs. The pages built
 // by build:files (opened from disk, or hosted as plain files) keep their own address after the #
-const fileBuild = window.location.protocol === 'file:' || import.meta.env.MODE === 'file'
+// A file-mode bundle can still be hosted on Vercel. Only an actual file:// page needs hash routing;
+// on a web server, QR links use normal /order/... paths even when the bundle was built for files.
+const fileBuild = window.location.protocol === 'file:'
 const Router = fileBuild ? HashRouter : BrowserRouter
 
 // The installed app keeps working when the connection drops

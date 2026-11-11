@@ -567,6 +567,7 @@ export default {
   qr_err_taken: 'Lakkoofsi gabatee sun duraan jira.',
   qr_area: 'Bakka',
   qr_shape: 'Bifa',
+  qr_removing: 'Haqamaa jira…',
   qr_waiter_help: 'Booda fuula Hojjettootaa fi Gahee irraa tajaajilaa jijjiiruu dandeessa.',
   qr_round: 'Geengoo',
   qr_square: 'Iskuweerii',

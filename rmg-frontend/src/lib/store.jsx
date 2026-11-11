@@ -764,6 +764,35 @@ export function StoreProvider({ children }) {
     return { table, waiter }
   }
 
+  // QR cards need to keep a failed removal beside the table instead of only in the global banner.
+  const removeTableFromQr = async (id) => {
+    const prev = load()
+    const table = prev.tables.find((item) => item.id === id)
+    if (!table) return { error: 'This table is no longer available.' }
+    if (tableBusy(prev, id)) return { error: 'This table has an open bill or an order in progress.' }
+    const waiter = Object.keys(prev.assignments).find((staffId) => prev.assignments[staffId].includes(id)) ?? null
+    const next = {
+      ...prev,
+      tables: prev.tables.filter((item) => item.id !== id),
+      assignments: Object.fromEntries(Object.entries(prev.assignments).map(([staffId, list]) => [staffId, list.filter((tableId) => tableId !== id)])),
+      drafts: Object.fromEntries(Object.entries(prev.drafts).filter(([tableId]) => tableId !== id)),
+      requests: prev.requests.map((request) => request.tableId === id && !request.done ? { ...request, done: true } : request),
+    }
+    localStorage.setItem(KEY, JSON.stringify(next))
+    setState(next)
+    if (!backendOn || !getSession()) return { removed: { table, waiter } }
+
+    try {
+      const answer = await applyFloor(floorChanges(prev, next))
+      takeFloor(answer.floor)
+      if (answer.refused?.length) return { error: answer.refused.join(' ') }
+      return { removed: { table, waiter } }
+    } catch (error) {
+      try { takeFloor(await fetchFloor(staffBranch())) } catch { /* keep the local state if offline */ }
+      return { error: error?.message || 'Could not remove this table. Please try again.' }
+    }
+  }
+
   // Undo for removeTable: puts tables back with their waiter, unless the number was reused meanwhile
   const restoreTables = (removed) =>
     update((s) => {
@@ -1023,7 +1052,7 @@ export function StoreProvider({ children }) {
       value={{
         tickets, bills, drafts, assignments, requests, stations, profiles, settings, stock, tables, menu, ingredients, areas, tax: tax ?? demoTax,
         addDraft, setDraftQty, sendToKitchen, placeOrder, moveTicket, addPayment, confirmPayment, clearTable,
-        callWaiter, cancelCall, guestPay, resolveRequest, cancelOrder, toggleStation, setWorkerStations, setPhoto, updateSetting, setStock, saveTable, removeTable, saveDish, deleteDish, saveIngredient, deleteIngredient,
+        callWaiter, cancelCall, guestPay, resolveRequest, cancelOrder, toggleStation, setWorkerStations, setPhoto, updateSetting, setStock, saveTable, removeTable, removeTableFromQr, saveDish, deleteDish, saveIngredient, deleteIngredient,
         saveLayout, setTableService, saveArea, removeArea, moveGuests, mergeTables, splitTable, restoreTables, voidPayment, unvoidPayment, reversePayment, guestPayCancel,
         toggleAssignment, setTableWaiter, resetDemo, waiterFor, openBillFor, liveTicketsFor, tableStatus, floorStatus, discountBill, compItem, loadBranches,
         loaded: state.loaded, branches: state.branches, branchesAt: state.branchesAt, offline, waiting, visitEnded, guestWaiter: state.guestWaiter,
