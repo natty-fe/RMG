@@ -188,72 +188,13 @@ const dishImageAccents = {
 // A dish with nothing to choose (no options, extras or ingredients to leave out) can be added in one tap
 const isSimple = (m) => !m.options && !m.upgrades?.length && !(m.recipe ?? []).some((r) => r.optional)
 
-// "Goes well with", shown after a dish is added: each suggestion's Add opens that dish with all its
-// options; adding it brings this page back with its own suggestions, until the guest closes it
-function Suggestions({ drinks, foods, onPick }) {
-  const { t, pick, lang } = useLang()
-  const { settings: { categories } } = useStore()
-  if (!drinks.length && !foods.length) return null
-  // One compact row per dish: small photo, name, price and its own add button
-  const row = (r) => (
-    <li key={r.id} className="clay-sm flex items-center gap-2 rounded-xl p-1.5">
-      <span className="h-10 w-10 shrink-0 overflow-hidden rounded-lg" aria-hidden="true">
-        <DishImage item={r} size="h-full w-full" shape="rounded-none" sizes="2.5rem" className="aspect-auto shadow-none" />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="line-clamp-2 text-sm font-semibold leading-tight">{pick(r.name)}</span>
-        <span className="tabular block text-xs font-semibold text-primary">{formatETB(r.price, lang)}</span>
-      </span>
-      <button
-        type="button"
-        onClick={() => onPick(r)}
-        aria-label={`${t('item_add')} · ${pick(r.name)}`}
-        className="clay-btn grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-xl bg-primary text-white"
-      >
-        <Plus size={18} aria-hidden="true" />
-      </button>
-    </li>
-  )
-  // Food is split by menu section (mains, fasting, ...) so a long list stays easy to scan
-  const known = new Set(categories.map((c) => c.id))
-  const sections = [
-    ...categories.filter((c) => !c.drink).map((c) => [c, foods.filter((f) => f.category === c.id)]),
-    // Dishes in a section the menu doesn't list still show, under "Other"
-    [{ id: 'other', name: { en: t('menu_other'), am: t('menu_other') } }, foods.filter((f) => !known.has(f.category))],
-  ].filter(([, list]) => list.length)
-  return (
-    <section className="mt-6">
-      <h3 className="font-bold">{t('item_related')}</h3>
-      <div className={`mt-3 grid items-start gap-3 ${drinks.length && foods.length ? 'grid-cols-2' : 'grid-cols-1'}`}>
-        {drinks.length > 0 && (
-          <div className="min-w-0">
-            <h4 className="text-sm font-semibold text-muted-foreground">{t('menu_drinks')}</h4>
-            <ul className="mt-2 space-y-2">{drinks.map(row)}</ul>
-          </div>
-        )}
-        {foods.length > 0 && (
-          <div className="min-w-0">
-            <h4 className="text-sm font-semibold text-muted-foreground">{t('menu_foods')}</h4>
-            {sections.map(([c, list]) => (
-              <div key={c.id} className="mt-2">
-                <p className="text-xs font-semibold text-muted-foreground">{pick(c.name)}</p>
-                <ul className="mt-1 space-y-2">{list.map(row)}</ul>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-    </section>
-  )
-}
-
 // One portion as the stock rules need it
 const toPlate = (l) => ({ itemId: l.itemId, optionId: l.optionId, removed: l.removed ?? [], upgradeIds: l.upgradeIds ?? [], qty: l.qty })
 
-function ItemSheet({ item: picked, editing, stock, onClose, onOpen, canOrder = true }) {
+function ItemSheet({ item: picked, editing, stock, onClose, canOrder = true }) {
   const { t, pick, lang } = useLang()
   const { add, remove, lines } = useCart()
-  const { menu, ingredients, settings } = useStore()
+  const { menu, ingredients } = useStore()
   // Follow the live menu, so a choice the manager adds shows up while the sheet is open
   const item = picked && (menu.find((m) => m.id === picked.id) ?? picked)
   const ingName = (id) => ingredientName(ingredients, id)
@@ -262,7 +203,6 @@ function ItemSheet({ item: picked, editing, stock, onClose, onOpen, canOrder = t
   const [removed, setRemoved] = useState([])
   const [qty, setQty] = useState(1)
   const [note, setNote] = useState('')
-  const [added, setAdded] = useState(null) // after Add to order: { qty } while the suggestions show
 
   const choiceOut = (c) => Boolean(stock && c.dish && dishOut(menu, stock, c.dish))
   const upgradeOut = (u) => Boolean(stock && u.ing && !inStock(stock, u.ing))
@@ -274,7 +214,6 @@ function ItemSheet({ item: picked, editing, stock, onClose, onOpen, canOrder = t
     setRemoved(editing?.removed ?? [])
     setQty(editing?.qty ?? 1)
     setNote(editing?.note ?? '')
-    setAdded(null)
     // Only reset when a different dish (or line) is opened
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [picked, editing])
@@ -293,23 +232,12 @@ function ItemSheet({ item: picked, editing, stock, onClose, onOpen, canOrder = t
   const short = stock ? shortages(menu, stock, [...others, plate]) : []
   const canAdd = canOrder && !short.length && !(option && choiceOut(option))
   const unit = item.price + (option?.price ?? 0) + usableUpgrades.reduce((s, u) => s + u.price, 0)
-  // "Goes well with": every drink and every food that can be ordered now (available, not sold out),
-  // so after closing it the guest doesn't have to search the menu for the rest of their order
-  const drinkIds = new Set(settings.categories.filter((c) => c.drink).map((c) => c.id))
-  const orderable = menu.filter((m) => m.id !== item.id && m.available && !(stock && dishOut(menu, stock, m.id)))
-  const related = {
-    drinks: orderable.filter((m) => drinkIds.has(m.category)),
-    foods: orderable.filter((m) => !drinkIds.has(m.category)),
-  }
-  const suggestions = related.drinks.length + related.foods.length
   const toggle = (list, setList, id) => setList(list.includes(id) ? list.filter((x) => x !== id) : [...list, id])
 
   const save = () => {
     if (editing) remove(editing.key)
     add(item, { option, upgrades: usableUpgrades, removed: leftOut.filter((ing) => optional.some((r) => r.ing === ing)), qty, note: note.trim() })
-    // A new dish: say it was added and offer what goes with it; editing a line just closes
-    if (!editing && suggestions) setAdded({ qty })
-    else onClose()
+    onClose()
   }
 
   const hero = item.photo ? (
@@ -323,31 +251,6 @@ function ItemSheet({ item: picked, editing, stock, onClose, onOpen, canOrder = t
       </div>
     </div>
   ) : null
-
-  if (added)
-    return (
-      <Sheet
-        open
-        onClose={onClose}
-        label={t('item_added_title')}
-        footer={
-          <Button variant="secondary" size="lg" className="w-full" onClick={onClose}>
-            {t('fp_close')}
-          </Button>
-        }
-      >
-        <p role="status" className="flex items-center gap-3 pr-12 text-lg font-bold">
-          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-success-soft text-success">
-            <Check size={20} aria-hidden="true" />
-          </span>
-          <span>
-            {added.qty > 1 ? `${added.qty} × ` : ''}
-            {pick(item.name)} · {t('item_added')}
-          </span>
-        </p>
-        <Suggestions drinks={related.drinks} foods={related.foods} onPick={onOpen} />
-      </Sheet>
-    )
 
   return (
     <Sheet
@@ -1501,7 +1404,7 @@ function RestaurantPage({ scope }) {
         )}
       </AnimatePresence>
 
-      <ItemSheet item={selected?.item ?? null} editing={selected?.editing} stock={liveStock} canOrder={canOrder} onClose={() => setSelected(null)} onOpen={(next) => setSelected({ item: next })} />
+      <ItemSheet item={selected?.item ?? null} editing={selected?.editing} stock={liveStock} canOrder={canOrder} onClose={() => setSelected(null)} />
       <AboutDishSheet item={aboutItem} onClose={() => setAboutItem(null)} />
       <CartSheet
         open={cartOpen}
