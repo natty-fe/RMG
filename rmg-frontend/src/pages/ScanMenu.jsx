@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { QrCode } from 'lucide-react'
 import { Stage } from './TableWelcome'
@@ -16,9 +16,18 @@ const STEPS = ['scan_step1', 'scan_step2', 'scan_step3']
 export default function ScanMenu() {
   const { t } = useLang()
   const { tables } = useStore()
+  const navigate = useNavigate()
   // With the backend a table can only be opened from its own QR code, which holds the table's secret
   const tryTables = backendOn ? [] : tables.filter((x) => x.service !== 'out')
-  useEffect(() => prefetch(() => import('./RestaurantOrder')), [])
+  useEffect(() => {
+    // Some hosted copies of the QR app still use HashRouter. If a direct table URL is rewritten to
+    // the scan page, carry its path and secret into the hash route instead of leaving guests here.
+    if (/^\/order\/[\w-]+\/[\w-]+\/?$/.test(window.location.pathname)) {
+      navigate(`${window.location.pathname.replace(/\/$/, '')}${window.location.search}`, { replace: true })
+      return
+    }
+    return prefetch(() => import('./RestaurantOrder'))
+  }, [navigate])
 
   return (
     <Stage>
