@@ -541,6 +541,7 @@ export default function DineIn() {
   const [addingFor, setAddingFor] = useState(null) // a table opened from "Add order" starts on the menu
   const [paying, setPaying] = useState(false)
   const [assigning, setAssigning] = useState(false)
+  const [expandedSummary, setExpandedSummary] = useState(null)
   const [editing, setEditing] = useState(Boolean(kept) && isManager)
   const [undo, setUndo] = useState(null) // tables just removed, offered back for a few seconds
   const [selectedId, setSelectedId] = useState(null)
@@ -660,19 +661,35 @@ export default function DineIn() {
   const atStatus = (status) => ids.filter((id) => tableStatus(id) === status).length
   // The waiter's numbers: shown in the strip, and again on the filter tabs that stay in view
   const boardCounts = Object.fromEntries([['all', ids.length], ...['ordering', 'kitchen', 'ready', 'bill'].map((status) => [status, atStatus(status)])])
+  const summaryStat = (id) => ({
+    id,
+    onClick: () => setExpandedSummary((current) => current === id ? null : id),
+    active: expandedSummary === id,
+    activeTone: 'border-success ring-2 ring-success/30',
+  })
   const stats = isWaiter
     ? [
-        { label: t('dine_tables'), value: ids.length, icon: LayoutGrid },
-        { label: t('stat_free_all'), value: tables.filter((x) => floorStatus(x.id) === 'available').length, icon: CircleCheck, tone: 'text-success' },
-        ...['ordering', 'kitchen', 'ready', 'bill'].map((status) => ({ label: t(`tstat_${status}`), value: boardCounts[status], tone: orderTone[status], icon: { ordering: ClipboardList, kitchen: ChefHat, ready: BellRing, bill: Receipt }[status] })),
-        { label: t('stat_calling'), value: calls, alert: calls > 0, icon: ConciergeBell },
+        { ...summaryStat('tables'), label: t('dine_tables'), value: ids.length, icon: LayoutGrid },
+        { ...summaryStat('free'), label: t('stat_free_all'), value: tables.filter((x) => floorStatus(x.id) === 'available').length, icon: CircleCheck, tone: 'text-success' },
+        ...['ordering', 'kitchen', 'ready', 'bill'].map((status) => ({ ...summaryStat(status), label: t(`tstat_${status}`), value: boardCounts[status], tone: orderTone[status], icon: { ordering: ClipboardList, kitchen: ChefHat, ready: BellRing, bill: Receipt }[status] })),
+        { ...summaryStat('calls'), label: t('stat_calling'), value: calls, alert: calls > 0, icon: ConciergeBell },
       ]
     : [
-        { label: t('dine_tables'), value: ids.length, icon: LayoutGrid },
-        { label: t('stat_occupied'), value: counts.occupied + counts.attention, icon: Users, tone: 'text-warning' },
-        { label: t('stat_calling'), value: calls, alert: calls > 0, icon: ConciergeBell },
-        { label: t('tstat_ready'), value: ready, alert: ready > 0, icon: BellRing },
+        { ...summaryStat('tables'), label: t('dine_tables'), value: ids.length, icon: LayoutGrid },
+        { ...summaryStat('occupied'), label: t('stat_occupied'), value: counts.occupied + counts.attention, icon: Users, tone: 'text-warning' },
+        { ...summaryStat('calls'), label: t('stat_calling'), value: calls, alert: calls > 0, icon: ConciergeBell },
+        { ...summaryStat('ready'), label: t('tstat_ready'), value: ready, alert: ready > 0, icon: BellRing },
       ]
+  const summaryGroups = {
+    tables: visibleTables,
+    free: tables.filter((table) => floorStatus(table.id) === 'available'),
+    occupied: visibleTables.filter((table) => ['occupied', 'attention'].includes(floorStatus(table.id))),
+    ordering: visibleTables.filter((table) => tableStatus(table.id) === 'ordering'),
+    kitchen: visibleTables.filter((table) => tableStatus(table.id) === 'kitchen'),
+    ready: visibleTables.filter((table) => tableStatus(table.id) === 'ready'),
+    bill: visibleTables.filter((table) => tableStatus(table.id) === 'bill'),
+    calls: visibleTables.filter((table) => callingFor(table.id)),
+  }
   const unpaid = ids.filter((id) => {
     const b = openBillFor(id)
     return b && billDue(b) > confirmedPaid(b)
@@ -711,6 +728,42 @@ export default function DineIn() {
   return (
     <>
       <PageHeader title={t('app_dinein')} desc={isWaiter ? `${t('dine_desc_waiter')} ${t('my_tables')}: ${visibleTables.map((x) => x.name).join(', ') || '—'}` : t('dine_desc_mgr')} stats={stats} />
+
+      {expandedSummary && (
+        <section className="mb-4 rounded-2xl border border-success/30 bg-card p-4 shadow-sm" aria-live="polite">
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <h2 className="font-semibold">{stats.find((stat) => stat.id === expandedSummary)?.label}</h2>
+            <button type="button" onClick={() => setExpandedSummary(null)} className="min-h-10 rounded-lg px-3 text-sm font-semibold text-muted-foreground hover:bg-muted hover:text-foreground">
+              {t('fp_close')}
+            </button>
+          </div>
+          {summaryGroups[expandedSummary]?.length ? (
+            <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+              {summaryGroups[expandedSummary].map((table) => {
+                const canOpenTable = canOpen(table.id) && !assigning && !editing
+                const status = tableStatus(table.id)
+                const call = callingFor(table.id)
+                return (
+                  <li key={table.id}>
+                    <button type="button" disabled={!canOpenTable} onClick={() => open(table.id)} className="flex min-h-16 w-full items-center justify-between gap-3 rounded-xl border border-border bg-background px-3 py-2 text-left transition-colors hover:border-success/50 hover:bg-success-soft/30 disabled:cursor-default disabled:hover:border-border disabled:hover:bg-background">
+                      <span className="min-w-0">
+                        <span className="block font-semibold">{t('menu_table')} {table.name}</span>
+                        <span className="block truncate text-xs text-muted-foreground">{areaLabel(table.area)}</span>
+                      </span>
+                      <span className="flex shrink-0 flex-col items-end gap-1 text-xs font-semibold">
+                        <span>{t(`tstat_${status}`)}</span>
+                        {call && <span className="text-warning">{t(call === 'paid' ? 'req_paid' : 'req_call')}</span>}
+                      </span>
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+          ) : (
+            <p className="rounded-xl bg-muted px-3 py-3 text-sm text-muted-foreground">{t('dine_summary_empty')}</p>
+          )}
+        </section>
+      )}
 
       {/* Search, plan or list, and the manager's tools; the waiter's board has its own */}
       {isWaiter ? (

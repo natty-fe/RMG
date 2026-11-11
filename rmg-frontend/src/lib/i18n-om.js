@@ -119,6 +119,7 @@ export default {
   cam_this_device: 'Meeshaa kana',
   cam_try_device: 'Kaameraa meeshaa kanaa yaali',
   t_unsent: 'nyaata ammallee hin ergamne. Ajaja xumuruuf Ajaja dabali fi lakkoofsa gabatee kanaa fayyadami.',
+  dine_summary_empty: 'Gabateen cuunfaa kanaan wal simu hin jiru.',
   board_served_by: 'Kan tajaajilu',
   stat_free_all: 'Mana nyaataa keessatti duwwaa',
   t_guest_note: 'Ajajni keessummootaan bilbilaan ergame kallattiin kushinaa deema. Ajaja asitti kan dabaltu keessummoota bilbilaan ajajuu hin dandeenyeef qofa.',

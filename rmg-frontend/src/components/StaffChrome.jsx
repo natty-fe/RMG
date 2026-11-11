@@ -53,7 +53,8 @@ function StatCard({ stat, first }) {
       type="button"
       onClick={stat.onClick}
       aria-pressed={Boolean(stat.active)}
-      className={`board-stat ${box} cursor-pointer text-left transition-colors ${stat.active ? 'border-primary ring-1 ring-primary' : 'border-border hover:border-[#cbd2dc]'}`}
+      aria-expanded={Boolean(stat.active)}
+      className={`board-stat ${box} cursor-pointer text-left transition-colors ${stat.active ? (stat.activeTone ?? 'border-primary ring-1 ring-primary') : 'border-border hover:border-[#cbd2dc]'}`}
     >
       {body}
     </button>
