@@ -1300,7 +1300,7 @@ function RestaurantPage({ scope }) {
       </header>
       <GuestNotice />
 
-        <main className="mx-auto grid w-full max-w-[1600px] gap-6 px-4 pb-6 pt-3 sm:px-6 lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_360px]">
+        <main className={`mx-auto grid w-full max-w-[1600px] gap-6 px-4 pb-6 pt-3 sm:px-6 ${isTable ? 'lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_360px]' : ''}`}>
           <section className="min-w-0">
             {!isTable ? (
               <p role="status" className="mb-4 flex items-center gap-2 rounded-xl bg-primary/10 p-3 text-sm font-semibold text-primary"><QrCode size={18} aria-hidden="true" />{t('menu_scan_table_qr')}</p>
