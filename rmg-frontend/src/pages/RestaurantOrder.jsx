@@ -1075,9 +1075,11 @@ const DishCard = memo(function DishCard({ item, index, out, canOrder, isTable, a
           <p className="mt-1 min-h-9 line-clamp-2 text-xs text-muted-foreground sm:min-h-10 sm:text-sm">{pick(item.desc) || t('item_no_description')}</p>
         </div>
       </button>
-      <button type="button" onClick={() => onAbout(item)} aria-label={`${t('item_about')} · ${pick(item.name)}`} title={t('item_about')} className="dish-info absolute right-3 top-3 grid h-9 w-9 cursor-pointer place-items-center rounded-full bg-white/90 text-foreground shadow-sm transition-colors hover:bg-white">
-        <Info size={17} aria-hidden="true" />
-      </button>
+      {!isTable && (
+        <button type="button" onClick={() => onAbout(item)} aria-label={`${t('menu_about_dish')} · ${pick(item.name)}`} title={t('menu_about_dish')} className="dish-info absolute right-3 top-3 grid h-9 w-9 cursor-pointer place-items-center rounded-full bg-white/90 text-foreground shadow-sm transition-colors hover:bg-white">
+          <Info size={17} aria-hidden="true" />
+        </button>
+      )}
       <div className="mt-auto px-3 pb-3 pt-2 sm:px-4 sm:pb-4 sm:pt-3">
         {open && canOrder ? (
           <motion.button
@@ -1356,7 +1358,7 @@ function RestaurantPage({ scope }) {
               </div>
             </div>
             {items.length === 0 && <p className="mt-8 text-center text-muted-foreground">{t('menu_empty_cat')}</p>}
-            <ul className="mt-5 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-3 max-[359px]:grid-cols-1">
+            <ul className={`mt-5 grid grid-cols-2 gap-3 sm:gap-4 max-[359px]:grid-cols-1 ${isTable ? 'xl:grid-cols-3' : 'lg:grid-cols-4'}`}>
               {items.map((item, index) => {
                 const out = liveStock && dishOut(menu, liveStock, item.id)
                 return <DishCard key={item.id} item={item} index={index} out={Boolean(out)} canOrder={canOrder} isTable={isTable} added={justAdded === item.id} onAdd={quickAdd} onOpen={openItem} onAbout={setAboutItem} />

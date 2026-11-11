@@ -449,6 +449,7 @@ export default {
   item_choose: 'Filannoo filadhaa',
   item_order: 'Ajaji',
   item_about: 'Waa’ee nyaataa',
+  menu_about_dish: 'Waa’ee nyaata kanaa',
   item_story_title: 'Akkaataa itti qophaa’u fi seenaa isaa',
   item_story_missing: 'Mana nyaataa kanaan waa’ee qophii ykn seenaa aadaa nyaata kanaa hin dabalamin.',
   item_added: 'ajaja keessanitti dabalame',
