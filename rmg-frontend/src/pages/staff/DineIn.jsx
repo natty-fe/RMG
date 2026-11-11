@@ -609,7 +609,6 @@ export default function DineIn() {
       calling: callingFor(id),
       dim: !editing && !assigning && table && !passes(table),
       assigning,
-      mine: owner === activeWaiter,
     }
   }
 
