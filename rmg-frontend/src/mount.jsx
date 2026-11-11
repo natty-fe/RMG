@@ -24,11 +24,24 @@ if (import.meta.env.PROD && !fileBuild && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => null))
 }
 
-// A missing page chunk must not hard-reload the current route and discard what the manager typed.
-// Let the route error boundary show the failure so the manager can choose when to reload.
+// A deploy can replace a lazy-loaded page chunk while an older app shell is still open. Retry that
+// navigation once with the latest HTML; if it fails again, let the route error boundary show it.
+const PRELOAD_RETRY_KEY = 'rmg-preload-retry'
 window.addEventListener('vite:preloadError', (e) => {
   e.preventDefault()
-  console.error('RMG: A page module failed to load. The current page was kept open.', e.payload)
+  let retried = false
+  try {
+    retried = sessionStorage.getItem(PRELOAD_RETRY_KEY) === '1'
+    if (!retried) sessionStorage.setItem(PRELOAD_RETRY_KEY, '1')
+  } catch {
+    // If storage is blocked, show the error instead of risking an automatic reload loop.
+    retried = true
+  }
+  if (!retried) {
+    window.location.reload()
+    return
+  }
+  console.error('RMG: A page module failed to load after one retry.', e.payload)
 })
 
 // While a page's code loads: the same background and header bar as index.html, so nothing flashes
@@ -57,6 +70,11 @@ function RouteErrorBoundary({ children }) {
 MotionGlobalConfig.instantAnimations = true
 function AnimationsOn() {
   useEffect(() => {
+    try {
+      sessionStorage.removeItem(PRELOAD_RETRY_KEY)
+    } catch {
+      // Storage can be blocked in private browsing.
+    }
     let second
     const first = requestAnimationFrame(() => {
       second = requestAnimationFrame(() => {
