@@ -200,7 +200,7 @@ export default function Settings() {
             <Building2 size={14} aria-hidden="true" /> {session.branch}
           </p>
         </div>
-        <div className="flex w-full gap-2 sm:w-auto sm:flex-col">
+        <div className="w-full shrink-0 sm:w-52">
           <input
             ref={fileRef}
             type="file"
@@ -220,19 +220,21 @@ export default function Settings() {
               e.target.value = ''
             }}
           />
-          <Button variant="secondary" className="flex-1" onClick={() => fileRef.current.click()}>
+          <Button variant="secondary" className="w-full" onClick={() => fileRef.current?.click()}>
             <Camera size={17} aria-hidden="true" /> {hasPhoto ? t('set_photo_change') : t('set_photo_add')}
           </Button>
           {hasPhoto && (
-            <Button variant="ghost" className="flex-1" onClick={async () => {
+            <Button variant="ghost" className="mt-2 w-full" onClick={async () => {
               setPhotoError('')
               try { await setPhoto(session.id, null) } catch (error) { setPhotoError(error.message || t('acc_failed')) }
             }}>
               <Trash2 size={17} aria-hidden="true" /> {t('set_photo_remove')}
             </Button>
           )}
+          <div className="min-h-12 pt-2">
+            {photoError && <p role="alert" className="text-left text-sm font-semibold">{photoError}</p>}
+          </div>
         </div>
-        {photoError && <p role="alert" className="text-sm font-semibold text-danger">{photoError}</p>}
       </section>
 
       <AccountCard />
