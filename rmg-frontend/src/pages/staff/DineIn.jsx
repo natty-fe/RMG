@@ -533,7 +533,6 @@ export default function DineIn() {
   const [listArea, setListArea] = useState('all')
   // 'floor' plan of one area, 'list' of every table, or (the waiter's board) 'cards'
   const [mode, setMode] = useState(isWaiter ? 'cards' : 'floor')
-  const [orderFilter, setOrderFilter] = useState('all') // the waiter's board: tables at one order status
   const [query, setQuery] = useState('')
   const [q, setQ] = useState('')
   const [filters, setFilters] = useState({ status: 'all', shape: 'all' })
@@ -669,7 +668,7 @@ export default function DineIn() {
   })
   const stats = isWaiter
     ? [
-        { ...summaryStat('tables'), label: t('dine_tables'), value: ids.length, icon: LayoutGrid },
+        { ...summaryStat('tables'), label: t('board_all'), value: ids.length, icon: LayoutGrid },
         { ...summaryStat('free'), label: t('stat_free_all'), value: tables.filter((x) => floorStatus(x.id) === 'available').length, icon: CircleCheck, tone: 'text-success' },
         ...['ordering', 'kitchen', 'ready', 'bill'].map((status) => ({ ...summaryStat(status), label: t(`tstat_${status}`), value: boardCounts[status], tone: orderTone[status], icon: { ordering: ClipboardList, kitchen: ChefHat, ready: BellRing, bill: Receipt }[status] })),
         { ...summaryStat('calls'), label: t('stat_calling'), value: calls, alert: calls > 0, icon: ConciergeBell },
@@ -719,7 +718,7 @@ export default function DineIn() {
   // The waiter's board: their own tables first
   // The waiter's board: their own tables first, then the rest of the floor (free or not, nothing more)
   const boardTables = tables
-    .filter((x) => found(x) && (orderFilter === 'all' || (canOpen(x.id) && tableStatus(x.id) === orderFilter)))
+    .filter(found)
     .sort((a, b) => Number(canOpen(b.id)) - Number(canOpen(a.id)))
 
   const toolBtn = (active) =>
@@ -767,7 +766,7 @@ export default function DineIn() {
 
       {/* Search, plan or list, and the manager's tools; the waiter's board has its own */}
       {isWaiter ? (
-        <BoardToolbar filter={orderFilter} setFilter={setOrderFilter} counts={boardCounts} query={query} setQuery={setQuery} mode={mode} setMode={setMode} onNew={() => setModal({ kind: 'quick', mode: 'new' })} />
+        <BoardToolbar query={query} setQuery={setQuery} mode={mode} setMode={setMode} onNew={() => setModal({ kind: 'quick', mode: 'new' })} />
       ) : (
       <div className="flex flex-wrap items-center gap-2">
         <label className="relative block min-w-56 flex-1">

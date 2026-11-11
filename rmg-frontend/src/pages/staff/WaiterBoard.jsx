@@ -1,5 +1,4 @@
 import { useEffect, useRef } from 'react'
-import { motion } from 'framer-motion'
 import { Search, LayoutGrid, Map as MapIcon, ChevronRight, BellRing, PlusCircle, CircleSlash } from 'lucide-react'
 import { useLang, formatETB } from '../../lib/i18n'
 import { formatTime } from '../../lib/dates'
@@ -14,13 +13,10 @@ export const orderPill = {
   paid: 'bg-emerald-50 text-emerald-800',
 }
 export const orderTone = { ordering: 'text-sky-600', kitchen: 'text-amber-600', ready: 'text-emerald-600', bill: 'text-rose-600', paid: 'text-emerald-700' }
-export const orderFilters = ['all', 'ordering', 'kitchen', 'ready', 'bill']
-
 const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)
 
-// Stays at the top while the cards scroll: what to show (with how many), the search box
-// (Ctrl/⌘ K jumps to it), the way to see the tables, and a new order
-export function BoardToolbar({ filter, setFilter, counts, query, setQuery, mode, setMode, onNew }) {
+// Search (Ctrl/⌘ K jumps to it), the way to see the tables, and a new order.
+export function BoardToolbar({ query, setQuery, mode, setMode, onNew }) {
   const { t } = useLang()
   const search = useRef(null)
   useEffect(() => {
@@ -36,22 +32,7 @@ export function BoardToolbar({ filter, setFilter, counts, query, setQuery, mode,
 
   return (
     <>
-      <div className="board-toolbar sticky top-0 z-20 -mx-1 sm:top-[7.5rem] flex flex-col gap-2 bg-[#f4f5f7] px-1 pb-3 pt-2 lg:flex-row lg:gap-3">
-        <div role="tablist" aria-label={t('board_status')} className="flex min-w-0 gap-1 overflow-x-auto rounded-[0.875rem] border border-border bg-white p-1 lg:flex-[2] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {orderFilters.map((id) => (
-            <button
-              key={id}
-              role="tab"
-              aria-selected={filter === id}
-              onClick={() => setFilter(id)}
-              className={`board-tab relative flex min-h-10 flex-1 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-[0.625rem] px-3 text-sm ${filter === id ? 'font-semibold text-[#173f35]' : 'text-foreground hover:bg-muted'}`}
-            >
-              {filter === id && <motion.span layoutId="board-tab" className="absolute inset-0 rounded-[0.625rem] bg-[#e6f0eb]" transition={{ type: 'spring', stiffness: 400, damping: 34 }} />}
-              <span className="relative">{id === 'all' ? t('board_all') : t(`tstat_${id}`)}</span>
-              <span className={`tabular relative grid h-5 min-w-5 place-items-center rounded-full px-1.5 text-xs font-semibold ${counts[id] ? 'bg-[#173f35] text-white' : 'bg-muted text-muted-foreground'}`}>{counts[id] ?? 0}</span>
-            </button>
-          ))}
-        </div>
+      <div className="-mx-1 flex flex-col gap-2 px-1 pb-3 pt-2 lg:flex-row lg:items-center lg:gap-3">
         <label className="relative flex items-center rounded-[0.875rem] border border-border bg-white lg:min-w-56 lg:flex-1">
           <span className="sr-only">{t('fp_search')}</span>
           <Search size={18} className="pointer-events-none absolute left-4 text-muted-foreground" aria-hidden="true" />
