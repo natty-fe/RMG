@@ -17,7 +17,8 @@
   --color-muted-foreground: #747c76;
   --color-border: #dfe5e2;
   --color-success: #27845a;
-  --color-danger: #c74747;
+  --color-danger: #991b1b;
+  --color-destructive: #991b1b;
   --color-sidebar: #173f35;
   --color-footer: #173f35;
   --color-success-soft: #dcfce7;
@@ -171,7 +172,8 @@ body {
   --color-muted-foreground: #747c76;
   --color-border: #dfe5e2;
   --color-success: #27845a;
-  --color-danger: #c74747;
+  --color-danger: #991b1b;
+  --color-destructive: #991b1b;
   --color-success-soft: #dcfce7;
   --color-warning: #b45309;
   --color-warning-soft: #fef3c7;
@@ -328,7 +330,8 @@ body {
   --color-muted-foreground: #747c76;
   --color-border: #dfe5e2;
   --color-success: #27845a;
-  --color-danger: #c74747;
+  --color-danger: #991b1b;
+  --color-destructive: #991b1b;
   --color-success-soft: #dcfce7;
   --color-warning: #a16207;
   --color-warning-soft: #fef3c7;
@@ -1100,4 +1103,9 @@ html.boot-dark {
 @keyframes ai-shimmer {
   from { background-position: 200% 0; }
   to { background-position: -200% 0; }
+}
+
+/* Error copy should stay legible as a deep red across staff, guest and account screens. */
+[role='alert'] {
+  color: #7f1d1d;
 }

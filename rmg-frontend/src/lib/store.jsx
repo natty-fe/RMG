@@ -1043,6 +1043,7 @@ export function StoreProvider({ children }) {
     if (table?.service === 'out' && order === 'free' && !index.calling.has(tableId)) return 'out'
     if (order === 'ready' || index.calling.has(tableId)) return 'attention'
     if (order !== 'free') return 'occupied'
+    if (table?.occupied) return 'occupied'
     if (table?.service === 'cleaning') return 'cleaning'
     return 'available'
   }

@@ -86,4 +86,8 @@ class RestaurantTable(models.Model):
             'w': round(self.width) if self.gebeta_placed else None,
             'h': round(self.height) if self.gebeta_placed else None,
             'service': None if self.gebeta_status == 'available' else self.gebeta_status,
+            # A confirmed guest QR join is a seated party, even before their first order.
+            # Staff floor views receive this with the normal floor poll; closing the visit
+            # after payment or clearing the table makes it false again.
+            'occupied': bool(self.gebeta_visit),
         }
