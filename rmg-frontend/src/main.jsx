@@ -9,9 +9,10 @@ const AdminRoutes = lazy(() => import('./route-trees/admin'))
 
 function ActiveRoutes() {
   const { pathname } = useLocation()
+  const isQrDomain = window.location.hostname === 'rmg-qr.vercel.app'
   const isAdmin = pathname === '/admin' || pathname.startsWith('/admin/')
   const isStaff = pathname === '/staff' || pathname.startsWith('/staff/')
-  const isQr = pathname === '/scan' || pathname === '/order' || pathname.startsWith('/order/')
+  const isQr = isQrDomain || pathname === '/scan' || pathname === '/order' || pathname.startsWith('/order/')
   const RouteTree = isAdmin ? AdminRoutes : isStaff ? StaffRoutes : isQr ? QrRoutes : CustomerRoutes
   return <RouteTree />
 }
