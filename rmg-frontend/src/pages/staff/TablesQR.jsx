@@ -23,8 +23,9 @@ export function tableUrl(siteUrl, table) {
     const normalized = /^[a-z][a-z\d+.-]*:\/\//i.test(configuredBase) ? configuredBase : `https://${configuredBase}`
     const parsed = new URL(normalized)
     if (!['http:', 'https:'].includes(parsed.protocol)) return ''
-    const base = `${parsed.origin}${parsed.pathname}`.replace(/\/+$/, '')
-    return base + path
+    // QR menus are deployed at the site's root. Keeping a pasted path such as `/scan`
+    // here would produce `/scan/order/...`, which opens the instructions instead of a table.
+    return parsed.origin + path
   } catch {
     return ''
   }
@@ -175,6 +176,9 @@ function TableForm({ editing, onDone }) {
     if (saving) return
     const name = String(form.name).trim()
     if (!/^[\w-]{1,6}$/.test(name)) return setError(t('qr_err_number'))
+    if (!form.waiterId || !waiters.some((waiter) => waiter.id === form.waiterId)) {
+      return setError('Choose an active waiter for this table before saving it.')
+    }
     const id = editing?.id ?? `t${name.toLowerCase()}`
     if (!editing && tables.some((x) => x.id === id)) return setError(t('qr_err_taken'))
     // A new area, shape or size gets a fresh free spot on the floor plan
@@ -246,9 +250,11 @@ function TableForm({ editing, onDone }) {
         <select
           value={form.waiterId}
           onChange={(e) => set('waiterId', e.target.value)}
+          required
+          aria-invalid={Boolean(error && !form.waiterId)}
           className="clay-inset mt-1.5 h-12 w-full rounded-2xl border-0 px-4 font-semibold outline-none focus:ring-4 focus:ring-primary/15"
         >
-          <option value="">{t('assign_unassigned')}</option>
+          <option value="">Choose a waiter</option>
           {waiters.map((waiter) => <option key={waiter.id} value={waiter.id}>{waiter.name}</option>)}
         </select>
         <span className="mt-1 block text-xs text-muted-foreground">{t('qr_waiter_help')}</span>
