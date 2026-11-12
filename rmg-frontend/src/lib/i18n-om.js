@@ -245,6 +245,7 @@ export default {
   k_handed: 'Geessituuf kenname',
   cancel_order: 'Ajaja haqi',
   your_waiter: 'Tajaajilaa keessan',
+  waiter_menu: 'Tajaajilaa',
   waiter_profile: 'Piroofaayilii ilaali',
   waiter_unassigned: 'Gabatee kanaaf tajaajilaan hin ramadamne.',
   waiter_call: 'Waami',

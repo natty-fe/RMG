@@ -1118,17 +1118,33 @@ const DishCard = memo(function DishCard({ item, index, out, canOrder, isTable, a
 
 function GuestTableActions({ ordersTo, waiterTo, billTo, waiterCalled, canCall, onCallToggle, t, fixed = true }) {
   const [waiterMenuOpen, setWaiterMenuOpen] = useState(false)
-  return <nav aria-label={t('my_orders')} className={`${fixed ? 'fixed inset-x-0 bottom-0 z-40 border-t border-border bg-white/95 px-4 pb-[max(env(safe-area-inset-bottom),0.75rem)] pt-3 shadow-[0_-8px_24px_rgba(20,48,40,0.12)] backdrop-blur-md' : ''}`}>
+  const waiterMenuRef = useRef(null)
+  useEffect(() => {
+    if (!waiterMenuOpen) return undefined
+    const closeOutside = (event) => {
+      if (!waiterMenuRef.current?.contains(event.target)) setWaiterMenuOpen(false)
+    }
+    const closeOnEscape = (event) => {
+      if (event.key === 'Escape') setWaiterMenuOpen(false)
+    }
+    document.addEventListener('pointerdown', closeOutside)
+    document.addEventListener('keydown', closeOnEscape)
+    return () => {
+      document.removeEventListener('pointerdown', closeOutside)
+      document.removeEventListener('keydown', closeOnEscape)
+    }
+  }, [waiterMenuOpen])
+  return <nav aria-label={t('my_orders')} className={`guest-table-actions ${fixed ? 'fixed inset-x-0 bottom-0 z-40 border-t px-3 pb-[max(env(safe-area-inset-bottom),0.65rem)] pt-2' : ''}`}>
     <div className="mx-auto grid max-w-3xl grid-cols-3 gap-2">
-      <Button as={Link} to={ordersTo} variant="secondary" className="guest-table-action min-w-0 w-full px-2 text-xs sm:text-sm"><ClipboardList size={17} /><span className="truncate">{t('my_orders')}</span></Button>
-      <div className="relative min-w-0">
-        <Button type="button" aria-haspopup="menu" aria-expanded={waiterMenuOpen} onClick={() => setWaiterMenuOpen((open) => !open)} variant="secondary" className="guest-table-action min-w-0 w-full px-2 text-xs sm:text-sm"><UserRound size={17} /><span className="truncate">{t('your_waiter')}</span></Button>
-        {waiterMenuOpen && <div role="menu" className="absolute inset-x-0 bottom-[calc(100%+0.5rem)] z-50 grid min-w-44 gap-1 rounded-xl border border-border bg-white p-2 text-foreground shadow-xl">
-          <Button as={Link} to={waiterTo} role="menuitem" variant="ghost" className="guest-table-action min-h-11 w-full justify-start px-3 text-sm"><UserRound size={17} />{t('waiter_profile')}</Button>
-          <Button type="button" role="menuitem" disabled={!canCall} onClick={() => { onCallToggle(); setWaiterMenuOpen(false) }} variant="ghost" className="guest-table-action min-h-11 w-full justify-start px-3 text-sm"><ConciergeBell size={17} />{waiterCalled ? t('waiter_cancel') : t('welcome_call')}</Button>
+      <Button as={Link} to={ordersTo} variant="secondary" className="guest-table-action min-w-0 w-full flex-col gap-1 px-1.5 text-xs sm:text-sm"><span className="guest-table-action-icon"><ClipboardList size={17} /></span><span className="guest-table-action-label">{t('my_orders')}</span></Button>
+      <div ref={waiterMenuRef} className="relative min-w-0">
+        <Button type="button" aria-haspopup="menu" aria-expanded={waiterMenuOpen} onClick={() => setWaiterMenuOpen((open) => !open)} variant="secondary" className="guest-table-action min-w-0 w-full flex-col gap-1 px-1.5 text-xs sm:text-sm"><span className="guest-table-action-icon"><UserRound size={17} /></span><span className="guest-table-action-label">{t('waiter_menu')}</span></Button>
+        {waiterMenuOpen && <div role="menu" className="guest-waiter-menu glass absolute inset-x-0 bottom-[calc(100%+0.6rem)] z-50 grid min-w-44 gap-1 rounded-2xl p-2 text-foreground">
+          <Button as={Link} to={waiterTo} role="menuitem" variant="ghost" className="guest-waiter-option min-h-12 w-full justify-start px-3 text-sm"><UserRound size={17} />{t('waiter_profile')}</Button>
+          <Button type="button" role="menuitem" disabled={!canCall} onClick={() => { onCallToggle(); setWaiterMenuOpen(false) }} variant="ghost" className="guest-waiter-option min-h-12 w-full justify-start px-3 text-sm"><ConciergeBell size={17} />{waiterCalled ? t('waiter_cancel') : t('welcome_call')}</Button>
         </div>}
       </div>
-      <Button as={Link} to={billTo} variant="secondary" className="guest-table-action min-w-0 w-full px-2 text-xs sm:text-sm"><Receipt size={17} /><span className="truncate">{t('bill_short')}</span></Button>
+      <Button as={Link} to={billTo} variant="secondary" className="guest-table-action min-w-0 w-full flex-col gap-1 px-1.5 text-xs sm:text-sm"><span className="guest-table-action-icon"><Receipt size={17} /></span><span className="guest-table-action-label">{t('bill_short')}</span></Button>
     </div>
   </nav>
 }
