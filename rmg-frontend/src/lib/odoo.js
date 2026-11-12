@@ -94,8 +94,17 @@ async function callOdoo(path, params) {
 
 const sbUrl = (import.meta.env.VITE_SUPABASE_URL ?? '').replace(/\/+$/, '')
 const sbKey = import.meta.env.VITE_SUPABASE_ANON_KEY ?? ''
-// The signed-in staff member's Supabase Auth session on this device: { access, refresh, expiresAt }
+// Supabase Auth session for this browser tab: { access, refresh, expiresAt }.
+// Staff identity is already tab-scoped in sessionStorage. Keeping the auth token in localStorage
+// let another role signed in from a neighboring tab replace the token used by this tab's requests.
 const SB_SESSION = 'gebeta-sb-session'
+// Remove the old shared token left by builds that stored auth in localStorage. It must not be
+// reused by any tab because it may belong to a different staff member.
+try {
+  localStorage.removeItem(SB_SESSION)
+} catch {
+  // Storage can be unavailable in restricted browser contexts; the session still stays tab-local.
+}
 const REFRESH_EARLY_MS = 60000 // refresh a token this long before it runs out
 // Staff sign in with their staff ID; their Auth account uses an address made from it, never mailed
 const staffEmail = (id) => `${String(id).trim().toLowerCase()}@staff.rmg.app`
@@ -108,15 +117,15 @@ const ended = () => new BackendError('Your session has ended. Sign in again.', {
 
 function sbSession() {
   try {
-    return JSON.parse(localStorage.getItem(SB_SESSION))
+    return JSON.parse(sessionStorage.getItem(SB_SESSION))
   } catch {
     return null
   }
 }
 function keepSession(answer) {
-  if (!answer) return localStorage.removeItem(SB_SESSION)
+  if (!answer) return sessionStorage.removeItem(SB_SESSION)
   const expiresAt = answer.expires_at ? answer.expires_at * 1000 : Date.now() + (answer.expires_in ?? 3600) * 1000
-  localStorage.setItem(SB_SESSION, JSON.stringify({ access: answer.access_token, refresh: answer.refresh_token, expiresAt }))
+  sessionStorage.setItem(SB_SESSION, JSON.stringify({ access: answer.access_token, refresh: answer.refresh_token, expiresAt }))
 }
 
 async function sbFetch(path, body, token, method = 'POST') {
