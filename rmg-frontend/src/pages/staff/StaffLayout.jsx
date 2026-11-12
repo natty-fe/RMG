@@ -58,10 +58,13 @@ function SyncBanner() {
       </p>
     )
   if (!syncError) return null
+  const message = syncError === 'sync_unavailable' || /Cannot read properties of null \(reading 'who'\)/i.test(syncError)
+    ? t('sync_refresh_error')
+    : syncError
   return (
     <div role="alert" className="flex items-center gap-3 border-b border-red-200 bg-red-50 px-4 py-2 text-sm font-semibold text-red-800">
       <CloudOff size={16} className="shrink-0" aria-hidden="true" />
-      <span className="min-w-0 flex-1">{syncError}</span>
+      <span className="min-w-0 flex-1">{message}</span>
       <button onClick={clearSyncError} aria-label={t('fp_close')} className="grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-lg hover:bg-red-100">
         <X size={16} />
       </button>

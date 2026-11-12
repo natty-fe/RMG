@@ -579,11 +579,14 @@ class GebetaService(http.Controller):
 
     @http.route('/gebeta/guest/call', type='json', auth='public', methods=['POST'], csrf=False)
     @public_input
-    def guest_call(self, branch, table, visit):
+    def guest_call(self, branch, table, visit=None, secret=None):
         config = _branch(branch)
         if not config.gebeta_get_settings()['guestCall']:
             raise UserError(_('Please ask a member of staff.'))
-        t = _guest_table(config, table, visit)
+        t = _table(config, table, staff=False)
+        if not (t.gebeta_visit_ok(visit) or same(t.gebeta_secret, secret)):
+            raise AccessError(_('Scan the QR code on your table again.'))
+        _hit(f'call:{client_ip()}', 60, 600)
         Request = request.env['gebeta.request'].sudo()
         if not Request.search_count([('table_id', '=', t.id), ('kind', '=', 'call'), ('done', '=', False)]):
             Request.create({'config_id': config.id, 'table_id': t.id, 'kind': 'call'})
@@ -591,11 +594,13 @@ class GebetaService(http.Controller):
 
     @http.route('/gebeta/guest/call/cancel', type='json', auth='public', methods=['POST'], csrf=False)
     @public_input
-    def guest_call_cancel(self, branch, table, visit):
+    def guest_call_cancel(self, branch, table, visit=None, secret=None):
         """A guest takes back their waiter call before it has been answered."""
         config = _branch(branch)
         _hit(f'call:{client_ip()}', 60, 600)
-        t = _guest_table(config, table, visit)
+        t = _table(config, table, staff=False)
+        if not (t.gebeta_visit_ok(visit) or same(t.gebeta_secret, secret)):
+            raise AccessError(_('Scan the QR code on your table again.'))
         request.env['gebeta.request'].sudo().search([
             ('config_id', '=', config.id), ('table_id', '=', t.id), ('kind', '=', 'call'), ('done', '=', False),
         ]).write({'done': True})

@@ -1322,7 +1322,16 @@ function RestaurantPage({ scope }) {
     const unreachable = (!restaurant && branchesAt === -1) || access.state === 'offline' || (!loaded && offline)
     if (unreachable) return <Waiting title={t('rest_unreachable_title')} sub={t('rest_unreachable_sub')} onRetry={() => window.location.reload()} />
     if (access.state === 'bad') return <Waiting title={t('qr_bad_title')} sub={t('qr_bad_sub')} />
-    if (access.state === 'code') return <TableCode onJoin={access.join} />
+    if (access.state === 'code') {
+      const label = tables.find((x) => x.id === tableId)?.name ?? tableId.replace(/^t/i, '')
+      return <TableCode
+        tableLabel={label}
+        onJoin={access.join}
+        waiterCalled={waiterCalled}
+        canCall={settings.guestCall}
+        onCallToggle={() => (waiterCalled ? cancelCall(tableId, restaurantId, { reportError: false }) : callWaiter(tableId, restaurantId, { reportError: false }))}
+      />
+    }
     if (!branchesAt || access.state === 'joining' || (restaurant && !loaded)) return <Waiting />
   }
   if (isTable && access.state === 'rate') return <TableRating onFinish={access.finishRating} />
@@ -1409,7 +1418,7 @@ function RestaurantPage({ scope }) {
           {cancelConfirm === order.number && cancelError && <p role="alert" className="mt-1 text-sm font-semibold text-red-800">{cancelError}</p>}
         </li>
       })}</ul> : <p className="rounded-xl bg-muted p-4 text-muted-foreground">{t('cart_empty')}</p>}
-      <GuestTableActions ordersTo={tablePage('orders')} waiterTo={tablePage('waiter')} billTo={tablePage('bill')} waiterCalled={waiterCalled} canCall={settings.guestCall} onCallToggle={() => (waiterCalled ? cancelCall(tableId) : callWaiter(tableId))} t={t} />
+          <GuestTableActions ordersTo={tablePage('orders')} waiterTo={tablePage('waiter')} billTo={tablePage('bill')} waiterCalled={waiterCalled} canCall={settings.guestCall} onCallToggle={() => (waiterCalled ? cancelCall(tableId) : callWaiter(tableId))} t={t} />
     </GuestTableSubpage>
   }
   if (isTable && view === 'bill') {

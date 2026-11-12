@@ -352,8 +352,12 @@ export function StoreProvider({ children }) {
         const visit = scope?.table ? visitFor(scope.branch, scope.table)?.visit : null
         const answer = await poll({ ...(!staff && { branch: scope.branch, table: visit ? scope.table : null, visit, tickets: myTickets() }), stamps: stamps.current })
         if (stopped || pending.current || changes.current !== seen) return
+        if (!answer || typeof answer !== 'object') {
+          setSyncError('sync_unavailable')
+          return
+        }
         setOffline(false)
-        if (staff && answer.who !== 'staff') return window.dispatchEvent(new Event('gebeta-session-ended'))
+        if (staff && answer?.who !== 'staff') return window.dispatchEvent(new Event('gebeta-session-ended'))
         if (answer.floor) takeFloor(answer.floor)
         if (answer.service) takeService(answer.service)
         if (answer.catalogue) takeCatalogue(answer.catalogue)
@@ -598,9 +602,12 @@ export function StoreProvider({ children }) {
         }))
 
   // Guest asks their waiter to come and take payment (one open call per table)
-  const callWaiter = (tableId) =>
+  const callWaiter = (tableId, branchOverride, { reportError = true } = {}) =>
     backendOn
-      ? serve('/gebeta/guest/call', atTable(tableId))
+      ? (() => {
+          const branch = branchOverride ?? guestScope()?.branch
+          return serve('/gebeta/guest/call', { ...atTable(tableId), branch, secret: visitFor(branch, tableId)?.secret ?? null }, { reportError })
+        })()
       : update((s) =>
       s.requests.some((r) => r.tableId === tableId && r.kind === 'call' && !r.done)
         ? s
@@ -608,9 +615,12 @@ export function StoreProvider({ children }) {
     )
 
   // The guest takes their call back before the waiter answers it
-  const cancelCall = (tableId) =>
+  const cancelCall = (tableId, branchOverride, { reportError = true } = {}) =>
     backendOn
-      ? serve('/gebeta/guest/call/cancel', atTable(tableId))
+      ? (() => {
+          const branch = branchOverride ?? guestScope()?.branch
+          return serve('/gebeta/guest/call/cancel', { ...atTable(tableId), branch, secret: visitFor(branch, tableId)?.secret ?? null }, { reportError })
+        })()
       : update((s) => ({ ...s, requests: s.requests.map((r) => (r.tableId === tableId && r.kind === 'call' && !r.done ? { ...r, done: true } : r)) }))
 
   // Guest pays from their own phone and gives the transaction number from the payment message. This

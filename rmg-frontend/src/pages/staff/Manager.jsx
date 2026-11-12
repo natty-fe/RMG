@@ -361,7 +361,7 @@ export default function Manager({ home = false, extra = null }) {
   const [error, setError] = useState('')
 
   useEffect(() => {
-    if (!backendOn) return
+    if (!backendOn || home) return
     let live = true
     setError('')
     const load = () => call('/gebeta/report', { days }).then((r) => live && setReport(r), (e) => live && setError(e.message))
@@ -371,9 +371,9 @@ export default function Manager({ home = false, extra = null }) {
       live = false
       clearInterval(id)
     }
-  }, [days, store.tickets])
+  }, [days, home, store.tickets])
 
-  const r = backendOn ? report : demoReport(store)
+  const r = home ? null : backendOn ? report : demoReport(store)
   const periods = [
     [1, t('rp_today')],
     [7, t('rp_7')],
@@ -386,6 +386,10 @@ export default function Manager({ home = false, extra = null }) {
   const sparkBills = r?.series?.map((s) => s.bills) ?? []
   const firstName = session?.name?.split(' ')[0]
   const topWaiter = Math.max(1, ...(r?.waiters ?? []).map((w) => w.sales))
+  const activeOrders = store.tickets.filter((ticket) => ['pending', 'accepted', 'preparing', 'ready'].includes(ticket.status))
+  const occupiedTables = store.tables.filter((table) => store.floorStatus(table.id) === 'occupied').length
+  const readyOrders = store.tickets.filter((ticket) => ticket.status === 'ready').length
+  const kitchenOrders = store.tickets.filter((ticket) => ['accepted', 'preparing'].includes(ticket.status)).length
 
   const periodPicker = backendOn && (
     <select
@@ -402,11 +406,12 @@ export default function Manager({ home = false, extra = null }) {
 
   return (
     <div className="manager-dashboard">
-      <PageHeader title={home ? t('m_dashboard') : t('m_title')} desc={`${t('apps_hello')}${firstName ? `, ${firstName}` : ''}. ${t('m_today_note')}`}>
+      <PageHeader title={home ? t('m_dashboard') : t('app_reports')} desc={`${t('apps_hello')}${firstName ? `, ${firstName}` : ''}. ${home ? t('m_today_note') : t('rp_page_desc')}`}>
         <span className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-border bg-card px-3 text-sm font-semibold">
           {formatDate(new Date(), lang, { day: 'numeric', month: 'long', year: 'numeric' })}
           <CalendarDays size={16} className="text-muted-foreground" aria-hidden="true" />
         </span>
+        {home && <Link to="/staff/manager" className="inline-flex min-h-10 items-center justify-center rounded-xl bg-primary px-3 text-sm font-semibold text-primary-foreground hover:bg-primary/90">{t('rp_open_page')}</Link>}
       </PageHeader>
 
       {error && (
@@ -419,9 +424,24 @@ export default function Manager({ home = false, extra = null }) {
           <Info size={15} aria-hidden="true" /> {t('rp_demo')}
         </p>
       )}
-      {!r && !error && <p className="text-sm text-muted-foreground">{t('tax_loading')}</p>}
+      {home && (
+        <>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <StatCard icon={UtensilsCrossed} tone="green" label={t('rp_occupancy')} value={`${occupiedTables} / ${store.tables.length}`} note={t('fs_occupied')} />
+            <StatCard icon={ShoppingBag} tone="info" label={t('m_orders')} value={activeOrders.length} note={t('m_live')} />
+            <StatCard icon={ChefHat} tone="gold" label={t('rp_kitchen')} value={kitchenOrders} note={t('m_team')} />
+            <StatCard icon={Clock} tone="green" label={t('status_ready')} value={readyOrders} note={t('m_recent')} />
+          </div>
+          <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-12">
+            <Occupancy />
+            <RecentOrders />
+            <AcceptedOrders />
+          </div>
+        </>
+      )}
+      {!home && !r && !error && <p className="text-sm text-muted-foreground">{t('tax_loading')}</p>}
 
-      {r && (
+      {!home && r && (
         <>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <StatCard icon={TrendingUp} tone="gold" label={t('rp_sales')} value={money(r.kpis.sales)} note={`${t('rp_average')}: ${money(r.kpis.average)}`} spark={sparkSales} sparkColor={GOLD} />

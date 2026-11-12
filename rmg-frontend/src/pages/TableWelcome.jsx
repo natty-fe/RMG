@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowLeft, Star } from 'lucide-react'
+import { ArrowLeft, Star, ConciergeBell } from 'lucide-react'
 import { Button, LangToggle } from '../components/ui'
 import GuestAccountMenu from '../components/GuestAccountMenu'
 import GuestThemeToggle, { useGuestTheme } from '../components/GuestThemeToggle'
@@ -31,13 +31,16 @@ export function Stage({ back, table = false, children }) {
 }
 
 // Others at this table have ordered, so this phone needs the table's code to join them
-export function TableCode({ onJoin }) {
+export function TableCode({ tableLabel, onJoin, waiterCalled = false, canCall = true, onCallToggle }) {
   const { t } = useLang()
   const [code, setCode] = useState('')
   const [wrong, setWrong] = useState(false)
+  const [calling, setCalling] = useState(false)
+  const [callError, setCallError] = useState('')
   return (
     <Stage table>
       <div className="mt-8 grid h-14 w-14 place-items-center rounded-full bg-muted text-xl font-bold text-foreground"><span aria-hidden="true">#</span></div>
+      <p className="mt-3 rounded-full bg-primary/10 px-3 py-1 text-sm font-semibold text-primary">{t('menu_table')} {tableLabel}</p>
       <form
         className="mt-7 w-full"
         onSubmit={async (e) => {
@@ -67,6 +70,28 @@ export function TableCode({ onJoin }) {
           {t('code_join')}
         </Button>
       </form>
+      {onCallToggle && (
+        <div className="mt-5 w-full border-t border-border pt-4">
+          {waiterCalled && <p role="status" className="mb-2 text-sm font-semibold text-success">{t('waiter_called')}</p>}
+          <Button
+            type="button"
+            variant="secondary"
+            className="w-full"
+            disabled={!canCall || calling}
+            onClick={async () => {
+              setCalling(true)
+              setCallError('')
+              const result = await onCallToggle()
+              if (result?.error) setCallError(result.error)
+              setCalling(false)
+            }}
+          >
+            <ConciergeBell size={18} aria-hidden="true" />
+            {calling ? t('working') : waiterCalled ? t('waiter_cancel') : t('welcome_call')}
+          </Button>
+          {callError && <p role="alert" className="mt-2 text-left text-sm font-semibold text-red-800">{callError}</p>}
+        </div>
+      )}
     </Stage>
   )
 }
