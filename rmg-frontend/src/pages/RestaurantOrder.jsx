@@ -1,7 +1,7 @@
 import { memo, useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import { motion, AnimatePresence, useMotionValue, useTransform } from 'framer-motion'
-import { MessageSquareWarning, ArrowLeft, ArrowRight, Plus, Minus, ShoppingBag, ClipboardList, X, CircleCheck, Clock, ChefHat, AlertTriangle, Utensils, Bell, BellRing, Receipt, Smartphone, Check, Trash2, Search, Info, MapPin, ConciergeBell, QrCode, UserRound } from 'lucide-react'
+import { MessageSquareWarning, ArrowLeft, ArrowRight, Plus, Minus, ShoppingBag, ClipboardList, X, CircleCheck, Clock, ChefHat, AlertTriangle, Utensils, Bell, BellRing, Receipt, Smartphone, Check, Trash2, Search, Info, MapPin, ConciergeBell, QrCode, UserRound, SlidersHorizontal, ChevronDown } from 'lucide-react'
 import GuestUpdates from '../components/GuestUpdates'
 import { UpdatesBell } from '../components/GuestHeaderMenus'
 import { LangToggle, Button, StatusBadge, Logo } from '../components/ui'
@@ -1199,12 +1199,29 @@ function RestaurantPage({ scope }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- when the guest's place changes
   }, [restaurantId, tableId, access.state])
   const tableWaiter = isTable && isDemo ? waiterFor(tableId) : null
+  useEffect(() => {
+    if (!filtersOpen) return undefined
+    const closeOutside = (event) => {
+      if (!menuToolbarRef.current?.contains(event.target)) setFiltersOpen(false)
+    }
+    const closeOnEscape = (event) => {
+      if (event.key === 'Escape') setFiltersOpen(false)
+    }
+    document.addEventListener('pointerdown', closeOutside)
+    document.addEventListener('keydown', closeOnEscape)
+    return () => {
+      document.removeEventListener('pointerdown', closeOutside)
+      document.removeEventListener('keydown', closeOnEscape)
+    }
+  }, [filtersOpen])
   // Only the demo branch has live stock; other restaurants skip stock checks
   const liveStock = isDemo ? stock : null
   // Orders are only available to guests who arrived through a table QR code.
   const mode = 'dinein'
   const [cat, setCat] = useState('all')
   const [menuQuery, setMenuQuery] = useState('')
+  const [filtersOpen, setFiltersOpen] = useState(false)
+  const menuToolbarRef = useRef(null)
   const [selected, setSelected] = useState(null)
   const [aboutItem, setAboutItem] = useState(null)
   const [cartOpen, setCartOpen] = useState(false)
@@ -1501,25 +1518,28 @@ function RestaurantPage({ scope }) {
             <RestaurantBanner restaurant={restaurant} isTable={isTable} tableLabel={tableLabel} report={<GuestReport branch={restaurantId} tableId={tableId} />} darkTheme={darkTheme} />
             <GuestUpdates restaurantId={restaurant.id} restaurantName={pick(restaurant.name)} onOpenDish={isTable ? openItem : setAboutItem} />
             {sentOrder && <p role="status" className="my-3 flex items-center gap-2 rounded-xl border border-success/20 bg-success-soft px-4 py-3 text-sm font-semibold text-success"><CircleCheck size={17} aria-hidden="true" />{t('placed_title')} · {t('placed_number')} {sentOrder}</p>}
-            <div id="guest-menu" className="guest-menu-toolbar sticky top-16 z-30 flex w-full scroll-mt-20 flex-col gap-1 rounded-2xl border border-border bg-white/95 px-2 py-1.5 shadow-sm backdrop-blur-xl">
-              <label className="relative block min-w-0"><span className="sr-only">{t('menu_search')}</span><Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" /><input value={menuQuery} onChange={(e) => setMenuQuery(e.target.value)} placeholder={t('menu_search')} className="guest-menu-search h-10 w-full rounded-lg border border-border bg-muted/50 pl-9 pr-3 text-sm outline-none focus:border-primary" /></label>
-              <div className="guest-menu-categories flex gap-2 overflow-x-auto" role="group" aria-label={t('menu_categories')}>
+            <div ref={menuToolbarRef} id="guest-menu" className="guest-menu-toolbar sticky top-16 z-30 w-full scroll-mt-20 rounded-2xl border border-border bg-white/95 p-2 shadow-sm backdrop-blur-xl">
+              <div className="guest-menu-search-row flex min-w-0 items-center gap-2">
+                <label className="guest-menu-search-field relative block min-w-0 flex-1"><span className="sr-only">{t('menu_search')}</span><Search size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground" /><input value={menuQuery} onChange={(e) => setMenuQuery(e.target.value)} placeholder={t('menu_search')} className="guest-menu-search h-12 w-full rounded-xl border border-border bg-muted/50 pl-11 pr-11 text-base outline-none transition focus:border-primary focus:bg-white" />{menuQuery && <button type="button" onClick={() => setMenuQuery('')} aria-label={t('menu_clear_search')} className="absolute right-2 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-lg text-muted-foreground transition hover:bg-muted hover:text-foreground active:bg-primary active:text-white"><X size={17} /></button>}</label>
+                <button type="button" aria-label={cat === 'all' ? t('menu_filter') : `${t('menu_filter')}: ${pick(categoryOptions.find((option) => option.id === cat)?.name ?? { en: t('menu_filter') })}`} aria-expanded={filtersOpen} aria-controls="guest-menu-filter-options" onClick={() => setFiltersOpen((open) => !open)} className={`guest-menu-filter-button inline-flex h-12 shrink-0 items-center justify-center gap-2 rounded-xl border px-3 font-semibold transition ${filtersOpen || cat !== 'all' ? 'is-active' : ''}`}><SlidersHorizontal size={17} aria-hidden="true" /><span className="max-[380px]:hidden">{cat === 'all' ? t('menu_filter') : pick(categoryOptions.find((option) => option.id === cat)?.name ?? { en: t('menu_filter') })}</span><ChevronDown size={15} className={`transition-transform ${filtersOpen ? 'rotate-180' : ''}`} aria-hidden="true" /></button>
+              </div>
+              {filtersOpen && <div id="guest-menu-filter-options" className="guest-menu-filter-options mt-2 flex flex-wrap gap-2" role="group" aria-label={t('menu_categories')}>
                 {categoryOptions.map((option) => (
                   <button
                     key={option.id}
                     type="button"
                     aria-pressed={cat === option.id}
-                    onClick={() => setCat(option.id)}
-                    className={`min-h-10 shrink-0 rounded-full px-4 text-sm font-semibold transition-colors ${
+                    onClick={() => { setCat(option.id); setFiltersOpen(false) }}
+                    className={`guest-menu-filter-chip min-h-10 shrink-0 rounded-full px-4 text-sm font-semibold transition-colors ${
                       cat === option.id ? 'bg-primary text-white' : 'bg-muted text-muted-foreground hover:text-foreground'
                     }`}
                   >
                     {pick(option.name)}
                   </button>
                 ))}
-              </div>
+              </div>}
             </div>
-            {items.length === 0 && <p className="mt-8 text-center text-muted-foreground">{t('menu_empty_cat')}</p>}
+            {items.length === 0 && <p className="mt-8 text-center text-muted-foreground">{menuQuery.trim() ? t('menu_no_results') : t('menu_empty_cat')}</p>}
             <ul className={`mt-5 grid grid-cols-2 gap-3 sm:gap-4 max-[359px]:grid-cols-1 ${isTable ? 'xl:grid-cols-3' : 'lg:grid-cols-4'}`}>
               {items.map((item, index) => {
                 const out = liveStock && dishOut(menu, liveStock, item.id)
