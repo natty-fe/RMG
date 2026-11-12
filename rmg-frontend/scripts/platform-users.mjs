@@ -76,23 +76,23 @@ async function make(role) {
   console.log('Save this password securely. The user will choose a security question and answer at first sign-in.')
 }
 
-async function reset(staffIdArg) {
-  const staffId = (staffIdArg || await ask('Staff ID')).toUpperCase()
-  if (!validId(staffId)) throw new Error('Enter a valid staff ID, such as P-1001.')
-  const rows = await request(`/rest/v1/platform_team?staff_id=eq.${encodeURIComponent(staffId)}&active=eq.true&select=staff_id,email,security_question`)
+async function reset(emailArg) {
+  const email = (emailArg || await ask('Account email address')).trim().toLowerCase()
+  if (!validEmail(email)) throw new Error('Enter the reachable email address registered to this account.')
+  const rows = await request(`/rest/v1/platform_team?email=eq.${encodeURIComponent(email)}&active=eq.true&select=staff_id,email,security_question`)
   const account = rows?.[0]
-  if (!account?.email) throw new Error('No active account with an email address was found.')
+  if (!account?.email) throw new Error('No active platform account was found for that email address.')
   if (!account.security_question || !questions[account.security_question]) throw new Error('This account has no security question. Ask an administrator to update its email from the terminal first.')
   console.log(`Security check: ${questions[account.security_question]}`)
   const answer = await ask('Answer')
-  const challenge = await request('/functions/v1/platform-auth', { method: 'POST', key: anon, body: { action: 'recovery_start', staff_id: staffId, security_answer: answer } })
+  const challenge = await request('/functions/v1/platform-auth', { method: 'POST', key: anon, body: { action: 'recovery_start', email, security_answer: answer } })
   if (!challenge.challengeId) throw new Error('The security answer did not match. No password was changed.')
   console.log(`A six-digit code was sent to ${challenge.emailHint}.`)
   const code = await ask('Six-digit email code')
   if (!/^\d{6}$/.test(code)) throw new Error('Enter the six-digit code from the email.')
   const fresh = password()
   await request('/functions/v1/platform-auth', { method: 'POST', key: anon, body: { action: 'recovery_finish', challenge_id: challenge.challengeId, code, password: fresh } })
-  console.log(`\nPassword updated for ${staffId}.\nNew password: ${fresh}`)
+  console.log(`\nPassword updated for ${email}.\nNew password: ${fresh}`)
   console.log('The user will choose a new security question and answer at the next sign-in.')
 }
 
@@ -100,7 +100,7 @@ try {
   const [action, arg] = process.argv.slice(2)
   if (action === 'make') await make(arg)
   else if (action === 'reset') await reset(arg)
-  else throw new Error('Usage: npm.cmd run make -- admin|moderator  OR  npm.cmd run reset -- P-1001')
+  else throw new Error('Usage: npm.cmd run make -- admin|moderator  OR  npm.cmd run reset -- admin@example.com')
 } catch (error) {
   console.error(`\n${error.message}`)
   process.exitCode = 1

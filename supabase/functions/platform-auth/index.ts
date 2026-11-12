@@ -177,12 +177,12 @@ async function verifyLogin(body: Record<string, unknown>) {
 }
 
 async function startRecovery(body: Record<string, unknown>, req: Request) {
-  const staffId = typeof body.staff_id === 'string' ? body.staff_id.trim().toUpperCase() : ''
+  const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : ''
   const securityAnswer = typeof body.security_answer === 'string' ? body.security_answer : ''
   const { data: team } = await admin.from('platform_team')
     .select('user_id,staff_id,email,security_question,security_answer_salt,security_answer_hash')
-    .eq('staff_id', staffId).eq('active', true).maybeSingle()
-  await recordAttempt(team?.user_id ?? null, req, staffId || 'unknown', 'recovery')
+    .eq('email', email).eq('active', true).maybeSingle()
+  await recordAttempt(team?.user_id ?? null, req, email || 'unknown', 'recovery')
   if (!team?.user_id || !team.email || !team.security_question || !team.security_answer_salt || !team.security_answer_hash) {
     return genericRecovery
   }
