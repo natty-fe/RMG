@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { BellRing, Flame, CircleCheck, Utensils, ShoppingBag, StickyNote, Eye, UserCog, Check, MessageSquare, Printer } from 'lucide-react'
+import { BellRing, Flame, CircleCheck, Utensils, ShoppingBag, StickyNote, Eye, UserCog, Check, MessageSquare, Printer, Undo2 } from 'lucide-react'
 import { Button, StatusBadge } from '../../components/ui'
 import { useLang } from '../../lib/i18n'
 import { useStore } from '../../lib/store'
@@ -91,6 +91,14 @@ function Ticket({ ticket, onMove, readOnly, myStations }) {
           <StickyNote size={16} className="mt-0.5 shrink-0" aria-hidden="true" /> {pick(ticket.note)}
         </p>
       )}
+      {!readOnly && ticket.status === 'rejected' && (
+        <div className="mt-4">
+          <Button variant="secondary" className="w-full" disabled={!ticket.rejectedFromStatus} onClick={() => onMove(ticket, ticket.rejectedFromStatus)}>
+            <Undo2 size={16} aria-hidden="true" /> {t('k_undo_reject')}
+          </Button>
+          {!ticket.rejectedFromStatus && <p className="mt-2 text-xs text-muted-foreground">{t('k_undo_unavailable')}</p>}
+        </div>
+      )}
       {!readOnly && action && (
         <div className="mt-4">
           <Button variant={action[2]} className="w-full" onClick={() => onMove(ticket, action[0])}>
@@ -162,6 +170,7 @@ export default function Kitchen() {
     ['pending', t('k_pending'), ['pending']],
     ['active', t('k_active'), ['accepted', 'preparing']],
     ['ready', t('k_ready'), ['ready']],
+    ['rejected', t('k_rejected'), ['rejected']],
   ]
 
   const count = (statuses) => visible.filter((tk) => statuses.includes(tk.status)).length
@@ -253,7 +262,7 @@ export default function Kitchen() {
       </AnimatePresence>
 
       {/* Phones: one column at a time behind tabs. Tablets and up: all three side by side. */}
-      <div role="tablist" className="glass sticky top-16 z-20 -mx-4 mt-4 grid grid-cols-3 gap-1 rounded-none border-x-0 px-4 py-2 md:hidden">
+      <div role="tablist" className="glass sticky top-16 z-20 -mx-4 mt-4 grid grid-cols-4 gap-1 rounded-none border-x-0 px-4 py-2 md:hidden">
         {columns.map(([key, title, statuses]) => {
           const n = visible.filter((tk) => statuses.includes(tk.status)).length
           return (
@@ -271,7 +280,7 @@ export default function Kitchen() {
         })}
       </div>
 
-      <div className="mt-4 grid gap-4 md:mt-6 md:grid-cols-3 lg:gap-5">
+      <div className="mt-4 grid gap-4 md:mt-6 md:grid-cols-2 xl:grid-cols-4 lg:gap-5">
         {columns.map(([key, title, statuses]) => {
           const list = visible.filter((tk) => statuses.includes(tk.status))
           return (

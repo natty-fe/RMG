@@ -1,11 +1,11 @@
-import { ChefHat, LayoutGrid, Users, Check, Plus, Crown, UserRoundCog, UserRoundX } from 'lucide-react'
+import { ChefHat, LayoutGrid, Users, Check, Plus, Crown, UserRoundCog, UserRoundX, Copy, KeyRound, RefreshCw } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { Button } from '../../components/ui'
 import Avatar from '../../components/Avatar'
 import { useLang } from '../../lib/i18n'
 import { useStore } from '../../lib/store'
 import { demoStaffIds, getSession, kitchenStaff, waiters } from '../../lib/session'
-import { addTeamMember, backendOn, fetchTeam, setTeamMemberActive } from '../../lib/odoo'
+import { addTeamMember, backendOn, fetchTeam, passwordProblem, setTeamMemberActive, updateTeamMember } from '../../lib/odoo'
 import { PageHeader } from '../../components/StaffChrome'
 import { stationsFor } from '../../lib/roles'
 
@@ -110,6 +110,100 @@ function ManagerAccess() {
         </>
       )}
       {error && <p role="alert" className="text-sm font-semibold text-primary">{error}</p>}
+    </section>
+  )
+}
+
+function temporaryPassword(staffId) {
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%_-'
+  const bytes = new Uint8Array(24)
+  while (true) {
+    crypto.getRandomValues(bytes)
+    const value = [...bytes].map((byte) => alphabet[byte % alphabet.length]).join('')
+    if (!passwordProblem(value, staffId)) return value
+  }
+}
+
+function StaffCredentials() {
+  const { t } = useLang()
+  const session = getSession()
+  const canManage = session?.roles?.some((role) => role === 'manager' || role === 'owner')
+  const [people, setPeople] = useState([])
+  const [error, setError] = useState('')
+  const [busyId, setBusyId] = useState('')
+  const [issued, setIssued] = useState(null)
+  const [copied, setCopied] = useState('')
+
+  useEffect(() => {
+    if (!backendOn || !canManage) return
+    fetchTeam().then(setPeople).catch((err) => setError(err.message))
+  }, [canManage])
+
+  const copy = async (value, kind) => {
+    try {
+      await navigator.clipboard.writeText(value)
+      setCopied(kind)
+      window.setTimeout(() => setCopied(''), 1800)
+    } catch {
+      setError(t('team_copy_failed'))
+    }
+  }
+
+  const reset = async (person) => {
+    setBusyId(person.id)
+    setError('')
+    setIssued(null)
+    const password = temporaryPassword(person.id)
+    try {
+      const updated = await updateTeamMember(person.id, { password })
+      setPeople(updated)
+      setIssued({ id: person.id, name: person.name, password })
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setBusyId('')
+    }
+  }
+
+  if (!backendOn || !canManage) return null
+
+  return (
+    <section className="clay space-y-3 p-4 sm:p-5">
+      <div>
+        <h2 className="font-bold">{t('team_credentials_title')}</h2>
+        <p className="mt-1 text-sm text-muted-foreground">{t('team_credentials_desc')}</p>
+      </div>
+      {issued && (
+        <div className="rounded-xl border border-success/30 bg-success-soft p-4" role="status">
+          <p className="font-semibold">{t('team_temp_issued')} {issued.name}</p>
+          <p className="mt-2 text-sm">{t('team_staff_id')}: <strong className="font-mono">{issued.id}</strong></p>
+          <p className="mt-1 break-all font-mono text-lg font-bold">{issued.password}</p>
+          <p className="mt-1 text-sm text-muted-foreground">{t('team_temp_instructions')}</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Button size="sm" onClick={() => copy(`${issued.id}\n${issued.password}`, 'credentials')}>
+              <Copy size={15} aria-hidden="true" /> {copied === 'credentials' ? t('team_copied') : t('team_copy_credentials')}
+            </Button>
+            <Button size="sm" variant="secondary" onClick={() => setIssued(null)}>{t('team_done')}</Button>
+          </div>
+        </div>
+      )}
+      {people.length ? people.map((person) => (
+        <div key={person.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card p-3">
+          <Avatar staffId={person.id} name={person.name} size={40} />
+          <div className="min-w-0 flex-1">
+            <p className="font-semibold">{person.name}</p>
+            <p className="font-mono text-sm text-muted-foreground">{person.id}</p>
+          </div>
+          <Button size="sm" variant="secondary" disabled={busyId === person.id} onClick={() => copy(person.id, person.id)}>
+            <Copy size={15} aria-hidden="true" /> {copied === person.id ? t('team_copied') : t('team_copy_id')}
+          </Button>
+          <Button size="sm" variant="secondary" disabled={busyId === person.id || !person.active} onClick={() => reset(person)}>
+            {busyId === person.id ? <RefreshCw size={15} className="animate-spin" aria-hidden="true" /> : <KeyRound size={15} aria-hidden="true" />}
+            {t('team_reset_password')}
+          </Button>
+        </div>
+      )) : <p className="text-sm text-muted-foreground">{error || t('team_credentials_empty')}</p>}
+      {error && <p role="alert" className="text-sm font-semibold text-danger">{error}</p>}
     </section>
   )
 }
@@ -274,6 +368,7 @@ export default function Team() {
       />
 
       <ManagerAccess />
+      <StaffCredentials />
 
       <section>
         <div className="flex flex-wrap items-end justify-between gap-2">

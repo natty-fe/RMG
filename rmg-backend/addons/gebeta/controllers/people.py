@@ -10,6 +10,7 @@ from odoo.http import request
 
 from .main import staff_branch
 from .platform import _platform
+from ..models.access import password_problem
 
 ROLE_GROUPS = {'waiter': 'gebeta.group_waiter', 'kitchen': 'gebeta.group_kitchen', 'barista': 'gebeta.group_barista', 'cashier': 'gebeta.group_cashier', 'manager': 'gebeta.group_manager'}
 
@@ -66,10 +67,11 @@ class GebetaPeople(http.Controller):
         if values.get('roles'):
             base = request.env.ref('base.group_user').id
             vals['groups_id'] = [(6, 0, [base, *[request.env.ref(g).id for g in self._groups(user, values['roles'])]])]
-        if len(str(values.get('password') or '')) >= 12:
+        if values.get('password'):
+            problem = password_problem(values['password'], person.gebeta_staff_id)
+            if problem:
+                raise UserError(problem)
             vals['password'] = values['password']
-        elif values.get('password'):
-            raise UserError(_('Use a password of at least 12 characters.'))
         person.write(vals)
         return self._people(config)
 

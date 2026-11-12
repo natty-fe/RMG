@@ -22,6 +22,7 @@ from odoo.exceptions import UserError
 from odoo.tools import config as odoo_config
 
 from .kitchen_stock import DATA_URL
+from .access import password_problem
 from .service import ms
 
 KEY = re.compile(r'^[a-z0-9][a-z0-9-]{1,39}$')
@@ -70,8 +71,9 @@ class ResUsers(models.Model):
             raise UserError(_('A staff ID looks like P-1001.'))
         if not name:
             raise UserError(_('Give the person’s name.'))
-        if len(str(password or '')) < 12:
-            raise UserError(_('Use a password of at least 12 characters.'))
+        problem = password_problem(password, staff_id)
+        if problem:
+            raise UserError(problem)
         if self.sudo().with_context(active_test=False).search_count(['|', ('login', '=', staff_id), ('gebeta_staff_id', '=', staff_id)]):
             raise UserError(_('Another account already has this staff ID.'))
         return self.sudo().with_context(no_reset_password=True).create({

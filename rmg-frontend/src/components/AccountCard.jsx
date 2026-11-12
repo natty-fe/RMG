@@ -8,9 +8,13 @@ const INPUT = 'clay-inset h-11 w-full rounded-xl border-0 px-3 text-sm outline-n
 
 // The same rules the server checks, so mistakes show before anything is sent
 export function passwordProblem(next, { current, staffId }) {
-  if (next.length < 10) return 'acc_pw_short'
-  if (staffId && next.toLowerCase().includes(staffId.toLowerCase())) return 'acc_pw_id'
-  if (/^(.)\1+$/.test(next) || /^(0123456789|1234567890|password|qwerty)/i.test(next)) return 'acc_pw_weak'
+  if (next.length < 12) return 'acc_pw_short'
+  if (next.length > 72) return 'acc_pw_long'
+  const lowered = next.toLowerCase()
+  const id = staffId?.toLowerCase() || ''
+  if (id && (lowered.includes(id) || lowered.includes(id.replace('-', '')))) return 'acc_pw_id'
+  const common = new Set(['password', 'password123', 'password1234', 'passw0rd123', '1234567890', '0123456789', '1234512345', '0987654321', '1111111111', '0000000000', 'qwertyuiop', 'qwerty1234', 'qwerty12345', '1q2w3e4r5t', 'asdfghjkl1', 'iloveyou12', 'letmein123', 'welcome123', 'welcome1234', 'admin12345', 'administrator', 'abcdefghij', 'changeme123', 'ethiopia123', 'ethiopia1234', 'addisababa', 'addisababa1', 'habesha123', 'habesha1234', 'gebeta1234', 'gebeta12345', 'rmg1234567', 'demo123456', 'demo1234567', 'restaurant', 'restaurant1', 'manager123', 'manager1234', 'waiter1234', 'kitchen123', 'cashier123', 'staff12345'])
+  if (/^(.)\1+$/.test(lowered) || common.has(lowered)) return 'acc_pw_weak'
   if (current && next === current) return 'acc_pw_same'
   return null
 }
@@ -99,7 +103,7 @@ function PasswordForm() {
       <label className="block text-sm font-semibold" htmlFor={id}>
         {label}
       </label>
-      <input id={id} type={show ? 'text' : 'password'} value={value} autoComplete={auto} maxLength={128} onChange={(e) => (set(e.target.value), setState(null))} className={`${INPUT} mt-1`} />
+      <input id={id} type={show ? 'text' : 'password'} value={value} autoComplete={auto} required={id !== 'acc-current'} minLength={id === 'acc-next' || id === 'acc-again' ? 12 : undefined} maxLength={id === 'acc-next' || id === 'acc-again' ? 72 : 128} onChange={(e) => (set(e.target.value), setState(null))} className={`${INPUT} mt-1`} />
     </div>
   )
   return (
@@ -116,7 +120,7 @@ function PasswordForm() {
         {problem && next.length >= 12 && <li className="font-semibold text-danger">• {t(problem)}</li>}
       </ul>
       <div className="flex flex-wrap items-center gap-3">
-        <button type="submit" disabled={state === 'busy'} className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl bg-primary px-4 text-sm font-semibold text-white hover:bg-primary-hover disabled:opacity-50">
+        <button type="submit" disabled={state === 'busy' || !current || !next || !again || Boolean(problem) || Boolean(mismatch)} className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl bg-primary px-4 text-sm font-semibold text-white hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50">
           <KeyRound size={16} aria-hidden="true" /> {t('acc_pw_save')}
         </button>
         <button type="button" onClick={() => setShow((s) => !s)} className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl px-3 text-sm text-muted-foreground hover:bg-muted">

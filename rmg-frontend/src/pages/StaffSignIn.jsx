@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
-import { Lock, IdCard } from 'lucide-react'
+import { Eye, EyeOff, Lock, IdCard } from 'lucide-react'
 import { Logo, LangToggle, Button } from '../components/ui'
 import { useLang } from '../lib/i18n'
 import { signIn, signInPin, homeFor, demoStaffIds } from '../lib/session'
@@ -74,6 +74,7 @@ export default function StaffSignIn() {
   useEffect(() => setTrustedDevice(backendOn && Boolean(deviceToken())), [])
   const [staffId, setStaffId] = useState('')
   const [password, setPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -101,8 +102,8 @@ export default function StaffSignIn() {
       <header className="glass sticky top-0 z-40 rounded-none border-x-0 border-t-0">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6"><Logo to="/staff" /><LangToggle /></div>
       </header>
-      <div className="grid min-h-dvh lg:grid-cols-2">
-      <aside className="relative hidden overflow-hidden bg-foreground p-12 text-white lg:flex lg:flex-col lg:justify-between">
+      <div className="grid min-h-[calc(100svh-4rem)] lg:grid-cols-2">
+      <aside className="relative hidden min-h-[28rem] overflow-hidden bg-foreground p-12 text-white lg:flex lg:min-h-0 lg:flex-col lg:justify-between">
         <img src={photo(photos.diningRoom, 1200)} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover opacity-45" />
         <div className="absolute inset-0 bg-gradient-to-t from-foreground via-foreground/60 to-transparent" aria-hidden="true" />
         <span className="relative" />
@@ -112,7 +113,7 @@ export default function StaffSignIn() {
         </div>
       </aside>
 
-      <main className="flex flex-col px-4 py-5 sm:px-10 lg:overflow-y-auto">
+      <main className="flex min-h-0 flex-col px-4 py-5 sm:px-10 lg:overflow-y-auto">
         <div className="h-2" />
         {trustedDevice && !usePassword ? (
           <PinSignIn onPassword={() => setUsePassword(true)} />
@@ -163,19 +164,28 @@ export default function StaffSignIn() {
           {backendOn && (
             <label className="mt-3 block">
               <span className="font-bold">{t('staff_password')}</span>
+              <span className="relative mt-2 block">
               <input
                 required
-                type="password"
+                type={showPassword ? 'text' : 'password'}
                 value={password}
                 onChange={(e) => (setPassword(e.target.value), setError(''))}
                 autoComplete="current-password"
-                className="clay-inset mt-2 h-12 w-full rounded-2xl border-0 px-3 outline-none focus:ring-4 focus:ring-primary/15" />
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck="false"
+                className="clay-inset h-12 w-full rounded-2xl border-0 px-3 pr-12 outline-none focus:ring-4 focus:ring-primary/15" />
+              <button type="button" onClick={() => setShowPassword((visible) => !visible)} aria-label={showPassword ? t('acc_pw_hide') : t('acc_pw_show')} className="absolute inset-y-0 right-2 grid w-10 place-items-center rounded-lg text-muted-foreground hover:bg-white/70">
+                {showPassword ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
+              </button>
+              </span>
             </label>
           )}
 
           <Button type="submit" size="lg" className="mt-5 w-full" disabled={busy || !staffId.trim() || (backendOn && !password)} aria-busy={busy}>
             {busy ? t('staff_signing_in') : t('staff_signin')}
           </Button>
+          {backendOn && <p className="mt-4 rounded-xl border border-border bg-muted/70 p-3 text-sm text-muted-foreground">{t('staff_credential_help')}</p>}
 
           {/* Only the in-browser demo has sample accounts. Real sign-ins are never listed. */}
           {!backendOn && (

@@ -421,10 +421,10 @@ export async function changePassword(current, next) {
     throw new BackendError(httpErrorMessage(signIn.res.status), { code: 'server', status: signIn.res.status })
   }
   keepSession(signIn.answer)
-  const { res, answer } = await sbFetch('/auth/v1/user', { password: next }, signIn.answer.access_token, 'PUT')
+  const { res, answer } = await sbFetch('/functions/v1/staff-password', { password: next }, signIn.answer.access_token)
   if (!res.ok) {
     if (res.status === 429) throw new BackendError('Too many tries. Please wait a few minutes.', { code: 'access_denied', status: 429 })
-    const said = answer?.msg || answer?.message || answer?.error_description || ''
+    const said = answer?.error || answer?.msg || answer?.message || answer?.error_description || ''
     if (/different from the old/i.test(said)) throw new BackendError('The new password must be different from the current one.', { code: 'access_denied', status: res.status })
     if (/weak|pwned|leaked|at least/i.test(said)) throw new BackendError('This password is too easy to guess. Pick another.', { code: 'access_denied', status: res.status })
     throw new BackendError(said || httpErrorMessage(res.status), { code: res.status >= 500 ? 'server' : 'access_denied', status: res.status })

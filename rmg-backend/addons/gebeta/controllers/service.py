@@ -390,14 +390,53 @@ class GebetaService(http.Controller):
             raise UserError(_('Unknown ticket.'))
         if t.status == status:  # a device that was offline sending its tap again
             return self._answer(config, user)
+        roles = _roles(user)
+        if t.status == 'rejected' and status == t.rejected_from_status:
+            if not roles & {'kitchen', 'barista'}:
+                raise AccessError(_('Only kitchen staff can restore a rejected ticket.'))
+            if not t.rejected_bill_lines:
+                raise UserError(_('This older rejected ticket cannot be restored. Ask a manager to resend the dishes.'))
+            order = t.order_id
+            if not order or order.state not in ('draft', 'cancel'):
+                raise UserError(_('This bill can no longer be reopened. Ask a manager to resend the dishes.'))
+            if order.gebeta_payment_ids.filtered(lambda p: p.status not in ('void', 'reversed')):
+                raise UserError(_('This bill has a payment recorded. Ask a manager to restore the dishes.'))
+            needs = t.rejected_stock or {}
+            if config.gebeta_shortages(needs):
+                raise UserError(_('There is not enough stock to restore this order. Ask a manager for help.'))
+            if order.state == 'cancel':
+                order.write({'state': 'draft'})
+            values = []
+            for line in t.rejected_bill_lines:
+                vals = dict(line)
+                vals.pop('id', None)
+                vals['order_id'] = order.id
+                vals['gebeta_ticket_id'] = t.id
+                values.append(vals)
+            order.lines.create(values)
+            if needs:
+                config.gebeta_move_stock(needs, f'{t.name} restored')
+            t.write({'status': status, 'used_stock': needs, 'rejected_from_status': False, 'rejected_bill_lines': False, 'rejected_stock': False})
+            order.gebeta_refresh_totals()
+            request.env['gebeta.audit'].gebeta_log(user, 'ticket.reinstated', t.name)
+            return self._answer(config, user)
         if status not in MOVES.get(t.status, set()):
             raise UserError(_('This ticket is already %s.', t.status))
-        roles = _roles(user)
         if status in KITCHEN_MOVES and not roles & {'kitchen', 'barista', 'manager'}:
             raise AccessError(_('Only the kitchen can do this.'))
         if status == 'cancelled' and 'manager' not in roles:
             raise AccessError(_('Only a manager can cancel an order.'))
-        t.status = status
+        if status == 'rejected':
+            order = t.order_id
+            lines = order.lines.filtered(lambda line: line.gebeta_ticket_id == t) if order else request.env['pos.order.line']
+            t.write({
+                'rejected_from_status': t.status,
+                'rejected_bill_lines': [line.copy_data()[0] for line in lines],
+                'rejected_stock': t.used_stock or {},
+                'status': status,
+            })
+        else:
+            t.status = status
         if status == 'accepted':
             t.accepted_by = user
         if status in ('rejected', 'cancelled'):

@@ -267,6 +267,8 @@ class GebetaTicket(models.Model):
     visit_token = fields.Char(copy=False, index=True)
     type = fields.Selection([('dinein', 'Dine-in'), ('takeaway', 'Takeaway')], required=True, default='dinein')
     status = fields.Selection([(s, s.capitalize()) for s in ('pending', 'accepted', 'preparing', 'ready', 'completed', 'rejected', 'cancelled')], required=True, default='pending', index=True)
+    rejected_from_status = fields.Char('Status before rejection', copy=False)
+    rejected_bill_lines = fields.Json('Bill lines before rejection', copy=False)
     items = fields.Json('Dishes for the kitchen', required=True)
     note = fields.Char()
     customer = fields.Json()
@@ -300,6 +302,8 @@ class GebetaTicket(models.Model):
         # Staff see who sent it: a staff ID when a waiter entered it, None when the guest ordered
         if not guest:
             data['by'] = self.taken_by.gebeta_staff_id or None
+            if self.status == 'rejected' and self.rejected_from_status:
+                data['rejectedFromStatus'] = self.rejected_from_status
         return data
 
 

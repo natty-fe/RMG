@@ -14,6 +14,7 @@
 import hashlib
 import hmac
 import json
+import re
 import secrets
 import time
 from datetime import timedelta
@@ -25,6 +26,31 @@ from odoo.http import request
 PIN_LENGTHS = (4, 6)
 VISIT_IDLE = timedelta(hours=6)  # a phone that joined but never ordered
 DEVICE_IDLE = timedelta(days=180)  # a trusted device unused this long must be trusted again
+
+COMMON_STAFF_PASSWORDS = {
+    'password', 'password123', 'password1234', 'passw0rd123', '1234567890', '0123456789',
+    '1234512345', '0987654321', '1111111111', '0000000000', 'qwertyuiop', 'qwerty12345',
+    '1q2w3e4r5t', 'asdfghjkl1', 'iloveyou12', 'letmein123', 'welcome1234', 'admin12345',
+    'administrator', 'abcdefghij', 'changeme123', 'ethiopia1234', 'addisababa1',
+    'habesha1234', 'gebeta12345', 'rmg1234567', 'restaurant123', 'manager1234',
+    'waiter1234', 'kitchen123', 'cashier123', 'staff12345',
+}
+
+
+def password_problem(password, staff_id=''):
+    """Password policy shared by staff account creation and password changes."""
+    value = str(password or '')
+    lowered = value.lower()
+    if len(value) < 12:
+        return _('Use a password of at least 12 characters.')
+    if len(value) > 72:
+        return _('Use a password of at most 72 characters.')
+    identifier = str(staff_id or '').strip().lower()
+    if identifier and (identifier in lowered or identifier.replace('-', '') in lowered):
+        return _('Don’t put the staff ID in the password.')
+    if lowered in COMMON_STAFF_PASSWORDS or re.fullmatch(r'(.)\1+', lowered):
+        return _('This password is too easy to guess. Pick another.')
+    return None
 
 
 def same(a, b):

@@ -318,6 +318,7 @@ class GebetaTicket(models.Model):
     _inherit = 'gebeta.ticket'
 
     used_stock = fields.Json('Ingredients taken from stock', help='Portions per ingredient, put back if the ticket is rejected or cancelled')
+    rejected_stock = fields.Json('Ingredients before rejection', copy=False)
 
     def gebeta_return_stock(self):
         for t in self.filtered('used_stock'):

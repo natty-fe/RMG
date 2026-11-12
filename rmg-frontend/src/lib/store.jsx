@@ -531,18 +531,33 @@ export function StoreProvider({ children }) {
     if (backendOn) {
       return serve('/gebeta/ticket/move', { ticket: id, status }, { stock: status === 'rejected', queue: true }).then((a) => {
         // Shown as done straight away; the kitchen can keep working while the connection is down
-        if (a.queued) setState((st) => ({ ...st, tickets: st.tickets.map((x) => (x.id === id ? { ...x, status } : x)) }))
+        if (a.queued) setState((st) => ({ ...st, tickets: st.tickets.map((x) => (x.id === id ? {
+          ...x, status,
+          ...(status === 'rejected' ? { rejectedFromStatus: x.status } : {}),
+          ...(x.status === 'rejected' && status === x.rejectedFromStatus ? { rejectedFromStatus: undefined } : {}),
+        } : x)) }))
         return a
       })
     }
     return update((s) => {
       const ticket = s.tickets.find((x) => x.id === id)
-      // A rejected order was never cooked, so its ingredients go back into stock
-      const stock = status === 'rejected' && ticket?.status !== 'rejected' ? restock(s.stock, ticket?.used) : s.stock
+      const rejecting = status === 'rejected' && ticket && ticket.status !== 'rejected'
+      const undo = ticket?.status === 'rejected' && status === ticket.rejectedFromStatus
+      if (undo && Object.entries(ticket.used ?? {}).some(([key, amount]) => (s.stock[key] ?? 0) < amount)) {
+        throw new Error('There is not enough stock to restore this order. Ask a manager for help.')
+      }
+      // Rejecting returns ingredients; undoing the rejection consumes them again.
+      const stock = rejecting ? restock(s.stock, ticket.used) : undo
+        ? Object.fromEntries(Object.entries(s.stock).map(([key, qty]) => [key, qty - (ticket.used?.[key] ?? 0)]))
+        : s.stock
       return closeSettledRequests({
         ...s,
         stock,
-        tickets: s.tickets.map((x) => (x.id === id ? { ...x, status } : x)),
+        tickets: s.tickets.map((x) => (x.id === id ? {
+          ...x, status,
+          ...(rejecting ? { rejectedFromStatus: x.status } : {}),
+          ...(undo ? { rejectedFromStatus: undefined } : {}),
+        } : x)),
       })
     })
   }

@@ -8,6 +8,10 @@ project_id = "RMG"
 # Login and recovery begin before a user has a session; the function checks both factors.
 verify_jwt = false
 
+[functions.staff-password]
+# The function validates the caller's current staff access token against Supabase Auth itself.
+verify_jwt = false
+
 [functions.manager-ai]
 # The gateway's legacy JWT check can reject current signing keys. The handler verifies the
 # Supabase user token itself and confirms the caller is an active manager or owner.
