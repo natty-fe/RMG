@@ -58,7 +58,7 @@ function SyncBanner() {
       </p>
     )
   if (!syncError) return null
-  const message = syncError === 'sync_unavailable' || /Cannot read properties of null \(reading 'who'\)/i.test(syncError)
+  const message = syncError === 'sync_unavailable' || /Cannot read properties of (?:null|undefined).*who/i.test(String(syncError))
     ? t('sync_refresh_error')
     : syncError
   return (
@@ -121,6 +121,7 @@ function AlertsBell({ session }) {
   const [open, setOpen] = useState(false)
   const [managerAlerts, setManagerAlerts] = useState({ issues: [], stockReports: [], error: '' })
   const rootRef = useRef(null)
+  const seenIssueIds = useRef(null)
   useEffect(() => {
     if (!isManager) return undefined
     let live = true
@@ -131,8 +132,18 @@ function AlertsBell({ session }) {
       ])
       if (!live) return
       const errors = results.filter((result) => result.status === 'rejected').map((result) => result.reason.message)
+      const issues = results[0].status === 'fulfilled' ? results[0].value.filter((r) => r.status === 'new') : []
+      if (results[0].status === 'fulfilled') {
+        const issueIds = new Set(issues.map((issue) => issue.id))
+        if (seenIssueIds.current === null) seenIssueIds.current = issueIds
+        else {
+          const hasNewIssue = issues.some((issue) => !seenIssueIds.current.has(issue.id))
+          seenIssueIds.current = issueIds
+          if (hasNewIssue) ding(2)
+        }
+      }
       setManagerAlerts({
-        issues: results[0].status === 'fulfilled' ? results[0].value.filter((r) => r.status === 'new') : [],
+        issues,
         stockReports: results[1].status === 'fulfilled' ? results[1].value.reports ?? [] : [],
         error: errors.join(' '),
       })
@@ -295,12 +306,20 @@ function CallAlerts({ session }) {
       seen.current = new Set(calls.map((c) => c.id))
       return
     }
-    const fresh = calls.find((c) => !seen.current.has(c.id))
+    const unseen = calls.filter((c) => !seen.current.has(c.id))
     calls.forEach((c) => seen.current.add(c.id))
+    const managerCall = (call) => ['manager', 'manager_call'].includes(call.kind)
+    const fresh = session.roles.includes('manager')
+      ? unseen.find(managerCall) ?? unseen[0]
+      : unseen[0]
     if (!fresh) return
     setShown(fresh)
-    buzz([200, 100, 200])
-    ding()
+    // A manager can see waiter calls in the console, but only the assigned waiters
+    // should hear the waiter-call alert. A dedicated manager-call event can ring managers.
+    if (session.roles.includes('manager') ? managerCall(fresh) : session.roles.includes('waiter')) {
+      buzz([200, 100, 200])
+      ding()
+    }
   }, [calls, enabled])
 
   useEffect(() => {

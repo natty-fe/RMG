@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Send, Check, MessageSquareWarning } from 'lucide-react'
+import { Send, Check, MessageSquareWarning, Search } from 'lucide-react'
 import { Button } from '../../components/ui'
 import ReportDialog from '../../components/ReportDialog'
 import { PageHeader } from '../../components/StaffChrome'
@@ -91,6 +91,8 @@ export default function Issues() {
   const [reports, setReports] = useState(null)
   const [error, setError] = useState('')
   const [writing, setWriting] = useState(false)
+  const [filter, setFilter] = useState('all')
+  const [query, setQuery] = useState('')
   const load = useCallback(() => inbox().then(setReports, (e) => setError(e.message)), [])
   useEffect(() => {
     load()
@@ -98,6 +100,23 @@ export default function Issues() {
     return () => clearInterval(id)
   }, [load])
   const waiting = reports?.filter((r) => r.status === 'new').length ?? 0
+  const withAdmins = reports?.filter((r) => ['forwarded', 'in_progress'].includes(r.status)).length ?? 0
+  const closed = reports?.filter((r) => ['handled', 'resolved'].includes(r.status)).length ?? 0
+  const filters = [
+    ['all', t('inv_all'), reports?.length ?? 0],
+    ['waiting', t('rep_waiting'), waiting],
+    ['admins', t('rep_with_admins'), withAdmins],
+    ['closed', t('rep_closed'), closed],
+  ]
+  const visibleReports = (reports ?? []).filter((report) => {
+    const matchesFilter = filter === 'all'
+      || (filter === 'waiting' && report.status === 'new')
+      || (filter === 'admins' && ['forwarded', 'in_progress'].includes(report.status))
+      || (filter === 'closed' && ['handled', 'resolved'].includes(report.status))
+    const searchText = [report.text, report.author, report.contact, report.table, report.source, report.reply]
+      .filter(Boolean).join(' ').toLocaleLowerCase()
+    return matchesFilter && searchText.includes(query.trim().toLocaleLowerCase())
+  })
 
   return (
     <>
@@ -111,9 +130,23 @@ export default function Issues() {
           {error}
         </p>
       )}
+      <section className="mb-4 rounded-2xl border border-border bg-card p-3 sm:p-4" aria-label={t('rep_title')}>
+        <label className="relative block">
+          <Search size={17} aria-hidden="true" className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
+          <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t('rep_search')} aria-label={t('rep_search')} className="clay-inset h-11 w-full rounded-xl border-0 pl-10 pr-3 text-sm outline-none focus:ring-4 focus:ring-primary/15" />
+        </label>
+        <div role="group" aria-label={t('rep_title')} className="mt-3 flex gap-2 overflow-x-auto pb-1">
+          {filters.map(([id, label, count]) => (
+            <button key={id} type="button" aria-pressed={filter === id} onClick={() => setFilter(id)} className={`inline-flex min-h-10 shrink-0 items-center gap-2 rounded-full px-3 text-sm font-semibold transition-colors ${filter === id ? 'bg-primary text-white' : 'bg-muted text-muted-foreground hover:text-foreground'}`}>
+              {label}<span className={`rounded-full px-1.5 py-0.5 text-xs tabular ${filter === id ? 'bg-white/20 text-white' : 'bg-white text-foreground'}`}>{count}</span>
+            </button>
+          ))}
+        </div>
+      </section>
       {reports?.length === 0 && <p className="py-10 text-center text-muted-foreground">{t('rep_none')}</p>}
+      {reports?.length > 0 && visibleReports.length === 0 && <p className="py-10 text-center text-muted-foreground">{t('rep_no_match')}</p>}
       <ul className="space-y-3">
-        {reports?.map((r) => (
+        {visibleReports.map((r) => (
           <Report key={r.id} report={r} onChanged={load} />
         ))}
       </ul>

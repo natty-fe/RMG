@@ -148,7 +148,7 @@ export default function Kitchen() {
     return filter === 'all' || st.includes(filter)
   })
 
-  // A new order: a tone a busy kitchen can hear, and the ticket on paper if this device prints them.
+  // New tickets ring on kitchen devices, not on the manager's read-only kitchen view.
   // Only orders that arrive after the screen opened, and only this cook's.
   const seen = useRef(null)
   useEffect(() => {
@@ -160,8 +160,10 @@ export default function Kitchen() {
     const fresh = waiting.filter((tk) => !seen.current.has(tk.id))
     if (!fresh.length) return
     fresh.forEach((tk) => seen.current.add(tk.id))
-    ding(3)
-    buzz([200, 100, 200])
+    if (isCook) {
+      ding(3)
+      buzz([200, 100, 200])
+    }
     if (isCook && read().autoPrint) fresh.forEach((tk) => printTicket(tk, { t, pick, lang }))
     // eslint-disable-next-line react-hooks/exhaustive-deps -- runs when the tickets change
   }, [tickets])

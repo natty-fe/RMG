@@ -529,7 +529,13 @@ export const clearRequestKey = (where) => {
 const OUTBOX = 'gebeta-outbox'
 export const outbox = () => {
   try {
-    return JSON.parse(localStorage.getItem(OUTBOX)) ?? []
+    const stored = JSON.parse(localStorage.getItem(OUTBOX))
+    if (!Array.isArray(stored)) return []
+    // Older or interrupted writes can leave null/invalid entries in local storage.
+    // Keep those out of staff sync so reading `who` never crashes the whole poll.
+    const valid = stored.filter((action) => action && typeof action === 'object' && !Array.isArray(action) && typeof action.who === 'string' && typeof action.path === 'string')
+    if (valid.length !== stored.length) localStorage.setItem(OUTBOX, JSON.stringify(valid))
+    return valid
   } catch {
     return []
   }

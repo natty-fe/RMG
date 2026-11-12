@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
-import { TrendingUp, ReceiptText, Clock, AlertTriangle, ChefHat, Ban, Undo2, Info, CalendarDays, ChevronRight, ShoppingBag, UtensilsCrossed, Timer, Users, Wallet } from 'lucide-react'
+import { TrendingUp, ReceiptText, Clock, AlertTriangle, ChefHat, Ban, Undo2, Info, CalendarDays, ChevronRight, ShoppingBag, UtensilsCrossed, Timer, Users, Wallet, MessageSquareWarning } from 'lucide-react'
 import { PageHeader } from '../../components/StaffChrome'
 import { useLang, formatETB } from '../../lib/i18n'
 import { useStore, areaName } from '../../lib/store'
@@ -412,6 +412,7 @@ export default function Manager({ home = false, extra = null }) {
           <CalendarDays size={16} className="text-muted-foreground" aria-hidden="true" />
         </span>
         {home && <Link to="/staff/manager" className="inline-flex min-h-10 items-center justify-center rounded-xl bg-primary px-3 text-sm font-semibold text-primary-foreground hover:bg-primary/90">{t('rp_open_page')}</Link>}
+        {!home && <Link to="/staff/issues" className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-border bg-card px-3 text-sm font-semibold hover:bg-muted"><MessageSquareWarning size={16} aria-hidden="true" />{t('rep_title')}</Link>}
       </PageHeader>
 
       {error && (
@@ -458,10 +459,6 @@ export default function Manager({ home = false, extra = null }) {
               </div>
               {r.series.length ? <SalesChart series={r.series} hourly={days === 1} /> : <p className="mt-4 text-sm text-muted-foreground">{t('rp_needs_backend')}</p>}
             </Panel>
-
-            <Occupancy />
-            <RecentOrders />
-            <AcceptedOrders />
 
             <Panel title={t('cam_title')} note={t('cam_note')} className="md:col-span-2 lg:col-span-12">
               <Suspense fallback={<div className="mt-4 aspect-[21/6] animate-pulse rounded-xl bg-muted" />}>

@@ -12,15 +12,14 @@
     <meta property="og:type" content="website" />
     <!-- Branded first paint while the application code and route chunks load. -->
     <style>html{color:#252b29;background:#f4f6f5}body{margin:0}.boot-shell{box-sizing:border-box;min-height:100vh;padding:0 1.25rem 3rem}.boot-header{background:#f4f6f5eb;border-bottom:1px solid #173f3524;height:4rem;margin:0 -1.25rem}.boot-content{max-width:72rem;margin:2.5rem auto 0}.boot-hero{box-sizing:border-box;background:#fff;border:1px solid #dfe5e2;border-radius:1.5rem;grid-template-columns:1fr 1fr;align-items:center;gap:2rem;min-height:42vh;padding:2rem;display:grid}.boot-copy>i,.boot-photo,.boot-card,.boot-copy>b{background:#edf0ef;border-radius:.75rem;display:block}.boot-copy>i{max-width:75%;height:.85rem;margin:1rem 0}.boot-copy>b{max-width:88%;height:2.5rem;margin:.8rem 0}.boot-photo{border-radius:1rem;min-height:16rem}.boot-cards{grid-template-columns:repeat(3,1fr);gap:1rem;margin-top:1.5rem;display:grid}.boot-card{box-sizing:border-box;background:#fff;border:1px solid #dfe5e2;height:8rem;padding:1.25rem}.boot-card:before,.boot-card:after{content:"";background:#edf0ef;border-radius:1rem;height:.75rem;margin:.4rem 0 1rem;display:block}@media (width<=640px){.boot-hero{grid-template-columns:1fr;min-height:0}.boot-photo{min-height:11rem}.boot-cards{grid-template-columns:1fr}.boot-card{height:5rem}}.js .boot-fallback{display:none}html.boot-dark{color:#edf3ee;background:#07100c}html.boot-dark .boot-header{background:#07100ceb;border-color:#1f3128}html.boot-dark .boot-hero,html.boot-dark .boot-card{background:#0f1a14;border-color:#1f3128}html.boot-dark .boot-copy>i,html.boot-dark .boot-copy>b,html.boot-dark .boot-photo,html.boot-dark .boot-card:before,html.boot-dark .boot-card:after{background:#16241c}</style>
-    <!-- Decide the theme before the first paint, the same way the guest pages do: a saved choice wins;
-         otherwise table and restaurant pages are dark, and so is the rest on phones. Staff screens are light. -->
+    <!-- Apply a saved guest theme before first paint. Light is the default across screen sizes and routes. -->
     <script>
       (function () {
         try {
           var path = location.pathname + location.hash
           if (/\/(staff|admin)(\/|$)/.test(path)) return
           var saved = localStorage.getItem('rmg-guest-theme')
-          var dark = saved ? saved === 'dark' : /\/(order|restaurants)\//.test(path) || matchMedia('(max-width: 640px)').matches
+          var dark = saved === 'dark'
           if (dark) {
             document.documentElement.classList.add('boot-dark')
             document.querySelector('meta[name="theme-color"]').setAttribute('content', '#07100c')
