@@ -23,7 +23,11 @@ class GebetaAccess(http.Controller):
         if not same(t.gebeta_secret, secret):
             raise AccessError(_('This QR code isn’t valid. Ask your waiter.'))
         if t.gebeta_visit_ok(visit):
-            return {'visit': t.gebeta_visit, 'code': t.gebeta_visit_code}
+            return {
+                'visit': t.gebeta_visit,
+                'code': t.gebeta_visit_code,
+                'service': config.gebeta_service(staff=False, table=t, tickets=[]),
+            }
         busy = t.gebeta_busy()
         t.gebeta_open_visit()
         if busy:
@@ -32,7 +36,11 @@ class GebetaAccess(http.Controller):
             _hit(f'code:{t.id}:{ip}', 8, 600)
             if not same(t.gebeta_visit_code, code):
                 return {'needCode': True, 'wrong': True}
-        return {'visit': t.gebeta_visit, 'code': t.gebeta_visit_code}
+        return {
+            'visit': t.gebeta_visit,
+            'code': t.gebeta_visit_code,
+            'service': config.gebeta_service(staff=False, table=t, tickets=[]),
+        }
 
     # --- Trusted devices and PINs ----------------------------------------------------------------
     @http.route('/gebeta/device/trust', type='json', auth='user', methods=['POST'], csrf=False)

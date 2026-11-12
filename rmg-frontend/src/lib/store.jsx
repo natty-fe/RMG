@@ -1085,6 +1085,7 @@ export function StoreProvider({ children }) {
         saveLayout, setTableService, saveArea, removeArea, moveGuests, mergeTables, splitTable, restoreTables, voidPayment, unvoidPayment, reversePayment, guestPayCancel,
         toggleAssignment, setTableWaiter, resetDemo, waiterFor, openBillFor, liveTicketsFor, tableStatus, floorStatus, discountBill, compItem, loadBranches,
         loaded: state.loaded, branches: state.branches, branchesAt: state.branchesAt, offline, waiting, visitEnded, guestWaiter: state.guestWaiter,
+        applyGuestService: takeService,
         isBusy: (id) => index.live.has(id) || index.openBill.has(id),
         syncError,
         clearSyncError: () => setSyncError(null),

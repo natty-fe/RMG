@@ -886,7 +886,7 @@ const rememberPlaced = (scope, list) => {
 // and asks for the table's code if others are already seated. Rejoins if the visit stops working.
 function useTableAccess(branch, tableId) {
   const [params] = useSearchParams()
-  const { visitEnded } = useStore()
+  const { visitEnded, applyGuestService } = useStore()
   const needed = backendOn && Boolean(tableId)
   const [state, setState] = useState(() => tableId ? (needed && visitFor(branch, tableId)?.visit ? 'joining' : 'confirm') : 'ok')
   const [code, setCode] = useState(null)
@@ -900,6 +900,7 @@ function useTableAccess(branch, tableId) {
         setState('code')
         return answer.wrong ? 'wrong' : 'code'
       }
+      if (answer.service) applyGuestService(answer.service)
       rememberVisit(branch, tableId, { visit: answer.visit, code: answer.code })
       setCode(answer.code)
       setState('ok')
