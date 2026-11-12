@@ -31,11 +31,12 @@ function SheetPanel({ onClose, label, children, footer, hero, expandOnScroll }) 
   const ref = useDialog(onClose)
   const contentRef = useRef(null)
   const lastTouchY = useRef(0)
+  const resizeSheet = expandOnScroll && !window.matchMedia('(max-width: 639px)').matches
   // Dish customization is the guest's active ordering screen. Start it at the
-  // full visible phone height so the fixed action area meets the bottom edge.
-  const viewportHeight = window.visualViewport?.height ?? window.innerHeight
-  const minHeight = expandOnScroll ? viewportHeight : window.innerHeight * 0.82
-  const maxHeight = expandOnScroll ? viewportHeight : window.innerHeight
+  // full CSS dynamic viewport on phones; JS viewport measurements can leave a
+  // gap in iOS Safari when its browser chrome changes the visible height.
+  const minHeight = window.innerHeight * 0.82
+  const maxHeight = window.innerHeight
   const sheetHeight = useMotionValue(minHeight)
   const heroVisibleStop = useTransform(sheetHeight, [minHeight, maxHeight], [100, 24])
   const heroOpacity = useTransform(sheetHeight, [minHeight, maxHeight], [1, 0.38])
@@ -66,7 +67,7 @@ function SheetPanel({ onClose, label, children, footer, hero, expandOnScroll }) 
       initial={{ y: 40, opacity: 0 }}
       animate={{ y: 0, opacity: 1, transition: { type: 'spring', damping: 28, stiffness: 320 } }}
       exit={{ y: 40, opacity: 0, transition: { duration: 0.15 } }}
-      style={expandOnScroll ? { height: sheetHeight } : undefined}
+      style={resizeSheet ? { height: sheetHeight } : undefined}
       className={`glass-strong relative flex w-full flex-col overflow-hidden sm:max-w-lg sm:rounded-[2rem] ${
         expandOnScroll ? 'h-dvh max-h-dvh rounded-t-[2rem]' : 'max-h-[92dvh] rounded-t-[2rem]'
       }`}
@@ -85,15 +86,15 @@ function SheetPanel({ onClose, label, children, footer, hero, expandOnScroll }) 
       <div
         ref={contentRef}
         className={`item-sheet-content relative min-h-0 flex-1 overflow-y-auto overscroll-contain p-6 ${hero ? 'pt-[calc(10rem+1.5rem)] sm:pt-[calc(16rem+1.5rem)]' : ''}`}
-        style={expandOnScroll ? { touchAction: 'none' } : undefined}
+        style={resizeSheet ? { touchAction: 'none' } : undefined}
         onWheel={(event) => {
-          if (!expandOnScroll) return
+          if (!resizeSheet) return
           event.preventDefault()
           moveSheet(event.deltaY)
         }}
         onTouchStart={(event) => { lastTouchY.current = event.touches[0].clientY }}
         onTouchMove={(event) => {
-          if (!expandOnScroll) return
+          if (!resizeSheet) return
           const touchY = event.touches[0].clientY
           const delta = lastTouchY.current - touchY
           lastTouchY.current = touchY
