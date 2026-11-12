@@ -264,9 +264,10 @@ function ItemSheet({ item: picked, editing, stock, onClose, canOrder = true }) {
         ) : (
         <div className="flex items-center gap-3">
           <QtyStepper value={qty} onChange={(v) => setQty(Math.max(1, v))} label={t('item_qty')} />
-          <Button className="min-h-14 flex-1 flex-col gap-0.5 px-2 leading-tight sm:min-h-11 sm:flex-row sm:gap-2" disabled={!canAdd} onClick={save}>
-            <span className="text-sm sm:text-base">{editing ? t('item_save') : t('item_add_to_order')}</span>
-            <span className="tabular whitespace-nowrap text-xs sm:text-sm">{formatETB(unit * qty, lang)}</span>
+          <Button className="flex-1" disabled={!canAdd} onClick={save}>
+            {/* Short label on phones so the price stays on one line */}
+            <span className="sm:hidden">{editing ? t('item_save') : t('menu_add')}</span>
+            <span className="hidden sm:inline">{editing ? t('item_save') : t('item_add_to_order')}</span> · <span className="tabular whitespace-nowrap">{formatETB(unit * qty, lang)}</span>
           </Button>
         </div>
         )}
@@ -1070,18 +1071,18 @@ const DishCard = memo(function DishCard({ item, index, out, canOrder, isTable, a
       initial={{ opacity: 0, y: 14 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.35, delay: Math.min(index, 8) * 0.04 }}
-      className={`guest-menu-item group relative flex flex-col overflow-hidden rounded-2xl border border-border bg-white transition-colors duration-150 hover:border-foreground/20 ${isTable ? 'guest-table-menu-item' : ''}`}
+      className="guest-menu-item group relative flex flex-col overflow-hidden rounded-2xl border border-border bg-white transition-colors duration-150 hover:border-foreground/20"
     >
       <button type="button" onClick={() => (isTable ? onOpen(item) : onAbout(item))} className="block w-full cursor-pointer text-left" aria-label={`${t(isTable ? 'item_choose' : 'item_about')} · ${pick(item.name)}`}>
-        <div className={`guest-menu-item-image relative overflow-hidden bg-muted ${isTable ? 'aspect-[16/9]' : 'aspect-[4/3] guest-takeaway-image'}`}>
+        <div className={`guest-menu-item-image relative aspect-[4/3] overflow-hidden bg-muted ${!isTable ? 'guest-takeaway-image' : ''}`}>
           <DishImage item={item} size="h-full w-full" shape="rounded-none" sizes="(min-width: 1280px) 22vw, (min-width: 1024px) 30vw, (min-width: 360px) 50vw, 100vw" className={`aspect-auto shadow-none ${open ? '' : 'opacity-50 grayscale'}`} />
           <span className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/45 to-transparent" aria-hidden="true" />
           <span className="dish-price tabular absolute bottom-3 left-3 rounded-full bg-white/95 px-3 py-1 text-sm font-bold text-foreground shadow-sm">{formatETB(item.price, lang)}</span>
           {!open && <span className="absolute left-3 top-3 rounded-full bg-white/95 px-2.5 py-1 text-xs font-bold text-muted-foreground">{t('menu_unavailable')}</span>}
         </div>
         <div className="px-3 pt-3 sm:px-4 sm:pt-3.5">
-          <h3 className={`line-clamp-1 font-bold ${isTable ? 'text-lg sm:text-base' : 'text-sm sm:text-base'}`}>{pick(item.name)}</h3>
-          <p className={`mt-1 text-muted-foreground ${isTable ? 'min-h-12 line-clamp-3 text-base leading-snug' : 'min-h-9 line-clamp-2 text-xs sm:min-h-10 sm:text-sm'}`}>{pick(item.desc) || t('item_no_description')}</p>
+          <h3 className="line-clamp-1 text-sm font-bold sm:text-base">{pick(item.name)}</h3>
+          <p className="mt-1 min-h-9 line-clamp-2 text-xs text-muted-foreground sm:min-h-10 sm:text-sm">{pick(item.desc) || t('item_no_description')}</p>
         </div>
       </button>
       {!isTable && (
@@ -1095,12 +1096,12 @@ const DishCard = memo(function DishCard({ item, index, out, canOrder, isTable, a
             type="button"
             whileTap={{ scale: 0.95 }}
             onClick={() => onAdd(item)}
-            className={`dish-add flex min-h-14 w-full cursor-pointer items-center justify-center rounded-xl text-base font-semibold text-white transition-colors sm:min-h-11 sm:text-sm ${added ? 'is-added bg-success' : 'bg-primary hover:bg-primary-hover'}`}
+            className={`dish-add flex min-h-10 w-full cursor-pointer items-center justify-center rounded-xl text-[0.8rem] font-semibold text-white transition-colors sm:min-h-11 sm:text-sm ${added ? 'is-added bg-success' : 'bg-primary hover:bg-primary-hover'}`}
           >
             <AnimatePresence mode="wait" initial={false}>
               <motion.span key={added ? 'added' : 'add'} initial={{ scale: 0.5, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.5, opacity: 0 }} transition={{ duration: 0.18 }} className="inline-flex items-center gap-1.5">
-                {added ? <Check size={18} aria-hidden="true" /> : <Plus size={18} aria-hidden="true" />}
-                {added ? t('item_added') : simple ? t('item_add_to_order') : t('item_choose')}
+                {added ? <Check size={16} aria-hidden="true" /> : <Plus size={16} aria-hidden="true" />}
+                {added ? t('item_added') : simple ? t('item_add') : t('item_order')}
               </motion.span>
             </AnimatePresence>
           </motion.button>
@@ -1379,7 +1380,7 @@ function RestaurantPage({ scope }) {
               </div>
             </div>
             {items.length === 0 && <p className="mt-8 text-center text-muted-foreground">{t('menu_empty_cat')}</p>}
-            <ul className={`mt-5 grid gap-3 sm:gap-4 ${isTable ? 'grid-cols-1 sm:grid-cols-2 xl:grid-cols-3' : 'grid-cols-2 max-[359px]:grid-cols-1 lg:grid-cols-4'}`}>
+            <ul className={`mt-5 grid grid-cols-2 gap-3 sm:gap-4 max-[359px]:grid-cols-1 ${isTable ? 'xl:grid-cols-3' : 'lg:grid-cols-4'}`}>
               {items.map((item, index) => {
                 const out = liveStock && dishOut(menu, liveStock, item.id)
                 return <DishCard key={item.id} item={item} index={index} out={Boolean(out)} canOrder={canOrder} isTable={isTable} added={justAdded === item.id} onAdd={quickAdd} onOpen={openItem} onAbout={setAboutItem} />
