@@ -21,7 +21,12 @@ const Router = fileBuild ? HashRouter : BrowserRouter
 
 // The installed app keeps working when the connection drops
 if (import.meta.env.PROD && !fileBuild && 'serviceWorker' in navigator) {
-  window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => null))
+  window.addEventListener('load', () => {
+    navigator.serviceWorker
+      .register('/sw.js', { updateViaCache: 'none' })
+      .then((registration) => registration.update())
+      .catch(() => null)
+  })
 }
 
 // A deploy can replace a lazy-loaded page chunk while an older app shell is still open. Retry that
