@@ -699,7 +699,7 @@ function TableBill({ tableId }) {
   )
 
   return (
-    <section className="mt-6 clay p-5 text-left">
+    <section id="table-bill" className="mt-6 clay p-5 text-left">
       <h2 className="flex items-center gap-2 font-bold">
         <Receipt size={18} aria-hidden="true" /> {t('bill_title')}
       </h2>
@@ -892,22 +892,32 @@ function useTableAccess(branch, tableId) {
       const answer = await joinTable(branch, tableId, typed)
       if (answer.needCode) {
         setState('code')
-        return answer.wrong ? 'wrong' : null
+        return answer.wrong ? 'wrong' : 'code'
       }
       rememberVisit(branch, tableId, { visit: answer.visit, code: answer.code })
       setCode(answer.code)
       setState('ok')
+      return true
     } catch (e) {
       if (e.code !== 'offline') setState('bad')
       else if (visitFor(branch, tableId)?.visit) setState('ok')
       else setState('offline')
+      return false
     }
-    return null
   }
 
   const confirmTable = () => {
     if (needed) setState('joining')
     else setState('ok')
+  }
+  const browseFirst = () => setState('browse')
+  const ensureVisitForOrder = async () => {
+    if (!needed) {
+      setState('ok')
+      return true
+    }
+    if (state === 'ok' && visitFor(branch, tableId)?.visit) return true
+    return (await join()) === true
   }
 
   useEffect(() => {
@@ -927,7 +937,7 @@ function useTableAccess(branch, tableId) {
     }
     setState('confirm')
   }
-  return { state, code, join, confirmTable, finishRating }
+  return { state, code, join, confirmTable, browseFirst, ensureVisitForOrder, finishRating }
 }
 
 function Waiting({ title, sub, onRetry }) {
@@ -1122,7 +1132,7 @@ function RestaurantPage({ scope }) {
   const { count, subtotal, add, clear, lines: cartLines } = useCart()
   const [clearing, setClearing] = useState(false) // asking before the whole order is removed
   const [justAdded, setJustAdded] = useState(null) // dish id, for a moment, after a quick add
-  const { placeOrder, cancelOrder, waiterFor, stock, tables, menu, ingredients, settings, branches, branchesAt, loadBranches, loaded, refresh, offline, callWaiter, cancelCall, requests } = useStore()
+  const { placeOrder, cancelOrder, waiterFor, openBillFor, stock, tables, menu, ingredients, settings, branches, branchesAt, loadBranches, loaded, refresh, offline, callWaiter, cancelCall, requests } = useStore()
   const branch = branches.find((b) => b.id === restaurantId)
   const restaurant = backendOn ? branch && liveRestaurant(branch) : demoDirectory().find((r) => r.id === restaurantId)
   const isTable = Boolean(tableId)
@@ -1131,7 +1141,7 @@ function RestaurantPage({ scope }) {
   useEffect(() => {
     if (!backendOn) return
     loadBranches()
-    setGuestScope({ branch: restaurantId, table: isTable && access.state === 'ok' ? tableId : null })
+    setGuestScope({ branch: restaurantId, table: isTable && ['ok', 'browse'].includes(access.state) ? tableId : null })
     refresh()
     return () => setGuestScope(null)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- when the guest's place changes
@@ -1217,7 +1227,7 @@ function RestaurantPage({ scope }) {
 
   if (isTable && access.state === 'confirm') {
     const label = tables.find((x) => x.id === tableId)?.name ?? tableId.replace(/^t/i, '')
-    return <TableConfirm tableLabel={label} onContinue={access.confirmTable} />
+    return <TableConfirm tableLabel={label} onContinue={access.confirmTable} onBrowse={access.browseFirst} />
   }
 
   // Only the restaurant that is live online takes orders; the others are listed but not yet ordering,
@@ -1249,6 +1259,18 @@ function RestaurantPage({ scope }) {
           {/* On a phone at a table the banner below already names the restaurant, so the waiter gets this space */}
           <div className={`min-w-0 flex-1 ${tableWaiter && staffName(tableWaiter) ? 'max-sm:sr-only' : ''}`}><h1 className="truncate text-lg font-bold sm:text-xl">{pick(restaurant.name)}</h1><p className="truncate text-sm text-muted-foreground">{pick(restaurant.cuisine)}</p></div>
           {isTable && <span className="hidden items-center gap-2 rounded-xl bg-primary/10 px-3 py-2 text-sm font-bold text-primary sm:inline-flex"><Utensils size={16} />{t('menu_table')} {tableLabel}</span>}
+          {isTable && (access.state !== 'ok' || openBillFor(tableId)) && (
+            <Button
+              size="sm"
+              className="shrink-0"
+              onClick={() => {
+                if (access.state !== 'ok') access.confirmTable()
+                else document.getElementById('table-bill')?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+              }}
+            >
+              {access.state !== 'ok' ? t('header_seated') : t('pay_this_table')}
+            </Button>
+          )}
           {/* The table's waiter: tap for their profile or to call them */}
           {tableWaiter && staffName(tableWaiter) && <WaiterButton staffId={tableWaiter} tableId={tableId} tableLabel={tableLabel} restaurantName={pick(restaurant.name)} />}
           {access.code && <span className="hidden rounded-lg bg-muted px-3 py-2 text-xs text-muted-foreground md:inline-block">{t('code_share')}: <b className="tabular text-foreground">{access.code}</b></span>}
@@ -1421,6 +1443,7 @@ function RestaurantPage({ scope }) {
         }}
         onPlaced={async (o) => {
           if (!canOrder) return t('rest_closed_now')
+          if (isTable && !(await access.ensureVisitForOrder())) return t('table_join_required')
           {
             const result = await placeOrder({
               type: mode,

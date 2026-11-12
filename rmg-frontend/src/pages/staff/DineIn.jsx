@@ -18,6 +18,7 @@ import { BoardToolbar, OrderCards, orderTone } from './WaiterBoard'
 
 const statusStyle = {
   free: { card: 'bg-card border-white', ring: '', chip: 'bg-white text-muted-foreground', dot: 'bg-stone-300', text: 'text-muted-foreground' },
+  occupied: { card: 'bg-info-soft border-info/40', ring: 'ring-4 ring-sky-300', chip: 'bg-info-soft text-info', dot: 'bg-info', text: 'text-info' },
   ordering: { card: 'bg-info-soft border-info/40', ring: 'ring-4 ring-sky-400', chip: 'bg-info text-white', dot: 'bg-info', text: 'text-info' },
   kitchen: { card: 'bg-warning-soft border-warning/40', ring: 'ring-4 ring-amber-400', chip: 'bg-warning text-white', dot: 'bg-warning', text: 'text-warning' },
   ready: { card: 'bg-success-soft border-success/50', ring: 'ring-4 ring-emerald-400', chip: 'bg-success text-white', dot: 'bg-success', text: 'text-success' },

@@ -1033,6 +1033,9 @@ export function StoreProvider({ children }) {
     if (active.length) return 'kitchen'
     if (drafts[tableId]?.length) return 'ordering'
     if (bill) return billDue(bill) === confirmedPaid(bill) ? 'paid' : 'bill'
+    // A guest confirming they are seated opens a server-side table visit. Show that
+    // occupancy immediately, before the guest places their first order.
+    if (index.byId.get(tableId)?.occupied) return 'occupied'
     return 'free'
   }
 

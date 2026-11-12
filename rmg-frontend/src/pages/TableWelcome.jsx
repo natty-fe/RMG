@@ -72,7 +72,7 @@ export function TableCode({ onJoin }) {
 }
 
 // A QR scan starts a table visit only after the guest confirms they are seated here.
-export function TableConfirm({ tableLabel, onContinue }) {
+export function TableConfirm({ tableLabel, onContinue, onBrowse }) {
   const { t } = useLang()
   return (
     <Stage table>
@@ -81,6 +81,7 @@ export function TableConfirm({ tableLabel, onContinue }) {
         <h1 className="font-display text-xl font-bold sm:text-2xl">{t('table_confirm_title').replace('{table}', tableLabel)}</h1>
         <p className="mt-2 text-sm text-muted-foreground sm:text-base">{t('table_confirm_sub')}</p>
         <Button className="mt-5 w-full" onClick={onContinue}>{t('table_confirm_action')}</Button>
+        <Button variant="secondary" className="mt-2 w-full" onClick={onBrowse}>{t('table_confirm_browse')}</Button>
       </div>
     </Stage>
   )

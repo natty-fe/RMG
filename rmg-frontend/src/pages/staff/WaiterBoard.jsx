@@ -6,6 +6,7 @@ import { formatTime } from '../../lib/dates'
 // What each order status looks like on the waiter's board
 export const orderPill = {
   free: 'bg-stone-100 text-stone-600',
+  occupied: 'bg-sky-50 text-sky-700',
   ordering: 'bg-sky-50 text-sky-700',
   kitchen: 'bg-amber-50 text-amber-700',
   ready: 'bg-emerald-50 text-emerald-700',
