@@ -21,6 +21,19 @@ const Router = fileBuild ? HashRouter : BrowserRouter
 
 // The installed app keeps working when the connection drops
 if (import.meta.env.PROD && !fileBuild && 'serviceWorker' in navigator) {
+  let hadController = Boolean(navigator.serviceWorker.controller)
+  let refreshingAfterUpdate = false
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    // The first service worker to control a page doesn't make its already-loaded code stale.
+    // A later controller change means a newer app shell has taken over, so load its matching bundle.
+    if (!hadController) {
+      hadController = true
+      return
+    }
+    if (refreshingAfterUpdate) return
+    refreshingAfterUpdate = true
+    window.location.reload()
+  })
   window.addEventListener('load', () => {
     navigator.serviceWorker
       .register('/sw.js', { updateViaCache: 'none' })
