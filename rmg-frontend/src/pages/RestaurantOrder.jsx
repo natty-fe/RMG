@@ -1199,6 +1199,14 @@ function RestaurantPage({ scope }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- when the guest's place changes
   }, [restaurantId, tableId, access.state])
   const tableWaiter = isTable && isDemo ? waiterFor(tableId) : null
+  // Only the demo branch has live stock; other restaurants skip stock checks
+  const liveStock = isDemo ? stock : null
+  // Orders are only available to guests who arrived through a table QR code.
+  const mode = 'dinein'
+  const [cat, setCat] = useState('all')
+  const [menuQuery, setMenuQuery] = useState('')
+  const [filtersOpen, setFiltersOpen] = useState(false)
+  const menuToolbarRef = useRef(null)
   useEffect(() => {
     if (!filtersOpen) return undefined
     const closeOutside = (event) => {
@@ -1214,14 +1222,6 @@ function RestaurantPage({ scope }) {
       document.removeEventListener('keydown', closeOnEscape)
     }
   }, [filtersOpen])
-  // Only the demo branch has live stock; other restaurants skip stock checks
-  const liveStock = isDemo ? stock : null
-  // Orders are only available to guests who arrived through a table QR code.
-  const mode = 'dinein'
-  const [cat, setCat] = useState('all')
-  const [menuQuery, setMenuQuery] = useState('')
-  const [filtersOpen, setFiltersOpen] = useState(false)
-  const menuToolbarRef = useRef(null)
   const [selected, setSelected] = useState(null)
   const [aboutItem, setAboutItem] = useState(null)
   const [cartOpen, setCartOpen] = useState(false)
