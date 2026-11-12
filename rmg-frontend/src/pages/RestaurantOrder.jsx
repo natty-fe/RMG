@@ -1389,6 +1389,22 @@ function RestaurantPage({ scope }) {
           </section>
           {isTable && <aside className="hidden lg:block"><CartSidebar onReview={() => setCartOpen(true)} /></aside>}
         </main>
+      {isTable && (
+        <footer className="site-footer mt-8 border-t border-white/10">
+          <div className="mx-auto grid max-w-[1600px] gap-5 px-4 py-7 sm:grid-cols-[1fr_auto] sm:items-center sm:px-6 sm:py-9">
+            <div className="min-w-0">
+              <p className="text-lg font-bold text-white">{pick(restaurant.name)}</p>
+              <p className="mt-1 text-sm text-muted-foreground">{pick(restaurant.cuisine)}{restaurant.address ? ` · ${pick(restaurant.address)}` : ''}</p>
+              {tableWaiter && staffName(tableWaiter) && <p className="mt-2 text-sm text-muted-foreground">{t('your_waiter')}: <span className="font-semibold text-white">{staffName(tableWaiter)}</span></p>}
+            </div>
+            <div className="rounded-xl border border-white/10 bg-white/[0.04] px-4 py-3 sm:min-w-72">
+              <p className="font-semibold text-white">{t('menu_table')} {tableLabel}</p>
+              <p className="mt-1 text-sm leading-6 text-muted-foreground">{t('cart_pay_note')}</p>
+            </div>
+          </div>
+          <div className="border-t border-white/10 px-4 py-3 text-center text-xs text-muted-foreground">© {new Date().getFullYear()} RMG · {t('footer_rights')}</div>
+        </footer>
+      )}
       <AnimatePresence>
         {isTable && count > 0 && canOrder && (
           <motion.div
