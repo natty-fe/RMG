@@ -267,7 +267,13 @@ export function StoreProvider({ children }) {
   const takeFloor = (floor) => {
     stamps.current.floor = floor.stamp
     setDirectory(floor.staff)
-    const next = { ...load(), tables: floor.tables, areas: floor.areas, assignments: floor.assignments, ...(floor.stations && { stations: floor.stations }) }
+    const latest = load()
+    const profiles = floor.staff?.length
+      ? floor.staff.reduce((all, person) => person?.id
+        ? { ...all, [person.id]: { ...all[person.id], name: person.name, roles: person.roles, photo: person.photo || null } }
+        : all, latest.profiles ?? {})
+      : latest.profiles
+    const next = { ...latest, profiles, tables: floor.tables, areas: floor.areas, assignments: floor.assignments, ...(floor.stations && { stations: floor.stations }) }
     localStorage.setItem(KEY, JSON.stringify(next))
     setState(next)
   }
@@ -280,7 +286,7 @@ export function StoreProvider({ children }) {
     const waiter = svc.waiter ?? null
     if (waiter) setStaffProfile(waiter)
     const profiles = waiter?.id && Object.hasOwn(waiter, 'photo')
-      ? { ...latest.profiles, [waiter.id]: { ...latest.profiles?.[waiter.id], photo: waiter.photo || null } }
+      ? { ...latest.profiles, [waiter.id]: { ...latest.profiles?.[waiter.id], name: waiter.name, roles: waiter.roles, photo: waiter.photo || null } }
       : latest.profiles
     const next = { ...latest, tickets: svc.tickets, bills: svc.bills, requests: svc.requests, profiles, guestWaiter: waiter, ...(svc.tax && { tax: svc.tax }) }
     localStorage.setItem(KEY, JSON.stringify(next))

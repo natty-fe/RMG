@@ -53,4 +53,4 @@ class ResUsers(models.Model):
     def gebeta_directory(self, branch):
         """The branch's active staff, for names on the floor and the waiter list."""
         people = self.sudo().search([('gebeta_branch_id', '=', branch.id), ('gebeta_staff_id', '!=', False), ('active', '=', True)])
-        return [{'id': u.gebeta_staff_id, 'name': u.name, 'roles': u.gebeta_roles()} for u in people]
+        return [{**u.gebeta_public_profile(), 'roles': u.gebeta_roles()} for u in people]

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Check, Eye, EyeOff, KeyRound, Loader2, UserRound } from 'lucide-react'
 import { useLang } from '../lib/i18n'
-import { getSession } from '../lib/session'
+import { getSession, updateSessionProfile } from '../lib/session'
 import * as backend from '../lib/odoo'
 
 const INPUT = 'clay-inset h-11 w-full rounded-xl border-0 px-3 text-sm outline-none focus:ring-4 focus:ring-primary/15'
@@ -48,9 +48,9 @@ function NameForm() {
     if (!backend.updateMyName) return setState(t('acc_unavailable'))
     setState('busy')
     try {
-      await backend.updateMyName(clean)
+      const answer = await backend.updateMyName(clean)
+      updateSessionProfile({ name: answer?.name ?? clean })
       setState('saved')
-      window.dispatchEvent(new Event('gebeta-session'))
     } catch (err) {
       setState(err.message || t('acc_failed'))
     }

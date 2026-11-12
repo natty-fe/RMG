@@ -62,6 +62,16 @@ export function setSessionPhoto(photo) {
   }
 }
 
+export function updateSessionProfile(updates) {
+  try {
+    const session = JSON.parse(sessionStorage.getItem(KEY))
+    if (session) sessionStorage.setItem(KEY, JSON.stringify({ ...session, ...updates }))
+  } catch {
+    // Profile changes still reach the server if session storage is unavailable.
+  }
+  window.dispatchEvent(new Event('gebeta-session'))
+}
+
 const KEY = 'gebeta-staff'
 
 function start(p) {

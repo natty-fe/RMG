@@ -608,6 +608,12 @@ function BoardLayout({ session, onSignOut }) {
 export default function StaffLayout() {
   const { pathname } = useLocation()
   const navigate = useNavigate()
+  const [, refreshSession] = useState(0)
+  useEffect(() => {
+    const refresh = () => refreshSession((revision) => revision + 1)
+    window.addEventListener('gebeta-session', refresh)
+    return () => window.removeEventListener('gebeta-session', refresh)
+  }, [])
   const session = getSession()
   // Fetch every staff screen ahead, so a click opens the next screen without waiting
   const signedIn = Boolean(session)
