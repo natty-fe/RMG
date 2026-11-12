@@ -840,6 +840,23 @@ body {
   box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.3);
 }
 
+.guest-order .guest-table-action {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: rgb(23 67 54 / 0.2);
+}
+
+.guest-order .guest-table-action:active:not(:disabled) {
+  border-color: var(--color-primary) !important;
+  background-color: var(--color-primary) !important;
+  color: white !important;
+  box-shadow: inset 0 1px 3px rgb(0 0 0 / 0.18);
+}
+
+.guest-order .guest-table-action:focus-visible {
+  outline: 3px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
 .guest.guest-dark .guest-stage {
   background: var(--color-background);
   color: var(--color-foreground);

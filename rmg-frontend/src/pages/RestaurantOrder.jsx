@@ -1117,12 +1117,18 @@ const DishCard = memo(function DishCard({ item, index, out, canOrder, isTable, a
 })
 
 function GuestTableActions({ ordersTo, waiterTo, billTo, waiterCalled, canCall, onCallToggle, t, fixed = true }) {
+  const [waiterMenuOpen, setWaiterMenuOpen] = useState(false)
   return <nav aria-label={t('my_orders')} className={`${fixed ? 'fixed inset-x-0 bottom-0 z-40 border-t border-border bg-white/95 px-4 pb-[max(env(safe-area-inset-bottom),0.75rem)] pt-3 shadow-[0_-8px_24px_rgba(20,48,40,0.12)] backdrop-blur-md' : ''}`}>
-    <div className="mx-auto grid max-w-3xl grid-cols-2 gap-2 sm:grid-cols-4">
-      <Button as={Link} to={ordersTo} variant="secondary" className="min-w-0 w-full px-2 text-xs sm:text-sm"><ClipboardList size={17} /><span className="truncate">{t('my_orders')}</span></Button>
-      <Button as={Link} to={waiterTo} variant="secondary" className="min-w-0 w-full px-2 text-xs sm:text-sm"><UserRound size={17} /><span className="truncate">{t('waiter_profile')}</span></Button>
-      <Button type="button" onClick={onCallToggle} disabled={!canCall} variant="secondary" className="min-w-0 w-full px-2 text-xs sm:text-sm"><ConciergeBell size={17} /><span className="truncate">{waiterCalled ? t('waiter_cancel') : t('welcome_call')}</span></Button>
-      <Button as={Link} to={billTo} variant="secondary" className="min-w-0 w-full px-2 text-xs sm:text-sm"><Receipt size={17} /><span className="truncate">{t('bill_short')}</span></Button>
+    <div className="mx-auto grid max-w-3xl grid-cols-3 gap-2">
+      <Button as={Link} to={ordersTo} variant="secondary" className="guest-table-action min-w-0 w-full px-2 text-xs sm:text-sm"><ClipboardList size={17} /><span className="truncate">{t('my_orders')}</span></Button>
+      <div className="relative min-w-0">
+        <Button type="button" aria-haspopup="menu" aria-expanded={waiterMenuOpen} onClick={() => setWaiterMenuOpen((open) => !open)} variant="secondary" className="guest-table-action min-w-0 w-full px-2 text-xs sm:text-sm"><UserRound size={17} /><span className="truncate">{t('your_waiter')}</span></Button>
+        {waiterMenuOpen && <div role="menu" className="absolute inset-x-0 bottom-[calc(100%+0.5rem)] z-50 grid min-w-44 gap-1 rounded-xl border border-border bg-white p-2 text-foreground shadow-xl">
+          <Button as={Link} to={waiterTo} role="menuitem" variant="ghost" className="guest-table-action min-h-11 w-full justify-start px-3 text-sm"><UserRound size={17} />{t('waiter_profile')}</Button>
+          <Button type="button" role="menuitem" disabled={!canCall} onClick={() => { onCallToggle(); setWaiterMenuOpen(false) }} variant="ghost" className="guest-table-action min-h-11 w-full justify-start px-3 text-sm"><ConciergeBell size={17} />{waiterCalled ? t('waiter_cancel') : t('welcome_call')}</Button>
+        </div>}
+      </div>
+      <Button as={Link} to={billTo} variant="secondary" className="guest-table-action min-w-0 w-full px-2 text-xs sm:text-sm"><Receipt size={17} /><span className="truncate">{t('bill_short')}</span></Button>
     </div>
   </nav>
 }
@@ -1416,15 +1422,11 @@ function RestaurantPage({ scope }) {
           <span className={isTable ? 'max-sm:hidden' : ''}><Logo to={isTable ? null : '/'} compact /></span>
           <span className="hidden h-9 w-px bg-border sm:block" />
           {/* On a phone at a table the banner below already names the restaurant, so the waiter gets this space */}
-          <div className={`min-w-0 flex-1 ${tableWaiter && staffName(tableWaiter) ? 'max-sm:sr-only' : ''}`}><h1 className="truncate text-lg font-bold sm:text-xl">{pick(restaurant.name)}</h1><p className="truncate text-sm text-muted-foreground">{pick(restaurant.cuisine)}</p></div>
+          <div className="min-w-0 flex-1"><h1 className="truncate text-base font-bold sm:text-xl">{pick(restaurant.name)}</h1><p className="hidden truncate text-sm text-muted-foreground sm:block">{pick(restaurant.cuisine)}</p></div>
           {isTable && <span className="hidden items-center gap-2 rounded-xl bg-primary/10 px-3 py-2 text-sm font-bold text-primary sm:inline-flex"><Utensils size={16} />{t('menu_table')} {tableLabel}</span>}
-          {isTable && (access.state !== 'ok' || openBillFor(tableId)) && (
-            access.state !== 'ok'
-              ? <Button size="sm" className="shrink-0" onClick={access.confirmTable}>{t('header_seated')}</Button>
-              : <Button as={Link} to={tablePage('bill')} size="sm" className="shrink-0">{t('pay_this_table')}</Button>
-          )}
+          {isTable && access.state !== 'ok' && <Button size="sm" className="shrink-0" onClick={access.confirmTable}>{t('header_seated')}</Button>}
           {access.code && <span className="hidden rounded-lg bg-muted px-3 py-2 text-xs text-muted-foreground md:inline-block">{t('code_share')}: <b className="tabular text-foreground">{access.code}</b></span>}
-          <div className="ml-auto flex shrink-0 items-center gap-2 max-sm:order-3 max-sm:ml-auto max-sm:w-full max-sm:justify-end"><UpdatesBell restaurantId={restaurant.id} onOpenDish={isTable ? openItem : setAboutItem} /><GuestThemeToggle dark={darkTheme} onToggle={toggleTheme} /><LangToggle compact /><GuestAccountMenu back={isTable ? `${location.pathname}${location.search}` : null} /></div>
+          <div className="ml-auto flex shrink-0 items-center gap-2 max-sm:gap-1"><UpdatesBell restaurantId={restaurant.id} onOpenDish={isTable ? openItem : setAboutItem} /><GuestThemeToggle dark={darkTheme} onToggle={toggleTheme} /><LangToggle compact /><GuestAccountMenu back={isTable ? `${location.pathname}${location.search}` : null} /></div>
         </div>
       </header>
       <header className="hidden relative overflow-hidden text-white">
