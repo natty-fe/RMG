@@ -985,10 +985,15 @@ export function StoreProvider({ children }) {
   const setStock = (ing, qty) => (backendOn ? viaServer(setStockApi(ing, Math.max(0, qty))) : update((s) => ({ ...s, stock: { ...s.stock, [ing]: Math.max(0, qty) } })))
 
   const setPhoto = (staffId, photo) => {
-    const save = backendOn ? call('/gebeta/me/photo', { photo }).then((answer) => answer?.photo ?? photo) : Promise.resolve(photo)
+    const save = backendOn
+      ? call('/gebeta/me/photo', { photo }).then((answer) => answer && Object.hasOwn(answer, 'photo') ? answer.photo : photo)
+      : Promise.resolve(photo)
     return save.then((savedPhoto) => {
       if (getSession()?.id === staffId) setSessionPhoto(savedPhoto)
-      update((s) => ({ ...s, profiles: { ...s.profiles, [staffId]: { ...s.profiles[staffId], photo: savedPhoto } } }))
+      update((s) => ({
+        ...s,
+        profiles: { ...s.profiles, [staffId]: { ...s.profiles[staffId], photo: savedPhoto ?? null } },
+      }))
     })
   }
   // Shown at once; with the backend, sent a moment after the last change (the address is typed)

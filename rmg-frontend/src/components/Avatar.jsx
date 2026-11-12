@@ -64,7 +64,12 @@ export default function Avatar({ staffId, name, size = 40, className = '' }) {
   const { profiles } = useStore()
   const gid = useId().replace(/:/g, '')
   const session = getSession()
-  const photo = profiles?.[staffId]?.photo ?? (session?.id === staffId ? session.photo : null)
+  const profile = profiles?.[staffId]
+  // An explicit null means the photo was intentionally removed. Only use the
+  // sign-in snapshot when this profile has never provided a photo value.
+  const photo = profile && Object.hasOwn(profile, 'photo')
+    ? profile.photo
+    : (session?.id === staffId ? session.photo : null)
   const style = { width: size, height: size }
 
   if (photo) return <img loading="lazy" decoding="async" src={photo} alt={name} style={style} className={`shrink-0 rounded-full object-cover ring-2 ring-white ${className}`} />

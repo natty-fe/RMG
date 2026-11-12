@@ -183,7 +183,9 @@ export default function Settings() {
   const isManager = session.roles.includes('manager')
   const fileRef = useRef(null)
   const [photoError, setPhotoError] = useState('')
-  const hasPhoto = Boolean(profiles?.[session.id]?.photo || session.photo)
+  const ownProfile = profiles?.[session.id]
+  const currentPhoto = ownProfile && Object.hasOwn(ownProfile, 'photo') ? ownProfile.photo : session.photo
+  const hasPhoto = Boolean(currentPhoto)
 
   return (
     <div className="space-y-5 [&>*]:max-w-3xl">

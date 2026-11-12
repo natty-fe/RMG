@@ -210,7 +210,7 @@ function Occupancy() {
   return (
     <Panel
       title={t('rp_occupancy')}
-      className="lg:col-span-4"
+      className="lg:col-span-6"
       action={
         <span className="inline-flex items-center gap-1.5 rounded-full bg-success-soft px-2.5 py-1 text-xs font-semibold text-success">
           <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-success" aria-hidden="true" /> {t('m_live')}
@@ -412,7 +412,7 @@ export default function Manager({ home = false, extra = null }) {
           {formatDate(new Date(), lang, { day: 'numeric', month: 'long', year: 'numeric' })}
           <CalendarDays size={16} className="text-muted-foreground" aria-hidden="true" />
         </span>
-        {home && <Link to="/staff/manager" className="inline-flex min-h-10 items-center justify-center rounded-xl bg-primary px-3 text-sm font-semibold text-primary-foreground hover:bg-primary/90">{t('rp_open_page')}</Link>}
+        {home && <Link to="/staff/manager" className="inline-flex min-h-10 items-center justify-center rounded-xl bg-primary px-3 text-sm font-semibold !text-white hover:bg-primary/90">{t('rp_open_page')}</Link>}
         {!home && <Link to="/staff/issues" className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-border bg-card px-3 text-sm font-semibold hover:bg-muted"><MessageSquareWarning size={16} aria-hidden="true" />{t('rep_title')}</Link>}
       </PageHeader>
 
