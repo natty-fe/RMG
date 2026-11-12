@@ -31,8 +31,11 @@ function SheetPanel({ onClose, label, children, footer, hero, expandOnScroll }) 
   const ref = useDialog(onClose)
   const contentRef = useRef(null)
   const lastTouchY = useRef(0)
-  const minHeight = window.innerHeight * 0.82
-  const maxHeight = window.innerHeight
+  // Dish customization is the guest's active ordering screen. Start it at the
+  // full visible phone height so the fixed action area meets the bottom edge.
+  const viewportHeight = window.visualViewport?.height ?? window.innerHeight
+  const minHeight = expandOnScroll ? viewportHeight : window.innerHeight * 0.82
+  const maxHeight = expandOnScroll ? viewportHeight : window.innerHeight
   const sheetHeight = useMotionValue(minHeight)
   const heroVisibleStop = useTransform(sheetHeight, [minHeight, maxHeight], [100, 24])
   const heroOpacity = useTransform(sheetHeight, [minHeight, maxHeight], [1, 0.38])
@@ -65,7 +68,7 @@ function SheetPanel({ onClose, label, children, footer, hero, expandOnScroll }) 
       exit={{ y: 40, opacity: 0, transition: { duration: 0.15 } }}
       style={expandOnScroll ? { height: sheetHeight } : undefined}
       className={`glass-strong relative flex w-full flex-col overflow-hidden sm:max-w-lg sm:rounded-[2rem] ${
-        expandOnScroll ? 'h-[82dvh] max-h-dvh rounded-t-[2rem]' : 'max-h-[92dvh] rounded-t-[2rem]'
+        expandOnScroll ? 'h-dvh max-h-dvh rounded-t-[2rem]' : 'max-h-[92dvh] rounded-t-[2rem]'
       }`}
     >
       {hero && (
