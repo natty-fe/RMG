@@ -624,7 +624,7 @@ export default function StaffLayout() {
   const live = liveAppsFor(session)
   // Settings is always available but isn't a job, so it doesn't make someone "multi-app"
   const multi = workAppsFor(session).length > 1
-  const allowed = live.some((a) => pathname.startsWith(a.route)) || (multi && pathname === '/staff/apps') || /^\/staff\/(help|terms|privacy)$/.test(pathname)
+  const allowed = live.some((a) => pathname.startsWith(a.route)) || (session.roles.includes('manager') && pathname === '/staff/issues') || (multi && pathname === '/staff/apps') || /^\/staff\/(help|terms|privacy)$/.test(pathname)
   if (!allowed) return <Navigate to={homeFor(session)} replace />
 
   const leave = () => {

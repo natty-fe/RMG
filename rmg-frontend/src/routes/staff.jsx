@@ -10,7 +10,6 @@ const Team = lazy(() => import('../pages/staff/Team'))
 const MenuAndQR = lazy(() => import('../pages/staff/MenuAndQR'))
 const Inventory = lazy(() => import('../pages/staff/Inventory'))
 const Cashier = lazy(() => import('../pages/staff/Cashier'))
-const Manager = lazy(() => import('../pages/staff/Manager'))
 const Issues = lazy(() => import('../pages/staff/Issues'))
 const AiPage = lazy(() => import('../pages/staff/AiPage'))
 const Cameras = lazy(() => import('../pages/staff/Cameras'))
@@ -21,7 +20,7 @@ const SiteInfo = lazy(() => import('../pages/SiteInfo'))
 // doesn't wait for a download
 export const staffScreens = [
   () => import('../pages/staff/AppLauncher'),
-  () => import('../pages/staff/Manager'),
+  () => import('../pages/staff/Issues'),
   () => import('../pages/staff/DineIn'),
   () => import('../pages/staff/Kitchen'),
   () => import('../pages/staff/Cashier'),
@@ -29,7 +28,6 @@ export const staffScreens = [
   () => import('../pages/staff/Settings'),
   () => import('../pages/staff/MenuAndQR'),
   () => import('../pages/staff/Inventory'),
-  () => import('../pages/staff/Issues'),
   () => import('../pages/staff/AiPage'),
   () => import('../pages/staff/Cameras'),
   () => import('../pages/staff/Updates'),
@@ -45,7 +43,7 @@ export default [
       { path: '/staff/dine-in', element: <DineIn /> },
       { path: '/staff/kitchen', element: <Kitchen /> },
       { path: '/staff/cashier', element: <Cashier /> },
-      { path: '/staff/manager', element: <Manager /> },
+      { path: '/staff/manager', element: <Issues /> },
       { path: '/staff/team', element: <Team /> },
       { path: '/staff/settings', element: <Settings /> },
       { path: '/staff/menu', element: <MenuAndQR /> },
