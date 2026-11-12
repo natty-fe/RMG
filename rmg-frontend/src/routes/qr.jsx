@@ -7,5 +7,6 @@ export default [
   { path: '/', element: <ScanMenu /> },
   { path: '/scan', element: <ScanMenu /> },
   { path: '/order', element: <ScanMenu /> },
+  { path: '/order/:restaurantId/:tableId/:view', element: <RestaurantOrder /> },
   { path: '/order/:restaurantId/:tableId', element: <RestaurantOrder /> },
 ]

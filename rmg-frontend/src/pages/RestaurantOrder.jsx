@@ -191,7 +191,7 @@ const isSimple = (m) => !m.options && !m.upgrades?.length && !(m.recipe ?? []).s
 // One portion as the stock rules need it
 const toPlate = (l) => ({ itemId: l.itemId, optionId: l.optionId, removed: l.removed ?? [], upgradeIds: l.upgradeIds ?? [], qty: l.qty })
 
-function ItemSheet({ item: picked, editing, stock, onClose, canOrder = true }) {
+function ItemSheet({ item: picked, editing, stock, onClose, canOrder = true, onSubmitDish, submitting = false }) {
   const { t, pick, lang } = useLang()
   const { add, remove, lines } = useCart()
   const { menu, ingredients } = useStore()
@@ -203,6 +203,7 @@ function ItemSheet({ item: picked, editing, stock, onClose, canOrder = true }) {
   const [removed, setRemoved] = useState([])
   const [qty, setQty] = useState(1)
   const [note, setNote] = useState('')
+  const [submitError, setSubmitError] = useState('')
 
   const choiceOut = (c) => Boolean(stock && c.dish && dishOut(menu, stock, c.dish))
   const upgradeOut = (u) => Boolean(stock && u.ing && !inStock(stock, u.ing))
@@ -239,6 +240,24 @@ function ItemSheet({ item: picked, editing, stock, onClose, canOrder = true }) {
     add(item, { option, upgrades: usableUpgrades, removed: leftOut.filter((ing) => optional.some((r) => r.ing === ing)), qty, note: note.trim() })
     onClose()
   }
+  const submitDish = async () => {
+    if (!onSubmitDish) return save()
+    setSubmitError('')
+    const draft = {
+      key: `${item.id}-${Date.now()}`,
+      itemId: item.id,
+      name: item.name,
+      unitPrice: unit,
+      option,
+      upgrades: usableUpgrades,
+      removed: leftOut.filter((ing) => optional.some((r) => r.ing === ing)),
+      qty,
+      note: note.trim(),
+    }
+    const result = await onSubmitDish(draft)
+    if (result === true) onClose()
+    else if (typeof result === 'string') setSubmitError(result)
+  }
 
   const hero = item.photo ? (
     <PhotoCarousel photos={[item.photo, ...(item.gallery ?? [])]} className="h-full w-full" backgroundColor={dishImageAccents[item.id] ?? '#514438'} />
@@ -262,14 +281,16 @@ function ItemSheet({ item: picked, editing, stock, onClose, canOrder = true }) {
       footer={!canOrder ? (
           <Button variant="secondary" size="lg" className="w-full" onClick={onClose}>{t('fp_close')}</Button>
         ) : (
-        <div className="flex items-center gap-3">
-          <QtyStepper value={qty} onChange={(v) => setQty(Math.max(1, v))} label={t('item_qty')} />
-          <Button className="flex-1" disabled={!canAdd} onClick={save}>
-            {/* Short label on phones so the price stays on one line */}
-            <span className="sm:hidden">{editing ? t('item_save') : t('menu_add')}</span>
-            <span className="hidden sm:inline">{editing ? t('item_save') : t('item_add_to_order')}</span> · <span className="tabular whitespace-nowrap">{formatETB(unit * qty, lang)}</span>
-          </Button>
-        </div>
+        <>
+          <div className="flex items-center gap-3">
+            <QtyStepper value={qty} onChange={(v) => setQty(Math.max(1, v))} label={t('item_qty')} />
+            <Button className="flex-1" disabled={!canAdd || submitting} onClick={onSubmitDish && !editing ? submitDish : save}>
+              <span>{submitting ? t('cart_placing') : onSubmitDish && !editing ? t('cart_place') : editing ? t('item_save') : t('menu_add')}</span>
+              {!submitting && <> · <span className="tabular whitespace-nowrap">{formatETB(unit * qty, lang)}</span></>}
+            </Button>
+          </div>
+          {submitError && <p role="alert" className="mt-2 text-sm font-semibold text-red-800">{submitError}</p>}
+        </>
         )}
     >
       <div className="item-sheet-intro">
@@ -1114,6 +1135,28 @@ const DishCard = memo(function DishCard({ item, index, out, canOrder, isTable, a
   )
 })
 
+function GuestTablePageLinks({ ordersTo, newOrderTo, waiterTo, t }) {
+  return <nav aria-label={t('my_orders')} className="mt-5 grid gap-2 sm:grid-cols-3">
+    <Button as={Link} to={ordersTo} variant="secondary" className="w-full"><ClipboardList size={17} />{t('my_orders')}</Button>
+    <Button as={Link} to={newOrderTo} variant="secondary" className="w-full"><Plus size={17} />{t('fp_new_order')}</Button>
+    <Button as={Link} to={waiterTo} variant="secondary" className="w-full"><ConciergeBell size={17} />{t('welcome_call')}</Button>
+  </nav>
+}
+
+function GuestTableSubpage({ title, restaurant, tableLabel, backTo, darkTheme, children }) {
+  const { t, pick } = useLang()
+  return <div className={`guest guest-order min-h-dvh ${darkTheme ? 'guest-dark' : ''}`}>
+    <header className="glass sticky top-0 z-40 border-x-0 border-t-0">
+      <div className="mx-auto flex min-h-14 max-w-3xl items-center gap-3 px-4 py-2">
+        <Button as={Link} to={backTo} variant="secondary" size="sm" aria-label={t('nav_back')}><ArrowLeft size={18} /></Button>
+        <div className="min-w-0 flex-1"><h1 className="truncate font-bold">{title}</h1><p className="truncate text-sm text-muted-foreground">{pick(restaurant.name)} · {t('menu_table')} {tableLabel}</p></div>
+        <LangToggle compact />
+      </div>
+    </header>
+    <main className="mx-auto w-full max-w-3xl px-4 py-5 pb-10">{children}</main>
+  </div>
+}
+
 function RestaurantOrderPage() {
   const { restaurantId, tableId } = useParams()
   const scope = tableId ? `${restaurantId}/${tableId}` : restaurantId
@@ -1126,7 +1169,7 @@ function RestaurantOrderPage() {
 
 function RestaurantPage({ scope }) {
   const [darkTheme, toggleTheme] = useGuestTheme()
-  const { restaurantId, tableId } = useParams()
+  const { restaurantId, tableId, view } = useParams()
   const location = useLocation()
   const { t, pick, lang } = useLang()
   const { count, subtotal, add, clear, lines: cartLines } = useCart()
@@ -1174,38 +1217,45 @@ function RestaurantPage({ scope }) {
       setSentOrder(order.number)
     }
   }
-  const sendCurrentOrder = async () => {
-    if (sendingOrderRef.current || !cartLines.length) return
+  const sendOrderLines = async (lines) => {
+    if (sendingOrderRef.current || !lines.length) return false
     sendingOrderRef.current = true
     setSendingOrder(true)
     setSendError('')
     try {
-      const live = cartLines.filter((line) => !line.gone)
-      if (live.length !== cartLines.length) return setSendError(t('cart_gone_fix'))
+      const live = lines.filter((line) => !line.gone)
+      if (live.length !== lines.length) { setSendError(t('cart_gone_fix')); return t('cart_gone_fix') }
       const short = liveStock ? shortages(menu, liveStock, live.map(toPlate)) : []
-      if (short.length) return setSendError(t('stock_fix_first'))
-      if (!(await access.ensureVisitForOrder())) return setSendError(t('table_join_required'))
+      if (short.length) { setSendError(t('stock_fix_first')); return t('stock_fix_first') }
+      if (!(await access.ensureVisitForOrder())) { setSendError(t('table_join_required')); return t('table_join_required') }
       const result = await placeOrder({
         type: mode,
         table: { id: tableId, name: tables.find((table) => table.id === tableId)?.name ?? tableId },
         restaurantId: restaurant.id,
         lines: live.map((line) => toOrderLine(line, ingredients)),
       })
-      if (result?.missing) setSendError(t('order_some_unavailable'))
-      else if (result?.error) setSendError(result.error)
+      if (result?.missing) { setSendError(t('order_some_unavailable')); return t('order_some_unavailable') }
+      else if (result?.error) { setSendError(result.error); return result.error }
       else {
-        setPlaced({ lines: live, subtotal, number: result.ticketId, mode, tableId })
+        const orderSubtotal = live.reduce((sum, line) => sum + line.unitPrice * line.qty, 0)
+        setPlaced({ lines: live, subtotal: orderSubtotal, number: result.ticketId, mode, tableId })
         clear()
+        setSendError('')
+        return true
       }
     } catch (error) {
-      setSendError(error?.message || t('cart_place_error'))
+      const message = error?.message || t('cart_place_error')
+      setSendError(message)
+      return message
     } finally {
       sendingOrderRef.current = false
       setSendingOrder(false)
     }
   }
+  const sendCurrentOrder = () => sendOrderLines(cartLines)
   const waiterCalled = requests.some((request) => request.tableId === tableId && request.kind === 'call' && !request.done)
-  const scrollToSection = (id) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  const tablePath = `/order/${encodeURIComponent(restaurantId)}/${encodeURIComponent(tableId)}`
+  const tablePage = (page) => `${tablePath}/${page}${location.search}`
   // Quick add reads the latest cart and stock through a ref, so every dish card keeps the same handler
   const latest = useRef(null)
   latest.current = { cartLines, liveStock, menu, add }
@@ -1280,6 +1330,35 @@ function RestaurantPage({ scope }) {
     ...settings.categories.filter((category) => !baseCategories.some((base) => base.id === category.id)),
   ]
   const tableLabel = tables.find((x) => x.id === tableId)?.name ?? tableId?.replace(/^t/i, '')
+
+  if (isTable && view === 'orders') {
+    return <GuestTableSubpage title={t('my_orders')} restaurant={restaurant} tableLabel={tableLabel} backTo={`${tablePath}${location.search}`} darkTheme={darkTheme}>
+      {mine.length ? <ul className="space-y-3">{[...mine].reverse().map((order) => {
+        const ticket = tickets.find((ticket) => ticket.id === order.number)
+        return <li key={order.number} className="rounded-2xl border border-border bg-white p-4">
+          <div className="flex items-center justify-between gap-3"><h2 className="font-bold">{t('my_order')} {order.number}</h2><StatusBadge status={ticket?.status ?? 'pending'} /></div>
+          <ul className="mt-3 space-y-2 text-sm">{order.lines.map((line, index) => <li key={`${line.key ?? line.itemId}-${index}`} className="flex justify-between gap-3"><span>{line.qty} × {pick(line.name)}</span><span className="tabular">{formatETB(line.unitPrice * line.qty, lang)}</span></li>)}</ul>
+          <p className="mt-3 border-t border-border pt-3 text-right font-bold">{formatETB(order.subtotal, lang)}</p>
+        </li>
+      })}</ul> : <p className="rounded-xl bg-muted p-4 text-muted-foreground">{t('cart_empty')}</p>}
+      <GuestTablePageLinks ordersTo={tablePage('orders')} newOrderTo={tablePage('new-order')} waiterTo={tablePage('call-waiter')} t={t} />
+    </GuestTableSubpage>
+  }
+  if (isTable && view === 'call-waiter') {
+    return <GuestTableSubpage title={t('welcome_call')} restaurant={restaurant} tableLabel={tableLabel} backTo={`${tablePath}${location.search}`} darkTheme={darkTheme}>
+      <div className="rounded-2xl border border-border bg-white p-5 text-center">
+        <span className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-primary/10 text-primary"><ConciergeBell size={26} /></span>
+        {tableWaiter && staffName(tableWaiter) && <p className="mt-3 text-muted-foreground">{t('your_waiter')}: <b className="text-foreground">{staffName(tableWaiter)}</b></p>}
+        {!settings.guestCall ? <p className="mt-3 text-muted-foreground">{t('welcome_call')}</p> : <>
+          <p className="mt-3 text-muted-foreground">{waiterCalled ? t('waiter_called') : t('welcome_call')}</p>
+          <Button size="lg" className="mt-5 w-full" onClick={() => (waiterCalled ? cancelCall(tableId) : callWaiter(tableId))}>
+            <ConciergeBell size={18} /> {waiterCalled ? t('waiter_cancel') : t('welcome_call')}
+          </Button>
+        </>}
+      </div>
+      <GuestTablePageLinks ordersTo={tablePage('orders')} newOrderTo={tablePage('new-order')} waiterTo={tablePage('call-waiter')} t={t} />
+    </GuestTableSubpage>
+  }
 
   return (
     <div className={`guest guest-order min-h-dvh pb-28 lg:pb-0 ${darkTheme ? 'guest-dark' : ''}`}>
@@ -1463,13 +1542,13 @@ function RestaurantPage({ scope }) {
               {sendError && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm font-semibold text-red-800">{sendError}</p>}
               {mine.length > 0 && (
                 <div className="grid grid-cols-3 gap-2">
-                  <Button size="sm" variant="secondary" className="min-w-0 px-2 text-xs shadow-lg" onClick={() => scrollToSection('guest-my-orders')}>
+                  <Button as={Link} to={tablePage('orders')} size="sm" variant="secondary" className="min-w-0 px-2 text-xs shadow-lg">
                     <ClipboardList size={15} aria-hidden="true" /> <span className="truncate">{t('my_orders')}</span>
                   </Button>
-                  <Button size="sm" variant="secondary" className="min-w-0 px-2 text-xs shadow-lg" onClick={() => scrollToSection('guest-menu')}>
+                  <Button as={Link} to={tablePage('new-order')} size="sm" variant="secondary" className="min-w-0 px-2 text-xs shadow-lg">
                     <Plus size={15} aria-hidden="true" /> <span className="truncate">{t('fp_new_order')}</span>
                   </Button>
-                  <Button size="sm" variant="secondary" className="min-w-0 px-2 text-xs shadow-lg" disabled={!settings.guestCall} onClick={() => (waiterCalled ? cancelCall(tableId) : callWaiter(tableId))}>
+                  <Button as={Link} to={tablePage('call-waiter')} size="sm" variant="secondary" className="min-w-0 px-2 text-xs shadow-lg" disabled={!settings.guestCall}>
                     <ConciergeBell size={15} aria-hidden="true" /> <span className="truncate">{waiterCalled ? t('waiter_called') : t('welcome_call')}</span>
                   </Button>
                 </div>
@@ -1479,7 +1558,7 @@ function RestaurantPage({ scope }) {
         )}
       </AnimatePresence>
 
-      <ItemSheet item={selected?.item ?? null} editing={selected?.editing} stock={liveStock} canOrder={canOrder} onClose={() => setSelected(null)} />
+      <ItemSheet item={selected?.item ?? null} editing={selected?.editing} stock={liveStock} canOrder={canOrder} submitting={sendingOrder} onSubmitDish={isTable ? (draft) => sendOrderLines([...cartLines, draft]) : undefined} onClose={() => setSelected(null)} />
       <AboutDishSheet item={aboutItem} onClose={() => setAboutItem(null)} />
       <CartSheet
         open={cartOpen}
