@@ -46,17 +46,25 @@ class PosConfig(models.Model):
         return pytz.timezone(self.env.user.tz or self.company_id.partner_id.tz or 'Africa/Addis_Ababa')
 
     def gebeta_report(self, days=1):
-        """All the figures for the last `days` days (1 = today), in the app's shapes."""
+        """Figures for today (1), yesterday (0), or the selected trailing day count."""
         self.ensure_one()
-        days = max(1, min(int(days or 1), 92))
+        requested_days = int(days if days is not None else 1)
+        yesterday = requested_days == 0
+        days = 1 if yesterday else max(1, min(requested_days, 92))
         tz = self._gebeta_tz()
         today = datetime.now(tz).date()
-        start_local = tz.localize(datetime.combine(today - timedelta(days=days - 1), time.min))
+        period_start = today - timedelta(days=1 if yesterday else days - 1)
+        start_local = tz.localize(datetime.combine(period_start, time.min))
+        end_local = tz.localize(datetime.combine(today, time.min)) if yesterday else None
         start = start_local.astimezone(pytz.utc).replace(tzinfo=None)
+        end = end_local.astimezone(pytz.utc).replace(tzinfo=None) if end_local else None
         local = lambda dt: pytz.utc.localize(dt).astimezone(tz)  # noqa: E731
 
         Order = self.env['pos.order'].sudo()
-        paid = Order.search([('config_id', '=', self.id), ('gebeta_ref', '!=', False), ('state', 'in', ('paid', 'done', 'invoiced')), ('date_order', '>=', start)])
+        paid_domain = [('config_id', '=', self.id), ('gebeta_ref', '!=', False), ('state', 'in', ('paid', 'done', 'invoiced')), ('date_order', '>=', start)]
+        if end:
+            paid_domain.append(('date_order', '<', end))
+        paid = Order.search(paid_domain)
         open_now = Order.search_count([('config_id', '=', self.id), ('gebeta_ref', '!=', False), ('state', '=', 'draft'), ('lines', '!=', False)])
         sales = sum(paid.mapped('amount_total'))
 
@@ -124,7 +132,10 @@ class PosConfig(models.Model):
 
         # Kitchen: minutes from the order to ready, and orders that never made it
         Ticket = self.env['gebeta.ticket'].sudo()
-        tickets = Ticket.search([('config_id', '=', self.id), ('create_date', '>=', start)])
+        ticket_domain = [('config_id', '=', self.id), ('create_date', '>=', start)]
+        if end:
+            ticket_domain.append(('create_date', '<', end))
+        tickets = Ticket.search(ticket_domain)
         timed = tickets.filtered(lambda x: x.ready_at)
         minutes = [(x.ready_at - x.create_date).total_seconds() / 60 for x in timed]
         kitchen = {
@@ -137,17 +148,26 @@ class PosConfig(models.Model):
         }
 
         # Corrections: payments undone (with why) and receipts cancelled
-        reversed_ = Payment.search([('order_id.config_id', '=', self.id), ('status', '=', 'reversed'), ('reversed_at', '>=', start)], order='reversed_at desc', limit=20)
+        reversed_domain = [('order_id.config_id', '=', self.id), ('status', '=', 'reversed'), ('reversed_at', '>=', start)]
+        notes_domain = [('config_id', '=', self.id), ('kind', '=', 'credit_note'), ('issued_at', '>=', start)]
+        given_domain = [('config_id', '=', self.id), ('create_date', '>=', start)]
+        session_domain = [('config_id', '=', self.id), ('state', '=', 'closed'), ('stop_at', '>=', start)]
+        if end:
+            reversed_domain.append(('reversed_at', '<', end))
+            notes_domain.append(('issued_at', '<', end))
+            given_domain.append(('create_date', '<', end))
+            session_domain.append(('stop_at', '<', end))
+        reversed_ = Payment.search(reversed_domain, order='reversed_at desc', limit=20)
         corrections = [{
             'kind': 'reversed', 'bill': p.order_id.gebeta_ref, 'amount': p.amount / 100, 'reason': p.reason or '',
             'by': p.reversed_by.name or '', 'at': int(p.reversed_at.timestamp() * 1000),
         } for p in reversed_]
-        notes = self.env['gebeta.fiscal.document'].sudo().search([('config_id', '=', self.id), ('kind', '=', 'credit_note'), ('issued_at', '>=', start)], limit=20)
+        notes = self.env['gebeta.fiscal.document'].sudo().search(notes_domain, limit=20)
         corrections += [{
             'kind': 'credit_note', 'bill': n.data.get('bill'), 'amount': n.data.get('totals', {}).get('total', 0), 'reason': n.original_id.cancel_reason or '',
             'by': n.create_uid.name or '', 'at': int(n.issued_at.timestamp() * 1000),
         } for n in notes]
-        given = self.env['gebeta.adjustment'].sudo().search([('config_id', '=', self.id), ('create_date', '>=', start)], limit=20)
+        given = self.env['gebeta.adjustment'].sudo().search(given_domain, limit=20)
         corrections += [{
             'kind': a.kind, 'bill': a.order_id.gebeta_ref, 'amount': a.amount, 'reason': a.reason,
             'by': a.create_uid.name or '', 'at': int(a.create_date.timestamp() * 1000),
@@ -155,7 +175,7 @@ class PosConfig(models.Model):
         corrections.sort(key=lambda c: -c['at'])
 
         # Shifts closed in the period
-        sessions = self.env['pos.session'].sudo().search([('config_id', '=', self.id), ('state', '=', 'closed'), ('stop_at', '>=', start)], order='stop_at desc', limit=31)
+        sessions = self.env['pos.session'].sudo().search(session_domain, order='stop_at desc', limit=31)
         shifts = [{
             'id': s.name, 'closedAt': int(s.stop_at.timestamp() * 1000), 'by': s.user_id.name,
             'expected': round(s.cash_register_balance_end, 2), 'counted': round(s.cash_register_balance_end_real, 2), 'difference': round(s.cash_register_difference, 2),
@@ -166,6 +186,13 @@ class PosConfig(models.Model):
         low = [l for g in purchasing['suggestions'] for l in g['lines']]
 
         branches = self.search([('gebeta_key', '!=', False)])
+
+        def branch_sales(branch):
+            domain = [('config_id', '=', branch.id), ('gebeta_ref', '!=', False), ('state', 'in', ('paid', 'done', 'invoiced')), ('date_order', '>=', start)]
+            if end:
+                domain.append(('date_order', '<', end))
+            return round(sum(Order.search(domain).mapped('amount_total')), 2)
+
         return {
             'days': days,
             'from': start_local.date().isoformat(),
@@ -189,6 +216,6 @@ class PosConfig(models.Model):
             'low': low,
             'branches': [{
                 'id': b.gebeta_key, 'name': b.name,
-                'sales': round(sum(Order.search([('config_id', '=', b.id), ('gebeta_ref', '!=', False), ('state', 'in', ('paid', 'done', 'invoiced')), ('date_order', '>=', start)]).mapped('amount_total')), 2),
+                'sales': branch_sales(b),
             } for b in branches] if len(branches) > 1 else [],
         }

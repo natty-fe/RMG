@@ -373,9 +373,13 @@ export default function Manager({ home = false, extra = null }) {
   const r = backendOn ? report : demoReport(store)
   const periods = [
     [1, t('rp_today')],
+    [0, t('rp_yesterday')],
+    [3, t('rp_3')],
     [7, t('rp_7')],
     [30, t('rp_30')],
   ]
+  const hourly = days <= 1
+  const chartNote = days === 0 ? t('rp_by_hour_yesterday') : hourly ? t('rp_by_hour') : t('rp_by_day')
   const money = (v) => formatETB(v ?? 0, lang)
   const methodTotal = r ? r.methods.cash + r.methods.digital : 0
   const topQty = Math.max(1, ...(r?.best ?? []).map((b) => b.qty))
@@ -432,12 +436,12 @@ export default function Manager({ home = false, extra = null }) {
           </div>
           {r && (
             <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-12">
-              <Panel title={t('rp_sales_time')} note={days === 1 ? t('rp_by_hour') : t('rp_by_day')} className="lg:col-span-12" action={periodPicker}>
+              <Panel title={t('rp_sales_time')} note={chartNote} className="lg:col-span-12" action={periodPicker}>
                 <div className="mt-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
                   <p className="tabular text-2xl font-bold tracking-tight">{money(r.kpis.sales)}</p>
                   <p className="tabular text-xs text-muted-foreground">{t('vat_line')}: {money(r.kpis.tax)}</p>
                 </div>
-                {r.series.length ? <SalesChart series={r.series} hourly={days === 1} height="h-60 sm:h-72" /> : <p className="mt-4 text-sm text-muted-foreground">{t('rp_needs_backend')}</p>}
+                {r.series.length ? <SalesChart series={r.series} hourly={hourly} height="h-60 sm:h-72" /> : <p className="mt-4 text-sm text-muted-foreground">{t('rp_needs_backend')}</p>}
               </Panel>
             </div>
           )}
@@ -460,12 +464,12 @@ export default function Manager({ home = false, extra = null }) {
           </div>
 
           <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-12">
-            <Panel title={t('rp_sales_time')} note={days === 1 ? t('rp_by_hour') : t('rp_by_day')} className="md:col-span-2 lg:col-span-8" action={periodPicker}>
+            <Panel title={t('rp_sales_time')} note={chartNote} className="md:col-span-2 lg:col-span-8" action={periodPicker}>
               <div className="mt-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
                 <p className="tabular text-2xl font-bold tracking-tight">{money(r.kpis.sales)}</p>
                 <p className="tabular text-xs text-muted-foreground">{t('vat_line')}: {money(r.kpis.tax)}</p>
               </div>
-              {r.series.length ? <SalesChart series={r.series} hourly={days === 1} height="h-64 sm:h-72" /> : <p className="mt-4 text-sm text-muted-foreground">{t('rp_needs_backend')}</p>}
+              {r.series.length ? <SalesChart series={r.series} hourly={hourly} height="h-64 sm:h-72" /> : <p className="mt-4 text-sm text-muted-foreground">{t('rp_needs_backend')}</p>}
             </Panel>
 
             <Panel title={t('rp_payments')} className="lg:col-span-4">

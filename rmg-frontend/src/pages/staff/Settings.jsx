@@ -10,7 +10,7 @@ import { getSession } from '../../lib/session'
 import { PageHeader } from '../../components/StaffChrome'
 import { toSquareWebp } from '../../lib/image'
 import { TaxSettingsCard, ReceiptQueue } from './TaxReceipts'
-import BranchSetup from './BranchSetup'
+import BranchSetup, { RestaurantProfile } from './BranchSetup'
 import AccountCard from '../../components/AccountCard'
 import { backendOn, deviceToken, setPin, trustDevice, untrustDevice, verifyReceipts } from '../../lib/odoo'
 
@@ -189,6 +189,7 @@ export default function Settings() {
     <div className="space-y-5 [&>*]:max-w-3xl">
       <PageHeader title={t('app_settings')} desc={isManager ? t('set_desc_mgr') : t('set_desc')} />
 
+      {isManager && <SectionHeading title={t('set_personal_profile')} desc={t('set_personal_profile_d')} />}
       <section className="flex flex-col items-center gap-4 clay p-5 text-center sm:flex-row sm:text-left">
         <Avatar staffId={session.id} name={session.name} size={88} />
         <div className="min-w-0 flex-1">
@@ -265,6 +266,10 @@ export default function Settings() {
 
       {isManager && (
         <>
+          <SectionHeading title={t('set_restaurant_profile')} desc={t('set_restaurant_profile_d')} />
+          <RestaurantProfile />
+
+          <SectionHeading title={t('set_restaurant_operations')} desc={t('set_restaurant_operations_d')} />
           <TaxSettingsCard />
           <ReceiptQueue canCancel />
           {backendOn && <SecurityCard />}
@@ -307,6 +312,15 @@ export default function Settings() {
           {backendOn && <p className="px-1 text-sm text-muted-foreground">{t('set_saved_note')}</p>}
         </>
       )}
+    </div>
+  )
+}
+
+function SectionHeading({ title, desc }) {
+  return (
+    <div className="border-b border-border pb-2 pt-2">
+      <h2 className="font-display text-lg font-bold text-foreground">{title}</h2>
+      <p className="mt-0.5 text-sm text-muted-foreground">{desc}</p>
     </div>
   )
 }

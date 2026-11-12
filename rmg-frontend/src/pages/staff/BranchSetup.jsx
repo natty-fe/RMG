@@ -275,11 +275,13 @@ function Place() {
   )
 }
 
+export function RestaurantProfile() {
+  return <><Brand /><Place /></>
+}
+
 export default function BranchSetup() {
   return (
     <>
-      <Brand />
-      <Place />
       <Categories />
       <Stations />
       <Providers />
