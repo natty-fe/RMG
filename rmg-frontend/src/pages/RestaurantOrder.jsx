@@ -1,9 +1,9 @@
 import { memo, useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import { motion, AnimatePresence, useMotionValue, useTransform } from 'framer-motion'
-import { MessageSquareWarning, ArrowLeft, ArrowRight, Plus, Minus, ShoppingBag, ClipboardList, X, CircleCheck, Clock, ChefHat, AlertTriangle, Utensils, Bell, BellRing, Receipt, Smartphone, Check, Trash2, Search, Info, MapPin, ConciergeBell, QrCode } from 'lucide-react'
+import { MessageSquareWarning, ArrowLeft, ArrowRight, Plus, Minus, ShoppingBag, ClipboardList, X, CircleCheck, Clock, ChefHat, AlertTriangle, Utensils, Bell, BellRing, Receipt, Smartphone, Check, Trash2, Search, Info, MapPin, ConciergeBell, QrCode, UserRound } from 'lucide-react'
 import GuestUpdates from '../components/GuestUpdates'
-import { UpdatesBell, WaiterButton } from '../components/GuestHeaderMenus'
+import { UpdatesBell } from '../components/GuestHeaderMenus'
 import { LangToggle, Button, StatusBadge, Logo } from '../components/ui'
 import GuestAccountMenu from '../components/GuestAccountMenu'
 import PublicFooter from '../components/PublicFooter'
@@ -679,8 +679,7 @@ function useNow(on) {
 // The table's running bill on the guest's phone: call the waiter, or pay digitally for the waiter to confirm
 function TableBill({ tableId }) {
   const { t, lang } = useLang()
-  const { openBillFor, requests, callWaiter, guestPay, guestPayCancel, tableStatus, settings, waiterFor } = useStore()
-  const waiterId = waiterFor(tableId)
+  const { openBillFor, guestPay, guestPayCancel, tableStatus, settings } = useStore()
   const [paying, setPaying] = useState(false)
   const [mode, setMode] = useState('full')
   const [custom, setCustom] = useState('')
@@ -698,27 +697,11 @@ function TableBill({ tableId }) {
   const open = due - paid - pending
   // Payment is due after preparation, so wait until nothing is still with the kitchen
   const canPay = tableStatus(tableId) !== 'kitchen'
-  const called = requests.some((r) => r.tableId === tableId && r.kind === 'call' && !r.done)
   const typed = Number(custom)
   const customBad = mode === 'custom' && custom !== '' && (!Number.isFinite(typed) || typed <= 0)
   const customCapped = mode === 'custom' && Number.isFinite(typed) && toCents(typed) > open
   const amount = mode === 'full' ? open : Math.min(toCents(Number.isFinite(typed) ? typed : 0), open)
   const goodTxn = /^[A-Za-z0-9_-]{4,40}$/.test(txn.trim())
-  // The guest can call their waiter at any time, not only to pay
-  const callButton = !settings.guestCall ? null : called ? (
-    <p className="mt-4 flex items-center gap-3 rounded-xl bg-info-soft p-3 text-sm font-semibold text-info" role="status">
-      {waiterId ? <Avatar staffId={waiterId} name={staffName(waiterId)} size={36} /> : <ConciergeBell size={17} aria-hidden="true" />}
-      <span>
-        {waiterId && <b className="block">{staffName(waiterId)}</b>}
-        {t('call_sent')}
-      </span>
-    </p>
-  ) : (
-    <Button className="mt-4 w-full" variant="secondary" onClick={() => callWaiter(tableId)}>
-      <ConciergeBell size={18} aria-hidden="true" /> {t('call_waiter')}
-    </Button>
-  )
-
   return (
     <section id="table-bill" className="mt-6 clay p-5 text-left">
       <h2 className="flex items-center gap-2 font-bold">
@@ -754,8 +737,6 @@ function TableBill({ tableId }) {
             {t('pay_mistake')} · <span className="tabular">{formatETB(fromCents(p.amount), lang)}</span>
           </Button>
         ))}
-
-      {callButton}
 
       {due - paid === 0 ? (
         <p className="mt-4 flex items-center justify-center gap-2 rounded-xl bg-success-soft p-3 font-bold text-success">
@@ -1135,19 +1116,13 @@ const DishCard = memo(function DishCard({ item, index, out, canOrder, isTable, a
   )
 })
 
-function GuestTablePageLinks({ ordersTo, newOrderTo, waiterTo, t }) {
-  return <nav aria-label={t('my_orders')} className="mt-5 grid gap-2 sm:grid-cols-3">
-    <Button as={Link} to={ordersTo} variant="secondary" className="w-full"><ClipboardList size={17} />{t('my_orders')}</Button>
-    <Button as={Link} to={newOrderTo} variant="secondary" className="w-full"><Plus size={17} />{t('fp_new_order')}</Button>
-    <Button as={Link} to={waiterTo} variant="secondary" className="w-full"><ConciergeBell size={17} />{t('welcome_call')}</Button>
-  </nav>
-}
-
-function GuestOrdersActions({ newOrderTo, waiterTo, t }) {
-  return <nav aria-label={t('my_orders')} className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-white/95 px-4 pb-[max(env(safe-area-inset-bottom),0.75rem)] pt-3 shadow-[0_-8px_24px_rgba(20,48,40,0.12)] backdrop-blur-md">
-    <div className="mx-auto grid max-w-3xl grid-cols-2 gap-2">
-      <Button as={Link} to={newOrderTo} className="w-full"><Plus size={18} />{t('fp_new_order')}</Button>
-      <Button as={Link} to={waiterTo} variant="secondary" className="w-full"><ConciergeBell size={18} />{t('welcome_call')}</Button>
+function GuestTableActions({ ordersTo, waiterTo, billTo, waiterCalled, canCall, onCallToggle, t, fixed = true }) {
+  return <nav aria-label={t('my_orders')} className={`${fixed ? 'fixed inset-x-0 bottom-0 z-40 border-t border-border bg-white/95 px-4 pb-[max(env(safe-area-inset-bottom),0.75rem)] pt-3 shadow-[0_-8px_24px_rgba(20,48,40,0.12)] backdrop-blur-md' : ''}`}>
+    <div className="mx-auto grid max-w-3xl grid-cols-2 gap-2 sm:grid-cols-4">
+      <Button as={Link} to={ordersTo} variant="secondary" className="min-w-0 w-full px-2 text-xs sm:text-sm"><ClipboardList size={17} /><span className="truncate">{t('my_orders')}</span></Button>
+      <Button as={Link} to={waiterTo} variant="secondary" className="min-w-0 w-full px-2 text-xs sm:text-sm"><UserRound size={17} /><span className="truncate">{t('waiter_profile')}</span></Button>
+      <Button type="button" onClick={onCallToggle} disabled={!canCall} variant="secondary" className="min-w-0 w-full px-2 text-xs sm:text-sm"><ConciergeBell size={17} /><span className="truncate">{waiterCalled ? t('waiter_cancel') : t('welcome_call')}</span></Button>
+      <Button as={Link} to={billTo} variant="secondary" className="min-w-0 w-full px-2 text-xs sm:text-sm"><Receipt size={17} /><span className="truncate">{t('bill_short')}</span></Button>
     </div>
   </nav>
 }
@@ -1391,7 +1366,28 @@ function RestaurantPage({ scope }) {
           {cancelConfirm === order.number && cancelError && <p role="alert" className="mt-1 text-sm font-semibold text-red-800">{cancelError}</p>}
         </li>
       })}</ul> : <p className="rounded-xl bg-muted p-4 text-muted-foreground">{t('cart_empty')}</p>}
-      <GuestOrdersActions newOrderTo={tablePage('new-order')} waiterTo={tablePage('call-waiter')} t={t} />
+      <GuestTableActions ordersTo={tablePage('orders')} waiterTo={tablePage('waiter')} billTo={tablePage('bill')} waiterCalled={waiterCalled} canCall={settings.guestCall} onCallToggle={() => (waiterCalled ? cancelCall(tableId) : callWaiter(tableId))} t={t} />
+    </GuestTableSubpage>
+  }
+  if (isTable && view === 'bill') {
+    const bill = openBillFor(tableId)
+    return <GuestTableSubpage title={t('bill_title')} restaurant={restaurant} tableLabel={tableLabel} backTo={`${tablePath}${location.search}`} darkTheme={darkTheme}>
+      {bill ? <TableBill tableId={tableId} /> : <p className="rounded-2xl border border-border bg-white p-5 text-muted-foreground">{t('bill_not_open')}</p>}
+      <GuestTableActions ordersTo={tablePage('orders')} waiterTo={tablePage('waiter')} billTo={tablePage('bill')} waiterCalled={waiterCalled} canCall={settings.guestCall} onCallToggle={() => (waiterCalled ? cancelCall(tableId) : callWaiter(tableId))} t={t} />
+    </GuestTableSubpage>
+  }
+  if (isTable && view === 'waiter') {
+    return <GuestTableSubpage title={t('waiter_profile')} restaurant={restaurant} tableLabel={tableLabel} backTo={`${tablePath}${location.search}`} darkTheme={darkTheme}>
+      <section className="rounded-2xl border border-border bg-white p-6 text-center">
+        {tableWaiter && staffName(tableWaiter) ? <>
+          <Avatar staffId={tableWaiter} name={staffName(tableWaiter)} size={96} className="mx-auto block" />
+          <p className="mt-4 text-sm text-muted-foreground">{t('your_waiter')}</p>
+          <h2 className="font-display text-2xl font-semibold">{staffName(tableWaiter)}</h2>
+          <p className="mt-1 text-sm text-muted-foreground">{pick(restaurant.name)} · {t('menu_table')} {tableLabel}</p>
+          {waiterCalled && <p role="status" className="mt-4 rounded-xl bg-success-soft p-3 text-sm font-semibold text-success">{t('waiter_called')}</p>}
+        </> : <p className="text-muted-foreground">{t('waiter_unassigned')}</p>}
+      </section>
+      <GuestTableActions ordersTo={tablePage('orders')} waiterTo={tablePage('waiter')} billTo={tablePage('bill')} waiterCalled={waiterCalled} canCall={settings.guestCall} onCallToggle={() => (waiterCalled ? cancelCall(tableId) : callWaiter(tableId))} t={t} />
     </GuestTableSubpage>
   }
   if (isTable && view === 'call-waiter') {
@@ -1406,7 +1402,7 @@ function RestaurantPage({ scope }) {
           </Button>
         </>}
       </div>
-      <GuestTablePageLinks ordersTo={tablePage('orders')} newOrderTo={tablePage('new-order')} waiterTo={tablePage('call-waiter')} t={t} />
+      <GuestTableActions ordersTo={tablePage('orders')} waiterTo={tablePage('waiter')} billTo={tablePage('bill')} waiterCalled={waiterCalled} canCall={settings.guestCall} onCallToggle={() => (waiterCalled ? cancelCall(tableId) : callWaiter(tableId))} t={t} />
     </GuestTableSubpage>
   }
 
@@ -1423,25 +1419,11 @@ function RestaurantPage({ scope }) {
           <div className={`min-w-0 flex-1 ${tableWaiter && staffName(tableWaiter) ? 'max-sm:sr-only' : ''}`}><h1 className="truncate text-lg font-bold sm:text-xl">{pick(restaurant.name)}</h1><p className="truncate text-sm text-muted-foreground">{pick(restaurant.cuisine)}</p></div>
           {isTable && <span className="hidden items-center gap-2 rounded-xl bg-primary/10 px-3 py-2 text-sm font-bold text-primary sm:inline-flex"><Utensils size={16} />{t('menu_table')} {tableLabel}</span>}
           {isTable && (access.state !== 'ok' || openBillFor(tableId)) && (
-            <Button
-              size="sm"
-              className="shrink-0"
-              onClick={() => {
-                if (access.state !== 'ok') access.confirmTable()
-                else document.getElementById('table-bill')?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-              }}
-            >
-              {access.state !== 'ok' ? t('header_seated') : t('pay_this_table')}
-            </Button>
+            access.state !== 'ok'
+              ? <Button size="sm" className="shrink-0" onClick={access.confirmTable}>{t('header_seated')}</Button>
+              : <Button as={Link} to={tablePage('bill')} size="sm" className="shrink-0">{t('pay_this_table')}</Button>
           )}
-          {/* The table's waiter: tap for their profile or to call them */}
-          {tableWaiter && staffName(tableWaiter) && <WaiterButton staffId={tableWaiter} tableId={tableId} tableLabel={tableLabel} restaurantName={pick(restaurant.name)} />}
           {access.code && <span className="hidden rounded-lg bg-muted px-3 py-2 text-xs text-muted-foreground md:inline-block">{t('code_share')}: <b className="tabular text-foreground">{access.code}</b></span>}
-          {/* No waiter assigned yet: the table can still call one */}
-          {isTable && settings.guestCall && !(tableWaiter && staffName(tableWaiter)) && (() => {
-            const called = requests.some((r) => r.tableId === tableId && r.kind === 'call' && !r.done)
-            return <button onClick={() => (called ? cancelCall(tableId) : callWaiter(tableId))} aria-label={called ? t('waiter_cancel') : t('welcome_call')} className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-xl border border-border px-3 text-sm font-semibold transition-colors hover:bg-muted max-sm:mr-auto"><ConciergeBell size={16} aria-hidden="true" /><span className="max-sm:sr-only">{called ? t('waiter_cancel') : t('welcome_call')}</span></button>
-          })()}
           <div className="ml-auto flex shrink-0 items-center gap-2 max-sm:order-3 max-sm:ml-auto max-sm:w-full max-sm:justify-end"><UpdatesBell restaurantId={restaurant.id} onOpenDish={isTable ? openItem : setAboutItem} /><GuestThemeToggle dark={darkTheme} onToggle={toggleTheme} /><LangToggle compact /><GuestAccountMenu back={isTable ? `${location.pathname}${location.search}` : null} /></div>
         </div>
       </header>
@@ -1497,33 +1479,6 @@ function RestaurantPage({ scope }) {
             <RestaurantBanner restaurant={restaurant} isTable={isTable} tableLabel={tableLabel} report={<GuestReport branch={restaurantId} tableId={tableId} />} darkTheme={darkTheme} />
             <GuestUpdates restaurantId={restaurant.id} restaurantName={pick(restaurant.name)} onOpenDish={isTable ? openItem : setAboutItem} />
             {sentOrder && <p role="status" className="my-3 flex items-center gap-2 rounded-xl border border-success/20 bg-success-soft px-4 py-3 text-sm font-semibold text-success"><CircleCheck size={17} aria-hidden="true" />{t('placed_title')} · {t('placed_number')} {sentOrder}</p>}
-            {tableOrderRows.length > 0 && <ul id="guest-my-orders" className="mb-4 scroll-mt-32 space-y-2" aria-label={t('my_orders')}>
-              {[...tableOrderRows].reverse().map((o) => {
-                const ticket = o.ticket ?? tickets.find((x) => x.id === o.number)
-                const canCancel = o.isMine && ticket?.status === 'pending' && settings.cancelMinutes > 0 && now - (ticket.createdAt ?? o.createdAt ?? now) < settings.cancelMinutes * 60000
-                return (
-                  <li key={o.number} className="rounded-xl border border-border bg-white px-3 py-2 sm:px-4">
-                    <div className="flex min-h-10 items-center gap-2 text-sm">
-                      <ChefHat size={17} className="shrink-0 text-primary" />
-                      <span className="min-w-0 flex-1 truncate font-semibold">{o.isMine ? t('my_order') : t('menu_table')} {o.number}</span>
-                      <StatusBadge status={ticket?.status ?? o.status ?? 'pending'} />
-                      {canCancel && (cancelConfirm === o.number ? (
-                        <span className="flex shrink-0 items-center gap-1">
-                          <button className="min-h-9 cursor-pointer rounded-lg px-2 text-xs font-semibold text-muted-foreground hover:bg-muted" onClick={() => { setCancelConfirm(null); setCancelError('') }}>{t('action_cancel')}</button>
-                          <Button size="sm" variant="danger-solid" className="min-h-9 rounded-lg px-2.5 text-xs" onClick={async () => {
-                            const result = await cancelOrder(o.number)
-                            if (result?.error) setCancelError(result.error)
-                            else { setCancelConfirm(null); setCancelError('') }
-                          }}>{t('cancel_order')}</Button>
-                        </span>
-                      ) : <button className="min-h-9 shrink-0 cursor-pointer rounded-lg px-2 text-xs font-semibold text-red-700 hover:bg-red-50" onClick={() => { setCancelConfirm(o.number); setCancelError('') }}>{t('cancel_order')}</button>)}
-                    </div>
-                    {cancelConfirm === o.number && cancelError && <p role="alert" className="mt-1 text-xs font-semibold text-red-700">{cancelError}</p>}
-                  </li>
-                )
-              })}
-            </ul>}
-            {isTable && <TableBill tableId={tableId} />}
             <div id="guest-menu" className="guest-menu-toolbar sticky top-16 z-30 flex w-full scroll-mt-20 flex-col gap-1 rounded-2xl border border-border bg-white/95 px-2 py-1.5 shadow-sm backdrop-blur-xl">
               <label className="relative block min-w-0"><span className="sr-only">{t('menu_search')}</span><Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" /><input value={menuQuery} onChange={(e) => setMenuQuery(e.target.value)} placeholder={t('menu_search')} className="guest-menu-search h-10 w-full rounded-lg border border-border bg-muted/50 pl-9 pr-3 text-sm outline-none focus:border-primary" /></label>
               <div className="guest-menu-categories flex gap-2 overflow-x-auto" role="group" aria-label={t('menu_categories')}>
@@ -1569,7 +1524,7 @@ function RestaurantPage({ scope }) {
         </footer>
       )}
       <AnimatePresence>
-        {isTable && canOrder && (count > 0 || tableOrderRows.length > 0) && (
+        {isTable && canOrder && (
           <motion.div
             initial={{ y: 100 }}
             animate={{ y: 0 }}
@@ -1590,19 +1545,7 @@ function RestaurantPage({ scope }) {
                 </div>
               )}
               {sendError && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm font-semibold text-red-800">{sendError}</p>}
-              {tableOrderRows.length > 0 && (
-                <div className="grid grid-cols-3 gap-2">
-                  <Button as={Link} to={tablePage('orders')} size="sm" variant="secondary" className="min-w-0 px-2 text-xs shadow-lg">
-                    <ClipboardList size={15} aria-hidden="true" /> <span className="truncate">{t('my_orders')}</span>
-                  </Button>
-                  <Button as={Link} to={tablePage('new-order')} size="sm" variant="secondary" className="min-w-0 px-2 text-xs shadow-lg">
-                    <Plus size={15} aria-hidden="true" /> <span className="truncate">{t('fp_new_order')}</span>
-                  </Button>
-                  <Button as={Link} to={tablePage('call-waiter')} size="sm" variant="secondary" className="min-w-0 px-2 text-xs shadow-lg" disabled={!settings.guestCall}>
-                    <ConciergeBell size={15} aria-hidden="true" /> <span className="truncate">{waiterCalled ? t('waiter_called') : t('welcome_call')}</span>
-                  </Button>
-                </div>
-              )}
+              <GuestTableActions ordersTo={tablePage('orders')} waiterTo={tablePage('waiter')} billTo={tablePage('bill')} waiterCalled={waiterCalled} canCall={settings.guestCall} onCallToggle={() => (waiterCalled ? cancelCall(tableId) : callWaiter(tableId))} t={t} fixed={false} />
             </div>
           </motion.div>
         )}
