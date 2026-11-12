@@ -1525,8 +1525,6 @@ function RestaurantPage({ scope }) {
               <p role="status" className="mb-4 flex items-center gap-2 rounded-xl bg-warning-soft p-3 text-sm font-semibold text-warning"><Clock size={16} />{t('rest_closed_now')}</p>
             ) : null}
             <RestaurantBanner restaurant={restaurant} isTable={isTable} tableLabel={tableLabel} report={<GuestReport branch={restaurantId} tableId={tableId} />} darkTheme={darkTheme} />
-            <GuestUpdates restaurantId={restaurant.id} restaurantName={pick(restaurant.name)} onOpenDish={isTable ? openItem : setAboutItem} />
-            {sentOrder && <p role="status" className="my-3 flex items-center gap-2 rounded-xl border border-success/20 bg-success-soft px-4 py-3 text-sm font-semibold text-success"><CircleCheck size={17} aria-hidden="true" />{t('placed_title')} · {t('placed_number')} {sentOrder}</p>}
             <div ref={menuToolbarRef} id="guest-menu" className="guest-menu-toolbar sticky top-16 z-30 w-full scroll-mt-20 rounded-2xl border border-border bg-white/95 p-2 shadow-sm backdrop-blur-xl">
               <div className="guest-menu-search-row flex min-w-0 items-center gap-2">
                 <label className="guest-menu-search-field relative block min-w-0 flex-1"><span className="sr-only">{t('menu_search')}</span><Search size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground" /><input value={menuQuery} onChange={(e) => setMenuQuery(e.target.value)} placeholder={t('menu_search')} className="guest-menu-search h-12 w-full rounded-xl border border-border bg-muted/50 pl-11 pr-11 text-base outline-none transition focus:border-primary focus:bg-white" />{menuQuery && <button type="button" onClick={() => setMenuQuery('')} aria-label={t('menu_clear_search')} className="absolute right-2 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-lg text-muted-foreground transition hover:bg-muted hover:text-foreground active:bg-primary active:text-white"><X size={17} /></button>}</label>
@@ -1548,6 +1546,8 @@ function RestaurantPage({ scope }) {
                 ))}
               </div>}
             </div>
+            <GuestUpdates restaurantId={restaurant.id} restaurantName={pick(restaurant.name)} onOpenDish={isTable ? openItem : setAboutItem} />
+            {sentOrder && <p role="status" className="my-3 flex items-center gap-2 rounded-xl border border-success/20 bg-success-soft px-4 py-3 text-sm font-semibold text-success"><CircleCheck size={17} aria-hidden="true" />{t('placed_title')} · {t('placed_number')} {sentOrder}</p>}
             {items.length === 0 && <p className="mt-8 text-center text-muted-foreground">{menuQuery.trim() ? t('menu_no_results') : t('menu_empty_cat')}</p>}
             <ul className={`mt-5 grid grid-cols-2 gap-3 sm:gap-4 max-[359px]:grid-cols-1 ${isTable ? 'xl:grid-cols-3' : 'lg:grid-cols-4'}`}>
               {items.map((item, index) => {
