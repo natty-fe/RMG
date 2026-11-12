@@ -1143,6 +1143,15 @@ function GuestTablePageLinks({ ordersTo, newOrderTo, waiterTo, t }) {
   </nav>
 }
 
+function GuestOrdersActions({ newOrderTo, waiterTo, t }) {
+  return <nav aria-label={t('my_orders')} className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-white/95 px-4 pb-[max(env(safe-area-inset-bottom),0.75rem)] pt-3 shadow-[0_-8px_24px_rgba(20,48,40,0.12)] backdrop-blur-md">
+    <div className="mx-auto grid max-w-3xl grid-cols-2 gap-2">
+      <Button as={Link} to={newOrderTo} className="w-full"><Plus size={18} />{t('fp_new_order')}</Button>
+      <Button as={Link} to={waiterTo} variant="secondary" className="w-full"><ConciergeBell size={18} />{t('welcome_call')}</Button>
+    </div>
+  </nav>
+}
+
 function GuestTableSubpage({ title, restaurant, tableLabel, backTo, darkTheme, children }) {
   const { t, pick } = useLang()
   return <div className={`guest guest-order min-h-dvh ${darkTheme ? 'guest-dark' : ''}`}>
@@ -1153,7 +1162,7 @@ function GuestTableSubpage({ title, restaurant, tableLabel, backTo, darkTheme, c
         <LangToggle compact />
       </div>
     </header>
-    <main className="mx-auto w-full max-w-3xl px-4 py-5 pb-10">{children}</main>
+    <main className="mx-auto w-full max-w-3xl px-4 py-5 pb-28">{children}</main>
   </div>
 }
 
@@ -1208,14 +1217,22 @@ function RestaurantPage({ scope }) {
   const tableTickets = isTable ? tickets.filter((ticket) => ticket.tableId === tableId && ticket.type === 'dinein' && (ticket.shared || !backendOn)) : []
   const knownTicketIds = new Set(tableTickets.map((ticket) => ticket.id))
   const tableOrderRows = [
-    ...tableTickets.map((ticket) => ({
-      number: ticket.id,
-      status: ticket.status,
-      createdAt: ticket.createdAt,
-      isMine: mine.some((order) => order.number === ticket.id),
-      ticket,
-      lines: (ticket.items ?? []).map((line) => ({ name: line.name, qty: Number(line.qty) || 1, option: line.option, note: line.note })),
-    })),
+    ...tableTickets.map((ticket) => {
+      const ownOrder = mine.find((order) => order.number === ticket.id)
+      const sharedLines = (ticket.items ?? []).map((line) => {
+        const name = line.name ?? line.names
+        const dish = menu.find((item) => ['en', 'am', 'om'].some((language) => item.name?.[language] && item.name[language] === name?.[language]))
+        return { itemId: line.itemId ?? dish?.id, name, qty: Number(line.qty) || 1, unitPrice: Number(line.unitPrice ?? dish?.price) || 0, option: line.option, note: line.note }
+      })
+      return {
+        number: ticket.id,
+        status: ticket.status,
+        createdAt: ticket.createdAt,
+        isMine: Boolean(ownOrder),
+        ticket,
+        lines: ownOrder?.lines ?? sharedLines,
+      }
+    }),
     ...mine.filter((order) => !knownTicketIds.has(order.number)).map((order) => ({ ...order, isMine: true, status: 'pending' })),
   ].sort((a, b) => (a.createdAt ?? 0) - (b.createdAt ?? 0))
   const [sentOrder, setSentOrder] = useState(null)
@@ -1351,11 +1368,17 @@ function RestaurantPage({ scope }) {
         const canCancel = order.isMine && ticket?.status === 'pending' && settings.cancelMinutes > 0 && now - (ticket.createdAt ?? order.createdAt ?? now) < settings.cancelMinutes * 60000
         return <li key={order.number} className="rounded-2xl border border-border bg-white p-4">
           <div className="flex items-center justify-between gap-3"><h2 className="font-bold">{order.isMine ? t('my_order') : t('menu_table')} {order.number}</h2><StatusBadge status={ticket?.status ?? order.status ?? 'pending'} /></div>
-          <ul className="mt-3 space-y-2 text-sm">{order.lines.map((line, index) => <li key={`${line.key ?? line.itemId ?? index}`}>
-            <span>{line.qty} × {pick(line.name)}</span>
-            {line.option && <span className="text-muted-foreground"> · {pick(line.option)}</span>}
-            {line.note && <span className="block text-muted-foreground">{line.note}</span>}
-          </li>)}</ul>
+          <ul className="mt-3 space-y-3">{order.lines.map((line, index) => {
+            const dish = menu.find((item) => item.id === line.itemId)
+            return <li key={`${line.key ?? line.itemId ?? index}`} className="flex items-start gap-3 border-t border-border pt-3">
+              {dish?.photo ? <img src={dish.photo} alt="" loading="lazy" decoding="async" className="h-16 w-16 shrink-0 rounded-xl object-cover" /> : <span className="grid h-16 w-16 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"><Utensils size={22} aria-hidden="true" /></span>}
+              <div className="min-w-0 flex-1">
+                <div className="flex items-start justify-between gap-2"><span className="font-semibold">{line.qty} × {pick(line.name)}</span><span className="shrink-0 font-semibold tabular">{line.unitPrice != null && formatETB(line.unitPrice * line.qty, lang)}</span></div>
+                {line.option && <span className="mt-1 block text-sm text-muted-foreground">{pick(line.option)}</span>}
+                {line.note && <span className="mt-1 block text-sm text-muted-foreground">{line.note}</span>}
+              </div>
+            </li>
+          })}</ul>
           {order.isMine && order.subtotal != null && <p className="mt-3 border-t border-border pt-3 text-right font-bold">{formatETB(order.subtotal, lang)}</p>}
           {canCancel && (cancelConfirm === order.number ? <div className="mt-3 flex items-center justify-end gap-2">
             <Button size="sm" variant="secondary" onClick={() => { setCancelConfirm(null); setCancelError('') }}>{t('action_cancel')}</Button>
@@ -1368,7 +1391,7 @@ function RestaurantPage({ scope }) {
           {cancelConfirm === order.number && cancelError && <p role="alert" className="mt-1 text-sm font-semibold text-red-800">{cancelError}</p>}
         </li>
       })}</ul> : <p className="rounded-xl bg-muted p-4 text-muted-foreground">{t('cart_empty')}</p>}
-      <GuestTablePageLinks ordersTo={tablePage('orders')} newOrderTo={tablePage('new-order')} waiterTo={tablePage('call-waiter')} t={t} />
+      <GuestOrdersActions newOrderTo={tablePage('new-order')} waiterTo={tablePage('call-waiter')} t={t} />
     </GuestTableSubpage>
   }
   if (isTable && view === 'call-waiter') {
