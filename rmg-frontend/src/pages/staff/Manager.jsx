@@ -105,7 +105,7 @@ function StatCard({ icon: Icon, tone, label, value, note, spark, sparkColor = GR
 }
 
 // Sales over time as a filled line. Hover or focus a point for its figures; screen readers get the table.
-function SalesChart({ series, hourly }) {
+function SalesChart({ series, hourly, height = 'h-52' }) {
   const { t, lang } = useLang()
   const [hover, setHover] = useState(null)
   const max = Math.max(1, ...series.map((s) => s.sales))
@@ -120,7 +120,7 @@ function SalesChart({ series, hourly }) {
 
   return (
     <div className="mt-4">
-      <div className="relative ml-9 h-52">
+      <div className={`relative ml-9 ${height}`}>
         {ticks.map((v) => (
           <div key={v} className="absolute inset-x-0 border-t border-dashed border-border" style={{ bottom: `${(v / top) * 100}%` }}>
             <span className="tabular absolute -left-9 -top-2 w-8 text-right text-[10px] text-muted-foreground">{v >= 1000 ? `${Math.round(v / 100) / 10}k` : Math.round(v)}</span>
@@ -358,7 +358,7 @@ export default function Manager({ home = false, extra = null }) {
   const [error, setError] = useState('')
 
   useEffect(() => {
-    if (!backendOn || home) return
+    if (!backendOn) return
     let live = true
     setError('')
     const load = () => call('/gebeta/report', { days }).then((r) => live && setReport(r), (e) => live && setError(e.message))
@@ -370,7 +370,7 @@ export default function Manager({ home = false, extra = null }) {
     }
   }, [days, home, store.tickets])
 
-  const r = home ? null : backendOn ? report : demoReport(store)
+  const r = backendOn ? report : demoReport(store)
   const periods = [
     [1, t('rp_today')],
     [7, t('rp_7')],
@@ -430,6 +430,17 @@ export default function Manager({ home = false, extra = null }) {
             <StatCard icon={ChefHat} tone="gold" label={t('rp_kitchen')} value={kitchenOrders} note={t('m_team')} />
             <StatCard icon={Clock} tone="green" label={t('status_ready')} value={readyOrders} note={t('m_recent')} />
           </div>
+          {r && (
+            <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-12">
+              <Panel title={t('rp_sales_time')} note={days === 1 ? t('rp_by_hour') : t('rp_by_day')} className="lg:col-span-12" action={periodPicker}>
+                <div className="mt-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                  <p className="tabular text-2xl font-bold tracking-tight">{money(r.kpis.sales)}</p>
+                  <p className="tabular text-xs text-muted-foreground">{t('vat_line')}: {money(r.kpis.tax)}</p>
+                </div>
+                {r.series.length ? <SalesChart series={r.series} hourly={days === 1} height="h-60 sm:h-72" /> : <p className="mt-4 text-sm text-muted-foreground">{t('rp_needs_backend')}</p>}
+              </Panel>
+            </div>
+          )}
           <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-12">
             <Occupancy />
             <RecentOrders />
@@ -449,12 +460,12 @@ export default function Manager({ home = false, extra = null }) {
           </div>
 
           <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-12">
-            <Panel title={t('rp_sales_time')} note={days === 1 ? t('rp_by_hour') : t('rp_by_day')} className="md:col-span-2 lg:col-span-5" action={periodPicker}>
+            <Panel title={t('rp_sales_time')} note={days === 1 ? t('rp_by_hour') : t('rp_by_day')} className="md:col-span-2 lg:col-span-8" action={periodPicker}>
               <div className="mt-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
                 <p className="tabular text-2xl font-bold tracking-tight">{money(r.kpis.sales)}</p>
                 <p className="tabular text-xs text-muted-foreground">{t('vat_line')}: {money(r.kpis.tax)}</p>
               </div>
-              {r.series.length ? <SalesChart series={r.series} hourly={days === 1} /> : <p className="mt-4 text-sm text-muted-foreground">{t('rp_needs_backend')}</p>}
+              {r.series.length ? <SalesChart series={r.series} hourly={days === 1} height="h-64 sm:h-72" /> : <p className="mt-4 text-sm text-muted-foreground">{t('rp_needs_backend')}</p>}
             </Panel>
 
             <Panel title={t('rp_payments')} className="lg:col-span-4">
