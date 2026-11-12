@@ -23,11 +23,6 @@ class GebetaSync(http.Controller):
         stamps = stamps if isinstance(stamps, dict) else {}
         out = {'who': 'staff' if staff else 'public', 'stamps': {}}
 
-        floor = _floor(config, user if staff else None)
-        out['stamps']['floor'] = floor['stamp']
-        if floor['stamp'] != stamps.get('floor'):
-            out['floor'] = floor
-
         guest_table, mine = None, []
         if not staff:
             mine = _guest_tickets(config, tickets)
@@ -36,6 +31,10 @@ class GebetaSync(http.Controller):
                 if not guest_table.gebeta_visit_ok(visit):
                     out['visit'] = 'ended'
                     guest_table = None
+        floor = _floor(config, user if staff else None, guest_table=guest_table if not staff else None)
+        out['stamps']['floor'] = floor['stamp']
+        if floor['stamp'] != stamps.get('floor'):
+            out['floor'] = floor
         if staff or guest_table or mine:
             service = answer(config, user)['service'] if staff else answer(config, table=guest_table, tickets=mine)['service']
             stamp = fingerprint(service)

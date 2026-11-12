@@ -120,7 +120,7 @@ export default function Issues() {
 
   return (
     <>
-      <PageHeader title={t('app_reports')} desc={t('rep_desc')} stats={[{ label: t('rep_waiting'), value: waiting, alert: waiting > 0, icon: MessageSquareWarning }, { label: t('rep_with_admins'), value: reports?.filter((r) => ['forwarded', 'in_progress'].includes(r.status)).length ?? 0, icon: Send }]}>
+      <PageHeader title={t('rep_title')} desc={t('rep_desc')} stats={[{ label: t('rep_waiting'), value: waiting, alert: waiting > 0, icon: MessageSquareWarning }, { label: t('rep_with_admins'), value: reports?.filter((r) => ['forwarded', 'in_progress'].includes(r.status)).length ?? 0, icon: Send }]}>
         <Button onClick={() => setWriting(true)}>
           <MessageSquareWarning size={17} aria-hidden="true" /> {t('rep_contact_admins')}
         </Button>

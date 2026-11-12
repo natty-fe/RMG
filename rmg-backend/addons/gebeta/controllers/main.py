@@ -74,7 +74,7 @@ def _is_staff(user):
     return not user._is_public() and bool(user.gebeta_staff_id and user.gebeta_branch_id)
 
 
-def _floor(config, user=None):
+def _floor(config, user=None, guest_table=None):
     """The branch's floor in the shapes the app's store uses."""
     floors = config.floor_ids.filtered('active').sorted(lambda f: (f.sequence, f.id))
     tables = floors.mapped('table_ids').filtered('active').sorted(lambda t: (t.floor_id.sequence, t.table_number, t.id))
@@ -102,6 +102,12 @@ def _floor(config, user=None):
                 if not record.gebeta_secret:
                     record.sudo().write({'gebeta_secret': secrets.token_urlsafe(16)})
                 t['secret'] = record.gebeta_secret
+    elif guest_table and guest_table.gebeta_waiter_id:
+        # A guest gets only the profile of the waiter assigned to their own table.
+        waiter = guest_table.sudo().gebeta_waiter_id
+        if waiter.active and waiter.gebeta_staff_id:
+            data['assignments'] = {waiter.gebeta_staff_id: [guest_table.gebeta_key]}
+            data['staff'] = [waiter.gebeta_public_profile()]
     # A fingerprint of the answer, so the app only redraws when something really changed
     data['stamp'] = hashlib.sha1(json.dumps(data, sort_keys=True, default=str).encode()).hexdigest()
     return data

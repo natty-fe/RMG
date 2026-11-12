@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { TrendingUp, ReceiptText, Clock, AlertTriangle, ChefHat, Ban, Undo2, Info, CalendarDays, ChevronRight, ShoppingBag, UtensilsCrossed, Timer, Users, Wallet, MessageSquareWarning } from 'lucide-react'
 import { PageHeader } from '../../components/StaffChrome'
 import { useLang, formatETB } from '../../lib/i18n'
@@ -8,9 +8,6 @@ import { getSession } from '../../lib/session'
 import { demoReport } from '../../lib/report'
 import { backendOn, call } from '../../lib/odoo'
 import { formatDate, formatDateTime } from '../../lib/dates'
-
-// The camera wall (and its video player) loads only when the dashboard shows it
-const CameraWall = lazy(() => import('../../components/CameraWall'))
 
 // Brand colours only: green for the main series, gold for the second
 const GREEN = '#173f35'
@@ -458,12 +455,6 @@ export default function Manager({ home = false, extra = null }) {
                 <p className="tabular text-xs text-muted-foreground">{t('vat_line')}: {money(r.kpis.tax)}</p>
               </div>
               {r.series.length ? <SalesChart series={r.series} hourly={days === 1} /> : <p className="mt-4 text-sm text-muted-foreground">{t('rp_needs_backend')}</p>}
-            </Panel>
-
-            <Panel title={t('cam_title')} note={t('cam_note')} className="md:col-span-2 lg:col-span-12">
-              <Suspense fallback={<div className="mt-4 aspect-[21/6] animate-pulse rounded-xl bg-muted" />}>
-                <CameraWall />
-              </Suspense>
             </Panel>
 
             <Panel title={t('rp_payments')} className="lg:col-span-4">
