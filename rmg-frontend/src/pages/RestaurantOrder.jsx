@@ -1204,11 +1204,24 @@ function RestaurantPage({ scope }) {
   const { tickets } = useStore()
   // Orders from this phone that the kitchen hasn't finished with, newest first
   const [mine, setMine] = useState(() => placedFor(scope))
-  const liveMine = mine.filter((o) => !['completed', 'rejected', 'cancelled'].includes(tickets.find((x) => x.id === o.number)?.status)).reverse()
+  // The server returns every order for this active table visit. The basket remains local to this phone.
+  const tableTickets = isTable ? tickets.filter((ticket) => ticket.tableId === tableId && ticket.type === 'dinein' && (ticket.shared || !backendOn)) : []
+  const knownTicketIds = new Set(tableTickets.map((ticket) => ticket.id))
+  const tableOrderRows = [
+    ...tableTickets.map((ticket) => ({
+      number: ticket.id,
+      status: ticket.status,
+      createdAt: ticket.createdAt,
+      isMine: mine.some((order) => order.number === ticket.id),
+      ticket,
+      lines: (ticket.items ?? []).map((line) => ({ name: line.name, qty: Number(line.qty) || 1, option: line.option, note: line.note })),
+    })),
+    ...mine.filter((order) => !knownTicketIds.has(order.number)).map((order) => ({ ...order, isMine: true, status: 'pending' })),
+  ].sort((a, b) => (a.createdAt ?? 0) - (b.createdAt ?? 0))
   const [sentOrder, setSentOrder] = useState(null)
   const [cancelConfirm, setCancelConfirm] = useState(null)
   const [cancelError, setCancelError] = useState('')
-  const now = useNow(liveMine.some((o) => tickets.find((x) => x.id === o.number)?.status === 'pending'))
+  const now = useNow(tableOrderRows.some((order) => order.status === 'pending'))
   const setPlaced = (order) => {
     if (order) {
       const next = [...mine.filter((o) => o.number !== order.number), order]
@@ -1238,7 +1251,7 @@ function RestaurantPage({ scope }) {
       else if (result?.error) { setSendError(result.error); return result.error }
       else {
         const orderSubtotal = live.reduce((sum, line) => sum + line.unitPrice * line.qty, 0)
-        setPlaced({ lines: live, subtotal: orderSubtotal, number: result.ticketId, mode, tableId })
+        setPlaced({ lines: live, subtotal: orderSubtotal, number: result.ticketId, mode, tableId, createdAt: Date.now() })
         clear()
         setSendError('')
         return true
@@ -1333,12 +1346,26 @@ function RestaurantPage({ scope }) {
 
   if (isTable && view === 'orders') {
     return <GuestTableSubpage title={t('my_orders')} restaurant={restaurant} tableLabel={tableLabel} backTo={`${tablePath}${location.search}`} darkTheme={darkTheme}>
-      {mine.length ? <ul className="space-y-3">{[...mine].reverse().map((order) => {
-        const ticket = tickets.find((ticket) => ticket.id === order.number)
+      {tableOrderRows.length ? <ul className="space-y-3">{[...tableOrderRows].reverse().map((order) => {
+        const ticket = order.ticket ?? tickets.find((item) => item.id === order.number)
+        const canCancel = order.isMine && ticket?.status === 'pending' && settings.cancelMinutes > 0 && now - (ticket.createdAt ?? order.createdAt ?? now) < settings.cancelMinutes * 60000
         return <li key={order.number} className="rounded-2xl border border-border bg-white p-4">
-          <div className="flex items-center justify-between gap-3"><h2 className="font-bold">{t('my_order')} {order.number}</h2><StatusBadge status={ticket?.status ?? 'pending'} /></div>
-          <ul className="mt-3 space-y-2 text-sm">{order.lines.map((line, index) => <li key={`${line.key ?? line.itemId}-${index}`} className="flex justify-between gap-3"><span>{line.qty} × {pick(line.name)}</span><span className="tabular">{formatETB(line.unitPrice * line.qty, lang)}</span></li>)}</ul>
-          <p className="mt-3 border-t border-border pt-3 text-right font-bold">{formatETB(order.subtotal, lang)}</p>
+          <div className="flex items-center justify-between gap-3"><h2 className="font-bold">{order.isMine ? t('my_order') : t('menu_table')} {order.number}</h2><StatusBadge status={ticket?.status ?? order.status ?? 'pending'} /></div>
+          <ul className="mt-3 space-y-2 text-sm">{order.lines.map((line, index) => <li key={`${line.key ?? line.itemId ?? index}`}>
+            <span>{line.qty} × {pick(line.name)}</span>
+            {line.option && <span className="text-muted-foreground"> · {pick(line.option)}</span>}
+            {line.note && <span className="block text-muted-foreground">{line.note}</span>}
+          </li>)}</ul>
+          {order.isMine && order.subtotal != null && <p className="mt-3 border-t border-border pt-3 text-right font-bold">{formatETB(order.subtotal, lang)}</p>}
+          {canCancel && (cancelConfirm === order.number ? <div className="mt-3 flex items-center justify-end gap-2">
+            <Button size="sm" variant="secondary" onClick={() => { setCancelConfirm(null); setCancelError('') }}>{t('action_cancel')}</Button>
+            <Button size="sm" variant="danger-solid" onClick={async () => {
+              const result = await cancelOrder(order.number)
+              if (result?.error) setCancelError(result.error)
+              else { setCancelConfirm(null); setCancelError('') }
+            }}>{t('cancel_order')}</Button>
+          </div> : <button className="mt-3 min-h-9 cursor-pointer text-sm font-semibold text-red-700" onClick={() => { setCancelConfirm(order.number); setCancelError('') }}>{t('cancel_order')}</button>)}
+          {cancelConfirm === order.number && cancelError && <p role="alert" className="mt-1 text-sm font-semibold text-red-800">{cancelError}</p>}
         </li>
       })}</ul> : <p className="rounded-xl bg-muted p-4 text-muted-foreground">{t('cart_empty')}</p>}
       <GuestTablePageLinks ordersTo={tablePage('orders')} newOrderTo={tablePage('new-order')} waiterTo={tablePage('call-waiter')} t={t} />
@@ -1447,16 +1474,16 @@ function RestaurantPage({ scope }) {
             <RestaurantBanner restaurant={restaurant} isTable={isTable} tableLabel={tableLabel} report={<GuestReport branch={restaurantId} tableId={tableId} />} darkTheme={darkTheme} />
             <GuestUpdates restaurantId={restaurant.id} restaurantName={pick(restaurant.name)} onOpenDish={isTable ? openItem : setAboutItem} />
             {sentOrder && <p role="status" className="my-3 flex items-center gap-2 rounded-xl border border-success/20 bg-success-soft px-4 py-3 text-sm font-semibold text-success"><CircleCheck size={17} aria-hidden="true" />{t('placed_title')} · {t('placed_number')} {sentOrder}</p>}
-            {liveMine.length > 0 && <ul id="guest-my-orders" className="mb-4 scroll-mt-32 space-y-2" aria-label={t('my_orders')}>
-              {liveMine.map((o) => {
-                const ticket = tickets.find((x) => x.id === o.number)
-                const canCancel = ticket?.status === 'pending' && settings.cancelMinutes > 0 && now - (ticket.createdAt ?? now) < settings.cancelMinutes * 60000
+            {tableOrderRows.length > 0 && <ul id="guest-my-orders" className="mb-4 scroll-mt-32 space-y-2" aria-label={t('my_orders')}>
+              {[...tableOrderRows].reverse().map((o) => {
+                const ticket = o.ticket ?? tickets.find((x) => x.id === o.number)
+                const canCancel = o.isMine && ticket?.status === 'pending' && settings.cancelMinutes > 0 && now - (ticket.createdAt ?? o.createdAt ?? now) < settings.cancelMinutes * 60000
                 return (
                   <li key={o.number} className="rounded-xl border border-border bg-white px-3 py-2 sm:px-4">
                     <div className="flex min-h-10 items-center gap-2 text-sm">
                       <ChefHat size={17} className="shrink-0 text-primary" />
-                      <span className="min-w-0 flex-1 truncate font-semibold">{t('my_order')} {o.number}</span>
-                      <StatusBadge status={ticket?.status ?? 'pending'} />
+                      <span className="min-w-0 flex-1 truncate font-semibold">{o.isMine ? t('my_order') : t('menu_table')} {o.number}</span>
+                      <StatusBadge status={ticket?.status ?? o.status ?? 'pending'} />
                       {canCancel && (cancelConfirm === o.number ? (
                         <span className="flex shrink-0 items-center gap-1">
                           <button className="min-h-9 cursor-pointer rounded-lg px-2 text-xs font-semibold text-muted-foreground hover:bg-muted" onClick={() => { setCancelConfirm(null); setCancelError('') }}>{t('action_cancel')}</button>
@@ -1519,7 +1546,7 @@ function RestaurantPage({ scope }) {
         </footer>
       )}
       <AnimatePresence>
-        {isTable && canOrder && (count > 0 || mine.length > 0) && (
+        {isTable && canOrder && (count > 0 || tableOrderRows.length > 0) && (
           <motion.div
             initial={{ y: 100 }}
             animate={{ y: 0 }}
@@ -1540,7 +1567,7 @@ function RestaurantPage({ scope }) {
                 </div>
               )}
               {sendError && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm font-semibold text-red-800">{sendError}</p>}
-              {mine.length > 0 && (
+              {tableOrderRows.length > 0 && (
                 <div className="grid grid-cols-3 gap-2">
                   <Button as={Link} to={tablePage('orders')} size="sm" variant="secondary" className="min-w-0 px-2 text-xs shadow-lg">
                     <ClipboardList size={15} aria-hidden="true" /> <span className="truncate">{t('my_orders')}</span>
