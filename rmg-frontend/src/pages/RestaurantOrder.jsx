@@ -1250,7 +1250,7 @@ function RestaurantPage({ scope }) {
   return (
     <div className={`guest guest-order min-h-dvh pb-28 lg:pb-0 ${darkTheme ? 'guest-dark' : ''}`}>
       <header className="glass sticky top-0 z-40 rounded-none border-x-0 border-t-0">
-        <div className="mx-auto flex min-h-14 max-w-[1600px] items-center gap-3 px-4 py-0.5 sm:px-6">
+        <div className="mx-auto flex min-h-14 max-w-[1600px] items-center gap-3 px-4 py-0.5 max-sm:flex-wrap max-sm:gap-2 max-sm:px-3 max-sm:py-2 sm:px-6">
           {/* A guest at a table stays on the table's page: no way back to the site from here */}
           {!isTable && <Link to="/restaurants" aria-label={t('nav_back')} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-muted-foreground hover:bg-muted"><ArrowLeft size={20} /></Link>}
           {/* On a phone at a table the bar is full, and the banner below shows whose place this is */}
@@ -1279,7 +1279,7 @@ function RestaurantPage({ scope }) {
             const called = requests.some((r) => r.tableId === tableId && r.kind === 'call' && !r.done)
             return <button onClick={() => (called ? cancelCall(tableId) : callWaiter(tableId))} aria-label={called ? t('waiter_cancel') : t('welcome_call')} className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-xl border border-border px-3 text-sm font-semibold transition-colors hover:bg-muted max-sm:mr-auto"><ConciergeBell size={16} aria-hidden="true" /><span className="max-sm:sr-only">{called ? t('waiter_cancel') : t('welcome_call')}</span></button>
           })()}
-          <div className="ml-auto flex shrink-0 items-center gap-2"><UpdatesBell restaurantId={restaurant.id} onOpenDish={isTable ? openItem : setAboutItem} /><GuestThemeToggle dark={darkTheme} onToggle={toggleTheme} /><LangToggle compact /><GuestAccountMenu back={isTable ? `${location.pathname}${location.search}` : null} /></div>
+          <div className="ml-auto flex shrink-0 items-center gap-2 max-sm:order-3 max-sm:ml-auto max-sm:w-full max-sm:justify-end"><UpdatesBell restaurantId={restaurant.id} onOpenDish={isTable ? openItem : setAboutItem} /><GuestThemeToggle dark={darkTheme} onToggle={toggleTheme} /><LangToggle compact /><GuestAccountMenu back={isTable ? `${location.pathname}${location.search}` : null} /></div>
         </div>
       </header>
       <header className="hidden relative overflow-hidden text-white">
@@ -1324,7 +1324,7 @@ function RestaurantPage({ scope }) {
       </header>
       <GuestNotice />
 
-        <main className={`mx-auto grid w-full max-w-[1600px] gap-6 px-4 pb-6 pt-3 sm:px-6 ${isTable ? 'lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_360px]' : ''}`}>
+        <main className={`mx-auto grid w-full min-w-0 max-w-[1600px] grid-cols-1 gap-6 px-4 pb-6 pt-3 sm:px-6 ${isTable ? 'lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_360px]' : ''}`}>
           <section className="min-w-0">
             {!isTable ? (
               <p role="status" className="mb-4 flex items-center gap-2 rounded-xl bg-primary/10 p-3 text-sm font-semibold text-primary"><QrCode size={18} aria-hidden="true" />{t('menu_scan_table_qr')}</p>
