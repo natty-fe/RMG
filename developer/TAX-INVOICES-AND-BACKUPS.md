@@ -4,7 +4,7 @@
 
 The VAT Proclamation No. 1341/2024 and VAT Regulation No. 570/2025 are the current framework checked for this feature. A registered supplier generally issues a tax invoice at supply time. For a cash sale of ETB 10,000 or less, the supplier may omit it unless the customer asks. The regulation lists the invoice heading, supplier and recipient details, individualized serial number and issue date, item descriptions and quantities, consideration, and VAT amount. An electronic fiscal device must be registered for use and its invoice data must be sent to the Tax Authority.
 
-This application stores itemized, numbered receipts and tax calculations, but it is **not an approved/connected Ethiopian electronic fiscal device**. Its local and simulator receipts are not government-registered tax invoices. The app currently does not collect recipient TIN/address for an invoice; the restaurant should use an authorized invoicing method when a customer requests a formal invoice or its tax authority requires one. The Ministry of Justice lists Directive No. 1142/2026 for electronic invoicing; a live government registration integration still needs the applicable technical specification, enrollment and approval.
+This application stores itemized, numbered receipts and tax calculations, but it is **not an approved/connected Ethiopian electronic fiscal device**. Its local and simulator receipts are not government-registered tax invoices. A guest can request a tax invoice before payment and provide recipient details; the restaurant should use an authorized invoicing method if its tax authority requires one. The Ministry of Justice lists Directive No. 1142/2026 for electronic invoicing; a live government registration integration still needs the applicable technical specification, enrollment and approval.
 
 ## Business details and tax
 
@@ -16,13 +16,23 @@ When the manager enables tax, the app applies the requested fixed **15% tax**. M
 
 The app currently makes a signed digital receipt and supports a test simulator. It is **not yet connected to the Ministry of Revenues**, so simulator/test receipts and locally numbered receipts are not official government e-invoices. Do not present them as government-registered invoices until the official integration and required accreditation are complete.
 
-Apply the migration from the repository root in PowerShell:
+The Supabase project linked in this checkout is `xkephfqdzmpipqzquuhw` (`RMG Management`). Run these from the repository root in PowerShell after confirming this is the intended production project and backing it up. The database command applies migrations `20261112000700` through `20261112001000`; the config command updates hosted Auth redirect settings; the function command deploys the changed `staff-password` Edge Function. Review each CLI target/diff and confirmation prompt before accepting:
 
 ```powershell
-npx.cmd supabase db push --linked
+npx.cmd supabase migration list --remote=xkephfqdzmpipqzquuhw
+npx.cmd supabase db push --remote=xkephfqdzmpipqzquuhw
+npx.cmd supabase config push --remote=xkephfqdzmpipqzquuhw
+npx.cmd supabase functions deploy staff-password --remote=xkephfqdzmpipqzquuhw
 ```
 
-Review the migration list before accepting the CLI prompt. It is `20261112000900_tax_invoice_business_details.sql`.
+The migrations expire old table visits, add tax and seller details, support guest invoice requests, and update the staff password length. The migration push also applies the `20261112000900_tax_invoice_business_details.sql` VAT configuration and open-bill recalculation.
+
+The Odoo add-on changes are separate. From `rmg-backend` in PowerShell, after backing up the Odoo database and filestore, run:
+
+```powershell
+docker compose run --rm odoo -- -d gebeta -u gebeta --stop-after-init
+docker compose restart odoo
+```
 
 ## Back up the Supabase invoice records
 
