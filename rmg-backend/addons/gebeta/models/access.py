@@ -25,6 +25,8 @@ from odoo.http import request
 
 PIN_LENGTHS = (4, 6)
 VISIT_IDLE = timedelta(hours=6)  # a phone that joined but never ordered
+VISIT_MAX_AGE = timedelta(hours=24)  # a QR scan must not revive yesterday's table visit
+VISIT_RETURN_WINDOW = timedelta(minutes=30)  # a freed table stays visible to its last guest briefly
 DEVICE_IDLE = timedelta(days=180)  # a trusted device unused this long must be trusted again
 
 COMMON_STAFF_PASSWORDS = {
@@ -129,6 +131,8 @@ class RestaurantTable(models.Model):
     gebeta_visit = fields.Char('Current visit', copy=False, index=True)
     gebeta_visit_code = fields.Char('Table code', copy=False, help='Lets another phone join a table that has already ordered')
     gebeta_visit_at = fields.Datetime('Visit started', copy=False)
+    gebeta_visit_state = fields.Selection([('active', 'Active'), ('closing', 'Freed')], default='active', copy=False)
+    gebeta_freed_at = fields.Datetime('Visit freed at', copy=False)
 
     def gebeta_busy(self):
         self.ensure_one()
@@ -146,14 +150,36 @@ class RestaurantTable(models.Model):
                 'gebeta_visit': secrets.token_urlsafe(16),
                 'gebeta_visit_code': f'{secrets.randbelow(10000):04d}',
                 'gebeta_visit_at': fields.Datetime.now(),
+                'gebeta_visit_state': 'active',
+                'gebeta_freed_at': False,
             })
 
     def gebeta_end_visit(self):
-        self.write({'gebeta_visit': False, 'gebeta_visit_code': False, 'gebeta_visit_at': False})
+        self.write({'gebeta_visit': False, 'gebeta_visit_code': False, 'gebeta_visit_at': False, 'gebeta_visit_state': 'active', 'gebeta_freed_at': False})
+
+    def gebeta_close_visit(self):
+        self.ensure_one()
+        self.write({'gebeta_visit_state': 'closing', 'gebeta_freed_at': fields.Datetime.now()})
+
+    def gebeta_visit_visible(self, visit):
+        self.ensure_one()
+        if not same(self.gebeta_visit, visit):
+            return False
+        if self.gebeta_visit_state == 'closing':
+            return bool(self.gebeta_freed_at and fields.Datetime.now() - self.gebeta_freed_at <= VISIT_RETURN_WINDOW)
+        return self.gebeta_visit_ok(visit)
 
     def gebeta_visit_ok(self, visit):
         self.ensure_one()
-        return same(self.gebeta_visit, visit)
+        return bool(
+            same(self.gebeta_visit, visit)
+            and self.gebeta_visit_state != 'closing'
+            and self.gebeta_visit_at
+            and (
+                fields.Datetime.now() - self.gebeta_visit_at <= VISIT_IDLE
+                or (fields.Datetime.now() - self.gebeta_visit_at <= VISIT_MAX_AGE and self.gebeta_busy())
+            )
+        )
 
 
 class GebetaDevice(models.Model):

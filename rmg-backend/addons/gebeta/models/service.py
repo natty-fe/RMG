@@ -96,6 +96,7 @@ class PosOrder(models.Model):
     _inherit = 'pos.order'
 
     gebeta_ref = fields.Char('Gebeta bill number', index=True, copy=False)
+    gebeta_visit_token = fields.Char('Gebeta table visit', index=True, copy=False)
     gebeta_type = fields.Selection([('dinein', 'Dine-in'), ('takeaway', 'Takeaway')], default='dinein')
     gebeta_merged = fields.Json('Tables joined into this bill', copy=False)
     gebeta_discount = fields.Json('Discount on this bill', copy=False, help='{ kind: percent | amount, value, reason }')
@@ -427,10 +428,21 @@ class PosConfig(models.Model):
             o = Order.search([('config_id', '=', self.id), ('gebeta_ref', '!=', False), '|', ('state', '=', 'draft'), ('write_date', '>=', since)])
             r = Request.search([('config_id', '=', self.id), '|', ('done', '=', False), ('create_date', '>=', since)])
         else:
-            t = Ticket.search([('config_id', '=', self.id), ('name', 'in', tickets or [])]) if tickets else Ticket
+            t = Ticket.search([
+                ('config_id', '=', self.id), ('name', 'in', tickets or []),
+                ('visit_token', '=', table.gebeta_visit if table else False),
+            ]) if tickets else Ticket
             if table:
-                t |= Ticket.search([('config_id', '=', self.id), ('table_id', '=', table.id), ('status', 'in', LIVE)])
-                o = Order.search([('config_id', '=', self.id), ('table_id', '=', table.id), ('state', '=', 'draft')])
+                ticket_domain = [('config_id', '=', self.id), ('table_id', '=', table.id), ('visit_token', '=', table.gebeta_visit)]
+                if table.gebeta_visit_state == 'closing':
+                    visit_tickets = Ticket.search(ticket_domain)
+                    t |= visit_tickets
+                else:
+                    t |= Ticket.search(ticket_domain + [('status', 'in', LIVE)])
+                order_domain = [('config_id', '=', self.id), ('table_id', '=', table.id), ('gebeta_visit_token', '=', table.gebeta_visit)]
+                o = Order.search(order_domain + [('state', 'in', ('draft', 'paid') if table.gebeta_visit_state == 'closing' else ('draft',))])
+                if table.gebeta_visit_state == 'closing':
+                    o |= visit_tickets.mapped('order_id').filtered(lambda order: order.state == 'paid')
                 r = Request.search([('config_id', '=', self.id), ('table_id', '=', table.id), ('done', '=', False)])
             else:
                 o, r = Order, Request

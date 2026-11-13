@@ -28,9 +28,13 @@ class GebetaSync(http.Controller):
             mine = _guest_tickets(config, tickets)
             if table:
                 guest_table = _table(config, table)
-                if not guest_table.gebeta_visit_ok(visit):
+                if not guest_table.gebeta_visit_visible(visit):
                     out['visit'] = 'ended'
                     guest_table = None
+                elif guest_table.gebeta_visit_state == 'closing':
+                    out['visit'] = 'closing'
+                else:
+                    out['visit'] = 'active'
         floor = _floor(config, user if staff else None, guest_table=guest_table if not staff else None)
         out['stamps']['floor'] = floor['stamp']
         if floor['stamp'] != stamps.get('floor'):

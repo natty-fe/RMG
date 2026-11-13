@@ -1,6 +1,8 @@
 """Joining a table, trusted devices and PINs. See models/access.py."""
 
-from odoo import _, http
+from datetime import timedelta
+
+from odoo import _, fields, http
 from odoo.exceptions import AccessDenied, AccessError, UserError
 from odoo.http import request
 
@@ -19,18 +21,38 @@ class GebetaAccess(http.Controller):
         ip = client_ip()
         _hit(f'join:{ip}', 120, 600)
         config = _branch(branch)
+        config.gebeta_lock_branch()
         t = _table(config, table, staff=False)
         if not same(t.gebeta_secret, secret):
             raise AccessError(_('This QR code isn’t valid. Ask your waiter.'))
-        if t.gebeta_visit_ok(visit):
+        closing = t.gebeta_visit_state == 'closing'
+        returning_guest = closing and same(t.gebeta_visit, visit) and t.gebeta_visit_visible(visit)
+        if returning_guest:
+            return {
+                'visit': t.gebeta_visit,
+                'code': t.gebeta_visit_code,
+                'closing': True,
+                'service': config.gebeta_service(staff=False, table=t, tickets=[]),
+            }
+        takeover = closing
+        expired = bool(t.gebeta_visit_at and fields.Datetime.now() - t.gebeta_visit_at > timedelta(hours=24))
+        mismatched_existing_visit = bool(not expired and t.gebeta_visit and visit and not same(t.gebeta_visit, visit))
+        if closing or expired:
+            # A new seated party replaces the previous visit immediately. Its open work
+            # remains in the staff history, but the new guest gets a separate bill.
+            t.gebeta_end_visit()
+            takeover = True
+        busy = t.gebeta_busy()
+        same_visit = same(t.gebeta_visit, visit)
+        visit_age = fields.Datetime.now() - t.gebeta_visit_at if t.gebeta_visit_at else None
+        if same_visit and visit_age and (visit_age <= timedelta(hours=6) or (busy and visit_age <= timedelta(hours=24))):
             return {
                 'visit': t.gebeta_visit,
                 'code': t.gebeta_visit_code,
                 'service': config.gebeta_service(staff=False, table=t, tickets=[]),
             }
-        busy = t.gebeta_busy()
         t.gebeta_open_visit()
-        if busy:
+        if (busy or mismatched_existing_visit) and not takeover:
             if not code:
                 return {'needCode': True}
             _hit(f'code:{t.id}:{ip}', 8, 600)

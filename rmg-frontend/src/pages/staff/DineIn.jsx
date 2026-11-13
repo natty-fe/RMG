@@ -132,7 +132,7 @@ function TicketHead({ ticket }) {
 
 function TablePanel({ table, startAdding = false, onClose, onPay }) {
   const { t, pick, lang } = useLang()
-  const { tickets, drafts, setDraftQty, sendToKitchen, moveTicket, openBillFor, tableStatus, clearTable, requests, resolveRequest, setTableService, tables, splitTable } = useStore()
+  const { tickets, drafts, setDraftQty, sendToKitchen, moveTicket, openBillFor, tableStatus, clearTable, restoreTable, requests, resolveRequest, setTableService, tables, splitTable } = useStore()
   const session = getSession()
   const ref = useDialog(onClose)
   const isManager = session.roles.includes('manager')
@@ -244,6 +244,15 @@ function TablePanel({ table, startAdding = false, onClose, onPay }) {
                 <CircleCheck size={15} aria-hidden="true" /> {t(out ? 'fp_back' : 'fp_mark_clean')}
               </Button>
             )}
+          </section>
+        )}
+
+        {table.closing && (
+          <section className="rounded-2xl border border-primary/20 bg-primary/5 p-4">
+            <p className="text-sm font-semibold">{t('visit_restore_prompt')}</p>
+            <Button variant="secondary" className="mt-3 w-full" onClick={() => restoreTable(table.id)}>
+              <ConciergeBell size={16} aria-hidden="true" /> {t('t_restore_visit')}
+            </Button>
           </section>
         )}
 

@@ -864,21 +864,24 @@ const toOrderLine = (l, ingredients) => {
 
 // Orders placed from this phone, per restaurant/table, so tracking survives a refresh or "order more"
 const PLACED_KEY = 'gebeta-placed'
-const placedFor = (scope) => {
+const placedFor = (scope, visit) => {
+  if (!visit) return []
   try {
-    return (JSON.parse(localStorage.getItem(PLACED_KEY)) ?? {})[scope] ?? []
+    const saved = (JSON.parse(localStorage.getItem(PLACED_KEY)) ?? {})[scope]
+    return saved?.visit === visit && Array.isArray(saved.orders) ? saved.orders : []
   } catch {
     return []
   }
 }
-const rememberPlaced = (scope, list) => {
+const rememberPlaced = (scope, list, visit) => {
+  if (!visit) return
   let all = {}
   try {
     all = JSON.parse(localStorage.getItem(PLACED_KEY)) ?? {}
   } catch {
     // start again
   }
-  all[scope] = list.slice(-10)
+  all[scope] = { visit, orders: list.slice(-10) }
   localStorage.setItem(PLACED_KEY, JSON.stringify(all))
 }
 
@@ -886,24 +889,33 @@ const rememberPlaced = (scope, list) => {
 // and asks for the table's code if others are already seated. Rejoins if the visit stops working.
 function useTableAccess(branch, tableId) {
   const [params] = useSearchParams()
-  const { visitEnded, applyGuestService } = useStore()
+  const { visitEnded, visitClosing, visitRestored, applyGuestService } = useStore()
   const needed = backendOn && Boolean(tableId)
   const [state, setState] = useState(() => tableId ? (needed && visitFor(branch, tableId)?.visit ? 'joining' : 'confirm') : 'ok')
   const [code, setCode] = useState(null)
+  const [visitToken, setVisitToken] = useState(() => tableId ? visitFor(branch, tableId)?.visit ?? null : null)
 
   const join = async (typed) => {
     const secret = params.get('k')
     if (secret) rememberVisit(branch, tableId, { secret })
     try {
       const answer = await joinTable(branch, tableId, typed)
+      if (answer.sessionExpired) {
+        forgetVisit(branch, tableId)
+        setVisitToken(null)
+        setCode(null)
+        setState('expired')
+        return 'expired'
+      }
       if (answer.needCode) {
         setState('code')
         return answer.wrong ? 'wrong' : 'code'
       }
       if (answer.service) applyGuestService(answer.service)
       rememberVisit(branch, tableId, { visit: answer.visit, code: answer.code })
+      setVisitToken(answer.visit ?? null)
       setCode(answer.code)
-      setState('ok')
+      setState(answer.closing ? 'closing' : 'ok')
       return true
     } catch (e) {
       if (e.code !== 'offline') setState('bad')
@@ -934,6 +946,12 @@ function useTableAccess(branch, tableId) {
   useEffect(() => {
     if (needed && visitEnded) setState('rate')
   }, [needed, visitEnded])
+  useEffect(() => {
+    if (needed && visitClosing) setState('closing')
+  }, [needed, visitClosing])
+  useEffect(() => {
+    if (needed && visitRestored) setState('ok')
+  }, [needed, visitRestored])
   const finishRating = (rating) => {
     if (Number.isInteger(rating) && rating >= 1 && rating <= 5) {
       try {
@@ -944,7 +962,7 @@ function useTableAccess(branch, tableId) {
     }
     setState('confirm')
   }
-  return { state, code, join, confirmTable, browseFirst, ensureVisitForOrder, finishRating }
+  return { state, code, visitToken, join, confirmTable, browseFirst, ensureVisitForOrder, finishRating }
 }
 
 function Waiting({ title, sub, onRetry }) {
@@ -1194,7 +1212,7 @@ function RestaurantPage({ scope }) {
   useEffect(() => {
     if (!backendOn) return
     loadBranches()
-    setGuestScope({ branch: restaurantId, table: isTable && ['ok', 'browse'].includes(access.state) ? tableId : null })
+    setGuestScope({ branch: restaurantId, table: isTable && ['ok', 'browse', 'closing'].includes(access.state) ? tableId : null })
     refresh()
     return () => setGuestScope(null)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- when the guest's place changes
@@ -1207,6 +1225,8 @@ function RestaurantPage({ scope }) {
   const [cat, setCat] = useState('all')
   const [menuQuery, setMenuQuery] = useState('')
   const [filtersOpen, setFiltersOpen] = useState(false)
+  const [returnNotice, setReturnNotice] = useState(false)
+  const [waiterNotified, setWaiterNotified] = useState(false)
   const menuToolbarRef = useRef(null)
   useEffect(() => {
     if (!filtersOpen) return undefined
@@ -1231,7 +1251,8 @@ function RestaurantPage({ scope }) {
   const sendingOrderRef = useRef(false)
   const { tickets } = useStore()
   // Orders from this phone that the kitchen hasn't finished with, newest first
-  const [mine, setMine] = useState(() => placedFor(scope))
+  const [mine, setMine] = useState(() => placedFor(scope, access.visitToken))
+  useEffect(() => setMine(placedFor(scope, access.visitToken)), [scope, access.visitToken])
   // The server returns every order for this active table visit. The basket remains local to this phone.
   const tableTickets = isTable ? tickets.filter((ticket) => ticket.tableId === tableId && ticket.type === 'dinein' && (ticket.shared || !backendOn)) : []
   const knownTicketIds = new Set(tableTickets.map((ticket) => ticket.id))
@@ -1262,7 +1283,7 @@ function RestaurantPage({ scope }) {
     if (order) {
       const next = [...mine.filter((o) => o.number !== order.number), order]
       setMine(next)
-      rememberPlaced(scope, next)
+      rememberPlaced(scope, next, access.visitToken)
       setSentOrder(order.number)
     }
   }
@@ -1375,7 +1396,8 @@ function RestaurantPage({ scope }) {
   // Only the restaurant that is live online takes orders; the others are listed but not yet ordering,
   // and a closed restaurant shows its menu without taking orders
   const online = isDemo
-  const canOrder = isTable && online && restaurant.open && settings.open
+  const tableVisitClosing = isTable && access.state === 'closing'
+  const canOrder = isTable && online && restaurant.open && settings.open && !tableVisitClosing
   const items = menu.filter((m) => (cat === 'all' || m.category === cat) && (!menuQuery.trim() || `${pick(m.name)} ${m.desc ? pick(m.desc) : ''}`.toLowerCase().includes(menuQuery.trim().toLowerCase())))
   const baseCategories = [...defaultCategories, ...additionalCategories]
   const configuredCategories = new Map(settings.categories.map((category) => [category.id, category]))
@@ -1522,10 +1544,13 @@ function RestaurantPage({ scope }) {
           <section className="min-w-0">
             {!isTable ? (
               <p role="status" className="mb-4 flex items-center gap-2 rounded-xl bg-primary/10 p-3 text-sm font-semibold text-primary"><QrCode size={18} aria-hidden="true" />{t('menu_scan_table_qr')}</p>
+            ) : tableVisitClosing ? (
+              <p role="status" className="mb-4 rounded-xl bg-muted p-3 text-sm font-semibold text-muted-foreground">{t('visit_freed_message')}</p>
             ) : !canOrder ? (
               <p role="status" className="mb-4 flex items-center gap-2 rounded-xl bg-warning-soft p-3 text-sm font-semibold text-warning"><Clock size={16} />{t('rest_closed_now')}</p>
             ) : null}
             <RestaurantBanner restaurant={restaurant} isTable={isTable} tableLabel={tableLabel} report={<GuestReport branch={restaurantId} tableId={tableId} />} darkTheme={darkTheme} />
+            {tableVisitClosing && <Button variant="secondary" className="my-4 w-full cursor-pointer opacity-60" onClick={() => { setReturnNotice(true); setWaiterNotified(false) }}><Utensils size={17} />{t('visit_order_button')}</Button>}
             <div ref={menuToolbarRef} id="guest-menu" className="guest-menu-toolbar relative z-10 mb-5 w-full scroll-mt-20 rounded-2xl border border-border bg-white/95 p-2 shadow-sm backdrop-blur-xl">
               <div className="guest-menu-search-row flex min-w-0 items-center gap-2">
                 <label className="guest-menu-search-field relative block min-w-0 flex-1"><span className="sr-only">{t('menu_search')}</span><Search size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground" /><input value={menuQuery} onChange={(e) => setMenuQuery(e.target.value)} placeholder={t('menu_search')} className="guest-menu-search h-12 w-full rounded-xl border border-border bg-muted/50 pl-11 pr-11 text-base outline-none transition focus:border-primary focus:bg-white" />{menuQuery && <button type="button" onClick={() => setMenuQuery('')} aria-label={t('menu_clear_search')} className="absolute right-2 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-lg text-muted-foreground transition hover:bg-muted hover:text-foreground active:bg-primary active:text-white"><X size={17} /></button>}</label>
@@ -1602,6 +1627,18 @@ function RestaurantPage({ scope }) {
           </motion.div>
         )}
       </AnimatePresence>
+
+      {returnNotice && <div className="fixed inset-0 z-[90] grid place-items-center bg-black/45 p-4" onClick={(event) => { if (event.target === event.currentTarget) setReturnNotice(false) }}>
+        <section role="dialog" aria-modal="true" aria-labelledby="visit-return-title" className="w-full max-w-sm rounded-2xl border border-border bg-white p-5 shadow-2xl">
+          <h2 id="visit-return-title" className="font-display text-xl font-bold">{t('visit_return_title')}</h2>
+          <p className="mt-2 text-sm leading-6 text-muted-foreground">{t('visit_return_message')}</p>
+          {waiterNotified ? <p role="status" className="mt-4 rounded-xl bg-success-soft p-3 text-sm font-semibold text-success">{t('waiter_called')}</p> : <Button className="mt-4 w-full" onClick={async () => {
+            const result = await callWaiter(tableId, restaurantId, { reportError: false, returning: true })
+            if (!result?.error) setWaiterNotified(true)
+          }}><ConciergeBell size={18} />{t('visit_notify_waiter')}</Button>}
+          <Button variant="secondary" className="mt-2 w-full" onClick={() => setReturnNotice(false)}>{t('action_cancel')}</Button>
+        </section>
+      </div>}
 
       <ItemSheet item={selected?.item ?? null} editing={selected?.editing} stock={liveStock} canOrder={canOrder} submitting={sendingOrder} onSubmitDish={isTable ? (draft) => sendOrderLines([...cartLines, draft]) : undefined} onClose={() => setSelected(null)} />
       <AboutDishSheet item={aboutItem} onClose={() => setAboutItem(null)} />

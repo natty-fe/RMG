@@ -250,7 +250,10 @@ export function StoreProvider({ children }) {
   const [offline, setOffline] = useState(false)
   const [waiting, setWaiting] = useState(() => outbox().length) // staff actions waiting to send
   const [visitEnded, setVisitEnded] = useState(0) // bumped when a guest's table visit stops working
+  const [visitClosing, setVisitClosing] = useState(0) // bumped when staff frees the guest's table
+  const [visitRestored, setVisitRestored] = useState(0) // bumped when staff reopens the visit
   const stamps = useRef({}) // the server's version of what this tab last saw
+  const visitStatus = useRef({ key: null, status: null })
   const pending = useRef(0) // changes on their way to the server
   const changes = useRef(0) // bumped by every change, so a check that started before one doesn't undo it
 
@@ -368,9 +371,20 @@ export function StoreProvider({ children }) {
         if (answer.service) takeService(answer.service)
         if (answer.catalogue) takeCatalogue(answer.catalogue)
         Object.assign(stamps.current, answer.stamps)
-        if (answer.visit === 'ended' && scope?.table) {
+        const visitKey = scope?.table ? `${scope.branch}/${scope.table}` : null
+        if (visitStatus.current.key !== visitKey) visitStatus.current = { key: visitKey, status: null }
+        if (answer.visit === 'ended' && scope?.table && visitStatus.current.status !== 'ended') {
+          visitStatus.current.status = 'ended'
           forgetVisit(scope.branch, scope.table)
           setVisitEnded((n) => n + 1)
+        }
+        if (answer.visit === 'closing' && scope?.table && visitStatus.current.status !== 'closing') {
+          visitStatus.current.status = 'closing'
+          setVisitClosing((n) => n + 1)
+        }
+        if (answer.visit === 'active' && scope?.table && visitStatus.current.status === 'closing') {
+          visitStatus.current.status = 'active'
+          setVisitRestored((n) => n + 1)
         }
       } catch (e) {
         if (stopped) return
@@ -608,11 +622,11 @@ export function StoreProvider({ children }) {
         }))
 
   // Guest asks their waiter to come and take payment (one open call per table)
-  const callWaiter = (tableId, branchOverride, { reportError = true } = {}) =>
+  const callWaiter = (tableId, branchOverride, { reportError = true, returning = false } = {}) =>
     backendOn
       ? (() => {
           const branch = branchOverride ?? guestScope()?.branch
-          return serve('/gebeta/guest/call', { ...atTable(tableId), branch, secret: visitFor(branch, tableId)?.secret ?? null }, { reportError })
+          return serve('/gebeta/guest/call', { ...atTable(tableId), branch, secret: visitFor(branch, tableId)?.secret ?? null, returning }, { reportError })
         })()
       : update((s) =>
       s.requests.some((r) => r.tableId === tableId && r.kind === 'call' && !r.done)
@@ -1018,6 +1032,9 @@ export function StoreProvider({ children }) {
       tables: s.tables.map((t) => (t.id === tableId && !t.service ? { ...t, service: 'cleaning' } : t)),
     }))
 
+  const restoreTable = (tableId) =>
+    backendOn ? serve('/gebeta/table/restore', { table: tableId }, { floor: true }) : Promise.resolve({ error: 'This action needs the restaurant server.' })
+
   // Manager moves a table to a waiter, or takes it away if they already have it
   const toggleAssignment = (waiterId, tableId) =>
     update((s) => {
@@ -1091,11 +1108,11 @@ export function StoreProvider({ children }) {
     <StoreContext.Provider
       value={{
         tickets, bills, drafts, assignments, requests, stations, profiles, settings, stock, tables, menu, ingredients, areas, tax: tax ?? demoTax,
-        addDraft, setDraftQty, sendToKitchen, placeOrder, moveTicket, addPayment, confirmPayment, clearTable,
+        addDraft, setDraftQty, sendToKitchen, placeOrder, moveTicket, addPayment, confirmPayment, clearTable, restoreTable,
         callWaiter, cancelCall, guestPay, resolveRequest, cancelOrder, toggleStation, setWorkerStations, setPhoto, updateSetting, setStock, saveTable, removeTable, removeTableFromQr, saveDish, deleteDish, saveIngredient, deleteIngredient,
         saveLayout, setTableService, saveArea, removeArea, moveGuests, mergeTables, splitTable, restoreTables, voidPayment, unvoidPayment, reversePayment, guestPayCancel,
         toggleAssignment, setTableWaiter, resetDemo, waiterFor, openBillFor, liveTicketsFor, tableStatus, floorStatus, discountBill, compItem, loadBranches,
-        loaded: state.loaded, branches: state.branches, branchesAt: state.branchesAt, offline, waiting, visitEnded, guestWaiter: state.guestWaiter,
+        loaded: state.loaded, branches: state.branches, branchesAt: state.branchesAt, offline, waiting, visitEnded, visitClosing, visitRestored, guestWaiter: state.guestWaiter,
         applyGuestService: takeService,
         isBusy: (id) => index.live.has(id) || index.openBill.has(id),
         syncError,
