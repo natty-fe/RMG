@@ -552,6 +552,16 @@ function UserMenu({ session, onSignOut, card = false }) {
 // What the sidebar lists. Someone with one job gets their everyday tools (the same as the phone
 // dock); a manager gets every app. Settings and other utilities go under "Others".
 function sideItems(session) {
+  // Waiters use a direct work menu: tables, their dedicated bills view, and their history.
+  // Sending them through the Apps launcher hides the bills view on both desktop and mobile.
+  if (session.roles.includes('waiter') && !session.roles.some((role) => ['manager', 'owner'].includes(role))) {
+    return [
+      { to: '/staff/dine-in', label: 'dine_tables', icon: LayoutGrid, match: (p, q) => p === '/staff/dine-in' && q.get('view') !== 'bills' },
+      { to: '/staff/dine-in?view=bills', label: 'c_title', icon: Receipt, match: (p, q) => p === '/staff/dine-in' && q.get('view') === 'bills' },
+      { to: '/staff/history', label: 'app_history', icon: Clock3 },
+      { to: '/staff/settings', label: 'app_settings', icon: SettingsIcon, utility: true },
+    ]
+  }
   const cashierFilters = [
     { to: '/staff/cashier?filter=open', label: 'c_open_bills', icon: Receipt, match: (p, q) => p === '/staff/cashier' && q.get('filter') !== 'awaiting' },
     { to: '/staff/cashier?filter=awaiting', label: 'c_initiated', icon: Smartphone, multiline: true, match: (p, q) => p === '/staff/cashier' && q.get('filter') === 'awaiting' },

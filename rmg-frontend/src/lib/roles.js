@@ -9,6 +9,9 @@ const APPS = { to: '/staff/apps#apps', label: 'nav_apps', icon: LayoutGrid, matc
 
 export function dockFor(session) {
   const items = dockItems(session)
+  // Waiters already have direct Tables and Bills destinations; an Apps shortcut would replace
+  // the bills destination on mobile and make the payment workflow harder to reach.
+  if (session.roles.includes('waiter') && !session.roles.some((r) => ['manager', 'owner'].includes(r))) return items
   // Someone who does more than one job also gets Apps, in place of Settings (Settings is one of their apps)
   if (mainRole(session) !== 'manager' && mainRole(session) !== 'owner' && workAppsFor(session).length > 1) return [...items.filter((i) => i.to !== '/staff/settings'), APPS]
   return items
