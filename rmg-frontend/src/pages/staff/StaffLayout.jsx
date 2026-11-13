@@ -643,7 +643,7 @@ function BoardSidebar({ session, onSignOut }) {
   const { pathname } = useLocation()
   const [params] = useSearchParams()
   const [confirmReset, setConfirmReset] = useState(false)
-  const items = sideItems(session).filter((item) => !(session.roles.includes('cashier') && item.to === '/staff/apps'))
+  const items = sideItems(session).filter((item) => item.label !== 'nav_apps' && !(session.roles.includes('cashier') && item.to === '/staff/apps'))
   const isActive = (item) => (item.match ? item.match(pathname, params) : item.to === '/staff/apps' ? pathname === item.to : pathname.startsWith(item.to.split('?')[0]))
   const link = (item) => {
     const Icon = item.icon
