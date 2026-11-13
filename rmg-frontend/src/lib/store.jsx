@@ -400,6 +400,9 @@ export function StoreProvider({ children }) {
     }
     loop()
     const onFocus = () => document.visibilityState === 'visible' && pull()
+    // Mobile browsers can restore a page from the back/forward cache without a fresh mount.
+    // Pull immediately so visit restoration and cashier payment decisions show on return.
+    const onPageShow = () => pull()
     const onOnline = () => pull()
     // Someone signed in or out: what is on screen was for someone else
     const onSession = () => {
@@ -408,12 +411,14 @@ export function StoreProvider({ children }) {
       pull()
     }
     document.addEventListener('visibilitychange', onFocus)
+    window.addEventListener('pageshow', onPageShow)
     window.addEventListener('online', onOnline)
     window.addEventListener('gebeta-session', onSession)
     return () => {
       stopped = true
       clearTimeout(timer)
       document.removeEventListener('visibilitychange', onFocus)
+      window.removeEventListener('pageshow', onPageShow)
       window.removeEventListener('online', onOnline)
       window.removeEventListener('gebeta-session', onSession)
     }

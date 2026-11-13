@@ -843,7 +843,15 @@ function TableBill({ tableId, restaurant, tableLabel, invoiceFormOpen, setInvoic
         </p>
       )}
       {(bill.payments ?? [])
-        .filter((p) => (p.status === 'void' && p.reason !== 'Taken back by the guest') || (p.status === 'confirmed' && !settled))
+        .filter((p, index, payments) => {
+          if (p.status === 'confirmed') return !settled
+          if (p.status !== 'void' || p.reason === 'Taken back by the guest' || settled) return false
+          // A retried transaction supersedes its old "not received" attempt. Keep the red
+          // warning only while that transaction still has no active or confirmed attempt.
+          return !p.ref || !payments.some((attempt, attemptIndex) =>
+            attemptIndex > index && attempt.ref === p.ref && ['initiated', 'confirmed'].includes(attempt.status),
+          )
+        })
         .map((p) => p.status === 'void' ? (
           <div key={p.key} className="rounded-xl border border-red-200 bg-red-50 p-3 text-red-800" role="alert">
             <p className="flex items-center gap-2 font-bold"><AlertTriangle size={17} aria-hidden="true" />{t('notify_void_t')}</p>
