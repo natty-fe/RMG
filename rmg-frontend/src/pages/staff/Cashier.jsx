@@ -39,7 +39,24 @@ export function BillDetail({ bill, onPay, onConfirm }) {
   const recordCents = toCents(Number(recordAmount) || 0)
   const goodRecordRef = /^[A-Za-z0-9_-]{4,40}$/.test(recordRef.trim())
   const failedPaymentCount = bill.payments.filter((payment) => payment.status === 'void' && payment.reason !== 'Taken back by the guest').length
-  const visiblePayments = paymentHistoryOpen ? bill.payments : bill.payments.filter((payment) => payment.status !== 'void')
+  const unresolvedFailures = bill.payments.filter((payment, index, payments) =>
+    payment.status === 'void' && payment.reason !== 'Taken back by the guest' &&
+    (!payment.ref || !payments.some((attempt, attemptIndex) =>
+      attemptIndex > index && attempt.ref === payment.ref && ['initiated', 'confirmed'].includes(attempt.status),
+    )),
+  )
+  const latestFailure = settled ? null : unresolvedFailures.at(-1)
+  const latestPayment = bill.payments.at(-1)
+  const visiblePayments = paymentHistoryOpen
+    ? bill.payments
+    : bill.payments.filter((payment) => payment.status !== 'void' || payment.key === latestFailure?.key)
+  const historyLinkTone = latestPayment?.status === 'reversed' || (latestPayment?.status === 'void' && latestPayment.reason !== 'Taken back by the guest')
+    ? 'text-red-700'
+    : latestPayment?.status === 'confirmed' || settled
+      ? 'text-success'
+      : latestPayment?.status === 'initiated'
+        ? 'text-warning'
+        : 'text-muted-foreground'
   const payerName = (p) => p === 'guest' ? t('c_guest') : p === 'waiter' ? t('c_waiter_record') : `${t('c_payer')} ${p}`
 
   const recordPayment = async (event) => {
@@ -195,16 +212,18 @@ export function BillDetail({ bill, onPay, onConfirm }) {
             <motion.div className="h-full origin-left rounded-full bg-success" animate={{ scaleX: due ? paid / due : 0 }} transition={{ duration: 0.4 }} />
           </div>
         </dl>
-        {failedPaymentCount > 0 && (
-          <p role="alert" className="mt-4 flex gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-800">
-            <AlertTriangle size={17} className="mt-0.5 shrink-0" aria-hidden="true" />
-            <span className="min-w-0 flex-1">{t('c_void_waiter_notice')}</span>
-            <button type="button" className="shrink-0 cursor-pointer underline underline-offset-2" aria-expanded={paymentHistoryOpen} onClick={() => setPaymentHistoryOpen((open) => !open)}>
-              {paymentHistoryOpen ? t('notify_history_hide') : t('notify_history_link').replace('{n}', String(failedPaymentCount))}
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-2">
+          <h3 className="font-bold">{t('c_payments')}</h3>
+          {bill.payments.length > 0 && (
+            <button type="button" className={`min-h-10 cursor-pointer text-sm font-bold underline underline-offset-2 ${historyLinkTone}`} aria-expanded={paymentHistoryOpen} onClick={() => setPaymentHistoryOpen((open) => !open)}>
+              {paymentHistoryOpen
+                ? t('c_payment_history_collapse')
+                : failedPaymentCount > 0
+                  ? t('c_payment_history_explore_failed').replace('{n}', String(failedPaymentCount))
+                  : t('c_payment_history_explore')}
             </button>
-          </p>
-        )}
-        <h3 className="mt-6 font-bold">{t('c_payments')}</h3>
+          )}
+        </div>
         {bill.payments.length === 0 ? (
           <p className="mt-2 text-sm text-muted-foreground">{t('c_no_payments')}</p>
         ) : (
@@ -216,7 +235,7 @@ export function BillDetail({ bill, onPay, onConfirm }) {
                     {p.method === 'cash' ? <Banknote size={18} className="text-success" aria-hidden="true" /> : <Smartphone size={18} className="text-info" aria-hidden="true" />}
                     <span>
                       <span className="font-semibold">{payerName(p.payer)}</span>
-                      {p.ref && <span className="block text-xs text-muted-foreground">{p.provider && `${settings.providers.find((x) => x.id === p.provider)?.name ?? p.provider} · `}{p.ref}</span>}
+                      {p.ref && <span className="block text-xs text-muted-foreground">{p.provider && `${settings.providers.find((x) => x.id === p.provider)?.name ?? p.provider} · `}{t('pay_ref')}: {p.ref}</span>}
                       {p.queued && <span className="block text-xs font-semibold text-warning">{t('off_waiting')}</span>}
                     </span>
                   </span>
@@ -238,7 +257,7 @@ export function BillDetail({ bill, onPay, onConfirm }) {
                       </span>
                     ) : p.status === 'void' ? (
                       <>
-                        <span title={p.reason} className="rounded-full bg-red-50 px-2 py-0.5 text-xs font-bold text-red-800">{t('c_void')}</span>
+                        <span title={p.reason} className="rounded-full bg-red-50 px-2 py-0.5 text-xs font-bold text-red-800">{t('notify_status_failed')}</span>
                         {/* Marked "didn't arrive" by mistake: put it back to waiting */}
                         {canTakePayment && <Button size="sm" variant="ghost" onClick={() => unvoidPayment(bill.id, p.key)}>
                           <Undo2 size={14} aria-hidden="true" /> {t('c_restore')}
