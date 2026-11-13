@@ -130,6 +130,7 @@ export default {
   by_staff: 'Kan dabale',
   k_accepted_by: 'Kan ajaja fudhate',
   k_assigned_to: 'Hojjetaa kushinaa',
+  k_waiting_assignment: 'Hojjetaan kushinaa ajaja kana erga fudhatee booda asitti mul’ata.',
   fp_table_number: 'Lakkoofsa gabatee',
   fp_type_table_d: 'Lakkoofsa gabatee keessummoonni irra taa’an barreessi.',
   fp_no_such_table: 'Gabateewwan kee keessaa maqaa kanaan kan jiru hin jiru:',

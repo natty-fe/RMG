@@ -134,6 +134,9 @@ function TicketHead({ ticket }) {
           <span className="min-w-0 text-xs text-muted-foreground"><span className="mr-1">{t('k_assigned_to')}</span><span className="font-semibold text-foreground">{ticket.acceptedBy.name}</span></span>
         </div>
       )}
+      {!ticket.acceptedBy?.name && ticket.status === 'pending' && (
+        <p className="mt-2 border-t border-border pt-2 text-xs text-muted-foreground">{t('k_waiting_assignment')}</p>
+      )}
     </>
   )
 }
