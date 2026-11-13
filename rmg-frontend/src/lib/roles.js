@@ -12,6 +12,9 @@ export function dockFor(session) {
   // Waiters already have direct Tables and Bills destinations; an Apps shortcut would replace
   // the bills destination on mobile and make the payment workflow harder to reach.
   if (session.roles.includes('waiter') && !session.roles.some((r) => ['manager', 'owner'].includes(r))) return items
+  // Cashiers have direct bill filters and their own history destination; don't replace those
+  // useful shortcuts with the Apps launcher just because they have more than one work app.
+  if (session.roles.includes('cashier') && !session.roles.some((r) => ['manager', 'owner'].includes(r))) return items
   // Someone who does more than one job also gets Apps, in place of Settings (Settings is one of their apps)
   if (mainRole(session) !== 'manager' && mainRole(session) !== 'owner' && workAppsFor(session).length > 1) return [...items.filter((i) => i.to !== '/staff/settings'), APPS]
   return items
@@ -39,7 +42,11 @@ function dockItems(session) {
       { to: '/staff/inventory', label: 'inv_stock', icon: Boxes },
       settings,
     ]
-  if (role === 'cashier') return [{ to: '/staff/cashier', label: 'c_title', icon: Receipt }, settings]
+  if (role === 'cashier') return [
+    { to: '/staff/cashier', label: 'c_title', icon: Receipt },
+    { to: '/staff/history', label: 'app_history', icon: Clock3 },
+    settings,
+  ]
   return [
     { to: '/staff/dine-in', label: 'app_dinein', icon: Utensils },
     { to: '/staff/kitchen', label: 'role_kitchen', icon: ChefHat },

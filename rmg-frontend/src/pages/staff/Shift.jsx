@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Lock, Unlock, AlertTriangle, Printer, X, History, CircleCheck } from 'lucide-react'
 import { Button } from '../../components/ui'
@@ -196,14 +197,24 @@ export function ShiftPanel() {
                 <AlertTriangle size={16} aria-hidden="true" /> {t('sh_blocked')}
               </p>
               {shift.openBills.length > 0 && (
-                <p>
-                  {t('sh_open_bills')}: {shift.openBills.join(', ')}
-                </p>
+                <div>
+                  <p>
+                    {t('sh_open_bills')}: {shift.openBills.join(', ')}
+                  </p>
+                  <Link to="/staff/cashier?filter=open" className="mt-1 inline-block font-semibold underline underline-offset-2">
+                    {t('c_open_bills')}
+                  </Link>
+                </div>
               )}
               {shift.waitingPayments > 0 && (
-                <p>
-                  {shift.waitingPayments} {t('sh_waiting')}
-                </p>
+                <div>
+                  <p>
+                    {shift.waitingPayments} {t('sh_waiting')}
+                  </p>
+                  <Link to="/staff/cashier?filter=awaiting" className="mt-1 inline-block font-semibold underline underline-offset-2">
+                    {t('c_initiated')}
+                  </Link>
+                </div>
               )}
             </div>
           )}

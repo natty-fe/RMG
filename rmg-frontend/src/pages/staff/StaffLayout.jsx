@@ -617,6 +617,13 @@ function sideItems(session) {
     { to: '/staff/cashier?filter=open', label: 'c_open_bills', icon: Receipt, match: (p, q) => p === '/staff/cashier' && q.get('filter') !== 'awaiting' },
     { to: '/staff/cashier?filter=awaiting', label: 'c_initiated', icon: Smartphone, multiline: true, match: (p, q) => p === '/staff/cashier' && q.get('filter') === 'awaiting' },
   ]
+  // Cashiers should land on their work screens directly. The Apps launcher hides the bill
+  // filters and their history behind an extra tap, especially on shared/mobile devices.
+  if (session.roles.includes('cashier') && !session.roles.some((role) => ['manager', 'owner'].includes(role))) {
+    return liveAppsFor(session).flatMap((app) => app.id === 'cashier'
+      ? cashierFilters
+      : [{ to: app.route, label: app.label, icon: app.icon, utility: app.utility }])
+  }
   if (workAppsFor(session).length > 1) {
     const apps = liveAppsFor(session).flatMap((a) => a.id === 'cashier'
       ? cashierFilters
