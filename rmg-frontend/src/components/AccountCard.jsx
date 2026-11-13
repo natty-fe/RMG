@@ -8,7 +8,7 @@ const INPUT = 'clay-inset h-11 w-full rounded-xl border-0 px-3 text-sm outline-n
 
 // The same rules the server checks, so mistakes show before anything is sent
 export function passwordProblem(next, { current, staffId }) {
-  if (next.length < 12) return 'acc_pw_short'
+  if (next.length < 6) return 'acc_pw_short'
   if (next.length > 72) return 'acc_pw_long'
   const lowered = next.toLowerCase()
   const id = staffId?.toLowerCase() || ''
@@ -103,7 +103,7 @@ function PasswordForm() {
       <label className="block text-sm font-semibold" htmlFor={id}>
         {label}
       </label>
-      <input id={id} type={show ? 'text' : 'password'} value={value} autoComplete={auto} required={id !== 'acc-current'} minLength={id === 'acc-next' || id === 'acc-again' ? 12 : undefined} maxLength={id === 'acc-next' || id === 'acc-again' ? 72 : 128} onChange={(e) => (set(e.target.value), setState(null))} className={`${INPUT} mt-1`} />
+      <input id={id} type={show ? 'text' : 'password'} value={value} autoComplete={auto} required={id !== 'acc-current'} minLength={id === 'acc-next' || id === 'acc-again' ? 6 : undefined} maxLength={id === 'acc-next' || id === 'acc-again' ? 72 : 128} onChange={(e) => (set(e.target.value), setState(null))} className={`${INPUT} mt-1`} />
     </div>
   )
   return (

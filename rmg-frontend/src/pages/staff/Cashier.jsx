@@ -132,6 +132,7 @@ export function BillDetail({ bill, onPay, onConfirm }) {
                   )}
                 </span>
               </div>
+              {Number(i.taxAmount) > 0 && <p className="mt-1 text-xs text-muted-foreground">{t('vat_line')} {Number(i.taxRate) ? `${i.taxRate}% · ` : ''}{formatETB(i.taxAmount, lang)} {i.taxIncluded && <span>({t('vat_included')})</span>}</p>}
               {comping?.id === i.id && (
                 <form
                   className="mt-2 flex flex-wrap gap-2"

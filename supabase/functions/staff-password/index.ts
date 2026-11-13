@@ -47,7 +47,7 @@ Deno.serve(async (req) => {
   if (!staffId) return answer({ error: 'This account is not set up as staff.' }, 403)
 
   const lowered = password.toLowerCase()
-  if (password.length < 12) return answer({ error: 'Use a password of at least 12 characters.' }, 400)
+  if (password.length < 6) return answer({ error: 'Use a password of at least 6 characters.' }, 400)
   if (password.length > 72) return answer({ error: 'Use a password of at most 72 characters.' }, 400)
   if (lowered.includes(staffId) || lowered.includes(staffId.replace('-', ''))) return answer({ error: 'Do not put your staff ID in the password.' }, 400)
   if (commonPasswords.has(lowered) || /^(.)\1+$/.test(lowered)) return answer({ error: 'This password is too easy to guess. Pick another.' }, 400)

@@ -33,6 +33,8 @@ class GebetaFiscal(http.Controller):
         user, config = self._branch({'manager'})
         seller = settings.get('seller') or {}
         tin = str(seller.get('tin') or '').strip()
+        vat_registration = str(seller.get('vatRegistrationNumber') or '').strip()[:80]
+        business_license = str(seller.get('businessLicenseNumber') or '').strip()[:80]
         if tin and not TIN.match(tin):
             raise UserError(_('A TIN is 10 digits.'))
         rate = float(settings.get('taxRate') or 0)
@@ -54,6 +56,8 @@ class GebetaFiscal(http.Controller):
             'gebeta_prices_include_vat': bool(settings.get('pricesIncludeVat', True)),
             'gebeta_service_charge': charge,
             'gebeta_fiscal_provider': provider,
+            'gebeta_vat_registration_number': vat_registration or False,
+            'gebeta_business_license_number': business_license or False,
         })
         company = config.company_id.sudo()
         company.write({

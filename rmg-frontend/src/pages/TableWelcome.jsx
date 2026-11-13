@@ -31,7 +31,7 @@ export function Stage({ back, table = false, children }) {
 }
 
 // Others at this table have ordered, so this phone needs the table's code to join them
-export function TableCode({ tableLabel, onJoin, waiterCalled = false, canCall = true, onCallToggle }) {
+export function TableCode({ tableLabel, onJoin, waiterCalled = false, canCall = true, onCallToggle, expired = false }) {
   const { t } = useLang()
   const [code, setCode] = useState('')
   const [wrong, setWrong] = useState(false)
@@ -41,7 +41,12 @@ export function TableCode({ tableLabel, onJoin, waiterCalled = false, canCall = 
     <Stage table>
       <div className="mt-8 grid h-14 w-14 place-items-center rounded-full bg-muted text-xl font-bold text-foreground"><span aria-hidden="true">#</span></div>
       <p className="mt-3 rounded-full bg-primary/10 px-3 py-1 text-sm font-semibold text-primary">{t('menu_table')} {tableLabel}</p>
-      <form
+      {expired ? (
+        <div className="mt-7 w-full">
+          <h1 className="font-display text-2xl font-bold">{t('visit_expired_title')}</h1>
+          <p className="mt-2 text-muted-foreground">{t('visit_expired_sub')}</p>
+        </div>
+      ) : <form
         className="mt-7 w-full"
         onSubmit={async (e) => {
           e.preventDefault()
@@ -69,7 +74,7 @@ export function TableCode({ tableLabel, onJoin, waiterCalled = false, canCall = 
         <Button type="submit" size="lg" className="mt-4 w-full" disabled={code.length < 4}>
           {t('code_join')}
         </Button>
-      </form>
+      </form>}
       {onCallToggle && (
         <div className="mt-5 w-full border-t border-border pt-4">
           {waiterCalled && <p role="status" className="mb-2 text-sm font-semibold text-success">{t('waiter_called')}</p>}

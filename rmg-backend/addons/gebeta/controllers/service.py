@@ -201,8 +201,16 @@ def _place(config, kind, table, lines, note=None, customer=None, restaurant=None
         'table_id': table.id if table else False,
         'visit_token': table.gebeta_visit if table else False,
         'type': kind,
-        'items': [{'name': names, 'qty': qty, **({'option': _label(line.get('option'))} if line.get('option') else {}), **({'note': _text(line['note'])} if line.get('note') else {})}
-                  for line, product, price, names, option, extras, qty in priced],
+        'items': [{
+            'itemId': product.gebeta_key,
+            'name': names,
+            'qty': qty,
+            # These prices come from the same validated menu options and extras used on the bill.
+            'unitPrice': round(price, 2),
+            **({'option': _label(option.get('name'))} if option else {}),
+            **({'extras': [{'name': _label(extra.get('name')), 'price': float(extra.get('price') or 0)} for extra in extras]} if extras else {}),
+            **({'note': _text(line['note'])} if line.get('note') else {}),
+        } for line, product, price, names, option, extras, qty in priced],
         'note': _text(note),
         'customer': {'name': _text(customer.get('name'), 80), 'phone': _text(customer.get('phone'), 30), 'address': _text(customer.get('address'), 200)} if isinstance(customer, dict) else ({'name': _text(customer, 80)} if customer else None),
         'used': needs,
@@ -567,6 +575,33 @@ class GebetaService(http.Controller):
         request.env['gebeta.payment'].sudo().create({'order_id': order.id, 'key': f'{order.gebeta_ref}:guest:{ref}', 'payer': 'guest', 'amount': amount, 'method': 'digital', 'provider': provider, 'status': 'initiated', 'ref': ref})
         request.env['gebeta.request'].sudo().create({'config_id': config.id, 'table_id': t.id, 'kind': 'paid', 'amount': amount})
         return {**self._answer(config, table=t), 'ref': ref}
+
+    @http.route('/gebeta/guest/invoice-request', type='json', auth='public', methods=['POST'], csrf=False)
+    @public_input
+    def guest_invoice_request(self, branch, table, visit, buyer):
+        """Save recipient details only after the guest explicitly asks for a tax invoice."""
+        config = _branch(branch)
+        config.gebeta_lock_branch()
+        if not config.gebeta_vat_registered:
+            raise UserError(_('This restaurant is not set up to issue a VAT tax invoice.'))
+        t = _guest_table(config, table, visit)
+        _hit(f'invoice:{t.id}', 6, 600)
+        order = _open_bill(t, visit_scoped=True)
+        if not order:
+            raise UserError(_('Request a tax invoice before the bill is paid. Please ask the waiter if it is already paid.'))
+        if not isinstance(buyer, dict):
+            raise UserError(_('Enter the invoice recipient details.'))
+        name = _text(buyer.get('name'), 120)
+        address = _text(buyer.get('address'), 200)
+        tin = str(buyer.get('tin') or '').strip()
+        vat_registration = _text(buyer.get('vatRegistrationNumber'), 80)
+        if not name or not address or not re.fullmatch(r'\d{10}', tin):
+            raise UserError(_('Enter the recipient name, address and 10-digit TIN.'))
+        order.write({'gebeta_invoice_buyer': {
+            'type': 'tax_invoice', 'name': name, 'address': address, 'tin': tin,
+            'vatRegistrationNumber': vat_registration or '',
+        }})
+        return self._answer(config, table=t)
 
     @http.route('/gebeta/guest/pay/cancel', type='json', auth='public', methods=['POST'], csrf=False)
     @public_input

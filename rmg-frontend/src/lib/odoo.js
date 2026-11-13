@@ -404,7 +404,7 @@ export function passwordProblem(password, staffId = '') {
   const pw = String(password ?? '')
   const low = pw.toLowerCase()
   const id = String(staffId).toLowerCase()
-  if (pw.length < 12) return 'Use a password of at least 12 characters.'
+  if (pw.length < 6) return 'Use a password of at least 6 characters.'
   if (pw.length > 72) return 'Use a password of at most 72 characters.'
   if (id && (low.includes(id) || low.includes(id.replace('-', '')))) return 'Don’t put the staff ID in the password.'
   if (/^(.)\1*$/.test(low) || COMMON_PASSWORDS.has(low)) return 'This password is too easy to guess. Pick another.'

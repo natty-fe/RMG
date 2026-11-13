@@ -178,7 +178,7 @@ function TablePanel({ table, startAdding = false, onClose, onPay }) {
   const grouped = Object.values(
     (bill?.items ?? []).reduce((acc, i) => {
       const k = `${i.name.en}|${i.price}`
-      acc[k] = acc[k] ? { ...acc[k], qty: acc[k].qty + 1 } : { name: i.name, price: i.price, qty: 1 }
+      acc[k] = acc[k] ? { ...acc[k], qty: acc[k].qty + 1, taxAmount: (acc[k].taxAmount ?? 0) + Number(i.taxAmount ?? 0) } : { name: i.name, price: i.price, qty: 1, taxAmount: Number(i.taxAmount ?? 0), taxRate: i.taxRate }
       return acc
     }, {}),
   )
@@ -414,6 +414,7 @@ function TablePanel({ table, startAdding = false, onClose, onPay }) {
                   <li key={`${g.name.en}${g.price}`} className="flex justify-between gap-2">
                     <span className="min-w-0">
                       <b className="text-primary">{g.qty}×</b> {pick(g.name)}
+                      {g.taxAmount > 0 && <small className="ml-2 text-muted-foreground">{t('vat_line')} {g.taxRate ? `${g.taxRate}% · ` : ''}{formatETB(g.taxAmount, lang)}</small>}
                     </span>
                     <span className="tabular shrink-0">{formatETB(g.price * g.qty, lang)}</span>
                   </li>

@@ -162,7 +162,7 @@ export default function CustomerAccount() {
                 {view === 'register' && <label className="block text-sm font-semibold">{t('cart_name')}<input required autoComplete="name" className={field} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>}
                 <label className="block text-sm font-semibold">{t('customer_email')}<input required type="email" autoComplete="email" className={field} value={view === 'login' ? email : form.email} onChange={(e) => view === 'login' ? setEmail(e.target.value) : setForm({ ...form, email: e.target.value })} /></label>
                 {view === 'register' && <label className="block text-sm font-semibold">{t('cart_phone')}<input type="tel" autoComplete="tel" className={field} value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></label>}
-                <label className="block text-sm font-semibold">{t('staff_password')}<input required minLength={view === 'register' ? 12 : 1} type="password" autoComplete={view === 'register' ? 'new-password' : 'current-password'} className={field} value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} /></label>
+                <label className="block text-sm font-semibold">{t('staff_password')}<input required minLength={view === 'register' ? 6 : 1} type="password" autoComplete={view === 'register' ? 'new-password' : 'current-password'} className={field} value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} /></label>
                 <Button className="w-full" disabled={busy}><LogIn size={17} />{view === 'register' ? t('customer_send_code') : t('staff_signin')}</Button>
               </form>
             </>}

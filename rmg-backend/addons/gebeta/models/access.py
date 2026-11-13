@@ -43,8 +43,8 @@ def password_problem(password, staff_id=''):
     """Password policy shared by staff account creation and password changes."""
     value = str(password or '')
     lowered = value.lower()
-    if len(value) < 12:
-        return _('Use a password of at least 12 characters.')
+    if len(value) < 6:
+        return _('Use a password of at least 6 characters.')
     if len(value) > 72:
         return _('Use a password of at most 72 characters.')
     identifier = str(staff_id or '').strip().lower()

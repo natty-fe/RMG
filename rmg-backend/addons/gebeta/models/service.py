@@ -100,6 +100,7 @@ class PosOrder(models.Model):
     gebeta_type = fields.Selection([('dinein', 'Dine-in'), ('takeaway', 'Takeaway')], default='dinein')
     gebeta_merged = fields.Json('Tables joined into this bill', copy=False)
     gebeta_discount = fields.Json('Discount on this bill', copy=False, help='{ kind: percent | amount, value, reason }')
+    gebeta_invoice_buyer = fields.Json('Tax invoice recipient', copy=False, help='Entered by the guest only when requesting a tax invoice')
     gebeta_payment_ids = fields.One2many('gebeta.payment', 'order_id', 'Gebeta payments')
 
     def gebeta_set_line_tax(self, line_vals, price):
@@ -207,6 +208,7 @@ class PosOrder(models.Model):
             'payments': [p.gebeta_payment() for p in self.gebeta_payment_ids.sorted('id')],
             'closed': self.state != 'draft',
             'tax': self.gebeta_tax_breakdown(),
+            **({'invoiceBuyer': self.gebeta_invoice_buyer} if self.gebeta_invoice_buyer else {}),
             **({'discount': self.gebeta_discount} if self.gebeta_discount else {}),
             **({'merged': self.gebeta_merged} if self.gebeta_merged else {}),
             **({'receipt': receipt.gebeta_doc()} if (receipt := self.env['gebeta.fiscal.document'].sudo().search([('order_id', '=', self.id), ('kind', '=', 'receipt')], limit=1)) else {}),
@@ -225,7 +227,17 @@ class PosOrderLine(models.Model):
     def gebeta_item(self):
         self.ensure_one()
         # The price a guest pays for the portion, VAT included
-        item = {'id': self.gebeta_key, 'name': self.gebeta_label or {'en': self.full_product_name, 'am': self.full_product_name}, 'price': round(self.price_subtotal_incl, 2)}
+        tax_amount = round(self.price_subtotal_incl - self.price_subtotal, 2)
+        tax_rate = round(sum(self.tax_ids.mapped('amount')), 2)
+        item = {
+            'id': self.gebeta_key,
+            'name': self.gebeta_label or {'en': self.full_product_name, 'am': self.full_product_name},
+            'price': round(self.price_subtotal_incl, 2),
+            'netPrice': round(self.price_subtotal, 2),
+            'taxAmount': tax_amount,
+            'taxRate': tax_rate,
+            'taxIncluded': any(tax.price_include for tax in self.tax_ids),
+        }
         if self.gebeta_comp_reason:
             item['comped'] = self.gebeta_comp_reason
         if self.gebeta_key in ('discount', 'service-charge'):
@@ -434,13 +446,14 @@ class PosConfig(models.Model):
             ]) if tickets else Ticket
             if table:
                 ticket_domain = [('config_id', '=', self.id), ('table_id', '=', table.id), ('visit_token', '=', table.gebeta_visit)]
-                if table.gebeta_visit_state == 'closing':
-                    visit_tickets = Ticket.search(ticket_domain)
-                    t |= visit_tickets
-                else:
-                    t |= Ticket.search(ticket_domain + [('status', 'in', LIVE)])
+                # The guest order page is the visit history, including dishes already served.
+                # The visit token prevents tickets from a previous party appearing here.
+                visit_tickets = Ticket.search(ticket_domain)
+                t |= visit_tickets
                 order_domain = [('config_id', '=', self.id), ('table_id', '=', table.id), ('gebeta_visit_token', '=', table.gebeta_visit)]
-                o = Order.search(order_domain + [('state', 'in', ('draft', 'paid') if table.gebeta_visit_state == 'closing' else ('draft',))])
+                # A guest can inspect the settled receipt throughout this visit. The visit token
+                # keeps closed bills from a previous party out after the table is taken over.
+                o = Order.search(order_domain + [('state', 'in', ('draft', 'paid'))])
                 if table.gebeta_visit_state == 'closing':
                     o |= visit_tickets.mapped('order_id').filtered(lambda order: order.state == 'paid')
                 r = Request.search([('config_id', '=', self.id), ('table_id', '=', table.id), ('done', '=', False)])

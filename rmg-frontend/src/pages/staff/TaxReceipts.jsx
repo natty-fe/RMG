@@ -135,7 +135,10 @@ function ReceiptModal({ doc, canCancel, onClose, onCancelled }) {
           <p className="text-center">
             {t('rc_tin')}: {d.seller.tin || '—'} · {d.seller.city}
           </p>
-          <p className="mt-2 text-center font-bold uppercase">{t(note ? 'rc_credit_note' : 'rc_receipt')}</p>
+          {d.seller.vatRegistrationNumber && <p className="text-center">{t('tax_vat_registration')}: {d.seller.vatRegistrationNumber}</p>}
+          {d.seller.businessLicenseNumber && <p className="text-center">{t('tax_business_license')}: {d.seller.businessLicenseNumber}</p>}
+          <p className="mt-2 text-center font-bold uppercase">{t(note ? 'rc_credit_note' : d.documentType === 'TAX_INVOICE' ? 'tax_invoice' : 'rc_receipt')}</p>
+          {d.buyer?.type === 'tax_invoice' && <div className="mt-1 text-center"><p>{d.buyer.name}</p><p>{d.buyer.address}</p><p>{t('tax_buyer_tin')}: {d.buyer.tin}</p>{d.buyer.vatRegistrationNumber && <p>{t('tax_buyer_vat')}: {d.buyer.vatRegistrationNumber}</p>}</div>}
           <div className="mt-1 flex justify-between">
             <span>{doc.number}</span>
             <span>{d.date.replace('T', ' ')}</span>
@@ -275,6 +278,14 @@ export function TaxSettingsCard() {
           <input value={form.seller.tin} onChange={(e) => setSeller('tin', e.target.value.replace(/\D/g, '').slice(0, 10))} inputMode="numeric" placeholder="0012345678" className={`${field} tabular mt-1`} />
         </label>
         <label className="block text-sm font-semibold">
+          {t('tax_vat_registration')}
+          <input value={form.seller.vatRegistrationNumber || ''} onChange={(e) => setSeller('vatRegistrationNumber', e.target.value.slice(0, 80))} className={`${field} mt-1`} />
+        </label>
+        <label className="block text-sm font-semibold">
+          {t('tax_business_license')}
+          <input value={form.seller.businessLicenseNumber || ''} onChange={(e) => setSeller('businessLicenseNumber', e.target.value.slice(0, 80))} className={`${field} mt-1`} />
+        </label>
+        <label className="block text-sm font-semibold">
           {t('tax_legal_name')}
           <input value={form.seller.name} onChange={(e) => setSeller('name', e.target.value)} className={`${field} mt-1`} />
         </label>
@@ -292,13 +303,7 @@ export function TaxSettingsCard() {
       </div>
       <div className="divide-y divide-border">
         {check('vatRegistered', t('tax_registered'), t('tax_registered_d'))}
-        {form.vatRegistered && (
-          <label className="flex items-center gap-3 py-2 text-sm font-semibold">
-            <span className="flex-1">{t('tax_rate')}</span>
-            <input type="number" min={0} max={50} step={0.5} value={form.taxRate} onChange={(e) => set('taxRate', Number(e.target.value) || 0)} className={`${field} tabular w-24`} />
-            <span className="text-muted-foreground">%</span>
-          </label>
-        )}
+        {form.vatRegistered && <p className="py-2 text-sm font-semibold">{t('tax_rate')}: 15%</p>}
         {form.vatRegistered && check('pricesIncludeVat', t('tax_included'), t('tax_included_d'))}
       </div>
       <fieldset>

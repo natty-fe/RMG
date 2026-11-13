@@ -38,7 +38,7 @@ export function paymentKey(bill, payer, method, amount, paidSoFar) {
 
 // Tax is off until a restaurant's own rules are set up (they differ by restaurant and country).
 // With the backend the branch's settings come from the server.
-export const demoTax = { vatRegistered: false, taxRate: 15, pricesIncludeVat: true, serviceCharge: 0, vatRate: 15, provider: 'none', seller: { name: '', tin: '', city: '', region: '', branch: '' } }
+export const demoTax = { vatRegistered: false, taxRate: 15, pricesIncludeVat: true, serviceCharge: 0, vatRate: 15, provider: 'none', seller: { name: '', tin: '', vatRegistrationNumber: '', businessLicenseNumber: '', city: '', region: '', branch: '' } }
 
 // What a bill is made of: from the server, or worked out the same way for the demo
 export function billTax(bill, tax = demoTax) {
@@ -664,6 +664,15 @@ export function StoreProvider({ children }) {
     })
   }
 
+  // Only called from the guest's explicit “Request a tax invoice” form.
+  const requestTaxInvoice = (tableId, buyer) =>
+    backendOn
+      ? serve('/gebeta/guest/invoice-request', { ...atTable(tableId), buyer })
+      : update((s) => ({
+          ...s,
+          bills: s.bills.map((bill) => bill.tableId === tableId && !bill.closed ? { ...bill, invoiceBuyer: { ...buyer, type: 'tax_invoice' } } : bill),
+        }))
+
   // The guest tapped "I've paid" by mistake: they take it back before the staff check it
   const guestPayCancel = (tableId, ref) =>
     backendOn
@@ -1077,6 +1086,8 @@ export function StoreProvider({ children }) {
     return index.waiter.get(tableId)
   }
   const openBillFor = (tableId) => index.openBill.get(tableId)
+  // Guests retain access to the current visit's closed bill as an in-app receipt.
+  const billFor = (tableId) => bills.filter((bill) => bill.tableId === tableId).at(-1)
   const liveTicketsFor = (tableId) => index.live.get(tableId) ?? []
 
   const tableStatus = (tableId) => {
@@ -1109,9 +1120,9 @@ export function StoreProvider({ children }) {
       value={{
         tickets, bills, drafts, assignments, requests, stations, profiles, settings, stock, tables, menu, ingredients, areas, tax: tax ?? demoTax,
         addDraft, setDraftQty, sendToKitchen, placeOrder, moveTicket, addPayment, confirmPayment, clearTable, restoreTable,
-        callWaiter, cancelCall, guestPay, resolveRequest, cancelOrder, toggleStation, setWorkerStations, setPhoto, updateSetting, setStock, saveTable, removeTable, removeTableFromQr, saveDish, deleteDish, saveIngredient, deleteIngredient,
+        callWaiter, cancelCall, guestPay, requestTaxInvoice, resolveRequest, cancelOrder, toggleStation, setWorkerStations, setPhoto, updateSetting, setStock, saveTable, removeTable, removeTableFromQr, saveDish, deleteDish, saveIngredient, deleteIngredient,
         saveLayout, setTableService, saveArea, removeArea, moveGuests, mergeTables, splitTable, restoreTables, voidPayment, unvoidPayment, reversePayment, guestPayCancel,
-        toggleAssignment, setTableWaiter, resetDemo, waiterFor, openBillFor, liveTicketsFor, tableStatus, floorStatus, discountBill, compItem, loadBranches,
+        toggleAssignment, setTableWaiter, resetDemo, waiterFor, openBillFor, billFor, liveTicketsFor, tableStatus, floorStatus, discountBill, compItem, loadBranches,
         loaded: state.loaded, branches: state.branches, branchesAt: state.branchesAt, offline, waiting, visitEnded, visitClosing, visitRestored, guestWaiter: state.guestWaiter,
         applyGuestService: takeService,
         isBusy: (id) => index.live.has(id) || index.openBill.has(id),

@@ -1,7 +1,7 @@
 import { memo, useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import { motion, AnimatePresence, useMotionValue, useTransform } from 'framer-motion'
-import { MessageSquareWarning, ArrowLeft, ArrowRight, Plus, Minus, ShoppingBag, ClipboardList, X, CircleCheck, Clock, ChefHat, AlertTriangle, Utensils, Bell, BellRing, Receipt, Smartphone, Check, Trash2, Search, Info, MapPin, ConciergeBell, QrCode, UserRound, SlidersHorizontal, ChevronDown } from 'lucide-react'
+import { MessageSquareWarning, ArrowLeft, ArrowRight, Plus, Minus, ShoppingBag, ClipboardList, X, CircleCheck, Clock, ChefHat, AlertTriangle, Utensils, Bell, BellRing, Receipt, Smartphone, Check, Trash2, Search, Info, MapPin, ConciergeBell, QrCode, UserRound, SlidersHorizontal, ChevronDown, Printer } from 'lucide-react'
 import GuestUpdates from '../components/GuestUpdates'
 import { UpdatesBell } from '../components/GuestHeaderMenus'
 import { LangToggle, Button, StatusBadge, Logo } from '../components/ui'
@@ -9,16 +9,17 @@ import GuestAccountMenu from '../components/GuestAccountMenu'
 import PublicFooter from '../components/PublicFooter'
 import { customerSession } from '../lib/customer-account'
 import { useLang, formatETB } from '../lib/i18n'
+import { formatDateTime } from '../lib/dates'
 import { useCart, CartProvider } from '../lib/cart'
 import { useDialog } from '../lib/useDialog'
 import { TableCode, TableConfirm, TableRating } from './TableWelcome'
 import ReportDialog from '../components/ReportDialog'
 import { WhereToFind } from '../components/Maps'
 import { demoDirectory, guestReport } from '../lib/platform'
-import { backendOn, joinTable, rememberVisit, setGuestScope, visitFor } from '../lib/odoo'
+import { backendOn, forgetVisit, joinTable, rememberVisit, setGuestScope, visitFor } from '../lib/odoo'
 import Avatar from '../components/Avatar'
 import { staffName } from '../lib/session'
-import { useStore, billDue, confirmedPaid, pendingPaid, fromCents, toCents, myPayments } from '../lib/store'
+import { useStore, billDue, billTax, confirmedPaid, pendingPaid, fromCents, toCents, myPayments } from '../lib/store'
 import { liveRestaurant, demoRestaurantId, photo, photoOf, defaultCategories, additionalCategories } from '../lib/data'
 import { shortages, plateNeeds, inStock, dishOut, ingredientName } from '../lib/stock'
 import { DishImage } from '../components/FoodArt'
@@ -681,9 +682,9 @@ function useNow(on) {
 }
 
 // The table's running bill on the guest's phone: call the waiter, or pay digitally for the waiter to confirm
-function TableBill({ tableId }) {
-  const { t, lang } = useLang()
-  const { openBillFor, guestPay, guestPayCancel, tableStatus, settings } = useStore()
+function TableBill({ tableId, restaurant, tableLabel }) {
+  const { t, lang, pick } = useLang()
+  const { billFor, guestPay, guestPayCancel, requestTaxInvoice, settings, tax, tickets } = useStore()
   const [paying, setPaying] = useState(false)
   const [mode, setMode] = useState('full')
   const [custom, setCustom] = useState('')
@@ -692,41 +693,122 @@ function TableBill({ tableId }) {
   const account = settings.providers.find((p) => p.id === provider)?.account
   const [txn, setTxn] = useState('')
   const [submitting, setSubmitting] = useState(false)
-  const bill = openBillFor(tableId)
+  const [invoiceFormOpen, setInvoiceFormOpen] = useState(false)
+  const [invoiceSaving, setInvoiceSaving] = useState(false)
+  const [invoiceError, setInvoiceError] = useState('')
+  const [invoiceBuyer, setInvoiceBuyer] = useState({ name: '', address: '', tin: '', vatRegistrationNumber: '' })
+  const bill = billFor(tableId)
   if (!bill) return null
 
   const due = billDue(bill)
+  const breakdown = billTax(bill, tax)
   const paid = confirmedPaid(bill)
   const pending = pendingPaid(bill)
   const open = due - paid - pending
-  // Payment is due after preparation, so wait until nothing is still with the kitchen
-  const canPay = tableStatus(tableId) !== 'kitchen'
+  // A ticket marked ready is not served yet. Wait until every table ticket is completed.
+  const waitingForService = (tickets ?? []).some((ticket) => ticket.tableId === tableId && ['pending', 'accepted', 'preparing', 'ready'].includes(ticket.status))
+  const canPay = !waitingForService
   const typed = Number(custom)
   const customBad = mode === 'custom' && custom !== '' && (!Number.isFinite(typed) || typed <= 0)
   const customCapped = mode === 'custom' && Number.isFinite(typed) && toCents(typed) > open
   const amount = mode === 'full' ? open : Math.min(toCents(Number.isFinite(typed) ? typed : 0), open)
   const goodTxn = /^[A-Za-z0-9_-]{4,40}$/.test(txn.trim())
+  const firstOrderTime = (tickets ?? [])
+    .filter((ticket) => ticket.tableId === tableId && ticket.createdAt)
+    .reduce((first, ticket) => {
+      const timestamp = new Date(ticket.createdAt).getTime()
+      return Number.isFinite(timestamp) ? Math.min(first, timestamp) : first
+    }, Date.now())
+  const issuedAt = bill.createdAt ?? bill.created_at ?? firstOrderTime
+  const seller = tax?.seller ?? {}
+  const taxAmount = Number(breakdown.tax ?? breakdown.vat ?? bill.tax?.tax ?? 0)
+  const subtotal = Number(breakdown.net ?? fromCents(due))
+  const taxRate = Number(tax?.taxRate ?? tax?.vatRate ?? 15)
+  const settled = due - paid === 0
+  const buyer = bill.invoiceBuyer ?? bill.receipt?.data?.buyer
+  const taxInvoice = buyer?.type === 'tax_invoice'
   return (
-    <section id="table-bill" className="mt-6 clay p-5 text-left">
-      <h2 className="flex items-center gap-2 font-bold">
-        <Receipt size={18} aria-hidden="true" /> {t('bill_title')}
-      </h2>
-      <dl className="mt-3 space-y-1.5 text-sm">
-        <div className="flex justify-between">
-          <dt className="text-muted-foreground">{t('c_due')}</dt>
-          <dd className="tabular font-semibold">{formatETB(fromCents(due), lang)}</dd>
+    <section id="table-bill" className="mt-6 space-y-4 text-left">
+      <article className={`overflow-hidden rounded-2xl border border-border bg-card shadow-sm ${settled ? 'print-area' : ''}`}>
+        <div className="border-b border-dashed border-border px-5 py-5 text-center">
+          <div className="mx-auto mb-3 grid h-11 w-11 place-items-center rounded-xl bg-primary text-primary-foreground"><Receipt size={22} aria-hidden="true" /></div>
+          <h2 className="font-display text-xl font-bold">{pick(seller.name) || pick(restaurant?.name) || t('bill_title')}</h2>
+          <p className="mt-1 text-sm text-muted-foreground">{[seller.branch, seller.city, seller.region].filter(Boolean).join(' / ')}</p>
+          <p className="mt-1 text-sm text-muted-foreground">{t('menu_table')} {tableLabel}</p>
+          <p className="mt-1 text-xs text-muted-foreground">{taxInvoice ? t('tax_invoice') : t('rc_receipt')} {bill.receipt?.number ?? bill.id} &middot; {formatDateTime(issuedAt, lang)}</p>
+          {settled && <p className="mt-2 inline-flex rounded-full bg-success-soft px-3 py-1 text-xs font-bold uppercase tracking-wide text-success">Paid</p>}
+          {(seller.tin || seller.vatRegistrationNumber || seller.businessLicenseNumber) && (
+            <div className="mt-3 flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+              {seller.tin && <span>TIN: {seller.tin}</span>}
+              {seller.vatRegistrationNumber && <span>VAT registration: {seller.vatRegistrationNumber}</span>}
+              {seller.businessLicenseNumber && <span>Business license: {seller.businessLicenseNumber}</span>}
+            </div>
+          )}
+          {taxInvoice && <div className="mt-3 space-y-1 text-xs text-muted-foreground"><p>{t('tax_buyer_name')}: {buyer.name}</p><p>{t('tax_buyer_address')}: {buyer.address}</p><p>{t('tax_buyer_tin')}: {buyer.tin}</p>{buyer.vatRegistrationNumber && <p>{t('tax_buyer_vat')}: {buyer.vatRegistrationNumber}</p>}</div>}
         </div>
-        {paid > 0 && (
-          <div className="flex justify-between text-success">
-            <dt>{t('c_paid')}</dt>
-            <dd className="tabular font-semibold">{formatETB(fromCents(paid), lang)}</dd>
+
+        <div className="px-5 py-4">
+          <div className="mb-3 grid grid-cols-[minmax(0,1fr)_3.5rem_auto] gap-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            <span>{t('menu_dish')}</span><span className="text-center">Qty</span><span className="text-right">{t('c_due')}</span>
           </div>
-        )}
-        <div className="flex justify-between text-base">
-          <dt className="font-bold">{t('c_remaining')}</dt>
-          <dd className="tabular font-semibold text-primary">{formatETB(fromCents(due - paid), lang)}</dd>
+          <ul className="divide-y divide-dashed divide-border">
+            {(bill.items ?? []).map((item, index) => {
+              const name = pick(item.name) || t('menu_dish')
+              const qty = Math.max(1, Number(item.qty ?? item.quantity) || 1)
+              const amount = Number(item.price ?? item.total) || 0
+              return (
+              <li key={item.id ?? `${name}-${index}`} className="grid grid-cols-[minmax(0,1fr)_3.5rem_auto] items-start gap-3 py-3 text-sm">
+                <span className="min-w-0"><span className="font-medium">{name}</span>{item.option && <span className="mt-1 block text-xs text-muted-foreground">{pick(item.option)}</span>}{item.extras?.length > 0 && <span className="mt-1 block text-xs text-muted-foreground">{item.extras.map((extra) => `${pick(extra.name)}${Number(extra.price) ? ` (+${formatETB(extra.price, lang)})` : ''}`).join(' · ')}</span>}{Number(item.taxAmount) > 0 && <span className="mt-1 block text-xs text-muted-foreground">{t('vat_line')} {Number(item.taxRate) ? `${item.taxRate}% · ` : ''}{formatETB(item.taxAmount, lang)}</span>}{item.note && <span className="mt-1 block text-xs text-muted-foreground">Note: {item.note}</span>}{item.comped && <span className="mt-1 block text-xs text-muted-foreground">{item.comped}</span>}</span>
+                <span className="text-center text-muted-foreground">{qty}&times;</span>
+                <span className="tabular text-right font-semibold">{formatETB(amount, lang)}</span>
+              </li>
+            )})}
+          </ul>
+          <dl className="mt-4 space-y-2 border-t border-dashed border-border pt-4 text-sm">
+            <div className="flex justify-between gap-3"><dt className="text-muted-foreground">{t('cart_subtotal')}</dt><dd className="tabular">{formatETB(subtotal, lang)}</dd></div>
+            {taxAmount > 0 && <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Tax ({taxRate}%){tax?.pricesIncludeVat ? <> &middot; {t('vat_included')}</> : ''}</dt><dd className="tabular">{formatETB(taxAmount, lang)}</dd></div>}
+            {Number(breakdown.service) > 0 && <div className="flex justify-between gap-3"><dt className="text-muted-foreground">{t('vat_service')} ({tax?.serviceCharge}%)</dt><dd className="tabular">{formatETB(breakdown.service, lang)}</dd></div>}
+            <div className="flex justify-between gap-3 border-t border-border pt-3 text-base font-bold"><dt>{t('c_due')}</dt><dd className="tabular">{formatETB(fromCents(due), lang)}</dd></div>
+            {paid > 0 && <div className="flex justify-between gap-3 text-success"><dt>{t('c_paid')}</dt><dd className="tabular">− {formatETB(fromCents(paid), lang)}</dd></div>}
+            <div className="flex justify-between gap-3 rounded-xl bg-muted px-3 py-3 text-base font-bold"><dt>{t('c_remaining')}</dt><dd className="tabular text-primary">{formatETB(fromCents(due - paid), lang)}</dd></div>
+          </dl>
         </div>
-      </dl>
+      </article>
+
+      {bill.invoiceBuyer ? (
+        <p className="rounded-xl bg-success-soft p-3 text-sm font-semibold text-success" role="status">
+          {t('tax_invoice_requested')} · {bill.invoiceBuyer.name} · TIN: {bill.invoiceBuyer.tin}
+        </p>
+      ) : !settled && !bill.closed && tax?.vatRegistered ? (
+        <section className="rounded-2xl border border-border bg-card p-4">
+          {!invoiceFormOpen ? (
+            <Button variant="secondary" className="w-full" onClick={() => setInvoiceFormOpen(true)}>
+              <Receipt size={17} aria-hidden="true" /> {t('tax_invoice_request')}
+            </Button>
+          ) : (
+            <form className="space-y-3" onSubmit={async (e) => {
+              e.preventDefault()
+              if (invoiceSaving) return
+              setInvoiceSaving(true)
+              setInvoiceError('')
+              const result = await requestTaxInvoice(tableId, invoiceBuyer)
+              setInvoiceSaving(false)
+              if (result?.error) setInvoiceError(result.error)
+              else setInvoiceFormOpen(false)
+            }}>
+              <p className="text-sm text-muted-foreground">{t('tax_invoice_desc')}</p>
+              <label className="block text-sm font-semibold">{t('tax_buyer_name')}<input required maxLength={120} value={invoiceBuyer.name} onChange={(e) => setInvoiceBuyer({ ...invoiceBuyer, name: e.target.value })} className="clay-inset mt-1 h-11 w-full rounded-xl border-0 px-3 outline-none focus:ring-4 focus:ring-primary/15" /></label>
+              <label className="block text-sm font-semibold">{t('tax_buyer_address')}<input required maxLength={200} value={invoiceBuyer.address} onChange={(e) => setInvoiceBuyer({ ...invoiceBuyer, address: e.target.value })} className="clay-inset mt-1 h-11 w-full rounded-xl border-0 px-3 outline-none focus:ring-4 focus:ring-primary/15" /></label>
+              <label className="block text-sm font-semibold">{t('tax_buyer_tin')}<input required inputMode="numeric" pattern="[0-9]{10}" maxLength={10} value={invoiceBuyer.tin} onChange={(e) => setInvoiceBuyer({ ...invoiceBuyer, tin: e.target.value.replace(/\D/g, '').slice(0, 10) })} className="clay-inset mt-1 h-11 w-full rounded-xl border-0 px-3 outline-none focus:ring-4 focus:ring-primary/15" /></label>
+              <label className="block text-sm font-semibold">{t('tax_buyer_vat')}<span className="ml-1 font-normal text-muted-foreground">({t('menu_optional')})</span><input maxLength={80} value={invoiceBuyer.vatRegistrationNumber} onChange={(e) => setInvoiceBuyer({ ...invoiceBuyer, vatRegistrationNumber: e.target.value })} className="clay-inset mt-1 h-11 w-full rounded-xl border-0 px-3 outline-none focus:ring-4 focus:ring-primary/15" /></label>
+              {invoiceError && <p role="alert" className="text-sm font-semibold text-primary">{invoiceError}</p>}
+              <div className="flex gap-2"><Button type="button" variant="ghost" className="flex-1" onClick={() => { setInvoiceFormOpen(false); setInvoiceError('') }}>{t('qr_cancel')}</Button><Button type="submit" className="flex-1" disabled={invoiceSaving}>{invoiceSaving ? t('cart_placing') : t('tax_invoice_submit')}</Button></div>
+            </form>
+          )}
+        </section>
+      ) : null}
+
+      {settled && <div className="space-y-2 print:hidden"><Button variant="secondary" className="w-full" onClick={() => window.print()}><Printer size={18} aria-hidden="true" /> {t('bill_download')}</Button><p className="text-center text-xs text-muted-foreground">{t('bill_download_hint')}</p></div>}
 
       {pending > 0 && (
         <p className="mt-3 flex gap-2 rounded-xl bg-warning-soft p-3 text-sm font-semibold text-warning" role="status">
@@ -734,7 +816,7 @@ function TableBill({ tableId }) {
         </p>
       )}
       {/* "I've paid" sent from this phone by mistake: take it back before the waiter checks it */}
-      {bill.payments
+      {(bill.payments ?? [])
         .filter((p) => p.payer === 'guest' && p.status === 'initiated' && myPayments().includes(p.ref))
         .map((p) => (
           <Button key={p.key} size="sm" variant="ghost" className="mt-2 w-full" onClick={() => guestPayCancel(tableId, p.ref)}>
@@ -742,7 +824,7 @@ function TableBill({ tableId }) {
           </Button>
         ))}
 
-      {due - paid === 0 ? (
+      {settled ? (
         <p className="mt-4 flex items-center justify-center gap-2 rounded-xl bg-success-soft p-3 font-bold text-success">
           <CircleCheck size={18} aria-hidden="true" /> {t('c_settled')}
         </p>
@@ -1203,7 +1285,7 @@ function RestaurantPage({ scope }) {
   const { t, pick, lang } = useLang()
   const { count, subtotal, add, clear, lines: cartLines } = useCart()
   const [justAdded, setJustAdded] = useState(null) // dish id, for a moment, after a quick add
-  const { placeOrder, cancelOrder, waiterFor, openBillFor, stock, tables, menu, ingredients, settings, branches, branchesAt, loadBranches, loaded, refresh, offline, callWaiter, cancelCall, requests } = useStore()
+  const { placeOrder, cancelOrder, waiterFor, openBillFor, billFor, stock, tables, menu, ingredients, settings, branches, branchesAt, loadBranches, loaded, refresh, offline, callWaiter, cancelCall, requests } = useStore()
   const branch = branches.find((b) => b.id === restaurantId)
   const restaurant = backendOn ? branch && liveRestaurant(branch) : demoDirectory().find((r) => r.id === restaurantId)
   const isTable = Boolean(tableId)
@@ -1254,7 +1336,7 @@ function RestaurantPage({ scope }) {
   const [mine, setMine] = useState(() => placedFor(scope, access.visitToken))
   useEffect(() => setMine(placedFor(scope, access.visitToken)), [scope, access.visitToken])
   // The server returns every order for this active table visit. The basket remains local to this phone.
-  const tableTickets = isTable ? tickets.filter((ticket) => ticket.tableId === tableId && ticket.type === 'dinein' && (ticket.shared || !backendOn)) : []
+  const tableTickets = isTable ? tickets.filter((ticket) => ticket.tableId === tableId && ticket.type === 'dinein') : []
   const knownTicketIds = new Set(tableTickets.map((ticket) => ticket.id))
   const tableOrderRows = [
     ...tableTickets.map((ticket) => {
@@ -1262,7 +1344,7 @@ function RestaurantPage({ scope }) {
       const sharedLines = (ticket.items ?? []).map((line) => {
         const name = line.name ?? line.names
         const dish = menu.find((item) => ['en', 'am', 'om'].some((language) => item.name?.[language] && item.name[language] === name?.[language]))
-        return { itemId: line.itemId ?? dish?.id, name, qty: Number(line.qty) || 1, unitPrice: Number(line.unitPrice ?? dish?.price) || 0, option: line.option, note: line.note }
+        return { itemId: line.itemId ?? dish?.id, name, qty: Number(line.qty) || 1, unitPrice: Number(line.unitPrice ?? dish?.price) || 0, option: line.option, extras: line.extras ?? [], note: line.note }
       })
       return {
         number: ticket.id,
@@ -1344,6 +1426,16 @@ function RestaurantPage({ scope }) {
     const unreachable = (!restaurant && branchesAt === -1) || access.state === 'offline' || (!loaded && offline)
     if (unreachable) return <Waiting title={t('rest_unreachable_title')} sub={t('rest_unreachable_sub')} onRetry={() => window.location.reload()} />
     if (access.state === 'bad') return <Waiting title={t('qr_bad_title')} sub={t('qr_bad_sub')} />
+    if (access.state === 'expired') {
+      const label = tables.find((x) => x.id === tableId)?.name ?? tableId.replace(/^t/i, '')
+      return <TableCode
+        tableLabel={label}
+        expired
+        waiterCalled={waiterCalled}
+        canCall={settings.guestCall}
+        onCallToggle={() => (waiterCalled ? cancelCall(tableId, restaurantId, { reportError: false }) : callWaiter(tableId, restaurantId, { reportError: false }))}
+      />
+    }
     if (access.state === 'code') {
       const label = tables.find((x) => x.id === tableId)?.name ?? tableId.replace(/^t/i, '')
       return <TableCode
@@ -1425,6 +1517,7 @@ function RestaurantPage({ scope }) {
               <div className="min-w-0 flex-1">
                 <div className="flex items-start justify-between gap-2"><span className="font-semibold">{line.qty} × {pick(line.name)}</span><span className="shrink-0 font-semibold tabular">{line.unitPrice != null && formatETB(line.unitPrice * line.qty, lang)}</span></div>
                 {line.option && <span className="mt-1 block text-sm text-muted-foreground">{pick(line.option)}</span>}
+                {line.extras?.length > 0 && <span className="mt-1 block text-sm text-muted-foreground">{line.extras.map((extra) => `${pick(extra.name)}${Number(extra.price) ? ` (+${formatETB(extra.price, lang)})` : ''}`).join(' · ')}</span>}
                 {line.note && <span className="mt-1 block text-sm text-muted-foreground">{line.note}</span>}
               </div>
             </li>
@@ -1445,9 +1538,9 @@ function RestaurantPage({ scope }) {
     </GuestTableSubpage>
   }
   if (isTable && view === 'bill') {
-    const bill = openBillFor(tableId)
+    const bill = billFor(tableId)
     return <GuestTableSubpage title={t('bill_title')} restaurant={restaurant} tableLabel={tableLabel} backTo={`${tablePath}${location.search}`} darkTheme={darkTheme}>
-      {bill ? <TableBill tableId={tableId} /> : <p className="rounded-2xl border border-border bg-white p-5 text-muted-foreground">{t('bill_not_open')}</p>}
+      {bill ? <TableBill tableId={tableId} restaurant={restaurant} tableLabel={tableLabel} /> : <p className="rounded-2xl border border-border bg-white p-5 text-muted-foreground">{t('bill_not_open')}</p>}
       <GuestTableActions ordersTo={tablePage('orders')} waiterTo={tablePage('waiter')} billTo={tablePage('bill')} waiterCalled={waiterCalled} canCall={settings.guestCall} onCallToggle={() => (waiterCalled ? cancelCall(tableId) : callWaiter(tableId))} t={t} />
     </GuestTableSubpage>
   }

@@ -57,6 +57,8 @@ class PosConfig(models.Model):
         'Charges tax', default=False,
         help='Off until the restaurant\'s tax rules are set up: bills then carry no tax',
     )
+    gebeta_vat_registration_number = fields.Char('VAT registration number')
+    gebeta_business_license_number = fields.Char('Business licence number')
     gebeta_tax_rate = fields.Float('Tax rate (%)', default=15.0)
     gebeta_prices_include_vat = fields.Boolean('Menu prices include tax', default=True)
     gebeta_service_charge = fields.Float('Service charge (%)', default=0.0, help='Added to every bill; VAT applies to it too')
@@ -103,7 +105,15 @@ class PosConfig(models.Model):
             'vatRate': self.gebeta_tax_rate if self.gebeta_vat_registered else 0,
             'taxRate': self.gebeta_tax_rate,
             'provider': self.gebeta_fiscal_provider,
-            'seller': {'name': company.name, 'tin': company.vat or '', 'city': company.city or '', 'region': company.state_id.name or '', 'branch': self.name},
+            'seller': {
+                'name': company.name,
+                'tin': company.vat or '',
+                'vatRegistrationNumber': self.gebeta_vat_registration_number or '',
+                'businessLicenseNumber': self.gebeta_business_license_number or '',
+                'city': company.city or '',
+                'region': company.state_id.name or '',
+                'branch': self.name,
+            },
         }
 
 
@@ -247,11 +257,19 @@ class GebetaFiscalDocument(models.Model):
             })
         modes = sorted({p.method for p in order.gebeta_payment_ids if p.status == 'confirmed'})
         return {
-            'documentType': 'RECEIPT',
+            'documentType': 'TAX_INVOICE' if order.gebeta_invoice_buyer else 'RECEIPT',
             'transactionType': 'B2C',
             'date': fields.Datetime.now().strftime('%Y-%m-%dT%H:%M:%S'),
-            'seller': {'tin': company.vat or '', 'name': company.name, 'branch': config.name, 'city': company.city or '', 'region': company.state_id.name or ''},
-            'buyer': {'type': 'walk_in'},
+            'seller': {
+                'tin': company.vat or '',
+                'vatRegistrationNumber': config.gebeta_vat_registration_number or '',
+                'businessLicenseNumber': config.gebeta_business_license_number or '',
+                'name': company.name,
+                'branch': config.name,
+                'city': company.city or '',
+                'region': company.state_id.name or '',
+            },
+            'buyer': order.gebeta_invoice_buyer or {'type': 'walk_in'},
             'bill': order.gebeta_ref,
             'items': lines,
             'totals': {

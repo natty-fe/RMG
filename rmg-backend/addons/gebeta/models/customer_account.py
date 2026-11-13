@@ -49,8 +49,8 @@ class GebetaCustomerAccount(models.Model):
     @api.model
     def gebeta_issue_email_code(self, email, name, phone, password):
         email = clean_email(email)
-        if len(str(password or '')) < 12:
-            raise UserError(_('Use a password with at least 12 characters.'))
+        if len(str(password or '')) < 6:
+            raise UserError(_('Use a password with at least 6 characters.'))
         if not str(name or '').strip():
             raise UserError(_('Enter your name.'))
         account = self.sudo().search([('email', '=', email)], limit=1)
