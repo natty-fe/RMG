@@ -53,6 +53,9 @@ function Figures({ s }) {
           <Row label={t('sh_difference')}>
             <Difference value={s.difference} />
           </Row>
+      {s.difference !== 0 && s.differenceReason && (
+        <Row label={t('sh_difference_reason')}>{s.differenceReason}</Row>
+      )}
         </>
       )}
     </dl>
@@ -114,6 +117,7 @@ export function ShiftPanel() {
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
   const [counted, setCounted] = useState('')
+  const [differenceReason, setDifferenceReason] = useState('')
   const [float, setFloat] = useState('')
   const [confirming, setConfirming] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -143,6 +147,9 @@ export function ShiftPanel() {
   const shift = data?.current
   const blocked = shift && (shift.openBills.length > 0 || shift.waitingPayments > 0)
   const countedValue = counted === '' ? null : Number(counted)
+  const cashDifference = countedValue === null || !shift ? 0 : Math.round((countedValue - shift.expectedCash) * 100) / 100
+  const needsDifferenceReason = cashDifference !== 0
+  const validDifferenceReason = differenceReason.trim().length >= 8
 
   return (
     <section className="clay p-4 sm:p-5" aria-label={t('sh_title')}>
@@ -217,8 +224,22 @@ export function ShiftPanel() {
             </label>
             {countedValue !== null && (
               <p className="text-sm">
-                {t('sh_difference')}: <Difference value={countedValue - shift.expectedCash} />
+                {t('sh_difference')}: <Difference value={cashDifference} />
               </p>
+            )}
+            {countedValue !== null && needsDifferenceReason && (
+              <label className="block text-sm font-semibold">
+                {t('sh_difference_reason')}
+                <textarea
+                  value={differenceReason}
+                  onChange={(event) => setDifferenceReason(event.target.value)}
+                  maxLength={500}
+                  rows={3}
+                  placeholder={t('sh_difference_reason_hint')}
+                  className="clay-inset mt-1 w-full rounded-xl border-0 p-3 text-sm font-normal outline-none focus:ring-4 focus:ring-primary/15"
+                />
+                {!validDifferenceReason && <span className="mt-1 block text-xs font-normal text-muted-foreground">{t('sh_difference_reason_required')}</span>}
+              </label>
             )}
             {confirming ? (
               <div className="flex flex-wrap items-center gap-2">
@@ -231,9 +252,10 @@ export function ShiftPanel() {
                   disabled={busy}
                   onClick={() =>
                     act(async () => {
-                      const { closed } = await closeShift(countedValue)
+                      const { closed } = await closeShift(countedValue, differenceReason.trim())
                       setReport(closed)
                       setCounted('')
+                      setDifferenceReason('')
                       setConfirming(false)
                       await load()
                     })
@@ -243,7 +265,7 @@ export function ShiftPanel() {
                 </Button>
               </div>
             ) : (
-              <Button disabled={busy || blocked || countedValue === null || countedValue < 0} onClick={() => setConfirming(true)}>
+              <Button disabled={busy || blocked || countedValue === null || countedValue < 0 || (needsDifferenceReason && !validDifferenceReason)} onClick={() => setConfirming(true)}>
                 <Lock size={16} aria-hidden="true" /> {t('sh_close')}
               </Button>
             )}

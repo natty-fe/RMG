@@ -46,9 +46,12 @@ def _summary(session):
         'openingCash': start,
         'cashTaken': cash,
         'digitalTaken': digital,
-        'expectedCash': round(start + cash, 2),
+        # Use Odoo's computed drawer expectation so cash movements and session adjustments
+        # are reflected in the reconciliation, not just the opening float plus payments.
+        'expectedCash': round(session.cash_register_balance_end, 2),
         'countedCash': session.cash_register_balance_end_real if closed else None,
         'difference': session.cash_register_difference if closed else None,
+        'differenceReason': session.gebeta_difference_reason if closed else None,
         'bills': len(paid),
         'sales': round(sum(paid.mapped('amount_total')), 2),
         'tax': round(sum(paid.mapped('amount_tax')), 2),
@@ -86,7 +89,7 @@ class GebetaShift(http.Controller):
         return self.shift()
 
     @http.route('/gebeta/shift/close', type='json', auth='user', methods=['POST'], csrf=False)
-    def close(self, countedCash):
+    def close(self, countedCash, differenceReason=''):
         """Closes the day: counted cash in, Odoo posts the day to the accounts."""
         user, config = self._till()
         session = config.current_session_id
@@ -96,6 +99,10 @@ class GebetaShift(http.Controller):
         if counted < 0:
             raise UserError(_('The counted cash can’t be negative.'))
         summary = _summary(session)
+        difference = round(counted - summary['expectedCash'], 2)
+        reason = (differenceReason or '').strip()[:500]
+        if difference and len(reason) < 8:
+            raise UserError(_('Explain the cash difference in at least 8 characters before closing.'))
         if summary['openBills']:
             raise UserError(_('Settle or clear these bills first: %s', ', '.join(summary['openBills'])))
         if summary['waitingPayments']:
@@ -107,7 +114,48 @@ class GebetaShift(http.Controller):
             result = session.close_session_from_ui()
         if not result.get('successful'):
             raise UserError(result.get('message') or _('Odoo could not close the shift.'))
+        session.sudo().write({
+            'gebeta_difference_reason': reason if difference else False,
+            'gebeta_closed_by_id': user.id,
+        })
         return {'closed': _summary(session)}
+
+    @http.route('/gebeta/manager/cashier-closing', type='json', auth='user', methods=['POST'], csrf=False)
+    def manager_cashier_closing(self, date):
+        """Manager-only report for a restaurant-local calendar date."""
+        user, config = staff_branch({'manager'})
+        try:
+            day = datetime.strptime(str(date), '%Y-%m-%d').date()
+        except (TypeError, ValueError):
+            raise UserError(_('Choose a valid calendar day.')) from None
+        timezone = config._gebeta_tz()
+        local_from = timezone.localize(datetime.combine(day, time.min))
+        local_until = timezone.localize(datetime.combine(day + timedelta(days=1), time.min))
+        sessions = request.env['pos.session'].sudo().search([
+            ('config_id', '=', config.id), ('state', '=', 'closed'),
+            ('stop_at', '>=', local_from.astimezone(pytz.UTC).replace(tzinfo=None)),
+            ('stop_at', '<', local_until.astimezone(pytz.UTC).replace(tzinfo=None)),
+        ], order='stop_at desc')
+        closings = []
+        for session in sessions:
+            row = _summary(session)
+            row.update({
+                'cashier': (session.gebeta_closed_by_id or session.user_id).name,
+                'opening': row['openingCash'],
+                'expected': row['expectedCash'],
+                'counted': row['countedCash'],
+                'cash': row['cashTaken'],
+                'digital': row['digitalTaken'],
+                'tips': 0,
+            })
+            closings.append(row)
+
+        def total(key):
+            return round(sum(float(item.get(key) or 0) for item in closings), 2)
+
+        totals = {key: total(key) for key in ('sales', 'cash', 'digital', 'tips', 'opening', 'expected', 'counted', 'difference')}
+        totals['bills'] = sum(item['bills'] for item in closings)
+        return {'date': day.isoformat(), 'closings': closings, 'totals': totals}
 
     @http.route('/gebeta/shift/history', type='json', auth='user', methods=['POST'], csrf=False)
     def history(self, limit=10):

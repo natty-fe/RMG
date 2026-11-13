@@ -6,7 +6,7 @@ import { useLang, formatETB } from '../../lib/i18n'
 import { useStore, areaName } from '../../lib/store'
 import { getSession } from '../../lib/session'
 import { demoReport } from '../../lib/report'
-import { backendOn, call } from '../../lib/odoo'
+import { backendOn, call, managerCashierClosings } from '../../lib/odoo'
 import { formatDate, formatDateTime } from '../../lib/dates'
 
 // Brand colours only: green for the main series, gold for the second
@@ -215,6 +215,110 @@ function niceStep(max) {
   const raw = max / 3
   const p = 10 ** Math.floor(Math.log10(raw))
   return [1, 2, 5, 10].map((m) => m * p).find((s) => s >= raw)
+}
+
+function localDateValue(date = new Date()) {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Africa/Addis_Ababa', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).format(date)
+}
+
+function CashierClosingReport({ money }) {
+  const { t, lang } = useLang()
+  const [date, setDate] = useState(() => localDateValue())
+  const [report, setReport] = useState(null)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    let live = true
+    setReport(null)
+    setError('')
+    managerCashierClosings(date)
+      .then((value) => { if (live) setReport(value) })
+      .catch((cause) => { if (live) setError(cause.message || 'Could not load cashier closing records for this day.') })
+    return () => { live = false }
+  }, [date])
+
+  return (
+    <Panel
+      title={t('m_cashier_close_title')}
+      note={t('m_cashier_close_desc')}
+      className="lg:col-span-12"
+      action={(
+        <label className="flex shrink-0 items-center gap-2 text-xs font-semibold text-muted-foreground">
+          <span>{t('m_choose_day')}</span>
+          <input type="date" value={date} onChange={(event) => setDate(event.target.value)} className="min-h-9 rounded-lg border border-border bg-card px-2 text-sm font-medium text-foreground" />
+        </label>
+      )}
+    >
+      {error ? (
+        <p role="alert" className="mt-3 rounded-lg bg-danger-soft p-3 text-sm font-medium text-danger">{error}</p>
+      ) : !report ? (
+        <p role="status" className="mt-3 text-sm text-muted-foreground">{t('tax_loading')}</p>
+      ) : report.closings?.length ? (
+        <>
+          <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {[
+              [t('m_close_sales'), money(report.totals.sales)],
+              [t('sh_bills'), String(report.totals.bills)],
+              [t('m_close_cash'), money(report.totals.cash)],
+              [t('m_close_digital'), money(report.totals.digital)],
+              [t('m_close_tips'), money(report.totals.tips)],
+              [t('sh_float'), money(report.totals.opening)],
+              [t('m_close_expected_cash'), money(report.totals.expected)],
+              [t('m_close_counted_cash'), money(report.totals.counted)],
+              [t('sh_difference'), money(report.totals.difference)],
+            ].map(([label, value]) => (
+              <div key={label} className="rounded-lg bg-muted/70 p-3">
+                <p className="text-xs text-muted-foreground">{label}</p>
+                <p className="tabular mt-1 font-bold">{value}</p>
+              </div>
+            ))}
+          </div>
+          <div className="mt-4 space-y-3">
+            {report.closings.map((closing) => (
+              <article key={closing.id} className="rounded-xl border border-border p-3 sm:p-4">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <h3 className="font-semibold">{closing.id} <span className="font-normal text-muted-foreground">· {closing.cashier}</span></h3>
+                    <p className="mt-0.5 text-xs text-muted-foreground">{t('m_close_closed_at')}: {formatDateTime(closing.closedAt, lang)}</p>
+                  </div>
+                  <p className={`tabular font-bold ${closing.difference === 0 ? 'text-success' : closing.difference < 0 ? 'text-danger' : 'text-warning'}`}>
+                    {closing.difference === 0 ? t('sh_matches') : `${closing.difference > 0 ? '+' : ''}${money(closing.difference)} ${closing.difference < 0 ? t('sh_short') : t('sh_over')}`}
+                  </p>
+                </div>
+                <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-sm sm:grid-cols-4">
+                  {[
+                    [t('m_close_sales'), money(closing.sales)],
+                    [t('sh_float'), money(closing.opening)],
+                    [t('m_close_expected_cash'), money(closing.expected)],
+                    [t('m_close_counted_cash'), money(closing.counted)],
+                    [t('m_close_cash'), money(closing.cash)],
+                    [t('m_close_digital'), money(closing.digital)],
+                    [t('m_close_tips'), money(closing.tips)],
+                    [t('sh_bills'), String(closing.bills)],
+                  ].map(([label, value]) => (
+                    <div key={label}>
+                      <dt className="text-xs text-muted-foreground">{label}</dt>
+                      <dd className="tabular font-medium">{value}</dd>
+                    </div>
+                  ))}
+                </dl>
+                {closing.difference !== 0 && (
+                  <p className="mt-3 rounded-lg bg-warning-soft p-3 text-sm">
+                    <span className="font-semibold">{t('m_close_difference_reason')}: </span>
+                    {closing.differenceReason || t('m_close_difference_reason_missing')}
+                  </p>
+                )}
+              </article>
+            ))}
+          </div>
+        </>
+      ) : (
+        <p className="mt-4 rounded-lg bg-muted/70 p-3 text-sm text-muted-foreground">{t('m_close_empty')}</p>
+      )}
+    </Panel>
+  )
 }
 
 // Every table in the chosen area, as a small table with chairs, linked to its order
@@ -486,6 +590,7 @@ export default function Manager({ home = false, extra = null }) {
           </div>
 
           <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-12">
+            {backendOn && <CashierClosingReport money={money} />}
             <Panel title={t('rp_sales_time')} note={chartNote} className="md:col-span-2 lg:col-span-8" action={periodPicker}>
               <div className="mt-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
                 <p className="tabular text-2xl font-bold tracking-tight">{money(r.kpis.sales)}</p>

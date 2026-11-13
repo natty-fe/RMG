@@ -373,6 +373,7 @@ function CallAlerts({ session }) {
 // Avatar button with the person's details, language and sign-out, so the header fits on phones
 function UserMenu({ session, onSignOut, card = false }) {
   const { t, lang } = useLang()
+  const navigate = useNavigate()
   const [open, setOpen] = useState(false)
   const [reporting, setReporting] = useState(false)
   const [profileOpen, setProfileOpen] = useState(false)
@@ -558,8 +559,11 @@ function UserMenu({ session, onSignOut, card = false }) {
                     <button disabled={!handoffTarget || workBusy} onClick={() => changeWorkSession('manager_assign_handoff', false, { handoffId: handoff.id, targetStaffId: handoffTarget })} className="mt-2 min-h-11 w-full rounded-lg bg-blue-800 px-3 font-semibold text-white disabled:opacity-50">{t('work_manager_reassign')}</button>
                   </section>)}
                   <button onClick={() => (setOpen(false), setProfileOpen(true))} className="flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 clay-sm clay-press font-semibold">
-                    <CircleUserRound size={17} aria-hidden="true" /> {t('profile')}
+                    <CircleUserRound size={17} aria-hidden="true" /> {t('set_personal_profile')}
                   </button>
+                  {managerAccess && <button onClick={() => { setOpen(false); navigate('/staff/settings#restaurant-profile') }} className="flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-border bg-white font-semibold transition-colors hover:bg-muted">
+                    <Building2 size={17} aria-hidden="true" /> {t('set_restaurant_profile')}
+                  </button>}
                   {workRole && <div className="rounded-xl border border-border p-3">
                     <div className="flex items-center gap-2 text-sm font-semibold"><Clock3 size={16} /> {t('work_shift')}</div>
                     {workSession?.session?.startedAt && <p className="mt-1 text-xs text-muted-foreground">{t('work_started')} {formatDateTime(workSession.session.startedAt, lang)} · {t(`role_${workSession.session.role || workRole}`)}</p>}
@@ -579,7 +583,7 @@ function UserMenu({ session, onSignOut, card = false }) {
         <div className="fixed inset-0 z-[60] grid place-items-center bg-black/40 p-4" onMouseDown={(e) => e.target === e.currentTarget && setProfileOpen(false)}>
           <section role="dialog" aria-modal="true" aria-labelledby="staff-profile-title" className="w-full max-w-md rounded-xl border border-border bg-white p-5 text-foreground shadow-xl">
             <div className="flex items-start justify-between gap-4">
-              <div><h2 id="staff-profile-title" className="text-xl font-bold">{t('profile')}</h2><p className="mt-1 text-sm text-muted-foreground">{session.name} · {session.id}</p></div>
+              <div><h2 id="staff-profile-title" className="text-xl font-bold">{t('set_personal_profile')}</h2><p className="mt-1 text-sm text-muted-foreground">{session.name} · {session.id}</p></div>
               <button onClick={() => setProfileOpen(false)} aria-label={t('fp_close')} className="grid h-10 w-10 shrink-0 cursor-pointer place-items-center rounded-lg hover:bg-muted"><X size={18} /></button>
             </div>
             <dl className="mt-5 divide-y divide-border rounded-lg border border-border px-3 text-sm">

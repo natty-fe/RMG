@@ -1,4 +1,5 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { useLocation } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { Camera, Trash2, Building2, Lock, Clock, Wallet, Smartphone, HandCoins, Banknote, Type, Vibrate, Languages, Volume2, Printer, CalendarDays, Store, ShoppingBag, ShieldCheck, Tablet, KeyRound } from 'lucide-react'
 import { Button, LangToggle } from '../../components/ui'
@@ -177,6 +178,7 @@ function SecurityCard() {
 
 export default function Settings() {
   const { t } = useLang()
+  const location = useLocation()
   const { profiles, setPhoto, settings, updateSetting } = useStore()
   const [prefs, setPref] = usePrefs()
   const session = getSession()
@@ -186,6 +188,11 @@ export default function Settings() {
   const ownProfile = profiles?.[session.id]
   const currentPhoto = ownProfile && Object.hasOwn(ownProfile, 'photo') ? ownProfile.photo : session.photo
   const hasPhoto = Boolean(currentPhoto)
+
+  useEffect(() => {
+    if (location.hash !== '#restaurant-profile') return
+    document.getElementById('restaurant-profile')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }, [location.hash])
 
   return (
     <div className="space-y-5 [&>*]:max-w-3xl">
@@ -268,8 +275,10 @@ export default function Settings() {
 
       {isManager && (
         <>
-          <SectionHeading title={t('set_restaurant_profile')} desc={t('set_restaurant_profile_d')} />
-          <RestaurantProfile />
+          <section id="restaurant-profile" className="scroll-mt-4 space-y-3">
+            <SectionHeading title={t('set_restaurant_profile')} desc={t('set_restaurant_profile_d')} />
+            <RestaurantProfile />
+          </section>
 
           <SectionHeading title={t('set_restaurant_operations')} desc={t('set_restaurant_operations_d')} />
           <TaxSettingsCard />
