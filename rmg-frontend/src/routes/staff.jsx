@@ -6,6 +6,8 @@ const Kitchen = lazy(() => import('../pages/staff/Kitchen'))
 const DineIn = lazy(() => import('../pages/staff/DineIn'))
 const AppLauncher = lazy(() => import('../pages/staff/AppLauncher'))
 const Settings = lazy(() => import('../pages/staff/Settings'))
+const StaffProfile = lazy(() => import('../pages/staff/StaffProfile'))
+const RestaurantProfilePage = lazy(() => import('../pages/staff/RestaurantProfilePage'))
 const Team = lazy(() => import('../pages/staff/Team'))
 const StaffSchedule = lazy(() => import('../pages/staff/StaffSchedule'))
 const MenuAndQR = lazy(() => import('../pages/staff/MenuAndQR'))
@@ -33,6 +35,8 @@ export const staffScreens = [
   () => import('../pages/staff/Team'),
   () => import('../pages/staff/StaffSchedule'),
   () => import('../pages/staff/Settings'),
+  () => import('../pages/staff/StaffProfile'),
+  () => import('../pages/staff/RestaurantProfilePage'),
   () => import('../pages/staff/MenuAndQR'),
   () => import('../pages/staff/Inventory'),
   () => import('../pages/staff/Issues'),
@@ -57,6 +61,8 @@ export default [
       { path: '/staff/team', element: <Team /> },
       { path: '/staff/schedule', element: <StaffSchedule /> },
       { path: '/staff/settings', element: <Settings /> },
+      { path: '/staff/profile', element: <StaffProfile /> },
+      { path: '/staff/restaurant-profile', element: <RestaurantProfilePage /> },
       { path: '/staff/menu', element: <MenuAndQR /> },
       { path: '/staff/inventory', element: <Inventory /> },
       { path: '/staff/issues', element: <Issues /> },

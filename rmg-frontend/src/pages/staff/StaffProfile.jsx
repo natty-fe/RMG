@@ -1,0 +1,56 @@
+import { useRef, useState } from 'react'
+import { Building2, Camera, Trash2 } from 'lucide-react'
+import { Navigate } from 'react-router-dom'
+import Avatar from '../../components/Avatar'
+import AccountCard from '../../components/AccountCard'
+import { Button } from '../../components/ui'
+import { PageHeader } from '../../components/StaffChrome'
+import { useLang } from '../../lib/i18n'
+import { useStore } from '../../lib/store'
+import { getSession } from '../../lib/session'
+import { toSquareWebp } from '../../lib/image'
+
+export default function StaffProfile() {
+  const { t } = useLang()
+  const { profiles, setPhoto } = useStore()
+  const session = getSession()
+  const fileRef = useRef(null)
+  const [photoError, setPhotoError] = useState('')
+  if (!session) return <Navigate to="/staff" replace />
+  const ownProfile = profiles?.[session.id]
+  const currentPhoto = ownProfile && Object.hasOwn(ownProfile, 'photo') ? ownProfile.photo : session.photo
+  const hasPhoto = Boolean(currentPhoto)
+
+  return (
+    <div className="max-w-3xl space-y-5">
+      <PageHeader title={t('set_personal_profile')} desc={t('set_personal_profile_d')} />
+      <section className="flex flex-col items-center gap-4 clay p-5 text-center sm:flex-row sm:text-left">
+        <Avatar staffId={session.id} name={session.name} size={88} />
+        <div className="min-w-0 flex-1">
+          <p className="font-display text-xl font-bold">{session.name}</p>
+          <p className="text-muted-foreground"><span className="font-mono text-sm">{session.id}</span> · {session.roles.map((r) => t(`role_${r}`)).join(', ')}</p>
+          <p className="mt-1 flex items-center justify-center gap-1.5 text-sm text-muted-foreground sm:justify-start"><Building2 size={14} aria-hidden="true" /> {session.branch}</p>
+        </div>
+        <div className="w-full shrink-0 sm:w-52">
+          <input ref={fileRef} type="file" accept="image/*" capture="user" className="hidden" onChange={async (e) => {
+            const file = e.target.files?.[0]
+            if (file) {
+              setPhotoError('')
+              try { await setPhoto(session.id, await toSquareWebp(file)) }
+              catch (error) { setPhotoError(error.message || t('acc_failed')) }
+            }
+            e.target.value = ''
+          }} />
+          <Button variant="secondary" className="w-full" onClick={() => fileRef.current?.click()}><Camera size={17} aria-hidden="true" /> {hasPhoto ? t('set_photo_change') : t('set_photo_add')}</Button>
+          {hasPhoto && <Button variant="ghost" className="mt-2 w-full" onClick={async () => {
+            setPhotoError('')
+            try { await setPhoto(session.id, null) }
+            catch (error) { setPhotoError(error.message || t('acc_failed')) }
+          }}><Trash2 size={17} aria-hidden="true" /> {t('set_photo_remove')}</Button>}
+          {photoError && <p role="alert" className="pt-2 text-left text-sm font-semibold">{photoError}</p>}
+        </div>
+      </section>
+      <AccountCard />
+    </div>
+  )
+}

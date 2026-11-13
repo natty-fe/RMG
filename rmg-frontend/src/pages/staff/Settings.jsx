@@ -1,18 +1,14 @@
-import { useEffect, useRef, useState } from 'react'
-import { useLocation } from 'react-router-dom'
+import { useState } from 'react'
 import { motion } from 'framer-motion'
-import { Camera, Trash2, Building2, Lock, Clock, Wallet, Smartphone, HandCoins, Banknote, Type, Vibrate, Languages, Volume2, Printer, CalendarDays, Store, ShoppingBag, ShieldCheck, Tablet, KeyRound } from 'lucide-react'
+import { Lock, Clock, Wallet, Smartphone, HandCoins, Banknote, Type, Vibrate, Languages, Volume2, Printer, CalendarDays, Store, ShoppingBag, ShieldCheck, Tablet, KeyRound } from 'lucide-react'
 import { Button, LangToggle } from '../../components/ui'
-import Avatar from '../../components/Avatar'
 import { useLang } from '../../lib/i18n'
 import { useStore } from '../../lib/store'
 import { usePrefs } from '../../lib/prefs'
 import { getSession } from '../../lib/session'
 import { PageHeader } from '../../components/StaffChrome'
-import { toSquareWebp } from '../../lib/image'
 import { TaxSettingsCard, ReceiptQueue } from './TaxReceipts'
-import BranchSetup, { RestaurantProfile } from './BranchSetup'
-import AccountCard from '../../components/AccountCard'
+import BranchSetup from './BranchSetup'
 import { backendOn, deviceToken, setPin, trustDevice, untrustDevice, verifyReceipts } from '../../lib/odoo'
 
 function Switch({ checked, onChange, icon: Icon, label, desc, disabled }) {
@@ -178,76 +174,14 @@ function SecurityCard() {
 
 export default function Settings() {
   const { t } = useLang()
-  const location = useLocation()
-  const { profiles, setPhoto, settings, updateSetting } = useStore()
+  const { settings, updateSetting } = useStore()
   const [prefs, setPref] = usePrefs()
   const session = getSession()
   const isManager = session.roles.includes('manager')
-  const fileRef = useRef(null)
-  const [photoError, setPhotoError] = useState('')
-  const ownProfile = profiles?.[session.id]
-  const currentPhoto = ownProfile && Object.hasOwn(ownProfile, 'photo') ? ownProfile.photo : session.photo
-  const hasPhoto = Boolean(currentPhoto)
-
-  useEffect(() => {
-    if (location.hash !== '#restaurant-profile') return
-    document.getElementById('restaurant-profile')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-  }, [location.hash])
 
   return (
     <div className="space-y-5 [&>*]:max-w-3xl">
       <PageHeader title={t('app_settings')} desc={isManager ? t('set_desc_mgr') : t('set_desc')} />
-
-      {isManager && <SectionHeading title={t('set_personal_profile')} desc={t('set_personal_profile_d')} />}
-      <section className="flex flex-col items-center gap-4 clay p-5 text-center sm:flex-row sm:text-left">
-        <Avatar staffId={session.id} name={session.name} size={88} />
-        <div className="min-w-0 flex-1">
-          <p className="font-display text-xl font-bold">{session.name}</p>
-          <p className="text-muted-foreground">
-            <span className="font-mono text-sm">{session.id}</span> · {session.roles.map((r) => t(`role_${r}`)).join(', ')}
-          </p>
-          <p className="mt-1 flex items-center justify-center gap-1.5 text-sm text-muted-foreground sm:justify-start">
-            <Building2 size={14} aria-hidden="true" /> {session.branch}
-          </p>
-        </div>
-        <div className="w-full shrink-0 sm:w-52">
-          <input
-            ref={fileRef}
-            type="file"
-            accept="image/*"
-            capture="user"
-            className="hidden"
-            onChange={async (e) => {
-              const file = e.target.files?.[0]
-              if (file) {
-                setPhotoError('')
-                try {
-                  await setPhoto(session.id, await toSquareWebp(file))
-                } catch (error) {
-                  setPhotoError(error.message || t('acc_failed'))
-                }
-              }
-              e.target.value = ''
-            }}
-          />
-          <Button variant="secondary" className="w-full" onClick={() => fileRef.current?.click()}>
-            <Camera size={17} aria-hidden="true" /> {hasPhoto ? t('set_photo_change') : t('set_photo_add')}
-          </Button>
-          {hasPhoto && (
-            <Button variant="ghost" className="mt-2 w-full" onClick={async () => {
-              setPhotoError('')
-              try { await setPhoto(session.id, null) } catch (error) { setPhotoError(error.message || t('acc_failed')) }
-            }}>
-              <Trash2 size={17} aria-hidden="true" /> {t('set_photo_remove')}
-            </Button>
-          )}
-          <div className="min-h-12 pt-2">
-            {photoError && <p role="alert" className="text-left text-sm font-semibold">{photoError}</p>}
-          </div>
-        </div>
-      </section>
-
-      <AccountCard />
 
       <Card title={t('set_device')}>
         <div className="flex items-center gap-3 py-3">
@@ -275,11 +209,6 @@ export default function Settings() {
 
       {isManager && (
         <>
-          <section id="restaurant-profile" className="scroll-mt-4 space-y-3">
-            <SectionHeading title={t('set_restaurant_profile')} desc={t('set_restaurant_profile_d')} />
-            <RestaurantProfile />
-          </section>
-
           <SectionHeading title={t('set_restaurant_operations')} desc={t('set_restaurant_operations_d')} />
           <TaxSettingsCard />
           <ReceiptQueue canCancel />

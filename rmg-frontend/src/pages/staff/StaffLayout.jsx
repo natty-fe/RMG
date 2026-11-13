@@ -558,10 +558,10 @@ function UserMenu({ session, onSignOut, card = false }) {
                     </select>
                     <button disabled={!handoffTarget || workBusy} onClick={() => changeWorkSession('manager_assign_handoff', false, { handoffId: handoff.id, targetStaffId: handoffTarget })} className="mt-2 min-h-11 w-full rounded-lg bg-blue-800 px-3 font-semibold text-white disabled:opacity-50">{t('work_manager_reassign')}</button>
                   </section>)}
-                  <button onClick={() => (setOpen(false), setProfileOpen(true))} className="flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 clay-sm clay-press font-semibold">
+                  <button onClick={() => { setOpen(false); navigate('/staff/profile') }} className="flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 clay-sm clay-press font-semibold">
                     <CircleUserRound size={17} aria-hidden="true" /> {t('set_personal_profile')}
                   </button>
-                  {managerAccess && <button onClick={() => { setOpen(false); navigate('/staff/settings#restaurant-profile') }} className="flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-border bg-white font-semibold transition-colors hover:bg-muted">
+                  {managerAccess && <button onClick={() => { setOpen(false); navigate('/staff/restaurant-profile') }} className="flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-border bg-white font-semibold transition-colors hover:bg-muted">
                     <Building2 size={17} aria-hidden="true" /> {t('set_restaurant_profile')}
                   </button>}
                   {workRole && <div className="rounded-xl border border-border p-3">
