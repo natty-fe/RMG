@@ -392,10 +392,10 @@ function PaymentConfirmations({ bills }) {
 // `tableIds` limits the screen to the tables this view should cover; waiters can cover any branch table.
 function BillGroup({ title, bills, selectedId, onSelect, t, lang, empty, waiting = false }) {
   return (
-    <section className="min-w-0 rounded-2xl border border-border bg-card p-4">
-      <h2 className="mb-3 flex items-center gap-2 font-bold">
-        {waiting ? <Clock size={17} className="text-warning" aria-hidden="true" /> : <CircleCheck size={17} className="text-success" aria-hidden="true" />}
-        <span>{title}</span><span className="rounded-full bg-muted px-2 py-0.5 text-xs tabular">{bills.length}</span>
+    <section className="min-w-0 rounded-2xl border border-border bg-card p-3 sm:p-4">
+      <h2 className="mb-3 flex flex-wrap items-center gap-2 font-bold">
+        {waiting ? <Clock size={17} className="shrink-0 text-warning" aria-hidden="true" /> : <CircleCheck size={17} className="shrink-0 text-success" aria-hidden="true" />}
+        <span className="min-w-0">{title}</span><span className="rounded-full bg-muted px-2 py-0.5 text-xs tabular">{bills.length}</span>
       </h2>
       {bills.length ? <ul className="space-y-2">{bills.map((bill) => {
         const due = billDue(bill)
@@ -510,7 +510,7 @@ export default function Cashier({ tableIds = null, embedded = false, onPayForTab
             <div><h2 className="font-bold">{t('waiter_pay_table_title')}</h2><p className="text-sm text-muted-foreground">{t('waiter_pay_table_desc')}</p></div>
             <Button className="justify-self-end" onClick={() => setChoosingTable(true)} disabled={!payableTables.length}><Receipt size={17} />{t('waiter_pay_table_action')}</Button>
           </div>
-          <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-2">
+          <div className="grid min-w-0 grid-cols-2 gap-2 sm:gap-4">
             <BillGroup title={t('waiter_confirmed_bills')} bills={confirmedBills} selectedId={selectedEmbedded?.id} onSelect={setSelectedId} t={t} lang={lang} empty={t('waiter_no_confirmed_bills')} />
             <BillGroup title={t('waiter_awaiting_bills')} bills={awaitingBills} selectedId={selectedEmbedded?.id} onSelect={setSelectedId} t={t} lang={lang} empty={t('c_no_awaiting')} waiting />
           </div>
