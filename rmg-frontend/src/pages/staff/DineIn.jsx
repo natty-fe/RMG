@@ -769,6 +769,11 @@ export default function DineIn() {
     <>
       <PageHeader title={t('app_dinein')} desc={isWaiter ? `${t('dine_desc_waiter')} ${t('my_tables')}: ${visibleTables.map((x) => x.name).join(', ') || '—'}` : t('dine_desc_mgr')} stats={stats} />
 
+      {isWaiter && <div className="mb-4 flex items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3">
+        <Avatar staffId={session.id} name={session.name ?? t('role_waiter')} size={44} />
+        <span className="min-w-0"><span className="block text-xs text-muted-foreground">{t('role_waiter')}</span><span className="block truncate font-semibold">{session.name ?? t('role_waiter')}</span></span>
+      </div>}
+
       {expandedSummary && (
         <section ref={summaryDetailsRef} className="mb-4 scroll-mt-4 rounded-2xl border border-success/30 bg-card p-4 shadow-sm" aria-live="polite">
           <div className="mb-3 flex items-center justify-between gap-3">

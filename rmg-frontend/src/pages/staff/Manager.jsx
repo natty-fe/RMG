@@ -264,6 +264,8 @@ function CashierClosingReport({ money }) {
               [t('m_close_cash'), money(report.totals.cash)],
               [t('m_close_digital'), money(report.totals.digital)],
               [t('m_close_tips'), money(report.totals.tips)],
+              [t('sh_cash_in'), money(report.totals.cashIn)],
+              [t('sh_cash_out'), money(report.totals.cashOut)],
               [t('sh_float'), money(report.totals.opening)],
               [t('m_close_expected_cash'), money(report.totals.expected)],
               [t('m_close_counted_cash'), money(report.totals.counted)],
@@ -296,6 +298,8 @@ function CashierClosingReport({ money }) {
                     [t('m_close_cash'), money(closing.cash)],
                     [t('m_close_digital'), money(closing.digital)],
                     [t('m_close_tips'), money(closing.tips)],
+                    [t('sh_cash_in'), money(closing.cashIn)],
+                    [t('sh_cash_out'), money(closing.cashOut)],
                     [t('sh_bills'), String(closing.bills)],
                   ].map(([label, value]) => (
                     <div key={label}>
@@ -310,6 +314,21 @@ function CashierClosingReport({ money }) {
                     {closing.differenceReason || t('m_close_difference_reason_missing')}
                   </p>
                 )}
+                {closing.openBalances?.length > 0 && <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm">
+                  <p className="font-semibold">{t('sh_carry_forward')}</p>
+                  <ul className="mt-1 space-y-1">{closing.openBalances.map((balance) => <li key={balance.bill} className="flex flex-wrap justify-between gap-3"><span>{balance.bill} · {balance.table} · {t(balance.status === 'paid' ? 'm_close_balance_paid' : balance.status === 'cancelled' ? 'm_close_balance_cancelled' : 'm_close_balance_open')}</span><span className="tabular font-semibold">{money(balance.currentDue)} <span className="font-normal text-muted-foreground">({t('m_close_at_close')}: {money(balance.due)})</span></span></li>)}</ul>
+                </div>}
+                <details className="mt-3 rounded-lg border border-border p-3">
+                  <summary className="cursor-pointer text-sm font-semibold">{t('m_close_transactions')} ({closing.payments?.length ?? 0})</summary>
+                  {closing.payments?.length ? <ul className="mt-2 divide-y divide-border">{closing.payments.map((payment, index) => <li key={`${payment.bill}-${payment.paidAt}-${index}`} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2 text-sm">
+                    <span><span className="font-semibold">{payment.bill} · {payment.table}</span><span className="block text-xs text-muted-foreground">{payment.method === 'cash' ? t('set_cash') : t('set_digital')} · {t(payment.status === 'confirmed' ? 'c_confirmed' : payment.status === 'initiated' ? 'c_initiated' : payment.status === 'reversed' ? 'c_reversed' : 'notify_status_failed')}{payment.reference ? ` · ${t('pay_ref')}: ${payment.reference}` : ''}{payment.tip > 0 ? ` · ${t('m_close_tips')}: ${money(payment.tip)}` : ''}{payment.reason ? ` · ${payment.reason}` : ''}</span></span>
+                    <span className="tabular font-semibold">{money(payment.amount)}</span>
+                  </li>)}</ul> : <p className="mt-2 text-sm text-muted-foreground">{t('m_close_no_transactions')}</p>}
+                  {closing.movements?.length > 0 && <>
+                    <h4 className="mt-3 border-t border-border pt-3 text-sm font-semibold">{t('sh_cash_movement')}</h4>
+                    <ul className="divide-y divide-border">{closing.movements.map((movement, index) => <li key={`${movement.at}-${index}`} className="flex flex-wrap justify-between gap-2 py-2 text-sm"><span>{t(movement.kind === 'in' ? 'sh_cash_in' : 'sh_cash_out')}: {movement.note}{movement.reference ? ` · ${t('sh_movement_reference')}: ${movement.reference}` : ''}</span><span className="tabular font-semibold">{money(movement.amount)}</span></li>)}</ul>
+                  </>}
+                </details>
               </article>
             ))}
           </div>
@@ -560,6 +579,7 @@ export default function Manager({ home = false, extra = null }) {
             <StatCard compact scrollTarget="manager-kitchen-orders" icon={ChefHat} tone="gold" label={t('rp_kitchen')} value={kitchenOrders} note={t('m_team')} />
             <StatCard compact scrollTarget="manager-recent-orders" icon={Clock} tone="green" label={t('status_ready')} value={readyOrders} note={t('m_recent')} />
           </div>
+          {backendOn && <div className="mt-4"><CashierClosingReport money={money} /></div>}
           {r && (
             <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-12">
               <Panel title={t('rp_sales_time')} note={chartNote} className="lg:col-span-12" action={periodPicker}>

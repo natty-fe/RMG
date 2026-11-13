@@ -67,6 +67,7 @@ function StatCard({ stat, first }) {
 function BoardHeader({ title, desc, stats, actions, children }) {
   const cols = { 1: 'lg:grid-cols-1', 2: 'lg:grid-cols-2', 3: 'lg:grid-cols-3', 4: 'lg:grid-cols-4', 5: 'lg:grid-cols-5', 6: 'lg:grid-cols-6' }[stats.length] ?? 'lg:grid-cols-4 2xl:grid-cols-7'
   const compactStats = stats.length > 0 && stats.every((stat) => stat.compact)
+  const denseStats = compactStats || stats.length >= 7
   return (
     <header className="contents">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-3 rounded-[1rem] border border-border bg-card px-5 py-4">
@@ -79,9 +80,9 @@ function BoardHeader({ title, desc, stats, actions, children }) {
         <div className="flex shrink-0 items-center gap-1">{actions}</div>
       </div>
       {stats.length > 0 && (
-        <div className={`mb-4 grid ${compactStats ? 'grid-cols-4 gap-2' : `grid-cols-2 gap-3 sm:grid-cols-3 ${cols}`}`}>
+        <div className={`mb-4 grid ${denseStats ? 'grid-cols-4 gap-1.5 sm:gap-2' : `grid-cols-2 gap-3 sm:grid-cols-3 ${cols}`}`}>
           {stats.map((s, i) => (
-            <StatCard key={s.label} stat={s} first={i === 0} />
+            <StatCard key={s.label} stat={denseStats ? { ...s, compact: true } : s} first={i === 0} />
           ))}
         </div>
       )}
@@ -94,7 +95,8 @@ export function RoleDock({ session }) {
   const { t } = useLang()
   const { pathname } = useLocation()
   const [params] = useSearchParams()
-  const items = dockFor(session)
+  const dockItems = dockFor(session)
+  const items = [...dockItems.filter((item) => item.to !== '/staff/settings'), ...dockItems.filter((item) => item.to === '/staff/settings')]
 
   return (
     <nav aria-label={t('nav_apps')} className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-white px-2 pb-[max(0.4rem,env(safe-area-inset-bottom))] pt-1.5 lg:hidden">

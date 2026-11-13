@@ -626,7 +626,7 @@ function sideItems(session) {
   }
   if (workAppsFor(session).length > 1) {
     const apps = liveAppsFor(session).flatMap((a) => a.id === 'cashier'
-      ? cashierFilters
+      ? session.roles.some((role) => ['manager', 'owner'].includes(role)) ? [cashierFilters[0]] : cashierFilters
       : [{ to: a.route, label: a.label, icon: a.icon, utility: a.utility }])
     // A manager's first page is the dashboard; others with several jobs get the app grid
     const home = session.roles.includes('manager') ? { label: 'm_dashboard', icon: LayoutDashboard } : { label: 'nav_apps', icon: LayoutGrid }
@@ -644,7 +644,7 @@ function BoardSidebar({ session, onSignOut }) {
   const { pathname } = useLocation()
   const [params] = useSearchParams()
   const [confirmReset, setConfirmReset] = useState(false)
-  const items = sideItems(session)
+  const items = sideItems(session).filter((item) => !(session.roles.includes('cashier') && item.to === '/staff/apps'))
   const isActive = (item) => (item.match ? item.match(pathname, params) : item.to === '/staff/apps' ? pathname === item.to : pathname.startsWith(item.to.split('?')[0]))
   const link = (item) => {
     const Icon = item.icon
@@ -775,7 +775,12 @@ export default function StaffLayout() {
   const live = liveAppsFor(session)
   // Settings is always available but isn't a job, so it doesn't make someone "multi-app"
   const multi = workAppsFor(session).length > 1
-  const allowed = live.some((a) => pathname.startsWith(a.route)) || (multi && pathname === '/staff/apps') || /^\/staff\/(help|terms|privacy)$/.test(pathname)
+  const canManageRestaurant = session.roles.some((role) => ['manager', 'owner'].includes(role))
+  const allowed = live.some((a) => pathname.startsWith(a.route))
+    || (multi && pathname === '/staff/apps')
+    || pathname === '/staff/profile'
+    || (pathname === '/staff/restaurant-profile' && canManageRestaurant)
+    || /^\/staff\/(help|terms|privacy)$/.test(pathname)
   if (!allowed) return <Navigate to={homeFor(session)} replace />
 
   const leave = () => {

@@ -1370,7 +1370,7 @@ function GuestTableActions({ ordersTo, waiterTo, billTo, waiterCalled, canCall, 
   </nav>
 }
 
-function GuestTableSubpage({ title, restaurant, tableLabel, backTo, darkTheme, headerAction, children }) {
+function GuestTableSubpage({ title, restaurant, tableLabel, backTo, darkTheme, headerAction, waiter, children }) {
   const { t, pick } = useLang()
   return <div className={`guest guest-order min-h-dvh ${darkTheme ? 'guest-dark' : ''}`}>
     <header className="glass sticky top-0 z-40 border-x-0 border-t-0">
@@ -1381,7 +1381,13 @@ function GuestTableSubpage({ title, restaurant, tableLabel, backTo, darkTheme, h
         <LangToggle compact />
       </div>
     </header>
-    <main className="mx-auto w-full max-w-3xl px-4 py-5 pb-28">{children}</main>
+    <main className="mx-auto w-full max-w-3xl px-4 py-5 pb-28">
+      {waiter && staffName(waiter) && <div className="mb-4 flex items-center gap-3 rounded-2xl border border-border bg-white px-4 py-3">
+        <Avatar staffId={waiter} name={staffName(waiter)} size={44} />
+        <span className="min-w-0"><span className="block text-xs text-muted-foreground">{t('your_waiter')}</span><span className="block truncate font-semibold">{staffName(waiter)}</span></span>
+      </div>}
+      {children}
+    </main>
   </div>
 }
 
@@ -1622,7 +1628,7 @@ function RestaurantPage({ scope }) {
   const tableLabel = tables.find((x) => x.id === tableId)?.name ?? tableId?.replace(/^t/i, '')
 
   if (isTable && view === 'orders') {
-    return <GuestTableSubpage title={t('my_orders')} restaurant={restaurant} tableLabel={tableLabel} backTo={`${tablePath}${location.search}`} darkTheme={darkTheme}>
+    return <GuestTableSubpage title={t('my_orders')} restaurant={restaurant} tableLabel={tableLabel} backTo={`${tablePath}${location.search}`} darkTheme={darkTheme} waiter={tableWaiter}>
       {tableOrderRows.length ? <ul className="space-y-3">{[...tableOrderRows].reverse().map((order) => {
         const ticket = order.ticket ?? tickets.find((item) => item.id === order.number)
         const canCancel = order.isMine && ticket?.status === 'pending' && settings.cancelMinutes > 0 && now - (ticket.createdAt ?? order.createdAt ?? now) < settings.cancelMinutes * 60000
@@ -1660,7 +1666,7 @@ function RestaurantPage({ scope }) {
     const bill = billFor(tableId)
     const taxInvoiceAvailable = bill && !bill.closed && !bill.invoiceBuyer && tax?.vatRegistered
     const invoiceHeaderAction = taxInvoiceAvailable ? <Button type="button" size="sm" variant="secondary" aria-label={t('tax_invoice_request')} title={t('tax_invoice_request')} onClick={() => setInvoiceFormOpen((open) => !open)}><Receipt size={17} aria-hidden="true" /><span className="hidden sm:inline">{t('tax_invoice_request')}</span></Button> : null
-    return <GuestTableSubpage title={t('bill_title')} restaurant={restaurant} tableLabel={tableLabel} backTo={`${tablePath}${location.search}`} darkTheme={darkTheme} headerAction={invoiceHeaderAction}>
+    return <GuestTableSubpage title={t('bill_title')} restaurant={restaurant} tableLabel={tableLabel} backTo={`${tablePath}${location.search}`} darkTheme={darkTheme} headerAction={invoiceHeaderAction} waiter={tableWaiter}>
       {bill ? <TableBill tableId={tableId} restaurant={restaurant} tableLabel={tableLabel} invoiceFormOpen={invoiceFormOpen} setInvoiceFormOpen={setInvoiceFormOpen} /> : <p className="rounded-2xl border border-border bg-white p-5 text-muted-foreground">{t('bill_not_open')}</p>}
       <GuestTableActions ordersTo={tablePage('orders')} waiterTo={tablePage('waiter')} billTo={tablePage('bill')} waiterCalled={waiterCalled} canCall={settings.guestCall} onCallToggle={() => (waiterCalled ? cancelCall(tableId) : callWaiter(tableId))} t={t} />
     </GuestTableSubpage>
