@@ -3,6 +3,7 @@ import { Building2, Camera, Trash2 } from 'lucide-react'
 import { Navigate } from 'react-router-dom'
 import Avatar from '../../components/Avatar'
 import AccountCard from '../../components/AccountCard'
+import { PersonalSettings } from './Settings'
 import { Button } from '../../components/ui'
 import { PageHeader } from '../../components/StaffChrome'
 import { useLang } from '../../lib/i18n'
@@ -51,6 +52,7 @@ export default function StaffProfile() {
         </div>
       </section>
       <AccountCard />
+      <PersonalSettings />
     </div>
   )
 }

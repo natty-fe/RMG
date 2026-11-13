@@ -1,13 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { motion } from 'framer-motion'
 import { Lock, Clock, Wallet, Smartphone, HandCoins, Banknote, Type, Vibrate, Languages, Volume2, Printer, CalendarDays, Store, ShoppingBag, ShieldCheck, Tablet, KeyRound } from 'lucide-react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { Navigate, useLocation } from 'react-router-dom'
 import { Button, LangToggle } from '../../components/ui'
 import { useLang } from '../../lib/i18n'
 import { useStore } from '../../lib/store'
 import { usePrefs } from '../../lib/prefs'
 import { getSession } from '../../lib/session'
-import { PageHeader } from '../../components/StaffChrome'
 import { TaxSettingsCard, ReceiptQueue } from './TaxReceipts'
 import BranchSetup from './BranchSetup'
 import { backendOn, deviceToken, setPin, trustDevice, untrustDevice, verifyReceipts } from '../../lib/odoo'
@@ -119,10 +118,9 @@ function PinCard() {
   )
 }
 
-function SecurityCard() {
+function DeviceSecurityCard() {
   const { t } = useLang()
   const [trusted, setTrusted] = useState(Boolean(deviceToken()))
-  const [check, setCheck] = useState(null)
   const [note, setNote] = useState(null)
   return (
     <Card title={t('set_security')}>
@@ -150,20 +148,6 @@ function SecurityCard() {
           {trusted ? t('set_trust_off') : t('set_trust_on')}
         </Button>
       </div>
-      <div className="flex flex-wrap items-center gap-3 py-3">
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-muted text-muted-foreground">
-          <ShieldCheck size={18} aria-hidden="true" />
-        </span>
-        <div className="min-w-40 flex-1">
-          <p className="font-semibold">{t('set_verify')}</p>
-          <p className="text-sm text-muted-foreground">
-            {!check ? t('set_verify_d') : check.ok ? t('set_verify_ok').replace('{n}', check.checked) : `${t('set_verify_bad')} ${check.problems.map((p) => p.number).join(', ')}`}
-          </p>
-        </div>
-        <Button size="sm" variant="secondary" onClick={() => verifyReceipts().then(setCheck).catch((e) => setNote(e.message))}>
-          {t('set_verify')}
-        </Button>
-      </div>
       {note && (
         <p role="alert" className="py-2 text-sm font-semibold text-primary">
           {note}
@@ -173,26 +157,34 @@ function SecurityCard() {
   )
 }
 
-export default function Settings() {
+function ReceiptIntegrityCard() {
+  const { t } = useLang()
+  const [check, setCheck] = useState(null)
+  const [note, setNote] = useState(null)
+  return (
+    <Card title={t('set_security')}>
+      <div className="flex flex-wrap items-center gap-3 py-3">
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-muted text-muted-foreground"><ShieldCheck size={18} aria-hidden="true" /></span>
+        <div className="min-w-40 flex-1">
+          <p className="font-semibold">{t('set_verify')}</p>
+          <p className="text-sm text-muted-foreground">{!check ? t('set_verify_d') : check.ok ? t('set_verify_ok').replace('{n}', check.checked) : `${t('set_verify_bad')} ${check.problems.map((p) => p.number).join(', ')}`}</p>
+        </div>
+        <Button size="sm" variant="secondary" onClick={() => verifyReceipts().then(setCheck).catch((e) => setNote(e.message))}>{t('set_verify')}</Button>
+      </div>
+      {note && <p role="alert" className="py-2 text-sm font-semibold text-primary">{note}</p>}
+    </Card>
+  )
+}
+
+function SettingsSections({ section }) {
   const { t } = useLang()
   const { settings, updateSetting } = useStore()
   const [prefs, setPref] = usePrefs()
   const session = getSession()
-  const isManager = session.roles.includes('manager')
-  const location = useLocation()
-  const navigate = useNavigate()
-
-  // Older links opened these profile sections as anchors inside Settings. Keep them
-  // working by sending staff to the new, dedicated profile pages.
-  useEffect(() => {
-    if (location.hash === '#restaurant-profile') navigate('/staff/restaurant-profile', { replace: true })
-    else if (location.hash === '#personal-profile') navigate('/staff/profile', { replace: true })
-  }, [location.hash, navigate])
 
   return (
     <div className="space-y-5 [&>*]:max-w-3xl">
-      <PageHeader title={t('app_settings')} desc={isManager ? t('set_desc_mgr') : t('set_desc')} />
-
+      {section === 'personal' && <>
       <Card title={t('set_device')}>
         <div className="flex items-center gap-3 py-3">
           <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-muted text-muted-foreground">
@@ -216,13 +208,15 @@ export default function Settings() {
       </Card>
 
       {backendOn && <PinCard />}
+      {backendOn && <DeviceSecurityCard />}
+      </>}
 
-      {isManager && (
+      {section === 'restaurant' && (
         <>
           <SectionHeading title={t('set_restaurant_operations')} desc={t('set_restaurant_operations_d')} />
           <TaxSettingsCard />
           <ReceiptQueue canCancel />
-          {backendOn && <SecurityCard />}
+          {backendOn && <ReceiptIntegrityCard />}
 
           <Card title={t('set_payments')}>
             <Switch icon={Banknote} label={t('set_cash')} checked={settings.cash} onChange={(v) => updateSetting('cash', v)} />
@@ -264,6 +258,19 @@ export default function Settings() {
       )}
     </div>
   )
+}
+
+export function PersonalSettings() {
+  return <SettingsSections section="personal" />
+}
+
+export function RestaurantSettings() {
+  return <SettingsSections section="restaurant" />
+}
+
+export default function Settings() {
+  const location = useLocation()
+  return <Navigate to={location.hash === '#restaurant-profile' ? '/staff/restaurant-profile' : '/staff/profile'} replace />
 }
 
 function SectionHeading({ title, desc }) {

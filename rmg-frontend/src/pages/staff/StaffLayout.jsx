@@ -590,7 +590,6 @@ function UserMenu({ session, onSignOut, card = false }) {
               <div className="flex justify-between gap-4 py-3"><dt className="text-muted-foreground">{t('profile_roles')}</dt><dd className="text-right font-semibold">{session.roles.map((r) => t(`role_${r}`)).join(', ')}</dd></div>
               <div className="flex justify-between gap-4 py-3"><dt className="text-muted-foreground">{t('staff_branch')}</dt><dd className="text-right font-semibold">{session.branch}</dd></div>
             </dl>
-            <Link to="/staff/settings" onClick={() => setProfileOpen(false)} className="mt-4 flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-border font-semibold hover:bg-muted"><SettingsIcon size={17} />{t('app_settings')}</Link>
             <button onClick={() => (setProfileOpen(false), setReporting(true))} className="mt-2 flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-lg border border-border font-semibold hover:bg-muted"><MessageSquareWarning size={17} />{t('rep_button')}</button>
           </section>
         </div>
