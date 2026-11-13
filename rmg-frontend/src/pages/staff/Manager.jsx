@@ -7,7 +7,8 @@ import { useStore, areaName } from '../../lib/store'
 import { getSession } from '../../lib/session'
 import { demoReport } from '../../lib/report'
 import { backendOn, call, managerCashierClosings } from '../../lib/odoo'
-import { formatDate, formatDateTime } from '../../lib/dates'
+import { dateToISO, formatDate, formatDateTime } from '../../lib/dates'
+import CalendarDatePicker from '../../components/CalendarDatePicker'
 
 // Brand colours only: green for the main series, gold for the second
 const GREEN = '#173f35'
@@ -218,9 +219,7 @@ function niceStep(max) {
 }
 
 function localDateValue(date = new Date()) {
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Africa/Addis_Ababa', year: 'numeric', month: '2-digit', day: '2-digit',
-  }).format(date)
+  return dateToISO(date)
 }
 
 function CashierClosingReport({ money }) {
@@ -245,10 +244,10 @@ function CashierClosingReport({ money }) {
       note={t('m_cashier_close_desc')}
       className="lg:col-span-12"
       action={(
-        <label className="flex shrink-0 items-center gap-2 text-xs font-semibold text-muted-foreground">
+        <div className="flex shrink-0 items-center gap-2 text-xs font-semibold text-muted-foreground">
           <span>{t('m_choose_day')}</span>
-          <input type="date" value={date} onChange={(event) => setDate(event.target.value)} className="min-h-9 rounded-lg border border-border bg-card px-2 text-sm font-medium text-foreground" />
-        </label>
+          <CalendarDatePicker value={date} onChange={setDate} lang={lang} />
+        </div>
       )}
     >
       {error ? (

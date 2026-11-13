@@ -18,12 +18,54 @@ const MONTHS = {
   om: ['Fulbaana', 'Onkoloolessa', 'Sadaasa', 'Muddee', 'Amajjii', 'Guraandhala', 'Bitootessa', 'Eebila', 'Caamsaa', 'Waxabajjii', 'Adoolessa', 'Hagayya', 'Qaammee'],
 }
 
-const ethiopicParts = new Intl.DateTimeFormat('en-u-ca-ethiopic', { day: 'numeric', month: 'numeric', year: 'numeric' })
+const ethiopicParts = new Intl.DateTimeFormat('en-u-ca-ethiopic', { timeZone: 'Africa/Addis_Ababa', day: 'numeric', month: 'numeric', year: 'numeric' })
 
 // Day, month (1-13) and year of a moment in the Ethiopian calendar
 export function toEthiopian(when) {
   const parts = Object.fromEntries(ethiopicParts.formatToParts(new Date(when)).map((p) => [p.type, p.value]))
   return { day: Number(parts.day), month: Number(parts.month), year: Number(parts.year ?? parts.relatedYear) }
+}
+
+export function dateFromISO(value) {
+  const [year, month, day] = String(value).split('-').map(Number)
+  return new Date(Date.UTC(year, month - 1, day, 12))
+}
+
+export function dateToISO(when) {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Africa/Addis_Ababa', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).format(when)
+}
+
+// Ethiopian new year falls around 11 September. Search nearby days so the Intl calendar
+// implementation handles the leap-year boundary instead of duplicating its calendar rules.
+export function fromEthiopian(year, month, day) {
+  const estimate = Date.UTC(year + 7, 8, 11 + ((month - 1) * 30) + day - 1, 12)
+  for (let offset = -2; offset <= 2; offset += 1) {
+    const candidate = new Date(estimate + offset * 86400000)
+    const parts = toEthiopian(candidate)
+    if (parts.year === year && parts.month === month && parts.day === day) return candidate
+  }
+  return null
+}
+
+export function calendarParts(iso, calendar) {
+  const date = dateFromISO(iso)
+  if (calendar === 'ethiopian') return toEthiopian(date)
+  return { year: date.getUTCFullYear(), month: date.getUTCMonth() + 1, day: date.getUTCDate() }
+}
+
+export function calendarMonthLength(year, month, calendar) {
+  if (calendar === 'ethiopian') {
+    if (month < 13) return 30
+    return fromEthiopian(year, month, 6) ? 6 : 5
+  }
+  return new Date(Date.UTC(year, month, 0)).getUTCDate()
+}
+
+export function calendarMonthStart(year, month, calendar) {
+  if (calendar === 'ethiopian') return fromEthiopian(year, month, 1)
+  return new Date(Date.UTC(year, month - 1, 1, 12))
 }
 
 function formatEthiopian(when, lang, options) {
