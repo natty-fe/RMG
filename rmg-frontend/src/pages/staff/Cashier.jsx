@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Banknote, Smartphone, Receipt, CircleCheck, Clock, Ban, Undo2, AlertTriangle, Sparkles } from 'lucide-react'
+import { Banknote, Smartphone, Receipt, CircleCheck, Clock, Ban, Undo2, AlertTriangle } from 'lucide-react'
 import { Button } from '../../components/ui'
 import { useLang, formatETB } from '../../lib/i18n'
 import { useSearchParams } from 'react-router-dom'
@@ -13,7 +13,7 @@ import { ShiftPanel } from './Shift'
 
 export function BillDetail({ bill, onPay, onConfirm }) {
   const { t, pick, lang } = useLang()
-  const { settings, voidPayment, unvoidPayment, reversePayment, discountBill, compItem, clearTable } = useStore()
+  const { settings, voidPayment, unvoidPayment, reversePayment, discountBill, compItem } = useStore()
   const roles = getSession()?.roles ?? []
   const isManager = roles.includes('manager')
   const canTakePayment = roles.includes('cashier') && !roles.some((role) => ['manager', 'owner'].includes(role))
@@ -28,7 +28,7 @@ export function BillDetail({ bill, onPay, onConfirm }) {
   const [undoing, setUndoing] = useState(null) // { key, reason } while a payment is being undone
   const [error, setError] = useState('')
   const [undoError, setUndoError] = useState('')
-  const [freeingTable, setFreeingTable] = useState(false)
+  const [paymentHistoryOpen, setPaymentHistoryOpen] = useState(false)
 
   const due = billDue(bill)
   const paid = confirmedPaid(bill)
@@ -38,6 +38,8 @@ export function BillDetail({ bill, onPay, onConfirm }) {
   const availableToRecord = due - paid - pending
   const recordCents = toCents(Number(recordAmount) || 0)
   const goodRecordRef = /^[A-Za-z0-9_-]{4,40}$/.test(recordRef.trim())
+  const failedPaymentCount = bill.payments.filter((payment) => payment.status === 'void' && payment.reason !== 'Taken back by the guest').length
+  const visiblePayments = paymentHistoryOpen ? bill.payments : bill.payments.filter((payment) => payment.status !== 'void')
   const payerName = (p) => p === 'guest' ? t('c_guest') : p === 'waiter' ? t('c_waiter_record') : `${t('c_payer')} ${p}`
 
   const recordPayment = async (event) => {
@@ -193,25 +195,13 @@ export function BillDetail({ bill, onPay, onConfirm }) {
             <motion.div className="h-full origin-left rounded-full bg-success" animate={{ scaleX: due ? paid / due : 0 }} transition={{ duration: 0.4 }} />
           </div>
         </dl>
-        {canTakePayment && settled && bill.tableId && (
-          <Button
-            variant="dark"
-            className="mt-3 w-full"
-            disabled={freeingTable}
-            onClick={async () => {
-              setFreeingTable(true)
-              const result = await clearTable(bill.tableId)
-              setFreeingTable(false)
-              if (result?.error) setError(result.error)
-            }}
-          >
-            <Sparkles size={16} aria-hidden="true" /> {freeingTable ? t('cart_placing') : t('t_clear')}
-          </Button>
-        )}
-
-        {roles.includes('waiter') && bill.payments.some((payment) => payment.status === 'void' && payment.reason !== 'Taken back by the guest') && (
+        {failedPaymentCount > 0 && (
           <p role="alert" className="mt-4 flex gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-800">
-            <AlertTriangle size={17} className="mt-0.5 shrink-0" aria-hidden="true" />{t('c_void_waiter_notice')}
+            <AlertTriangle size={17} className="mt-0.5 shrink-0" aria-hidden="true" />
+            <span className="min-w-0 flex-1">{t('c_void_waiter_notice')}</span>
+            <button type="button" className="shrink-0 cursor-pointer underline underline-offset-2" aria-expanded={paymentHistoryOpen} onClick={() => setPaymentHistoryOpen((open) => !open)}>
+              {paymentHistoryOpen ? t('notify_history_hide') : t('notify_history_link').replace('{n}', String(failedPaymentCount))}
+            </button>
           </p>
         )}
         <h3 className="mt-6 font-bold">{t('c_payments')}</h3>
@@ -220,7 +210,7 @@ export function BillDetail({ bill, onPay, onConfirm }) {
         ) : (
           <ul className="mt-2 space-y-2">
             <AnimatePresence initial={false}>
-              {bill.payments.map((p) => (
+              {visiblePayments.map((p) => (
                 <motion.li key={p.key} initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 clay-sm p-3 text-sm">
                   <span className="flex min-w-0 items-center gap-2">
                     {p.method === 'cash' ? <Banknote size={18} className="text-success" aria-hidden="true" /> : <Smartphone size={18} className="text-info" aria-hidden="true" />}
@@ -352,10 +342,8 @@ export function BillDetail({ bill, onPay, onConfirm }) {
 // `tableIds` limits the screen to the tables this view should cover; waiters can cover any branch table.
 export default function Cashier({ tableIds = null, embedded = false }) {
   const { t, lang } = useLang()
-  const { bills: allBills, tables, addPayment, confirmPayment, restoreTable } = useStore()
+  const { bills: allBills, addPayment, confirmPayment } = useStore()
   const [params] = useSearchParams()
-  const [restoringTable, setRestoringTable] = useState(null)
-  const [restoreError, setRestoreError] = useState('')
   const mine = allBills.filter((b) => !tableIds || tableIds.includes(b.tableId))
   const bills = mine.filter((b) => !b.closed)
   const [selectedId, setSelectedId] = useState(params.get('bill') ?? bills[0]?.id)
@@ -408,33 +396,6 @@ export default function Cashier({ tableIds = null, embedded = false }) {
               )
             })}
           </ul>
-          {getSession()?.roles.includes('cashier') && tables.some((table) => table.closing) && (
-            <section className="mt-5 rounded-2xl border border-primary/15 bg-primary/5 p-3">
-              <h3 className="text-sm font-bold">{t('visit_restore_prompt')}</h3>
-              <ul className="mt-2 space-y-2">
-                {tables.filter((table) => table.closing).map((table) => (
-                  <li key={table.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-background p-2.5">
-                    <span className="font-semibold">{t('menu_table')} {table.name}</span>
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      disabled={restoringTable === table.id}
-                      onClick={async () => {
-                        setRestoreError('')
-                        setRestoringTable(table.id)
-                        const result = await restoreTable(table.id)
-                        setRestoringTable(null)
-                        if (result?.error) setRestoreError(result.error)
-                      }}
-                    >
-                      <Undo2 size={14} aria-hidden="true" /> {restoringTable === table.id ? t('cart_placing') : t('t_restore_visit')}
-                    </Button>
-                  </li>
-                ))}
-              </ul>
-              {restoreError && <p role="alert" className="mt-2 text-sm font-semibold text-primary">{restoreError}</p>}
-            </section>
-          )}
         </nav>
         {selected ? <BillDetail key={selected.id} bill={selected} onPay={addPayment} onConfirm={confirmPayment} /> : <p className="py-10 text-center text-muted-foreground">{t('k_empty')}</p>}
       </div>

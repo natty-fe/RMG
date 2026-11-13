@@ -136,6 +136,7 @@ function TablePanel({ table, startAdding = false, onClose, onPay }) {
   const session = getSession()
   const ref = useDialog(onClose)
   const isManager = session.roles.includes('manager')
+  const canManageVisit = session.roles.includes('waiter') && !session.roles.some((role) => ['manager', 'owner'].includes(role))
   const out = table.service === 'out'
   const [splitError, setSplitError] = useState(null)
   // Open on the bill when that is the next job (payment due or a guest paid by phone), else on the order
@@ -143,7 +144,7 @@ function TablePanel({ table, startAdding = false, onClose, onPay }) {
   const nameOf = (id) => tables.find((x) => x.id === id)?.name ?? id
   // Managers and owners can inspect bills; only cashier staff can handle payment actions.
   const canTakePayment = session.roles.includes('cashier') && !session.roles.some((r) => ['manager', 'owner'].includes(r))
-  const canClearTable = session.roles.some((r) => ['waiter', 'cashier'].includes(r)) && !session.roles.some((r) => ['manager', 'owner'].includes(r))
+  const canClearTable = session.roles.includes('waiter') && !session.roles.some((r) => ['manager', 'owner'].includes(r))
   const calls = requests.filter((r) => r.tableId === table.id && !r.done)
   const status = tableStatus(table.id)
   const bill = openBillFor(table.id)
@@ -247,7 +248,7 @@ function TablePanel({ table, startAdding = false, onClose, onPay }) {
           </section>
         )}
 
-        {table.closing && (
+        {table.closing && canManageVisit && (
           <section className="rounded-2xl border border-primary/20 bg-primary/5 p-4">
             <p className="text-sm font-semibold">{t('visit_restore_prompt')}</p>
             <Button variant="secondary" className="mt-3 w-full" onClick={() => restoreTable(table.id)}>

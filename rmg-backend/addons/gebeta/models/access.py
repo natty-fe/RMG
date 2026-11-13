@@ -25,7 +25,7 @@ from odoo.http import request
 
 PIN_LENGTHS = (4, 6)
 VISIT_IDLE = timedelta(hours=6)  # a phone that joined but never ordered
-VISIT_MAX_AGE = timedelta(hours=24)  # a QR scan must not revive yesterday's table visit
+VISIT_MAX_AGE = timedelta(hours=24)  # idle visits with no open work must not revive indefinitely
 VISIT_RETURN_WINDOW = timedelta(minutes=30)  # a freed table stays visible to its last guest briefly
 DEVICE_IDLE = timedelta(days=180)  # a trusted device unused this long must be trusted again
 
@@ -136,15 +136,25 @@ class RestaurantTable(models.Model):
 
     def gebeta_busy(self):
         self.ensure_one()
+        # An open draft bill (including a partly paid bill) reserves its table until settled.
         return bool(
             self.env['pos.order'].sudo().search_count([('table_id', '=', self.id), ('state', '=', 'draft'), ('gebeta_ref', '!=', False)])
             or self.env['gebeta.ticket'].sudo().search_count([('table_id', '=', self.id), ('status', 'in', ('pending', 'accepted', 'preparing', 'ready'))])
         )
 
+    def gebeta_visit_reserved(self):
+        """A visit with any bill stays reserved until staff explicitly frees the table."""
+        self.ensure_one()
+        has_bill = self.gebeta_visit and self.env['pos.order'].sudo().search_count([
+            ('table_id', '=', self.id), ('gebeta_visit_token', '=', self.gebeta_visit),
+            ('gebeta_ref', '!=', False), ('state', '!=', 'cancel'),
+        ])
+        return bool(self.gebeta_busy() or has_bill)
+
     def gebeta_open_visit(self):
         """Makes sure the table has a visit; an idle one nobody ordered on is replaced."""
         self.ensure_one()
-        stale = self.gebeta_visit_at and fields.Datetime.now() - self.gebeta_visit_at > VISIT_IDLE and not self.gebeta_busy()
+        stale = self.gebeta_visit_at and fields.Datetime.now() - self.gebeta_visit_at > VISIT_IDLE and not self.gebeta_visit_reserved()
         if not self.gebeta_visit or stale:
             self.write({
                 'gebeta_visit': secrets.token_urlsafe(16),
@@ -166,7 +176,10 @@ class RestaurantTable(models.Model):
         if not same(self.gebeta_visit, visit):
             return False
         if self.gebeta_visit_state == 'closing':
-            return bool(self.gebeta_freed_at and fields.Datetime.now() - self.gebeta_freed_at <= VISIT_RETURN_WINDOW)
+            return bool(
+                self.gebeta_busy()
+                or (self.gebeta_freed_at and fields.Datetime.now() - self.gebeta_freed_at <= VISIT_RETURN_WINDOW)
+            )
         return self.gebeta_visit_ok(visit)
 
     def gebeta_visit_ok(self, visit):
@@ -177,7 +190,7 @@ class RestaurantTable(models.Model):
             and self.gebeta_visit_at
             and (
                 fields.Datetime.now() - self.gebeta_visit_at <= VISIT_IDLE
-                or (fields.Datetime.now() - self.gebeta_visit_at <= VISIT_MAX_AGE and self.gebeta_busy())
+                or self.gebeta_visit_reserved()
             )
         )
 

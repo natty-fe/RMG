@@ -706,6 +706,7 @@ function TableBill({ tableId, restaurant, tableLabel, invoiceFormOpen, setInvoic
   const { t, lang, pick } = useLang()
   const { billFor, guestPay, guestPayCancel, requestTaxInvoice, settings, tax, tickets } = useStore()
   const [paying, setPaying] = useState(false)
+  const [paymentHistoryOpen, setPaymentHistoryOpen] = useState(false)
   const [mode, setMode] = useState('full')
   const [people, setPeople] = useState(2)
   const [selectedItems, setSelectedItems] = useState([])
@@ -725,6 +726,14 @@ function TableBill({ tableId, restaurant, tableLabel, invoiceFormOpen, setInvoic
   const breakdown = billTax(bill, tax)
   const paid = confirmedPaid(bill)
   const pending = pendingPaid(bill)
+  const paymentHistory = bill.payments ?? []
+  const failedAttempts = paymentHistory.filter((payment) => payment.status === 'void' && payment.reason !== 'Taken back by the guest')
+  const latestConfirmedPayment = [...paymentHistory].reverse().find((payment) => payment.status === 'confirmed')
+  const unresolvedFailures = failedAttempts.filter((payment, index) =>
+    !payment.ref || !paymentHistory.some((attempt, attemptIndex) =>
+      attemptIndex > index && attempt.ref === payment.ref && ['initiated', 'confirmed'].includes(attempt.status),
+    ),
+  )
   const open = due - paid - pending
   const ownPaymentRefs = myPayments()
   const ownPaymentTotal = (bill.payments ?? [])
@@ -842,27 +851,34 @@ function TableBill({ tableId, restaurant, tableLabel, invoiceFormOpen, setInvoic
           <Clock size={16} className="mt-0.5 shrink-0" aria-hidden="true" /> {formatETB(fromCents(pending), lang)} · {t('pay_waiting')}
         </p>
       )}
-      {(bill.payments ?? [])
-        .filter((p, index, payments) => {
-          if (p.status === 'confirmed') return !settled
-          if (p.status !== 'void' || p.reason === 'Taken back by the guest' || settled) return false
-          // A retried transaction supersedes its old "not received" attempt. Keep the red
-          // warning only while that transaction still has no active or confirmed attempt.
-          return !p.ref || !payments.some((attempt, attemptIndex) =>
-            attemptIndex > index && attempt.ref === p.ref && ['initiated', 'confirmed'].includes(attempt.status),
-          )
-        })
-        .map((p) => p.status === 'void' ? (
-          <div key={p.key} className="rounded-xl border border-red-200 bg-red-50 p-3 text-red-800" role="alert">
-            <p className="flex items-center gap-2 font-bold"><AlertTriangle size={17} aria-hidden="true" />{t('notify_void_t')}</p>
-            <p className="mt-1 text-sm">{t('notify_void_d')}</p>
-          </div>
-        ) : (
-          <div key={p.key} className="rounded-xl border border-success/20 bg-success-soft p-3 text-success" role="status">
-            <p className="flex items-center gap-2 font-bold"><CircleCheck size={17} aria-hidden="true" />{t('notify_paid_t')}</p>
-            <p className="mt-1 text-sm">{t('notify_paid_d')}</p>
-          </div>
-        ))}
+      {!settled && unresolvedFailures.length > 0 && (
+        <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-red-800" role="alert">
+          <p className="flex items-center gap-2 font-bold"><AlertTriangle size={17} aria-hidden="true" />{t('notify_void_t')}</p>
+          <p className="mt-1 text-sm">{t('notify_void_d')}</p>
+          <button type="button" className="mt-2 min-h-9 cursor-pointer text-sm font-bold underline underline-offset-2" aria-expanded={paymentHistoryOpen} onClick={() => setPaymentHistoryOpen((open) => !open)}>
+            {paymentHistoryOpen ? t('notify_history_hide') : t('notify_history_link').replace('{n}', String(failedAttempts.length))}
+          </button>
+        </div>
+      )}
+      {paymentHistoryOpen && failedAttempts.length > 0 && (
+        <section className="rounded-xl border border-border bg-card p-3" aria-label={t('notify_history_title')}>
+          <h3 className="text-sm font-bold">{t('notify_history_title')}</h3>
+          <ol className="mt-2 space-y-2">
+            {paymentHistory.map((payment, index) => (
+              <li key={payment.key} className="flex items-center justify-between gap-3 border-t border-dashed border-border pt-2 text-sm">
+                <span>{t('notify_history_attempt').replace('{n}', String(index + 1))} · {t(payment.status === 'void' ? payment.reason === 'Taken back by the guest' ? 'notify_status_cancelled' : 'notify_status_failed' : payment.status === 'confirmed' ? 'notify_status_confirmed' : payment.status === 'initiated' ? 'notify_status_waiting' : 'c_reversed')}</span>
+                <span className="shrink-0 tabular font-semibold">{formatETB(fromCents(payment.amount), lang)}</span>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
+      {!settled && latestConfirmedPayment && (
+        <div key={latestConfirmedPayment.key} className="rounded-xl border border-success/20 bg-success-soft p-3 text-success" role="status">
+          <p className="flex items-center gap-2 font-bold"><CircleCheck size={17} aria-hidden="true" />{t('notify_paid_t')}</p>
+          <p className="mt-1 text-sm">{t('notify_paid_d')}</p>
+        </div>
+      )}
       {/* "I've paid" sent from this phone by mistake: take it back before the waiter checks it */}
       {(bill.payments ?? [])
         .filter((p) => p.payer === 'guest' && p.status === 'initiated' && ownPaymentRefs.includes(p.ref))

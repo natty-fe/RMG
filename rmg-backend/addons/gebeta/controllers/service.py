@@ -10,7 +10,7 @@ Who may do what:
   branch's manager allows and within the rate limits;
 * kitchen and barista: accept, reject, start and finish tickets;
 * waiters and managers: send orders, mark food served, move, merge and split tables;
-* waiters and cashiers: mark paid tables for cleaning;
+* waiters: free a table after guests leave, then mark it clean;
 * waiters: record payments for their assigned tables; cashiers verify, void, and reverse payments;
 * managers: discounts and comps, with a reason.
 """
@@ -740,12 +740,17 @@ class GebetaService(http.Controller):
     @http.route('/gebeta/table/clear', type='json', auth='user', methods=['POST'], csrf=False)
     def clear(self, table):
         """The guests have gone: a fully paid bill is closed and the table waits to be cleaned."""
-        user, config = self._staff_branch({'waiter', 'cashier'})
+        user, config = self._staff_branch({'waiter'})
         if _roles(user) & {'manager', 'owner'}:
-            raise AccessError(_('Only waiters and cashiers can clear a table.'))
+            raise AccessError(_('Only a waiter can free a table.'))
         config.gebeta_lock_branch()
         t = _table(config, table)
         order = _open_bill(t)
+        live_tickets = request.env['gebeta.ticket'].sudo().search_count([
+            ('table_id', '=', t.id), ('status', 'in', LIVE),
+        ])
+        if live_tickets:
+            raise UserError(_('Wait until all food has been served before freeing this table.'))
         if order:
             if order.gebeta_paid_cents() < order.gebeta_due_cents():
                 raise UserError(_('This bill isn’t fully paid yet.'))
@@ -766,9 +771,9 @@ class GebetaService(http.Controller):
     @http.route('/gebeta/table/restore', type='json', auth='user', methods=['POST'], csrf=False)
     def restore(self, table):
         """Restore a freed table for its previous party, before a new guest claims it."""
-        user, config = self._staff_branch({'waiter', 'cashier'})
+        user, config = self._staff_branch({'waiter'})
         if _roles(user) & {'manager', 'owner'}:
-            raise AccessError(_('Only waiters and cashiers can restore a table.'))
+            raise AccessError(_('Only a waiter can restore a table visit.'))
         config.gebeta_lock_branch()
         t = _table(config, table)
         if t.gebeta_visit_state != 'closing' or not t.gebeta_visit_visible(t.gebeta_visit):

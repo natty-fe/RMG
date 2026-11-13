@@ -110,8 +110,6 @@ export function TableConfirm({ tableLabel, onContinue, onBrowse }) {
       <div className="mt-7 w-full">
         <h1 className="font-display text-xl font-bold sm:text-2xl">{t('table_confirm_title').replace('{table}', tableLabel)}</h1>
         <p lang="am" className="mt-1 text-lg font-semibold text-foreground" dir="auto">{t('table_confirm_title_am').replace('{table}', tableLabel)}</p>
-        <p className="mt-2 text-sm text-muted-foreground sm:text-base">{t('table_confirm_sub')}</p>
-        <p lang="am" className="mt-1 text-sm text-muted-foreground" dir="auto">{t('table_confirm_sub_am')}</p>
         <Button className="mt-5 w-full" onClick={onContinue}>{t('table_confirm_action')}</Button>
         <Button variant="secondary" className="mt-2 w-full" onClick={onBrowse}>{t('table_confirm_browse')}</Button>
       </div>
