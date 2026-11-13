@@ -155,8 +155,13 @@ function StockToolbar({ show, setShow, counts, query, setQuery, kind, setKind, k
   const kinds = ingredientKinds.filter((k) => kindCounts[k])
   return (
     <div className="board-toolbar sticky top-0 z-20 -mx-1 space-y-2 bg-[#f4f5f7] px-1 pb-3 pt-2 sm:top-[7.5rem]">
-    <div className="flex flex-col gap-2 lg:flex-row lg:gap-3">
-      <div role="tablist" aria-label={t('inv_stock')} className="flex min-w-0 gap-1 overflow-x-auto rounded-[0.875rem] border border-border bg-white p-1 lg:flex-[3] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+    <div className="flex flex-col gap-2">
+      <label className="relative flex w-full items-center rounded-[0.875rem] border border-border bg-white">
+        <span className="sr-only">{t('inv_search')}</span>
+        <Search size={18} className="pointer-events-none absolute left-4 text-muted-foreground" aria-hidden="true" />
+        <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('inv_search')} className="h-12 w-full rounded-[0.875rem] border-0 bg-transparent pl-11 pr-4 text-sm outline-none focus:ring-4 focus:ring-[#173f35]/15" />
+      </label>
+      <div role="tablist" aria-label={t('inv_stock')} className="flex min-w-0 gap-1 overflow-x-auto rounded-[0.875rem] border border-border bg-white p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {filterIds.map((id) => (
           <button
             key={id}
@@ -172,11 +177,6 @@ function StockToolbar({ show, setShow, counts, query, setQuery, kind, setKind, k
           </button>
         ))}
       </div>
-      <label className="relative flex items-center rounded-[0.875rem] border border-border bg-white lg:min-w-56 lg:flex-1">
-        <span className="sr-only">{t('inv_search')}</span>
-        <Search size={18} className="pointer-events-none absolute left-4 text-muted-foreground" aria-hidden="true" />
-        <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('inv_search')} className="h-12 w-full rounded-[0.875rem] border-0 bg-transparent pl-11 pr-4 text-sm outline-none focus:ring-4 focus:ring-[#173f35]/15" />
-      </label>
     </div>
     {/* One kind at a time: drinks, vegetables, meat, dairy or the rest */}
     {kinds.length > 1 && (
