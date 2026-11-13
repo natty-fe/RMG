@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { BellRing, Flame, CircleCheck, Utensils, ShoppingBag, StickyNote, Eye, UserCog, Check, MessageSquare, Printer, Undo2 } from 'lucide-react'
+import { BellRing, Flame, CircleCheck, CircleX, Utensils, ShoppingBag, StickyNote, Eye, UserCog, Check, MessageSquare, Printer, Undo2 } from 'lucide-react'
 import { Button, StatusBadge } from '../../components/ui'
 import { useLang } from '../../lib/i18n'
 import { useStore } from '../../lib/store'
@@ -138,8 +138,6 @@ export default function Kitchen() {
     return moveTicket(ticket.id, next)
   }
   const [tab, setTab] = useState('pending')
-  const pendingTabScroll = useRef(false)
-  const columnRefs = useRef({})
   const [assigning, setAssigning] = useState(false)
   const [filter, setFilter] = useState('all')
 
@@ -171,39 +169,19 @@ export default function Kitchen() {
   }, [tickets])
 
   const columns = [
-    ['pending', t('k_pending'), ['pending']],
-    ['active', t('k_active'), ['accepted', 'preparing']],
-    ['ready', t('k_ready'), ['ready']],
-    ['rejected', t('k_rejected'), ['rejected']],
+    ['pending', t('k_pending'), ['pending'], BellRing],
+    ['active', t('k_active'), ['accepted', 'preparing'], Flame],
+    ['ready', t('k_ready'), ['ready'], CircleCheck],
+    ['rejected', t('k_rejected'), ['rejected'], CircleX],
   ]
 
   const count = (statuses) => visible.filter((tk) => statuses.includes(tk.status)).length
-
-  useEffect(() => {
-    if (!pendingTabScroll.current) return
-    pendingTabScroll.current = false
-    columnRefs.current[tab]?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-  }, [tab])
-
-  const goToColumn = (key) => {
-    if (tab === key) {
-      columnRefs.current[key]?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-      return
-    }
-    pendingTabScroll.current = true
-    setTab(key)
-  }
 
   return (
     <>
       <PageHeader
         title={t(isBarista ? 'b_title' : 'k_title')}
         desc={isBarista ? t('b_desc') : isCook ? t('k_desc_cook') : t('k_desc_mgr')}
-        stats={[
-          { label: t('k_pending'), value: count(['pending']), alert: count(['pending']) > 0, icon: BellRing, onClick: () => goToColumn('pending') },
-          { label: t('stat_cooking'), value: count(['accepted', 'preparing']), icon: Flame, tone: 'text-warning', onClick: () => goToColumn('active') },
-          { label: t('k_ready'), value: count(['ready']), icon: CircleCheck, tone: 'text-success', onClick: () => goToColumn('ready') },
-        ]}
       />
       <KitchenModeSwitch active="queue" pending={count(['pending'])} />
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -280,9 +258,9 @@ export default function Kitchen() {
         )}
       </AnimatePresence>
 
-      {/* Phones: one column at a time behind tabs. Tablets and up: all three side by side. */}
+      {/* Phones: one status column at a time behind tabs. Larger screens show every status column. */}
       <div role="tablist" className="glass sticky top-16 z-20 -mx-4 mt-4 grid grid-cols-4 gap-1 rounded-none border-x-0 px-4 py-2 md:hidden">
-        {columns.map(([key, title, statuses]) => {
+        {columns.map(([key, title, statuses, Icon]) => {
           const n = visible.filter((tk) => statuses.includes(tk.status)).length
           return (
             <button
@@ -292,7 +270,7 @@ export default function Kitchen() {
               onClick={() => setTab(key)}
               className={`flex min-h-12 cursor-pointer flex-col items-center justify-center rounded-xl px-1 text-xs font-bold leading-tight ${tab === key ? 'bg-foreground text-white' : 'bg-card text-muted-foreground'}`}
             >
-              <span className="text-center">{title}</span>
+              <span className="flex items-center justify-center gap-1 text-center"><Icon size={14} aria-hidden="true" />{title}</span>
               <span className="tabular text-base">{n}</span>
             </button>
           )
@@ -300,12 +278,12 @@ export default function Kitchen() {
       </div>
 
       <div className="mt-4 grid gap-4 md:mt-6 md:grid-cols-2 xl:grid-cols-4 lg:gap-5">
-        {columns.map(([key, title, statuses]) => {
+        {columns.map(([key, title, statuses, Icon]) => {
           const list = visible.filter((tk) => statuses.includes(tk.status))
           return (
-            <section key={key} ref={(node) => { columnRefs.current[key] = node }} aria-labelledby={`col-${key}`} className={`glass min-w-0 scroll-mt-24 rounded-[1.75rem] p-2 sm:p-3 ${tab === key ? '' : 'hidden md:block'}`}>
+            <section key={key} aria-labelledby={`col-${key}`} className={`glass min-w-0 rounded-[1.75rem] p-2 sm:p-3 ${tab === key ? '' : 'hidden md:block'}`}>
               <h2 id={`col-${key}`} className="hidden items-center justify-between px-1 pb-3 font-bold md:flex">
-                {title}
+                <span className="flex items-center gap-2"><Icon size={17} className="text-muted-foreground" aria-hidden="true" />{title}</span>
                 <span className="tabular grid h-7 min-w-7 place-items-center rounded-full bg-card px-2 text-sm">{list.length}</span>
               </h2>
               <div className="space-y-3">
