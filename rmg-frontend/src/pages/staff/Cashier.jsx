@@ -475,7 +475,7 @@ export default function Cashier({ tableIds = null, embedded = false, onPayForTab
   const [choosingTable, setChoosingTable] = useState(false)
   const mine = allBills.filter((b) => !tableIds || tableIds.includes(b.tableId))
   const bills = mine.filter((b) => !b.closed)
-  const [selectedId, setSelectedId] = useState(() => params.get('bill') ?? (embedded ? null : bills[0]?.id))
+  const [selectedId, setSelectedId] = useState(() => params.get('bill') ?? null)
   const billFilter = params.get('filter') === 'awaiting' ? 'awaiting' : 'open'
   const setBillFilter = (next) => setParams((current) => {
     if (next === 'awaiting') current.set('filter', 'awaiting')
@@ -493,11 +493,11 @@ export default function Cashier({ tableIds = null, embedded = false, onPayForTab
     return table && bill ? { table, bill, remaining: billDue(bill) - confirmedPaid(bill) } : null
   }).filter(Boolean)
   const visibleBills = billFilter === 'awaiting' ? awaitingBills : bills
-  const selected = visibleBills.find((b) => b.id === selectedId) ?? visibleBills[0]
+  const selected = visibleBills.find((b) => b.id === selectedId) ?? null
   const awaiting = awaitingBills.length
 
   useEffect(() => {
-    const overlayOpen = choosingTable || (embedded && Boolean(selectedEmbedded))
+    const overlayOpen = choosingTable || (embedded ? Boolean(selectedEmbedded) : Boolean(selected))
     if (!overlayOpen) return undefined
     const body = document.body
     const scrollY = window.scrollY
@@ -518,7 +518,7 @@ export default function Cashier({ tableIds = null, embedded = false, onPayForTab
       body.style.overflow = previous.overflow
       window.scrollTo(0, scrollY)
     }
-  }, [choosingTable, embedded, selectedEmbedded?.id])
+  }, [choosingTable, embedded, selected?.id, selectedEmbedded?.id])
 
   return (
     <>
@@ -574,29 +574,39 @@ export default function Cashier({ tableIds = null, embedded = false, onPayForTab
               const missingPayments = b.payments.filter((payment) => payment.status === 'void' && payment.reason !== 'Taken back by the guest').length
               return (
                 <li key={b.id} className="shrink-0">
-                  <button
-                    onClick={() => setSelectedId(b.id)}
-                    aria-current={b.id === selected?.id}
-                    className={`clay-sm clay-press w-full min-w-52 cursor-pointer p-3.5 text-left transition-all ${
-                      b.id === selected?.id ? 'ring-2 ring-foreground' : 'opacity-80 hover:opacity-100'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between">
+                  <div className="clay-sm w-full min-w-52 rounded-xl p-3.5">
+                    <div className="flex items-center justify-between gap-2">
                       <span className="font-bold">{b.label}</span>
-                      {remaining === 0 && <CircleCheck size={16} className="text-success" aria-label={t('c_settled')} />}
-                      {missingPayments > 0 && <AlertTriangle size={16} className="text-red-700" aria-label={t('c_void_waiter_notice')} />}
+                      <span className="flex items-center gap-2">
+                        {remaining === 0 && <CircleCheck size={16} className="text-success" aria-label={t('c_settled')} />}
+                        {missingPayments > 0 && <AlertTriangle size={16} className="text-red-700" aria-label={t('c_void_waiter_notice')} />}
+                      </span>
                     </div>
                     <p className="tabular mt-1 text-sm text-muted-foreground">
                       {remaining === 0 ? t('c_settled') : `${t('c_remaining')}: ${formatETB(fromCents(remaining), lang)}`}
                     </p>
-                  </button>
+                    <button type="button" onClick={() => setSelectedId(b.id)} aria-haspopup="dialog" className="mt-2 min-h-9 cursor-pointer text-sm font-semibold text-primary underline underline-offset-2 hover:text-primary/80">
+                      {t('waiter_see_details')}
+                    </button>
+                  </div>
                 </li>
               )
             })}
             {billFilter === 'awaiting' && visibleBills.length === 0 && <li className="rounded-xl border border-border bg-card p-3 text-sm text-muted-foreground">{t('c_no_awaiting')}</li>}
           </ul>
         </nav>
-        {selected ? <BillDetail key={selected.id} bill={selected} onPay={addPayment} onConfirm={confirmPayment} /> : <p className="py-10 text-center text-muted-foreground">{t('k_empty')}</p>}
+        <AnimatePresence>
+          {selected && <motion.div key={selected.id} className="fixed inset-0 z-[80] grid place-items-center overflow-y-auto bg-black/55 p-3 sm:p-6" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onMouseDown={(event) => event.target === event.currentTarget && setSelectedId(null)}>
+            <motion.section role="dialog" aria-modal="true" aria-label={`${t('waiter_see_details')}: ${selected.label}`} className="flex max-h-[86vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-border bg-background shadow-2xl" initial={{ y: 16, scale: 0.99 }} animate={{ y: 0, scale: 1 }} exit={{ y: 12, scale: 0.99 }}>
+              <header className="flex shrink-0 items-center justify-between gap-3 border-b border-border bg-card px-4 py-3 sm:px-5">
+                <div className="min-w-0"><h2 className="truncate font-bold">{selected.label}</h2><p className="text-xs text-muted-foreground">{selected.id}</p></div>
+                <Button variant="secondary" size="sm" onClick={() => setSelectedId(null)}><X size={15} aria-hidden="true" />{t('dismiss')}</Button>
+              </header>
+              <div className="overflow-y-auto p-3 sm:p-4"><BillDetail key={selected.id} bill={selected} onPay={addPayment} onConfirm={confirmPayment} compact /></div>
+            </motion.section>
+          </motion.div>}
+        </AnimatePresence>
+        {!selected && visibleBills.length === 0 && billFilter !== 'awaiting' && <p className="py-10 text-center text-muted-foreground">{t('k_empty')}</p>}
       </div>}
       {/* Receipts and their registration with the Ministry of Revenues (backend only) */}
       {/* The till and the day's close, then receipts and their registration (backend only) */}

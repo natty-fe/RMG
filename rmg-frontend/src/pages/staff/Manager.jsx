@@ -78,8 +78,19 @@ const TONES = {
   danger: 'bg-danger-soft text-danger',
 }
 
-function StatCard({ icon: Icon, tone, label, value, note, spark, sparkColor = GREEN, link, onClick }) {
-  const content = (
+function StatCard({ icon: Icon, tone, label, value, note, spark, sparkColor = GREEN, link, scrollTarget, compact = false }) {
+  const content = compact ? (
+    <>
+      <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full ${TONES[tone]}`}>
+        <Icon size={15} aria-hidden="true" />
+      </span>
+      <div className="min-w-0 w-full flex-1">
+        <p className="line-clamp-2 min-h-[2.25em] whitespace-normal break-words text-[10px] font-medium leading-tight text-muted-foreground sm:text-xs">{label}</p>
+        <p className="tabular mt-1 truncate text-base font-bold leading-tight tracking-tight sm:text-xl" title={String(value)}>{value}</p>
+      </div>
+      <p className="mt-auto w-full truncate text-[9px] leading-tight text-muted-foreground sm:text-xs" title={note}>{note}</p>
+    </>
+  ) : (
     <>
       <div className="flex min-w-0 items-center gap-3">
         <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-full ${TONES[tone]}`}>
@@ -102,8 +113,12 @@ function StatCard({ icon: Icon, tone, label, value, note, spark, sparkColor = GR
       </div>
     </>
   )
-  const className = `min-w-0 rounded-[1rem] border border-border bg-card p-4 text-left shadow-[0_1px_3px_rgb(23_63_53/0.05)] ${onClick ? 'w-full cursor-pointer transition-colors hover:border-primary/40 hover:bg-muted/30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary' : ''}`
-  return onClick ? <button type="button" onClick={onClick} className={className}>{content}</button> : <div className={className}>{content}</div>
+  const className = `min-w-0 rounded-[1rem] border border-border bg-card text-left shadow-[0_1px_3px_rgb(23_63_53/0.05)] ${compact ? 'flex h-full min-h-[112px] flex-col items-start gap-1.5 p-2 sm:min-h-[132px] sm:gap-2 sm:p-3' : 'p-4'} ${scrollTarget ? 'w-full cursor-pointer transition-colors hover:border-primary/40 hover:bg-muted/30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary' : ''}`
+  return scrollTarget ? (
+    <a href={`#${scrollTarget}`} onClick={(event) => { event.preventDefault(); scrollToDashboardSection(scrollTarget) }} className={className}>
+      {content}
+    </a>
+  ) : <div className={className}>{content}</div>
 }
 
 function scrollToDashboardSection(id) {
@@ -435,11 +450,11 @@ export default function Manager({ home = false, extra = null }) {
       )}
       {home && (
         <>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            <StatCard icon={UtensilsCrossed} tone="green" label={t('rp_occupancy')} value={`${occupiedTables} / ${store.tables.length}`} note={t('fs_occupied')} onClick={() => scrollToDashboardSection('manager-occupancy')} />
-            <StatCard icon={ShoppingBag} tone="info" label={t('m_orders')} value={activeOrders.length} note={t('m_live')} onClick={() => scrollToDashboardSection('manager-recent-orders')} />
-            <StatCard icon={ChefHat} tone="gold" label={t('rp_kitchen')} value={kitchenOrders} note={t('m_team')} onClick={() => scrollToDashboardSection('manager-kitchen-orders')} />
-            <StatCard icon={Clock} tone="green" label={t('status_ready')} value={readyOrders} note={t('m_recent')} onClick={() => scrollToDashboardSection('manager-recent-orders')} />
+          <div className="grid grid-cols-4 gap-2 sm:gap-3">
+            <StatCard compact scrollTarget="manager-occupancy" icon={UtensilsCrossed} tone="green" label={t('rp_occupancy')} value={`${occupiedTables} / ${store.tables.length}`} note={t('fs_occupied')} />
+            <StatCard compact scrollTarget="manager-recent-orders" icon={ShoppingBag} tone="info" label={t('m_orders')} value={activeOrders.length} note={t('m_live')} />
+            <StatCard compact scrollTarget="manager-kitchen-orders" icon={ChefHat} tone="gold" label={t('rp_kitchen')} value={kitchenOrders} note={t('m_team')} />
+            <StatCard compact scrollTarget="manager-recent-orders" icon={Clock} tone="green" label={t('status_ready')} value={readyOrders} note={t('m_recent')} />
           </div>
           {r && (
             <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-12">
