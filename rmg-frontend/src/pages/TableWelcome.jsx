@@ -104,14 +104,19 @@ export function TableCode({ tableLabel, onJoin, waiterCalled = false, canCall = 
 // A QR scan starts a table visit only after the guest confirms they are seated here.
 export function TableConfirm({ tableLabel, onContinue, onBrowse }) {
   const { t } = useLang()
+  const bilingualButton = (english, amharic) => (
+    <span className="flex flex-wrap items-center justify-center gap-x-2 text-sm sm:text-base">
+      <span>{t(english)}</span><span aria-hidden="true">·</span><span lang="am" dir="auto">{t(amharic)}</span>
+    </span>
+  )
   return (
     <Stage table>
       <div className="mt-10 grid h-14 w-14 place-items-center rounded-full bg-primary/10 text-primary"><span className="text-xl font-bold">{tableLabel}</span></div>
       <div className="mt-7 w-full">
         <h1 className="font-display text-xl font-bold sm:text-2xl">{t('table_confirm_title').replace('{table}', tableLabel)}</h1>
         <p lang="am" className="mt-1 text-lg font-semibold text-foreground" dir="auto">{t('table_confirm_title_am').replace('{table}', tableLabel)}</p>
-        <Button className="mt-5 w-full" onClick={onContinue}>{t('table_confirm_action')}</Button>
-        <Button variant="secondary" className="mt-2 w-full" onClick={onBrowse}>{t('table_confirm_browse')}</Button>
+        <Button className="mt-5 w-full" onClick={onContinue}>{bilingualButton('table_confirm_action_en', 'table_confirm_action_am')}</Button>
+        <Button variant="secondary" className="mt-2 w-full" onClick={onBrowse}>{bilingualButton('table_confirm_browse_en', 'table_confirm_browse_am')}</Button>
       </div>
     </Stage>
   )

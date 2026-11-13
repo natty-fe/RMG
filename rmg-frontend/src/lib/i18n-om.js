@@ -835,6 +835,8 @@ export default {
   table_confirm_title: 'Gabatee {table} irratti teessitanii?',
   table_confirm_action: 'Gabatee kanaan itti fufi',
   table_confirm_browse: 'Dura menu ilaali',
+  table_confirm_action_am: 'ከዚህ ጠረጴዛ ቀጥል',
+  table_confirm_browse_am: 'መጀመሪያ ምናሌውን ይመልከቱ',
   table_join_required: 'Ajaja kee erguuf gabatee kana irratti galmaa’i.',
   header_seated: 'Gabatee irra taa’eera',
   pay_this_table: 'Gabatee kanaaf kaffali',
