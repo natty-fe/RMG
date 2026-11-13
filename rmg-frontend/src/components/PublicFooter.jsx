@@ -6,8 +6,8 @@ import { useLang } from '../lib/i18n'
 export default function PublicFooter({ staff = false, standalone = false }) {
   const { t } = useLang()
   const infoPath = (slug) => standalone ? `/${slug}` : staff ? `/staff/${slug}` : `/${slug}`
-  // Only a build that was told where the marketing site lives links to it
-  const marketingUrl = import.meta.env.VITE_MARKETING_URL || (import.meta.env.DEV ? 'http://localhost:5180' : '')
+  const marketingUrl = import.meta.env.VITE_MARKETING_URL || (import.meta.env.DEV ? 'http://localhost:5180' : 'https://rmg-wuk3.vercel.app')
+  const restaurantServicesUrl = new URL('/register', marketingUrl).toString()
   const email = import.meta.env.VITE_RMG_CONTACT_EMAIL
   const telegram = import.meta.env.VITE_RMG_TELEGRAM_URL
   const socials = [
@@ -28,7 +28,7 @@ export default function PublicFooter({ staff = false, standalone = false }) {
           <nav aria-label={t('footer_nav')} className="flex flex-col items-start gap-1">
             <h2 className="mb-2 text-sm font-semibold text-accent">{t('footer_explore')}</h2>
             {!staff && <Link to="/restaurants" className="inline-flex min-h-10 items-center text-sm hover:text-accent">{t('footer_browse')}</Link>}
-            {!staff && marketingUrl && <a href={marketingUrl} className="inline-flex min-h-10 items-center text-sm font-semibold text-accent hover:underline">{t('footer_restaurant_signup')}</a>}
+            {!staff && <a href={restaurantServicesUrl} className="inline-flex min-h-10 items-center gap-1 text-sm font-semibold text-accent hover:underline">{t('footer_restaurant_signup')} <ArrowUpRight size={14} aria-hidden="true" /></a>}
             {staff && <Link to="/staff" className="inline-flex min-h-10 items-center text-sm hover:text-accent">{t('footer_staff')}</Link>}
             <Link to={infoPath('help')} className="inline-flex min-h-10 items-center text-sm hover:text-accent">{t('footer_help')}</Link>
             <Link to={infoPath('terms')} className="inline-flex min-h-10 items-center text-sm hover:text-accent">{t('footer_terms')}</Link>

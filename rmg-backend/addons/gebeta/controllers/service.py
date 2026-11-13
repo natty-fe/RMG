@@ -11,7 +11,7 @@ Who may do what:
 * kitchen and barista: accept, reject, start and finish tickets;
 * waiters and managers: send orders, mark food served, move, merge and split tables;
 * waiters and cashiers: mark paid tables for cleaning;
-* cashiers: record and verify payments, and void unchecked payments;
+* waiters: record payments for their assigned tables; cashiers verify, void, and reverse payments;
 * managers: discounts and comps, with a reason.
 """
 
@@ -27,6 +27,7 @@ from ..models.service import KITCHEN_MOVES, LIVE, MOVES
 from .main import _branch, _is_staff, _staff, public_input, staff_branch
 
 TAKES_PAYMENT = {'cashier'}
+RECORDS_PAYMENT = {'waiter', 'cashier'}
 SERVES = {'waiter', 'cashier', 'manager', 'kitchen', 'barista'}
 KEY = re.compile(r'^[\w|:.\-"\s]{1,160}$')
 REF = re.compile(r'^[A-Za-z0-9_-]{4,40}$')  # a telebirr or bank transaction number
@@ -461,9 +462,15 @@ class GebetaService(http.Controller):
     # --- Paying ---------------------------------------------------------------------------------
     @http.route('/gebeta/payment/add', type='json', auth='user', methods=['POST'], csrf=False)
     def add_payment(self, bill, payment):
-        user, config = self._cashier_branch()
+        user, config = self._staff_branch(RECORDS_PAYMENT)
+        roles = _roles(user)
+        if roles & {'manager', 'owner'}:
+            raise AccessError(_('Payment actions are available to waiters and cashiers only.'))
+        is_cashier = 'cashier' in roles
         config.gebeta_lock_branch()
         order = _bill(config, bill)
+        if not is_cashier and (not order.table_id or order.table_id.gebeta_waiter_id.gebeta_staff_id != user.gebeta_staff_id):
+            raise AccessError(_('Waiters can only record payments for their assigned tables.'))
         if order.state != 'draft':
             raise UserError(_('This bill is already closed.'))
         key = str(payment.get('key') or '')[:160]
@@ -489,7 +496,7 @@ class GebetaService(http.Controller):
                 'ref': _reference(payment.get('ref'), payment.get('provider'), config) if digital else None,
                 'provider': payment.get('provider') if digital else False,
             })
-            if method == 'cash':  # cash is counted at the till, so it is confirmed straight away
+            if method == 'cash' and is_cashier:  # a waiter records cash; the cashier confirms it at the till
                 p.gebeta_confirm()
             _settle_calls(order)
             _close_if_done(order)
@@ -556,7 +563,7 @@ class GebetaService(http.Controller):
     @http.route('/gebeta/guest/pay', type='json', auth='public', methods=['POST'], csrf=False)
     @public_input
     def guest_pay(self, branch, table, visit, amount, ref=None, provider=None):
-        """A guest says they paid from their phone. The waiter checks and confirms it."""
+        """A guest says they paid from their phone. A cashier checks and confirms it."""
         config = _branch(branch)
         settings = config.gebeta_get_settings()
         if not (settings['guestPay'] and settings['digital']):
@@ -606,7 +613,7 @@ class GebetaService(http.Controller):
     @http.route('/gebeta/guest/pay/cancel', type='json', auth='public', methods=['POST'], csrf=False)
     @public_input
     def guest_pay_cancel(self, branch, table, visit, ref):
-        """The guest tapped "I've paid" by mistake: they take it back before the waiter checks it."""
+        """The guest tapped "I've paid" by mistake: they take it back before the cashier checks it."""
         config = _branch(branch)
         t = _guest_table(config, table, visit)
         order = _open_bill(t, visit_scoped=True)

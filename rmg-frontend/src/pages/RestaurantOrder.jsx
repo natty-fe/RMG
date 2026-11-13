@@ -1,7 +1,7 @@
 import { memo, useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import { motion, AnimatePresence, useMotionValue, useTransform } from 'framer-motion'
-import { MessageSquareWarning, ArrowLeft, ArrowRight, Plus, Minus, ShoppingBag, ClipboardList, X, CircleCheck, Clock, ChefHat, AlertTriangle, Utensils, Bell, BellRing, Receipt, Smartphone, Check, Trash2, Search, Info, MapPin, ConciergeBell, QrCode, UserRound, SlidersHorizontal, ChevronDown, Printer } from 'lucide-react'
+import { MessageSquareWarning, ArrowLeft, ArrowRight, ArrowUpRight, Mail, Plus, Minus, ShoppingBag, ClipboardList, X, CircleCheck, Clock, ChefHat, AlertTriangle, Utensils, Bell, BellRing, Receipt, Smartphone, Check, Trash2, Search, Info, MapPin, ConciergeBell, QrCode, UserRound, SlidersHorizontal, ChevronDown, Printer } from 'lucide-react'
 import GuestUpdates from '../components/GuestUpdates'
 import { UpdatesBell } from '../components/GuestHeaderMenus'
 import { LangToggle, Button, StatusBadge, Logo } from '../components/ui'
@@ -12,7 +12,7 @@ import { useLang, formatETB } from '../lib/i18n'
 import { formatDateTime } from '../lib/dates'
 import { useCart, CartProvider } from '../lib/cart'
 import { useDialog } from '../lib/useDialog'
-import { TableCode, TableConfirm, TableRating } from './TableWelcome'
+import { TableCode, TableConfirm, TableRating, GuestLanguageHint } from './TableWelcome'
 import ReportDialog from '../components/ReportDialog'
 import { WhereToFind } from '../components/Maps'
 import { demoDirectory, guestReport } from '../lib/platform'
@@ -25,6 +25,23 @@ import { shortages, plateNeeds, inStock, dishOut, ingredientName } from '../lib/
 import { DishImage } from '../components/FoodArt'
 import PhotoCarousel from '../components/PhotoCarousel'
 import GuestThemeToggle, { useGuestTheme } from '../components/GuestThemeToggle'
+
+// Show VAT-inclusive amounts to guests while keeping the unchanged base prices for the server.
+const guestVatRate = (tax) => tax?.vatRegistered ? Number(tax.vatRate) || Number(tax.taxRate) || 0 : 0
+
+const guestPrice = (amount, tax) => {
+  const value = Number(amount) || 0
+  const rate = guestVatRate(tax)
+  if (!rate || tax?.pricesIncludeVat) return value
+  return Math.round(value * (1 + rate / 100) * 100) / 100
+}
+
+function GuestVatNote({ tax, className = '' }) {
+  const { t } = useLang()
+  const rate = guestVatRate(tax)
+  if (!(rate > 0)) return null
+  return <p className={`text-xs leading-5 text-muted-foreground ${className}`}>{t('guest_vat_included').replace('{rate}', String(rate))}{Number(tax.serviceCharge) > 0 ? ` ${t('guest_service_charge_separate')}` : ''}</p>
+}
 
 // The panel, mounted only while open, so focus moves into it and goes back to what opened it
 function SheetPanel({ onClose, label, children, footer, hero, expandOnScroll }) {
@@ -199,7 +216,7 @@ const toPlate = (l) => ({ itemId: l.itemId, optionId: l.optionId, removed: l.rem
 function ItemSheet({ item: picked, editing, stock, onClose, canOrder = true, onSubmitDish, submitting = false }) {
   const { t, pick, lang } = useLang()
   const { add, remove, lines } = useCart()
-  const { menu, ingredients } = useStore()
+  const { menu, ingredients, tax } = useStore()
   // Follow the live menu, so a choice the manager adds shows up while the sheet is open
   const item = picked && (menu.find((m) => m.id === picked.id) ?? picked)
   const ingName = (id) => ingredientName(ingredients, id)
@@ -291,7 +308,7 @@ function ItemSheet({ item: picked, editing, stock, onClose, canOrder = true, onS
             <QtyStepper value={qty} onChange={(v) => setQty(Math.max(1, v))} label={t('item_qty')} />
             <Button className="flex-1" disabled={!canAdd || submitting} onClick={onSubmitDish && !editing ? submitDish : save}>
               <span>{submitting ? t('cart_placing') : onSubmitDish && !editing ? t('cart_place') : editing ? t('item_save') : t('menu_add')}</span>
-              {!submitting && <> · <span className="tabular whitespace-nowrap">{formatETB(unit * qty, lang)}</span></>}
+              {!submitting && <> · <span className="tabular whitespace-nowrap">{formatETB(guestPrice(unit * qty, tax), lang)}</span></>}
             </Button>
           </div>
           {submitError && <p role="alert" className="mt-2 text-sm font-semibold text-red-800">{submitError}</p>}
@@ -324,7 +341,7 @@ function ItemSheet({ item: picked, editing, stock, onClose, canOrder = true, onS
                   }`}
                 >
                   {pick(c.name)}
-                  {c.price !== 0 && <span className="tabular ml-1 font-semibold opacity-75">{c.price > 0 ? '+' : '−'}{formatETB(Math.abs(c.price), lang)}</span>}
+                  {c.price !== 0 && <span className="tabular ml-1 font-semibold opacity-75">{c.price > 0 ? '+' : '−'}{formatETB(guestPrice(Math.abs(c.price), tax), lang)}</span>}
                 </button>
               )
             })}
@@ -405,7 +422,7 @@ function ItemSheet({ item: picked, editing, stock, onClose, canOrder = true, onS
                   >
                     <Plus size={15} aria-hidden="true" />
                     {pick(u.name)}
-                    {!out && <span className="tabular opacity-75">+{formatETB(u.price, lang)}</span>}
+                    {!out && <span className="tabular opacity-75">+{formatETB(guestPrice(u.price, tax), lang)}</span>}
                   </button>
                 )
               return (
@@ -426,7 +443,7 @@ function ItemSheet({ item: picked, editing, stock, onClose, canOrder = true, onS
                     <Plus size={15} />
                   </button>
                   <span className="ml-1">× {pick(u.name)}</span>
-                  <span className="tabular opacity-80">+{formatETB(u.price * count, lang)}</span>
+                  <span className="tabular opacity-80">+{formatETB(guestPrice(u.price * count, tax), lang)}</span>
                 </span>
               )
             })}
@@ -496,7 +513,7 @@ function plateText(l, pick, t, ingName) {
 function CartSheet({ open, onClose, mode, stock, onPlaced, onEdit }) {
   const { t, pick, lang } = useLang()
   const { lines, setQty, remove, subtotal, clear, gone } = useCart()
-  const { menu, ingredients } = useStore()
+  const { menu, ingredients, tax } = useStore()
   const ingName = (id) => ingredientName(ingredients, id)
   const [note, setNote] = useState('')
   const [placing, setPlacing] = useState(false)
@@ -568,7 +585,7 @@ function CartSheet({ open, onClose, mode, stock, onPlaced, onEdit }) {
                     <div className="min-w-0">
                       <p className="font-semibold">{pick(l.name)}</p>
                       {plateText(l, pick, t, ingName) && <p className="text-sm text-muted-foreground">{plateText(l, pick, t, ingName)}</p>}
-                      <p className="tabular mt-1 text-sm font-semibold">{formatETB(l.unitPrice * l.qty, lang)}</p>
+                      <p className="tabular mt-1 text-sm font-semibold">{formatETB(guestPrice(l.unitPrice * l.qty, tax), lang)}</p>
                     </div>
                     <QtyStepper value={l.qty} onChange={(v) => setQty(l.key, v)} label={`${t('item_qty')} · ${pick(l.name)}`} />
                   </div>
@@ -621,9 +638,10 @@ function CartSheet({ open, onClose, mode, stock, onPlaced, onEdit }) {
           )}
 
           <div className="mt-6 flex items-center justify-between text-lg font-bold">
-            <span>{t('cart_subtotal')}</span>
-            <span className="tabular">{formatETB(subtotal, lang)}</span>
+            <span>{tax?.vatRegistered ? t('vat_after') : t('cart_subtotal')}</span>
+            <span className="tabular">{formatETB(guestPrice(subtotal, tax), lang)}</span>
           </div>
+          <GuestVatNote tax={tax} className="mt-1" />
           <p className="mt-1 text-sm text-muted-foreground">{gone.length ? t('cart_gone_fix') : short.length ? t('stock_fix_first') : t('cart_pay_note')}</p>
           {placeError && (
             <p role="alert" className="mt-3 rounded-xl bg-danger-soft p-3 text-sm font-semibold text-primary">
@@ -642,6 +660,7 @@ function CartSheet({ open, onClose, mode, stock, onPlaced, onEdit }) {
 function CartSidebar({ onReview }) {
   const { t, pick, lang } = useLang()
   const { lines, setQty, remove, subtotal, count } = useCart()
+  const { tax } = useStore()
   return (
     <section className="sticky top-24 overflow-hidden rounded-2xl border border-border bg-white">
       <header className="flex items-center justify-between border-b border-border px-5 py-4">
@@ -654,12 +673,13 @@ function CartSidebar({ onReview }) {
         <>
           <ul className="max-h-[min(52vh,560px)] divide-y divide-border overflow-y-auto px-5">
             {lines.map((line) => <li key={line.key} className="flex items-center gap-3 py-4">
-              <span className="min-w-0 flex-1"><b className="block truncate text-sm">{pick(line.name)}</b>{(line.option || line.upgrades?.length > 0) && <span className="block truncate text-xs text-muted-foreground">{[line.option && pick(line.option.name), ...(line.upgrades ?? []).map((upgrade) => pick(upgrade.name))].filter(Boolean).join(' · ')}</span>}<span className="tabular mt-1 block text-sm font-semibold">{formatETB(line.unitPrice * line.qty, lang)}</span></span>
+              <span className="min-w-0 flex-1"><b className="block truncate text-sm">{pick(line.name)}</b>{(line.option || line.upgrades?.length > 0) && <span className="block truncate text-xs text-muted-foreground">{[line.option && pick(line.option.name), ...(line.upgrades ?? []).map((upgrade) => pick(upgrade.name))].filter(Boolean).join(' · ')}</span>}<span className="tabular mt-1 block text-sm font-semibold">{formatETB(guestPrice(line.unitPrice * line.qty, tax), lang)}</span></span>
               <QtyStepper value={line.qty} onChange={(value) => value < 1 ? remove(line.key) : setQty(line.key, value)} label={`${t('item_qty')} · ${pick(line.name)}`} />
             </li>)}
           </ul>
           <div className="border-t border-border bg-muted/40 p-5">
-            <div className="flex items-center justify-between font-bold"><span>{t('cart_subtotal')}</span><span className="tabular">{formatETB(subtotal, lang)}</span></div>
+            <div className="flex items-center justify-between font-bold"><span>{tax?.vatRegistered ? t('vat_after') : t('cart_subtotal')}</span><span className="tabular">{formatETB(guestPrice(subtotal, tax), lang)}</span></div>
+            <GuestVatNote tax={tax} className="mt-1" />
             <p className="mt-1 text-xs text-muted-foreground">{t('cart_pay_note')}</p>
           <Button className="mt-4 w-full rounded-xl" disabled={!count} onClick={onReview}>{t('cart_review')} <ArrowRight size={17} /></Button>
           </div>
@@ -682,18 +702,19 @@ function useNow(on) {
 }
 
 // The table's running bill on the guest's phone: call the waiter, or pay digitally for the waiter to confirm
-function TableBill({ tableId, restaurant, tableLabel }) {
+function TableBill({ tableId, restaurant, tableLabel, invoiceFormOpen, setInvoiceFormOpen }) {
   const { t, lang, pick } = useLang()
   const { billFor, guestPay, guestPayCancel, requestTaxInvoice, settings, tax, tickets } = useStore()
   const [paying, setPaying] = useState(false)
   const [mode, setMode] = useState('full')
+  const [people, setPeople] = useState(2)
+  const [selectedItems, setSelectedItems] = useState([])
   const [custom, setCustom] = useState('')
   const [chosen, setProvider] = useState(null)
   const provider = chosen ?? settings.providers[0]?.id
   const account = settings.providers.find((p) => p.id === provider)?.account
   const [txn, setTxn] = useState('')
   const [submitting, setSubmitting] = useState(false)
-  const [invoiceFormOpen, setInvoiceFormOpen] = useState(false)
   const [invoiceSaving, setInvoiceSaving] = useState(false)
   const [invoiceError, setInvoiceError] = useState('')
   const [invoiceBuyer, setInvoiceBuyer] = useState({ name: '', address: '', tin: '', vatRegistrationNumber: '' })
@@ -705,13 +726,25 @@ function TableBill({ tableId, restaurant, tableLabel }) {
   const paid = confirmedPaid(bill)
   const pending = pendingPaid(bill)
   const open = due - paid - pending
+  const ownPaymentRefs = myPayments()
+  const ownPaymentTotal = (bill.payments ?? [])
+    .filter((p) => p.payer === 'guest' && ownPaymentRefs.includes(p.ref) && ['initiated', 'confirmed'].includes(p.status))
+    .reduce((sum, p) => sum + p.amount, 0)
   // A ticket marked ready is not served yet. Wait until every table ticket is completed.
   const waitingForService = (tickets ?? []).some((ticket) => ticket.tableId === tableId && ['pending', 'accepted', 'preparing', 'ready'].includes(ticket.status))
   const canPay = !waitingForService
   const typed = Number(custom)
   const customBad = mode === 'custom' && custom !== '' && (!Number.isFinite(typed) || typed <= 0)
   const customCapped = mode === 'custom' && Number.isFinite(typed) && toCents(typed) > open
-  const amount = mode === 'full' ? open : Math.min(toCents(Number.isFinite(typed) ? typed : 0), open)
+  const equalShare = Math.max(0, Math.ceil(due / people) - ownPaymentTotal)
+  const splitItems = (bill.items ?? []).filter((item) => !item.fixed)
+  const itemTotal = splitItems.reduce((sum, item) => sum + toCents(item.price), 0)
+  const selectedItemTotal = splitItems.filter((item) => selectedItems.includes(item.id)).reduce((sum, item) => sum + toCents(item.price), 0)
+  const itemShareTarget = selectedItemTotal > 0 && itemTotal > 0
+    ? selectedItemTotal + Math.round((due - itemTotal) * selectedItemTotal / itemTotal)
+    : 0
+  const itemShare = Math.max(0, itemShareTarget - ownPaymentTotal)
+  const amount = mode === 'full' ? open : mode === 'equal' ? Math.min(open, equalShare) : mode === 'items' ? Math.min(open, itemShare) : Math.min(toCents(Number.isFinite(typed) ? typed : 0), open)
   const goodTxn = /^[A-Za-z0-9_-]{4,40}$/.test(txn.trim())
   const firstOrderTime = (tickets ?? [])
     .filter((ticket) => ticket.tableId === tableId && ticket.createdAt)
@@ -765,10 +798,10 @@ function TableBill({ tableId, restaurant, tableLabel }) {
             )})}
           </ul>
           <dl className="mt-4 space-y-2 border-t border-dashed border-border pt-4 text-sm">
-            <div className="flex justify-between gap-3"><dt className="text-muted-foreground">{t('cart_subtotal')}</dt><dd className="tabular">{formatETB(subtotal, lang)}</dd></div>
+            <div className="flex justify-between gap-3"><dt className="text-muted-foreground">{t('vat_net')}</dt><dd className="tabular">{formatETB(subtotal, lang)}</dd></div>
             {taxAmount > 0 && <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Tax ({taxRate}%){tax?.pricesIncludeVat ? <> &middot; {t('vat_included')}</> : ''}</dt><dd className="tabular">{formatETB(taxAmount, lang)}</dd></div>}
             {Number(breakdown.service) > 0 && <div className="flex justify-between gap-3"><dt className="text-muted-foreground">{t('vat_service')} ({tax?.serviceCharge}%)</dt><dd className="tabular">{formatETB(breakdown.service, lang)}</dd></div>}
-            <div className="flex justify-between gap-3 border-t border-border pt-3 text-base font-bold"><dt>{t('c_due')}</dt><dd className="tabular">{formatETB(fromCents(due), lang)}</dd></div>
+            <div className="flex justify-between gap-3 border-t border-border pt-3 text-base font-bold"><dt>{t('vat_after')}</dt><dd className="tabular">{formatETB(fromCents(due), lang)}</dd></div>
             {paid > 0 && <div className="flex justify-between gap-3 text-success"><dt>{t('c_paid')}</dt><dd className="tabular">− {formatETB(fromCents(paid), lang)}</dd></div>}
             <div className="flex justify-between gap-3 rounded-xl bg-muted px-3 py-3 text-base font-bold"><dt>{t('c_remaining')}</dt><dd className="tabular text-primary">{formatETB(fromCents(due - paid), lang)}</dd></div>
           </dl>
@@ -779,13 +812,8 @@ function TableBill({ tableId, restaurant, tableLabel }) {
         <p className="rounded-xl bg-success-soft p-3 text-sm font-semibold text-success" role="status">
           {t('tax_invoice_requested')} · {bill.invoiceBuyer.name} · TIN: {bill.invoiceBuyer.tin}
         </p>
-      ) : !settled && !bill.closed && tax?.vatRegistered ? (
+      ) : invoiceFormOpen && !settled && !bill.closed && tax?.vatRegistered ? (
         <section className="rounded-2xl border border-border bg-card p-4">
-          {!invoiceFormOpen ? (
-            <Button variant="secondary" className="w-full" onClick={() => setInvoiceFormOpen(true)}>
-              <Receipt size={17} aria-hidden="true" /> {t('tax_invoice_request')}
-            </Button>
-          ) : (
             <form className="space-y-3" onSubmit={async (e) => {
               e.preventDefault()
               if (invoiceSaving) return
@@ -804,7 +832,6 @@ function TableBill({ tableId, restaurant, tableLabel }) {
               {invoiceError && <p role="alert" className="text-sm font-semibold text-primary">{invoiceError}</p>}
               <div className="flex gap-2"><Button type="button" variant="ghost" className="flex-1" onClick={() => { setInvoiceFormOpen(false); setInvoiceError('') }}>{t('qr_cancel')}</Button><Button type="submit" className="flex-1" disabled={invoiceSaving}>{invoiceSaving ? t('cart_placing') : t('tax_invoice_submit')}</Button></div>
             </form>
-          )}
         </section>
       ) : null}
 
@@ -815,9 +842,22 @@ function TableBill({ tableId, restaurant, tableLabel }) {
           <Clock size={16} className="mt-0.5 shrink-0" aria-hidden="true" /> {formatETB(fromCents(pending), lang)} · {t('pay_waiting')}
         </p>
       )}
+      {(bill.payments ?? [])
+        .filter((p) => (p.status === 'void' && p.reason !== 'Taken back by the guest') || (p.status === 'confirmed' && !settled))
+        .map((p) => p.status === 'void' ? (
+          <div key={p.key} className="rounded-xl border border-red-200 bg-red-50 p-3 text-red-800" role="alert">
+            <p className="flex items-center gap-2 font-bold"><AlertTriangle size={17} aria-hidden="true" />{t('notify_void_t')}</p>
+            <p className="mt-1 text-sm">{t('notify_void_d')}</p>
+          </div>
+        ) : (
+          <div key={p.key} className="rounded-xl border border-success/20 bg-success-soft p-3 text-success" role="status">
+            <p className="flex items-center gap-2 font-bold"><CircleCheck size={17} aria-hidden="true" />{t('notify_paid_t')}</p>
+            <p className="mt-1 text-sm">{t('notify_paid_d')}</p>
+          </div>
+        ))}
       {/* "I've paid" sent from this phone by mistake: take it back before the waiter checks it */}
       {(bill.payments ?? [])
-        .filter((p) => p.payer === 'guest' && p.status === 'initiated' && myPayments().includes(p.ref))
+        .filter((p) => p.payer === 'guest' && p.status === 'initiated' && ownPaymentRefs.includes(p.ref))
         .map((p) => (
           <Button key={p.key} size="sm" variant="ghost" className="mt-2 w-full" onClick={() => guestPayCancel(tableId, p.ref)}>
             {t('pay_mistake')} · <span className="tabular">{formatETB(fromCents(p.amount), lang)}</span>
@@ -825,17 +865,23 @@ function TableBill({ tableId, restaurant, tableLabel }) {
         ))}
 
       {settled ? (
-        <p className="mt-4 flex items-center justify-center gap-2 rounded-xl bg-success-soft p-3 font-bold text-success">
-          <CircleCheck size={18} aria-hidden="true" /> {t('c_settled')}
-        </p>
+        <div className="mt-4 rounded-xl border border-success/20 bg-success-soft p-3 text-success" role="status">
+          <p className="flex items-center justify-center gap-2 font-bold"><CircleCheck size={18} aria-hidden="true" />{t('notify_paid_t')}</p>
+          <p className="mt-1 text-center text-sm">{t('notify_paid_d')}</p>
+        </div>
       ) : !canPay ? (
         <p className="mt-4 text-sm text-muted-foreground">{t('pay_after_ready')}</p>
       ) : (
         <div className="mt-4 space-y-2">
           {settings.guestPay && settings.digital && open > 0 && (
-            <Button variant="secondary" className="w-full" onClick={() => setPaying(!paying)} aria-expanded={paying}>
-              <Smartphone size={18} aria-hidden="true" /> {t('pay_phone')}
-            </Button>
+            <div className="space-y-2">
+              <Button variant="secondary" className="w-full" onClick={() => setPaying(!paying)} aria-expanded={paying}>
+                <Smartphone size={18} aria-hidden="true" /> {t('pay_phone')}
+              </Button>
+              <Button variant="ghost" className="w-full border border-border" onClick={() => { setMode('equal'); setPaying(true) }} aria-expanded={paying}>
+                <UserRound size={18} aria-hidden="true" /> {t('guest_pay_split_equal')}
+              </Button>
+            </div>
           )}
           <AnimatePresence>
             {paying && open > 0 && (
@@ -858,7 +904,8 @@ function TableBill({ tableId, restaurant, tableLabel }) {
                 }}
               >
                 <fieldset className="rounded-xl bg-muted p-3">
-                  <legend className="sr-only">{t('pay_amount')}</legend>
+                  <legend className="w-full pb-2 text-sm font-bold">{t('guest_pay_split_title')}</legend>
+                  <p className="mb-2 text-xs leading-5 text-muted-foreground">{t('guest_split_hint')}</p>
                   <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3">
                     <span className="flex items-center gap-2">
                       <input type="radio" name="pay-mode" checked={mode === 'full'} onChange={() => setMode('full')} className="h-4 w-4 accent-[var(--color-primary)]" />
@@ -868,8 +915,48 @@ function TableBill({ tableId, restaurant, tableLabel }) {
                   </label>
                   <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3">
                     <span className="flex items-center gap-2">
+                      <input type="radio" name="pay-mode" checked={mode === 'equal'} onChange={() => setMode('equal')} className="h-4 w-4 accent-[var(--color-primary)]" />
+                      {t('guest_pay_split_equal')}
+                    </span>
+                    <span className="tabular font-semibold">{formatETB(fromCents(Math.min(open, equalShare)), lang)}</span>
+                  </label>
+                  {mode === 'equal' && (
+                    <div className="ml-6 mt-1">
+                      <div className="flex min-h-11 items-center justify-between gap-3">
+                        <span className="text-sm">{t('guest_split_people')}</span>
+                        <div className="inline-flex items-center rounded-xl bg-card">
+                          <button type="button" aria-label={t('fp_less')} onClick={() => setPeople((n) => Math.max(2, n - 1))} className="grid h-10 w-10 place-items-center"><Minus size={15} /></button>
+                          <span className="tabular w-8 text-center font-bold">{people}</span>
+                          <button type="button" aria-label={t('fp_more')} onClick={() => setPeople((n) => Math.min(20, n + 1))} className="grid h-10 w-10 place-items-center"><Plus size={15} /></button>
+                        </div>
+                      </div>
+                      <p className="text-xs text-muted-foreground">{t('pay_equal_desc')}</p>
+                    </div>
+                  )}
+                  {splitItems.length > 0 && <>
+                    <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3">
+                      <span className="flex items-center gap-2">
+                        <input type="radio" name="pay-mode" checked={mode === 'items'} onChange={() => setMode('items')} className="h-4 w-4 accent-[var(--color-primary)]" />
+                        {t('guest_pay_split_items')}
+                      </span>
+                      <span className="tabular font-semibold">{formatETB(fromCents(Math.min(open, itemShare)), lang)}</span>
+                    </label>
+                    {mode === 'items' && (
+                      <div className="ml-6 mt-1 space-y-2">
+                        <p className="text-xs text-muted-foreground">{t('pay_items_desc')}</p>
+                        {splitItems.map((item) => (
+                          <label key={item.id} className="flex min-h-10 cursor-pointer items-center justify-between gap-3 text-sm">
+                            <span className="flex items-center gap-2"><input type="checkbox" checked={selectedItems.includes(item.id)} onChange={() => setSelectedItems((items) => items.includes(item.id) ? items.filter((id) => id !== item.id) : [...items, item.id])} className="h-4 w-4 accent-[var(--color-primary)]" />{pick(item.name)}</span>
+                            <span className="tabular">{formatETB(item.price, lang)}</span>
+                          </label>
+                        ))}
+                      </div>
+                    )}
+                  </>}
+                  <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3">
+                    <span className="flex items-center gap-2">
                       <input type="radio" name="pay-mode" checked={mode === 'custom'} onChange={() => setMode('custom')} className="h-4 w-4 accent-[var(--color-primary)]" />
-                      {t('pay_amount')}
+                      {t('guest_pay_split_custom')}
                     </span>
                     <input
                       inputMode="decimal"
@@ -1169,7 +1256,7 @@ function RestaurantBanner({ restaurant, isTable, tableLabel, waiter, report, dar
 }
 
 // One dish on the menu. Memoized, so adding a dish re-renders only that card rather than the whole menu.
-const DishCard = memo(function DishCard({ item, index, out, canOrder, isTable, added, onAdd, onOpen, onAbout }) {
+const DishCard = memo(function DishCard({ item, index, out, canOrder, isTable, added, onAdd, onOpen, onAbout, tax }) {
   const { t, pick, lang } = useLang()
   const open = item.available && !out
   const simple = isSimple(item)
@@ -1184,7 +1271,7 @@ const DishCard = memo(function DishCard({ item, index, out, canOrder, isTable, a
         <div className={`guest-menu-item-image relative aspect-[4/3] overflow-hidden bg-muted ${!isTable ? 'guest-takeaway-image' : ''}`}>
           <DishImage item={item} size="h-full w-full" shape="rounded-none" sizes="(min-width: 1280px) 22vw, (min-width: 1024px) 30vw, (min-width: 360px) 50vw, 100vw" className={`aspect-auto shadow-none ${open ? '' : 'opacity-50 grayscale'}`} />
           <span className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/45 to-transparent" aria-hidden="true" />
-          <span className="dish-price tabular absolute bottom-3 left-3 rounded-full bg-white/95 px-3 py-1 text-sm font-bold text-foreground shadow-sm">{formatETB(item.price, lang)}</span>
+          <span className="dish-price tabular absolute bottom-3 left-3 rounded-full bg-white/95 px-3 py-1 text-sm font-bold text-foreground shadow-sm">{formatETB(guestPrice(item.price, tax), lang)}</span>
           {!open && <span className="absolute left-3 top-3 rounded-full bg-white/95 px-2.5 py-1 text-xs font-bold text-muted-foreground">{t('menu_unavailable')}</span>}
         </div>
         <div className="px-3 pt-3 sm:px-4 sm:pt-3.5">
@@ -1254,13 +1341,14 @@ function GuestTableActions({ ordersTo, waiterTo, billTo, waiterCalled, canCall, 
   </nav>
 }
 
-function GuestTableSubpage({ title, restaurant, tableLabel, backTo, darkTheme, children }) {
+function GuestTableSubpage({ title, restaurant, tableLabel, backTo, darkTheme, headerAction, children }) {
   const { t, pick } = useLang()
   return <div className={`guest guest-order min-h-dvh ${darkTheme ? 'guest-dark' : ''}`}>
     <header className="glass sticky top-0 z-40 border-x-0 border-t-0">
       <div className="mx-auto flex min-h-14 max-w-3xl items-center gap-3 px-4 py-2">
         <Button as={Link} to={backTo} variant="secondary" size="sm" aria-label={t('nav_back')}><ArrowLeft size={18} /></Button>
         <div className="min-w-0 flex-1"><h1 className="truncate font-bold">{title}</h1><p className="truncate text-sm text-muted-foreground">{pick(restaurant.name)} · {t('menu_table')} {tableLabel}</p></div>
+        {headerAction}
         <LangToggle compact />
       </div>
     </header>
@@ -1285,7 +1373,7 @@ function RestaurantPage({ scope }) {
   const { t, pick, lang } = useLang()
   const { count, subtotal, add, clear, lines: cartLines } = useCart()
   const [justAdded, setJustAdded] = useState(null) // dish id, for a moment, after a quick add
-  const { placeOrder, cancelOrder, waiterFor, openBillFor, billFor, stock, tables, menu, ingredients, settings, branches, branchesAt, loadBranches, loaded, refresh, offline, callWaiter, cancelCall, requests } = useStore()
+  const { placeOrder, cancelOrder, waiterFor, openBillFor, billFor, stock, tables, menu, ingredients, settings, tax, branches, branchesAt, loadBranches, loaded, refresh, offline, callWaiter, cancelCall, requests } = useStore()
   const branch = branches.find((b) => b.id === restaurantId)
   const restaurant = backendOn ? branch && liveRestaurant(branch) : demoDirectory().find((r) => r.id === restaurantId)
   const isTable = Boolean(tableId)
@@ -1309,6 +1397,7 @@ function RestaurantPage({ scope }) {
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [returnNotice, setReturnNotice] = useState(false)
   const [waiterNotified, setWaiterNotified] = useState(false)
+  const [invoiceFormOpen, setInvoiceFormOpen] = useState(false)
   const menuToolbarRef = useRef(null)
   useEffect(() => {
     if (!filtersOpen) return undefined
@@ -1515,14 +1604,14 @@ function RestaurantPage({ scope }) {
             return <li key={`${line.key ?? line.itemId ?? index}`} className="flex items-start gap-3 border-t border-border pt-3">
               {dish?.photo ? <img src={dish.photo} alt="" loading="lazy" decoding="async" className="h-16 w-16 shrink-0 rounded-xl object-cover" /> : <span className="grid h-16 w-16 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"><Utensils size={22} aria-hidden="true" /></span>}
               <div className="min-w-0 flex-1">
-                <div className="flex items-start justify-between gap-2"><span className="font-semibold">{line.qty} × {pick(line.name)}</span><span className="shrink-0 font-semibold tabular">{line.unitPrice != null && formatETB(line.unitPrice * line.qty, lang)}</span></div>
+                <div className="flex items-start justify-between gap-2"><span className="font-semibold">{line.qty} × {pick(line.name)}</span><span className="shrink-0 font-semibold tabular">{line.unitPrice != null && formatETB(guestPrice(line.unitPrice * line.qty, tax), lang)}</span></div>
                 {line.option && <span className="mt-1 block text-sm text-muted-foreground">{pick(line.option)}</span>}
-                {line.extras?.length > 0 && <span className="mt-1 block text-sm text-muted-foreground">{line.extras.map((extra) => `${pick(extra.name)}${Number(extra.price) ? ` (+${formatETB(extra.price, lang)})` : ''}`).join(' · ')}</span>}
+                {line.extras?.length > 0 && <span className="mt-1 block text-sm text-muted-foreground">{line.extras.map((extra) => `${pick(extra.name)}${Number(extra.price) ? ` (+${formatETB(guestPrice(extra.price, tax), lang)})` : ''}`).join(' · ')}</span>}
                 {line.note && <span className="mt-1 block text-sm text-muted-foreground">{line.note}</span>}
               </div>
             </li>
           })}</ul>
-          {order.isMine && order.subtotal != null && <p className="mt-3 border-t border-border pt-3 text-right font-bold">{formatETB(order.subtotal, lang)}</p>}
+          {order.isMine && order.subtotal != null && <p className="mt-3 border-t border-border pt-3 text-right font-bold">{formatETB(guestPrice(order.subtotal, tax), lang)}</p>}
           {canCancel && (cancelConfirm === order.number ? <div className="mt-3 flex items-center justify-end gap-2">
             <Button size="sm" variant="secondary" onClick={() => { setCancelConfirm(null); setCancelError('') }}>{t('action_cancel')}</Button>
             <Button size="sm" variant="danger-solid" onClick={async () => {
@@ -1539,8 +1628,10 @@ function RestaurantPage({ scope }) {
   }
   if (isTable && view === 'bill') {
     const bill = billFor(tableId)
-    return <GuestTableSubpage title={t('bill_title')} restaurant={restaurant} tableLabel={tableLabel} backTo={`${tablePath}${location.search}`} darkTheme={darkTheme}>
-      {bill ? <TableBill tableId={tableId} restaurant={restaurant} tableLabel={tableLabel} /> : <p className="rounded-2xl border border-border bg-white p-5 text-muted-foreground">{t('bill_not_open')}</p>}
+    const taxInvoiceAvailable = bill && !bill.closed && !bill.invoiceBuyer && tax?.vatRegistered
+    const invoiceHeaderAction = taxInvoiceAvailable ? <Button type="button" size="sm" variant="secondary" aria-label={t('tax_invoice_request')} title={t('tax_invoice_request')} onClick={() => setInvoiceFormOpen((open) => !open)}><Receipt size={17} aria-hidden="true" /><span className="hidden sm:inline">{t('tax_invoice_request')}</span></Button> : null
+    return <GuestTableSubpage title={t('bill_title')} restaurant={restaurant} tableLabel={tableLabel} backTo={`${tablePath}${location.search}`} darkTheme={darkTheme} headerAction={invoiceHeaderAction}>
+      {bill ? <TableBill tableId={tableId} restaurant={restaurant} tableLabel={tableLabel} invoiceFormOpen={invoiceFormOpen} setInvoiceFormOpen={setInvoiceFormOpen} /> : <p className="rounded-2xl border border-border bg-white p-5 text-muted-foreground">{t('bill_not_open')}</p>}
       <GuestTableActions ordersTo={tablePage('orders')} waiterTo={tablePage('waiter')} billTo={tablePage('bill')} waiterCalled={waiterCalled} canCall={settings.guestCall} onCallToggle={() => (waiterCalled ? cancelCall(tableId) : callWaiter(tableId))} t={t} />
     </GuestTableSubpage>
   }
@@ -1591,6 +1682,7 @@ function RestaurantPage({ scope }) {
           <div className="ml-auto flex shrink-0 items-center gap-2 max-sm:gap-1"><UpdatesBell restaurantId={restaurant.id} onOpenDish={isTable ? openItem : setAboutItem} /><GuestThemeToggle dark={darkTheme} onToggle={toggleTheme} /><LangToggle compact /><GuestAccountMenu back={isTable ? `${location.pathname}${location.search}` : null} /></div>
         </div>
       </header>
+      {isTable && access.state === 'ok' && <GuestLanguageHint />}
       <header className="hidden relative overflow-hidden text-white">
         <img src={restaurant.cover ?? photo(photoOf(restaurant.id), 1400)} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" />
         <div className={`absolute inset-0 bg-gradient-to-br opacity-80 ${restaurant.tone}`} aria-hidden="true" />
@@ -1643,6 +1735,7 @@ function RestaurantPage({ scope }) {
               <p role="status" className="mb-4 flex items-center gap-2 rounded-xl bg-warning-soft p-3 text-sm font-semibold text-warning"><Clock size={16} />{t('rest_closed_now')}</p>
             ) : null}
             <RestaurantBanner restaurant={restaurant} isTable={isTable} tableLabel={tableLabel} report={<GuestReport branch={restaurantId} tableId={tableId} />} darkTheme={darkTheme} />
+            <GuestVatNote tax={tax} className="-mt-2 mb-3 px-1" />
             {tableVisitClosing && <Button variant="secondary" className="my-4 w-full cursor-pointer opacity-60" onClick={() => { setReturnNotice(true); setWaiterNotified(false) }}><Utensils size={17} />{t('visit_order_button')}</Button>}
             <div ref={menuToolbarRef} id="guest-menu" className="guest-menu-toolbar relative z-10 mb-5 w-full scroll-mt-20 rounded-2xl border border-border bg-white/95 p-2 shadow-sm backdrop-blur-xl">
               <div className="guest-menu-search-row flex min-w-0 items-center gap-2">
@@ -1671,7 +1764,7 @@ function RestaurantPage({ scope }) {
             <ul className={`mt-5 grid grid-cols-2 gap-3 sm:gap-4 max-[359px]:grid-cols-1 ${isTable ? 'xl:grid-cols-3' : 'lg:grid-cols-4'}`}>
               {items.map((item, index) => {
                 const out = liveStock && dishOut(menu, liveStock, item.id)
-                return <DishCard key={item.id} item={item} index={index} out={Boolean(out)} canOrder={canOrder} isTable={isTable} added={justAdded === item.id} onAdd={quickAdd} onOpen={openItem} onAbout={setAboutItem} />
+                return <DishCard key={item.id} item={item} index={index} out={Boolean(out)} canOrder={canOrder} isTable={isTable} added={justAdded === item.id} onAdd={quickAdd} onOpen={openItem} onAbout={setAboutItem} tax={tax} />
               })}
             </ul>
           </section>
@@ -1679,15 +1772,22 @@ function RestaurantPage({ scope }) {
         </main>
       {isTable && (
         <footer className="site-footer mt-8 border-t border-white/10">
-          <div className="mx-auto grid max-w-[1600px] gap-5 px-4 py-7 sm:grid-cols-[1fr_auto] sm:items-center sm:px-6 sm:py-9">
+          <div className="mx-auto grid max-w-[1600px] gap-7 px-4 py-8 sm:px-6 sm:py-10 lg:grid-cols-[1.2fr_1fr_1fr]">
             <div className="min-w-0">
               <p className="text-lg font-bold text-white">{pick(restaurant.name)}</p>
               <p className="mt-1 text-sm text-muted-foreground">{pick(restaurant.cuisine)}{restaurant.address ? ` · ${pick(restaurant.address)}` : ''}</p>
               {tableWaiter && staffName(tableWaiter) && <p className="mt-2 text-sm text-muted-foreground">{t('your_waiter')}: <span className="font-semibold text-white">{staffName(tableWaiter)}</span></p>}
             </div>
-            <div className="rounded-xl border border-white/10 bg-white/[0.04] px-4 py-3 sm:min-w-72">
+            <div className="rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-4">
               <p className="font-semibold text-white">{t('menu_table')} {tableLabel}</p>
               <p className="mt-1 text-sm leading-6 text-muted-foreground">{t('cart_pay_note')}</p>
+              <Link to={tablePage('call-waiter')} className="mt-3 inline-flex min-h-10 items-center gap-2 rounded-xl border border-white/10 px-3 text-sm font-semibold text-white hover:border-accent/60 hover:text-accent"><ConciergeBell size={16} aria-hidden="true" />{t('welcome_call')}<ArrowRight size={15} aria-hidden="true" /></Link>
+            </div>
+            <div className="rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-4">
+              <p className="font-semibold text-white">{t('footer_contact')}</p>
+              <p className="mt-1 text-sm leading-6 text-muted-foreground">{t('footer_contact_sub')}</p>
+              <a href={import.meta.env.VITE_RMG_CONTACT_EMAIL ? `mailto:${import.meta.env.VITE_RMG_CONTACT_EMAIL}` : '/help'} className="mt-3 inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-accent hover:underline"><Mail size={16} aria-hidden="true" />{import.meta.env.VITE_RMG_CONTACT_EMAIL || t('footer_email_support')}</a>
+              <a href={`${(import.meta.env.VITE_MARKETING_URL || 'https://rmg-wuk3.vercel.app').replace(/\/$/, '')}/register`} className="mt-1 flex min-h-10 items-center gap-2 text-sm text-muted-foreground hover:text-accent">{t('footer_restaurant_signup')}<ArrowUpRight size={14} aria-hidden="true" /></a>
             </div>
           </div>
           <div className="border-t border-white/10 px-4 py-3 text-center text-xs text-muted-foreground">© {new Date().getFullYear()} RMG · {t('footer_rights')}</div>
@@ -1706,7 +1806,7 @@ function RestaurantPage({ scope }) {
                 <div className="flex min-w-0 gap-2">
                   <Button size="lg" className="min-w-0 flex-1 justify-center gap-2 shadow-xl" onClick={sendCurrentOrder} disabled={sendingOrder} aria-busy={sendingOrder}>
                     <span className="truncate">{sendingOrder ? t('cart_placing') : t('cart_place')}</span>
-                    <span className="tabular shrink-0 text-sm">{formatETB(subtotal, lang)}</span>
+                    <span className="tabular shrink-0 text-sm">{formatETB(guestPrice(subtotal, tax), lang)}</span>
                   </Button>
                   <Button size="lg" variant="secondary" className="shrink-0 px-3 shadow-xl" onClick={() => setCartOpen(true)} aria-label={t('cart_title')} title={t('cart_title')}>
                     <ShoppingBag size={18} aria-hidden="true" />

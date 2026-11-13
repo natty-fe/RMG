@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Banknote, Smartphone, Receipt, CircleCheck, Clock, Plus, Minus, UserPlus, Info, Ban, Undo2 } from 'lucide-react'
+import { Banknote, Smartphone, Receipt, CircleCheck, Clock, Ban, Undo2, AlertTriangle } from 'lucide-react'
 import { Button } from '../../components/ui'
 import { useLang, formatETB } from '../../lib/i18n'
 import { useSearchParams } from 'react-router-dom'
@@ -11,41 +11,21 @@ import { backendOn } from '../../lib/odoo'
 import { BillTaxLines, ReceiptQueue } from './TaxReceipts'
 import { ShiftPanel } from './Shift'
 
-// Equal split: spread leftover cents over the first payers so shares always add up to the total
-function equalShares(total, n) {
-  const base = Math.floor(total / n)
-  return Array.from({ length: n }, (_, i) => base + (i < total - base * n ? 1 : 0))
-}
-
-function Stepper({ value, onChange, min = 1, label }) {
-  return (
-    <div className="inline-flex items-center clay-sm" role="group" aria-label={label}>
-      <button onClick={() => onChange(Math.max(min, value - 1))} aria-label="−" className="grid h-10 w-10 cursor-pointer place-items-center hover:bg-muted">
-        <Minus size={15} />
-      </button>
-      <span className="tabular w-8 text-center font-bold">{value}</span>
-      <button onClick={() => onChange(value + 1)} aria-label="+" className="grid h-10 w-10 cursor-pointer place-items-center hover:bg-muted">
-        <Plus size={15} />
-      </button>
-    </div>
-  )
-}
-
 export function BillDetail({ bill, onPay, onConfirm }) {
   const { t, pick, lang } = useLang()
   const { settings, voidPayment, unvoidPayment, reversePayment, discountBill, compItem } = useStore()
   const roles = getSession()?.roles ?? []
   const isManager = roles.includes('manager')
   const canTakePayment = roles.includes('cashier') && !roles.some((role) => ['manager', 'owner'].includes(role))
-  const [digital, setDigital] = useState(null) // { share, provider, ref } while a transaction number is entered
+  const canRecordPayment = roles.includes('waiter') && !roles.some((role) => ['manager', 'owner'].includes(role))
+  const [recordAmount, setRecordAmount] = useState('')
+  const [recordMethod, setRecordMethod] = useState(settings.cash ? 'cash' : 'digital')
+  const [recordProvider, setRecordProvider] = useState(settings.providers[0]?.id ?? '')
+  const [recordRef, setRecordRef] = useState('')
+  const [recordSaving, setRecordSaving] = useState(false)
   const [giving, setGiving] = useState(null) // { kind, value, reason } while a discount is entered
   const [comping, setComping] = useState(null) // { id, reason, undo } while a dish is comped
   const [undoing, setUndoing] = useState(null) // { key, reason } while a payment is being undone
-  const [method, setMethod] = useState('full')
-  const [people, setPeople] = useState(2)
-  const [payers, setPayers] = useState(['1', '2'])
-  const [assign, setAssign] = useState({}) // itemId -> payer
-  const [custom, setCustom] = useState({}) // payer -> birr string
   const [error, setError] = useState('')
   const [undoError, setUndoError] = useState('')
 
@@ -54,51 +34,31 @@ export function BillDetail({ bill, onPay, onConfirm }) {
   const pending = pendingPaid(bill)
   const remaining = due - paid
   const settled = remaining === 0
-  const payerName = (p) => (p === 'guest' ? t('c_guest') : `${t('c_payer')} ${p}`)
+  const availableToRecord = due - paid - pending
+  const recordCents = toCents(Number(recordAmount) || 0)
+  const goodRecordRef = /^[A-Za-z0-9_-]{4,40}$/.test(recordRef.trim())
+  const payerName = (p) => p === 'guest' ? t('c_guest') : p === 'waiter' ? t('c_waiter_record') : `${t('c_payer')} ${p}`
 
-  // Shares describe who owes what. They are not payments.
-  const shares = useMemo(() => {
-    // One payer covers whatever other payers haven't already paid
-    if (method === 'full') return [{ payer: '1', amount: due - bill.payments.filter((p) => p.payer !== '1').reduce((s, p) => s + p.amount, 0) }]
-    if (method === 'equal') return equalShares(due, people).map((amount, i) => ({ payer: String(i + 1), amount }))
-    if (method === 'items')
-      return payers.map((p) => ({ payer: p, amount: bill.items.filter((i) => assign[i.id] === p).reduce((s, i) => s + toCents(i.price), 0) }))
-    return payers.map((p) => ({ payer: p, amount: toCents(Number(custom[p]) || 0) }))
-  }, [method, people, payers, assign, custom, bill, due])
-
-  const unassigned = method === 'items' ? bill.items.filter((i) => !assign[i.id]) : []
-  // Voided payments never happened, so they don't count towards anyone's share
-  const paidBy = (payer, status) => bill.payments.filter((p) => p.payer === payer && !['void', 'reversed'].includes(p.status) && (!status || p.status === status)).reduce((s, p) => s + p.amount, 0)
-
-  const pay = (share, kind, ref = null, provider = null) => {
-    const outstanding = share.amount - paidBy(share.payer)
-    // Never let confirmed plus in-flight payments exceed the amount due
-    if (outstanding <= 0) return
-    if (outstanding > due - paid - pending) {
-      setError(t('c_exceeds'))
-      return
-    }
+  const recordPayment = async (event) => {
+    event.preventDefault()
+    if (recordSaving || recordCents <= 0 || recordCents > availableToRecord || (recordMethod === 'digital' && !goodRecordRef)) return
     setError('')
-    onPay(bill.id, {
-      payer: share.payer,
-      amount: outstanding,
-      method: kind,
-      // Cash is confirmed at the till; digital waits for the provider
-      status: kind === 'cash' ? 'confirmed' : 'initiated',
-      ref,
-      provider,
-      key: paymentKey(bill, share.payer, kind, outstanding, paidBy(share.payer)),
-    })
-    setDigital(null)
+    setRecordSaving(true)
+    try {
+      const answer = await onPay(bill.id, {
+        payer: 'waiter', amount: recordCents, method: recordMethod, status: 'initiated',
+        ref: recordMethod === 'digital' ? recordRef.trim() : null,
+        provider: recordMethod === 'digital' ? recordProvider : null,
+        key: paymentKey(bill, 'waiter', recordMethod, recordCents, paid + pending),
+      })
+      if (answer?.error) setError(answer.error)
+      else { setRecordAmount(''); setRecordRef('') }
+    } catch (recordError) {
+      setError(recordError.message || t('acc_failed'))
+    } finally {
+      setRecordSaving(false)
+    }
   }
-
-  const methods = [
-    ['full', t('c_split_full')],
-    ['items', t('c_split_items')],
-    ['equal', t('c_split_equal')],
-    ['custom', t('c_split_custom')],
-  ]
-  const customTotal = method === 'custom' ? shares.reduce((s, x) => s + x.amount, 0) : 0
 
   return (
     <div className="grid min-w-0 grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
@@ -233,6 +193,11 @@ export function BillDetail({ bill, onPay, onConfirm }) {
           </div>
         </dl>
 
+        {roles.includes('waiter') && bill.payments.some((payment) => payment.status === 'void' && payment.reason !== 'Taken back by the guest') && (
+          <p role="alert" className="mt-4 flex gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-800">
+            <AlertTriangle size={17} className="mt-0.5 shrink-0" aria-hidden="true" />{t('c_void_waiter_notice')}
+          </p>
+        )}
         <h3 className="mt-6 font-bold">{t('c_payments')}</h3>
         {bill.payments.length === 0 ? (
           <p className="mt-2 text-sm text-muted-foreground">{t('c_no_payments')}</p>
@@ -267,7 +232,7 @@ export function BillDetail({ bill, onPay, onConfirm }) {
                       </span>
                     ) : p.status === 'void' ? (
                       <>
-                        <span title={p.reason} className="rounded-full bg-muted px-2 py-0.5 text-xs font-bold text-muted-foreground">{t('c_void')}</span>
+                        <span title={p.reason} className="rounded-full bg-red-50 px-2 py-0.5 text-xs font-bold text-red-800">{t('c_void')}</span>
                         {/* Marked "didn't arrive" by mistake: put it back to waiting */}
                         {canTakePayment && <Button size="sm" variant="ghost" onClick={() => unvoidPayment(bill.id, p.key)}>
                           <Undo2 size={14} aria-hidden="true" /> {t('c_restore')}
@@ -275,6 +240,7 @@ export function BillDetail({ bill, onPay, onConfirm }) {
                       </>
                     ) : (
                       <>
+                        <span className="rounded-full bg-warning-soft px-2 py-0.5 text-xs font-bold text-warning">{t('c_initiated')}</span>
                         {/* A phone payment that never arrived is voided, so the money can be taken another way */}
                         {canTakePayment && <Button size="sm" variant="ghost" onClick={() => voidPayment(bill.id, p.key)} title={t('c_void_hint')}>
                           <Ban size={14} aria-hidden="true" /> {t('c_void_btn')}
@@ -327,174 +293,40 @@ export function BillDetail({ bill, onPay, onConfirm }) {
         )}
       </section>
 
-      {/* Split and collect */}
-      {canTakePayment ? <section className="clay p-5">
-        <h3 className="font-bold">{t('c_split_method')}</h3>
-        <div role="tablist" className="mt-3 grid grid-cols-2 gap-1 rounded-xl bg-muted p-1 sm:grid-cols-4">
-          {methods.map(([key, label]) => (
-            <button
-              key={key}
-              role="tab"
-              aria-selected={method === key}
-              onClick={() => setMethod(key)}
-              className={`relative min-h-10 cursor-pointer rounded-lg text-sm font-bold transition-colors ${method === key ? 'text-foreground' : 'text-muted-foreground hover:text-foreground'}`}
-            >
-              {method === key && <motion.span layoutId="split-pill" className="absolute inset-0 rounded-lg bg-primary" transition={{ type: 'spring', damping: 30, stiffness: 400 }} />}
-              <span className="relative">{label}</span>
-            </button>
-          ))}
-        </div>
-
-        {method === 'equal' && (
-          <div className="mt-5 flex items-center justify-between">
-            <span className="font-semibold">{t('c_people')}</span>
-            <Stepper value={people} onChange={setPeople} min={2} label={t('c_people')} />
-          </div>
-        )}
-
-        {(method === 'items' || method === 'custom') && (
-          <div className="mt-5 flex items-center justify-between">
-            <span className="font-semibold">
-              {t('c_people')}: {payers.length}
-            </span>
-            <Button size="sm" variant="secondary" onClick={() => setPayers((p) => [...p, String(p.length + 1)])}>
-              <UserPlus size={15} aria-hidden="true" /> {t('c_add_payer')}
-            </Button>
-          </div>
-        )}
-
-        {method === 'items' && (
-          <div className="mt-4">
-            <p className="flex gap-2 rounded-xl bg-info-soft px-3 py-2.5 text-sm font-semibold text-info">
-              <Info size={16} className="mt-0.5 shrink-0" aria-hidden="true" /> {t('c_assign_note')}
-            </p>
-            <ul className="mt-3 space-y-2">
-              {bill.items.map((i) => (
-                <li key={i.id} className="flex items-center justify-between gap-3">
-                  <span className="min-w-0 truncate text-sm">
-                    {pick(i.name)} <span className="tabular text-muted-foreground">· {formatETB(i.price, lang)}</span>
-                  </span>
-                  <select
-                    value={assign[i.id] ?? ''}
-                    onChange={(e) => setAssign((a) => ({ ...a, [i.id]: e.target.value || undefined }))}
-                    aria-label={pick(i.name)}
-                    className="h-10 shrink-0 cursor-pointer clay-sm rounded-lg px-2 text-sm font-semibold"
-                  >
-                    <option value="">—</option>
-                    {payers.map((p) => (
-                      <option key={p} value={p}>
-                        {payerName(p)}
-                      </option>
-                    ))}
-                  </select>
-                </li>
-              ))}
-            </ul>
-            {unassigned.length > 0 && (
-              <p className="mt-3 text-sm font-semibold text-warning">
-                {t('c_unassigned')}: {unassigned.length}
-              </p>
-            )}
-          </div>
-        )}
-
-        <ul className="mt-5 space-y-2.5">
-          {shares.map((s) => {
-            const done = paidBy(s.payer, 'confirmed')
-            const inFlight = paidBy(s.payer, 'initiated')
-            const owed = s.amount - done - inFlight
-            const shareSettled = s.amount > 0 && owed <= 0 && inFlight === 0
-            return (
-              <li key={`${method}-${s.payer}`} className={`rounded-xl border p-3.5 ${shareSettled ? 'border-success/40 bg-success-soft/40' : 'border-border'}`}>
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <p className="font-bold">{method === 'full' ? t('c_split_full') : payerName(s.payer)}</p>
-                    {method === 'custom' ? (
-                      <label className="mt-1 flex items-center gap-2 text-sm">
-                        <span className="text-muted-foreground">{t('c_amount')}</span>
-                        <input
-                          inputMode="decimal"
-                          value={custom[s.payer] ?? ''}
-                          onChange={(e) => setCustom((c) => ({ ...c, [s.payer]: e.target.value.replace(/[^\d.]/g, '') }))}
-                          className="tabular clay-inset h-11 w-28 rounded-xl border-0 px-2 font-semibold outline-none focus:ring-4 focus:ring-primary/15"
-                          placeholder="0.00"
-                        />
-                      </label>
-                    ) : (
-                      <p className="tabular text-sm text-muted-foreground">
-                        {t('c_share')}: {formatETB(fromCents(s.amount), lang)}
-                      </p>
-                    )}
-                  </div>
-                  {shareSettled ? (
-                    <span className="flex items-center gap-1.5 font-bold text-success">
-                      <CircleCheck size={18} aria-hidden="true" /> {t('c_confirmed')}
-                    </span>
-                  ) : inFlight > 0 ? (
-                    <span className="flex items-center gap-1.5 text-sm font-bold text-warning">
-                      <Clock size={16} aria-hidden="true" /> {t('c_initiated')}
-                    </span>
-                  ) : (
-                    <div className="flex flex-wrap gap-2">
-                      {settings.cash && (
-                        <Button size="sm" variant="success" disabled={owed <= 0 || settled} onClick={() => pay(s, 'cash')}>
-                          <Banknote size={15} aria-hidden="true" /> {t('c_record_cash')}
-                        </Button>
-                      )}
-                      {settings.digital && (
-                        <Button size="sm" variant="secondary" disabled={owed <= 0 || settled} onClick={() => setDigital({ payer: s.payer, provider: settings.providers[0]?.id, ref: '' })}>
-                          <Smartphone size={15} aria-hidden="true" /> {t('c_request_digital')}
-                        </Button>
-                      )}
-                    </div>
-                  )}
-                </div>
-                {digital?.payer === s.payer && (
-                  <form
-                    className="mt-3 flex flex-wrap gap-2"
-                    onSubmit={(e) => {
-                      e.preventDefault()
-                      if (/^[A-Za-z0-9_-]{4,40}$/.test(digital.ref.trim())) pay(s, 'digital', digital.ref.trim(), digital.provider)
-                    }}
-                  >
-                    <select value={digital.provider} onChange={(e) => setDigital({ ...digital, provider: e.target.value })} aria-label={t('pay_provider')} className="h-11 clay-sm rounded-lg px-2 text-sm font-semibold">
-                      {settings.providers.map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {p.name}
-                        </option>
-                      ))}
-                    </select>
-                    <input
-                      autoFocus
-                      value={digital.ref}
-                      onChange={(e) => setDigital({ ...digital, ref: e.target.value })}
-                      placeholder={t('pay_ref')}
-                      aria-label={t('pay_ref')}
-                      autoComplete="off"
-                      className="clay-inset h-11 min-w-36 flex-1 rounded-xl border-0 px-3 text-sm font-semibold outline-none focus:ring-4 focus:ring-primary/15"
-                    />
-                    <Button size="sm" type="submit" disabled={!/^[A-Za-z0-9_-]{4,40}$/.test(digital.ref.trim())}>
-                      {t('c_ref_save')}
-                    </Button>
-                  </form>
-                )}
-              </li>
-            )
-          })}
-        </ul>
-
-        {method === 'custom' && customTotal !== due && (
-          <p className="tabular mt-3 text-sm font-semibold text-warning">
-            {formatETB(fromCents(customTotal), lang)} / {formatETB(fromCents(due), lang)}
-          </p>
-        )}
-        {error && (
-          <p role="alert" className="mt-3 rounded-lg bg-danger-soft px-3 py-2 text-sm font-semibold text-primary">
-            {error}
-          </p>
-        )}
+      {canRecordPayment ? <section className="clay p-5">
+        <h3 className="font-bold">{t('c_record_payment')}</h3>
+        <p className="mt-2 text-sm text-muted-foreground">{t('dine_payment_wait')}</p>
+        <p className="mt-3 text-sm font-semibold">{t('c_remaining')}: {formatETB(fromCents(availableToRecord), lang)}</p>
+        <form className="mt-3 space-y-3" onSubmit={recordPayment}>
+          <label className="block text-sm font-semibold">{t('c_amount')}
+            <input inputMode="decimal" value={recordAmount} onChange={(event) => setRecordAmount(event.target.value.replace(/[^\d.]/g, ''))} className="clay-inset mt-1 h-11 w-full rounded-xl border-0 px-3 outline-none focus:ring-4 focus:ring-primary/15" />
+          </label>
+          <label className="block text-sm font-semibold">{t('c_payment_method')}
+            <select value={recordMethod} onChange={(event) => setRecordMethod(event.target.value)} className="clay-sm mt-1 h-11 w-full rounded-xl px-3">
+              {settings.cash && <option value="cash">{t('set_cash')}</option>}
+              {settings.digital && <option value="digital">{t('set_digital')}</option>}
+            </select>
+          </label>
+          {recordMethod === 'digital' && <>
+            <label className="block text-sm font-semibold">{t('pay_provider')}
+              <select value={recordProvider} onChange={(event) => setRecordProvider(event.target.value)} className="clay-sm mt-1 h-11 w-full rounded-xl px-3">
+                {settings.providers.map((provider) => <option key={provider.id} value={provider.id}>{provider.name}</option>)}
+              </select>
+            </label>
+            <label className="block text-sm font-semibold">{t('pay_ref')}
+              <input value={recordRef} onChange={(event) => setRecordRef(event.target.value)} autoComplete="off" className="clay-inset mt-1 h-11 w-full rounded-xl border-0 px-3 outline-none focus:ring-4 focus:ring-primary/15" />
+            </label>
+          </>}
+          {error && <p role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-sm font-semibold text-primary">{error}</p>}
+          <Button type="submit" className="w-full" disabled={recordSaving || recordCents <= 0 || recordCents > availableToRecord || (recordMethod === 'digital' && !goodRecordRef)}>
+            {recordSaving ? t('cart_placing') : t('c_record_payment')}
+          </Button>
+        </form>
+      </section> : canTakePayment ? <section className="clay p-5">
+        <h3 className="font-bold">{t('c_title')}</h3>
+        <p className="mt-2 text-sm text-muted-foreground">{t('c_verify_hint')}</p>
       </section> : <section className="clay p-5">
-        <h3 className="font-bold">{t('c_split_method')}</h3>
+        <h3 className="font-bold">{t('c_title')}</h3>
         <p className="mt-3 text-sm text-muted-foreground">{t('t_bill_cashier')}</p>
       </section>}
     </div>
@@ -535,6 +367,7 @@ export default function Cashier({ tableIds = null, embedded = false }) {
           <ul className="flex gap-2 overflow-x-auto lg:flex-col">
             {bills.map((b) => {
               const remaining = billDue(b) - confirmedPaid(b)
+              const missingPayments = b.payments.filter((payment) => payment.status === 'void' && payment.reason !== 'Taken back by the guest').length
               return (
                 <li key={b.id} className="shrink-0">
                   <button
@@ -547,6 +380,7 @@ export default function Cashier({ tableIds = null, embedded = false }) {
                     <div className="flex items-center justify-between">
                       <span className="font-bold">{b.label}</span>
                       {remaining === 0 && <CircleCheck size={16} className="text-success" aria-label={t('c_settled')} />}
+                      {missingPayments > 0 && <AlertTriangle size={16} className="text-red-700" aria-label={t('c_void_waiter_notice')} />}
                     </div>
                     <p className="tabular mt-1 text-sm text-muted-foreground">
                       {remaining === 0 ? t('c_settled') : `${t('c_remaining')}: ${formatETB(fromCents(remaining), lang)}`}

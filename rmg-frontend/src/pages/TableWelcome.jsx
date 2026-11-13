@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowLeft, Star, ConciergeBell } from 'lucide-react'
+import { ArrowLeft, Star, ConciergeBell, X } from 'lucide-react'
 import { Button, LangToggle } from '../components/ui'
 import GuestAccountMenu from '../components/GuestAccountMenu'
 import GuestThemeToggle, { useGuestTheme } from '../components/GuestThemeToggle'
@@ -109,11 +109,32 @@ export function TableConfirm({ tableLabel, onContinue, onBrowse }) {
       <div className="mt-10 grid h-14 w-14 place-items-center rounded-full bg-primary/10 text-primary"><span className="text-xl font-bold">{tableLabel}</span></div>
       <div className="mt-7 w-full">
         <h1 className="font-display text-xl font-bold sm:text-2xl">{t('table_confirm_title').replace('{table}', tableLabel)}</h1>
+        <p lang="am" className="mt-1 text-lg font-semibold text-foreground" dir="auto">{t('table_confirm_title_am').replace('{table}', tableLabel)}</p>
         <p className="mt-2 text-sm text-muted-foreground sm:text-base">{t('table_confirm_sub')}</p>
+        <p lang="am" className="mt-1 text-sm text-muted-foreground" dir="auto">{t('table_confirm_sub_am')}</p>
         <Button className="mt-5 w-full" onClick={onContinue}>{t('table_confirm_action')}</Button>
         <Button variant="secondary" className="mt-2 w-full" onClick={onBrowse}>{t('table_confirm_browse')}</Button>
       </div>
     </Stage>
+  )
+}
+
+// Shown after a table QR visit has been verified, so the guest can find the language switch.
+export function GuestLanguageHint() {
+  const { t } = useLang()
+  const [visible, setVisible] = useState(() => {
+    try { return sessionStorage.getItem('rmg-language-hint-dismissed') !== '1' } catch { return true }
+  })
+  if (!visible) return null
+  const dismiss = () => {
+    try { sessionStorage.setItem('rmg-language-hint-dismissed', '1') } catch { /* Keep the hint dismissible without storage. */ }
+    setVisible(false)
+  }
+  return (
+    <div className="mx-auto mt-3 flex max-w-[1600px] items-start gap-3 px-4 sm:px-6" role="status">
+      <p lang="am" dir="auto" className="flex-1 rounded-xl border border-primary/20 bg-primary/5 px-3 py-2 text-sm text-foreground">{t('guest_language_hint_am')}</p>
+      <button type="button" onClick={dismiss} aria-label={t('dismiss')} className="inline-flex min-h-10 shrink-0 items-center gap-1 rounded-xl border border-border bg-card px-3 text-sm text-muted-foreground hover:bg-muted"><X size={15} aria-hidden="true" />{t('dismiss')}</button>
+    </div>
   )
 }
 

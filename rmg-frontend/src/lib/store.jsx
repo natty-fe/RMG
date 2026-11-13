@@ -644,7 +644,7 @@ export function StoreProvider({ children }) {
       : update((s) => ({ ...s, requests: s.requests.map((r) => (r.tableId === tableId && r.kind === 'call' && !r.done ? { ...r, done: true } : r)) }))
 
   // Guest pays from their own phone and gives the transaction number from the payment message. This
-  // is only an initiated payment: the waiter must check it arrived and confirm it.
+  // is only an initiated payment: the cashier must check it arrived and confirm it.
   const guestPay = (tableId, amountCents, ref, provider) => {
     if (backendOn)
       return serve('/gebeta/guest/pay', { ...atTable(tableId), amount: amountCents, ref, provider }).then((a) => (a.ref && rememberPayment(a.ref), a))

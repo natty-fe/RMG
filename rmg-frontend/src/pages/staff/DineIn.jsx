@@ -662,8 +662,8 @@ export default function DineIn() {
   const counts = Object.fromEntries(floorStatuses.map((s) => [s, 0]))
   visibleTables.forEach((x) => counts[floorStatus(x.id)]++)
 
-  // A waiter is also the cashier for their tables, so their bills are a tab here, not a separate sign-in.
-  // The tab lives in the address (?view=bills) so the dock can open it directly.
+  // Waiters can record payments for assigned tables; a cashier confirms each one.
+  // Bills stay in the waiter's tab here, without requiring a separate sign-in.
   const view = params.get('view') === 'bills' ? 'bills' : 'floor'
   const ids = visibleTables.map((x) => x.id)
   const calls = requests.filter((r) => !r.done && ids.includes(r.tableId)).length
