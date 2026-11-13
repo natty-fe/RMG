@@ -58,3 +58,31 @@ returns. The frontend must not need screen changes: it keeps calling `call('/geb
    devices, suppliers and purchasing, stock reports.
 4. **Money and platform**: shifts, fiscal receipts (simulator), tax, reports, issue reports,
    customer accounts, platform console, ads.
+
+## Accounting ledger (initial operational version)
+
+Migration `20261113000100_accounting_ledger.sql` adds branch-scoped accounts, immutable double-entry
+journals, opening/backfill entries for existing paid bills and confirmed payments, and manager-only
+ledger reports/manual journals. New paid bills post net sales and VAT; confirmed payments post to cash
+or digital clearing through customer advances; payment reversals and credit notes post offsetting
+entries. Received purchase stock with a recorded unit cost posts inventory and accounts payable.
+Entries are stored in integer santim and every journal is validated to balance before it is written.
+
+The screen is `/staff/ledger` and is visible to managers. It shows account balances, a trial balance,
+period revenue/expenses, and journal details. Other activity can be recorded as a balanced manual
+journal. This first version does not automatically value stock consumption/COGS, record supplier
+settlements or bank-provider payouts, calculate recoverable input VAT, lock closed periods, or produce
+accountant-approved statutory statements. Those rules and the chart mappings need review by an
+Ethiopian accountant before formal reporting or tax filing. It is not a government e-invoice system.
+
+Apply it to the linked Supabase project only after a verified backup and reviewing the target project:
+
+```powershell
+npx.cmd supabase migration list --remote=xkephfqdzmpipqzquuhw
+npx.cmd supabase db push --remote=xkephfqdzmpipqzquuhw
+```
+
+The migration backfills existing paid sales, their confirmed tenders, payment reversals, credit notes,
+and received purchase stock. Review the generated trial balance and reconcile it to the existing cash,
+payment-provider, purchase and stock records before relying on it. The frontend change deploys with the
+normal Vercel build after its commit is pushed.

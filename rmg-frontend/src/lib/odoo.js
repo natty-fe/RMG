@@ -612,6 +612,8 @@ export const getShift = () => call('/gebeta/shift')
 export const openShift = (openingCash) => call('/gebeta/shift/open', { openingCash })
 export const closeShift = (countedCash) => call('/gebeta/shift/close', { countedCash })
 export const shiftHistory = (limit = 10) => call('/gebeta/shift/history', { limit })
+export const staffHistory = (days = 30) => call('/gebeta/staff/history', { days })
+export const staffWorkSession = (action = 'current', role, acknowledged = false) => call('/gebeta/work/session', { action, role, acknowledged })
 
 // --- Purchasing: suppliers, purchase orders, goods arriving -----------------------------------
 // Each answers with { purchasing: { suppliers, orders, suggestions }, stock }

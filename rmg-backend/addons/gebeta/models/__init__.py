@@ -10,3 +10,4 @@ from . import reports
 from . import platform
 from . import people
 from . import customer_account
+from . import work_session

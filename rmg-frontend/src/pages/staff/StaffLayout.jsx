@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { NavLink, Outlet, Navigate, Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
-import { LogOut, CircleUserRound, Building2, Bell, BellRing, ConciergeBell, X, RotateCcw, Smartphone, Receipt, Settings as SettingsIcon, CloudOff, MessageSquareWarning, AlertTriangle, Boxes, MoreVertical, LayoutGrid, LayoutDashboard, UtensilsCrossed } from 'lucide-react'
+import { LogOut, CircleUserRound, Building2, Bell, BellRing, ConciergeBell, X, RotateCcw, Smartphone, Receipt, Settings as SettingsIcon, CloudOff, MessageSquareWarning, AlertTriangle, Boxes, MoreVertical, LayoutGrid, LayoutDashboard, UtensilsCrossed, Clock3, ClipboardCheck } from 'lucide-react'
 import { LangToggle } from '../../components/ui'
 import { useLang, formatETB } from '../../lib/i18n'
 import { useStore, fromCents } from '../../lib/store'
@@ -15,11 +15,12 @@ import { buzz } from '../../lib/prefs'
 import { ding } from '../../lib/sound'
 import ReportDialog from '../../components/ReportDialog'
 import { staffReport } from '../../lib/platform'
-import { backendOn, fetchStockReports, me } from '../../lib/odoo'
+import { backendOn, fetchStockReports, me, staffWorkSession } from '../../lib/odoo'
 import { inbox, REPORTS_CHANGED_EVENT, PLATFORM_STORAGE_KEY } from '../../lib/platform'
 import { stockLevel } from '../../lib/stock'
 import { prefetch } from '../../routes/prefetch'
 import { staffScreens } from '../../routes/staff'
+import { formatDateTime } from '../../lib/dates'
 
 const AiFab = lazy(() => import('../../components/AiFab'))
 
@@ -371,12 +372,64 @@ function CallAlerts({ session }) {
 
 // Avatar button with the person's details, language and sign-out, so the header fits on phones
 function UserMenu({ session, onSignOut, card = false }) {
-  const { t } = useLang()
+  const { t, lang } = useLang()
   const [open, setOpen] = useState(false)
   const [reporting, setReporting] = useState(false)
   const [profileOpen, setProfileOpen] = useState(false)
   const [confirmingSignOut, setConfirmingSignOut] = useState(false)
+  const [workSession, setWorkSession] = useState(null)
+  const [workBusy, setWorkBusy] = useState(false)
+  const [workError, setWorkError] = useState('')
+  const [confirmingEndWork, setConfirmingEndWork] = useState(false)
   const rootRef = useRef(null)
+  const workRoles = session.roles.filter((role) => ['waiter', 'kitchen', 'barista', 'cashier', 'manager'].includes(role))
+  const workRole = workRoles.includes(mainRole(session)) ? mainRole(session) : workRoles[0]
+  useEffect(() => {
+    if (!open || !workRole) return
+    let active = true
+    const load = async () => {
+      try {
+        if (backendOn) {
+          const answer = await staffWorkSession('current', workRole)
+          if (active) setWorkSession(answer)
+        } else {
+          const saved = JSON.parse(sessionStorage.getItem(`gebeta-work-session:${session.id}`) || 'null')
+          if (active) setWorkSession(saved ? { session: saved, handover: { tables: [], tickets: [], tillOpen: false } } : null)
+        }
+      } catch (error) { if (active) setWorkError(error.message) }
+    }
+    load()
+    return () => { active = false }
+  }, [open, workRole, session.id])
+  const changeWorkSession = async (action, acknowledged = false) => {
+    setWorkBusy(true)
+    setWorkError('')
+    try {
+      let answer
+      if (backendOn) answer = await staffWorkSession(action, workRole, acknowledged)
+      else {
+        const current = workSession
+        answer = action === 'start'
+          ? { session: { role: workRole, startedAt: Date.now(), state: 'active' }, handover: { tables: [], tickets: [], tillOpen: false } }
+          : { session: { ...current, endedAt: Date.now(), state: 'ended' }, handover: current?.handover ?? { tables: [], tickets: [], tillOpen: false } }
+        if (action === 'start') sessionStorage.setItem(`gebeta-work-session:${session.id}`, JSON.stringify(answer.session))
+        else sessionStorage.removeItem(`gebeta-work-session:${session.id}`)
+      }
+      setWorkSession(answer)
+      if (action === 'end') setConfirmingEndWork(false)
+    } catch (error) { setWorkError(error.message) }
+    finally { setWorkBusy(false) }
+  }
+  const reviewEndWork = async () => {
+    setWorkError('')
+    if (backendOn) {
+      setWorkBusy(true)
+      try { setWorkSession(await staffWorkSession('current', workRole)) }
+      catch (error) { setWorkError(error.message) }
+      finally { setWorkBusy(false) }
+    }
+    setConfirmingEndWork(true)
+  }
   useEffect(() => {
     if (!open) return
     const onPointerDown = (event) => { if (!rootRef.current?.contains(event.target)) setOpen(false) }
@@ -421,7 +474,7 @@ function UserMenu({ session, onSignOut, card = false }) {
               initial={{ opacity: 0, y: -6 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -6 }}
-              className={card ? 'absolute bottom-full left-0 z-50 mb-2 w-72 glass-strong rounded-2xl p-4' : 'fixed inset-x-3 top-16 z-50 glass-strong rounded-2xl p-4 sm:absolute sm:inset-x-auto sm:right-0 sm:top-14 sm:w-72'}
+              className={card ? 'absolute bottom-full left-0 z-50 mb-2 max-h-[80vh] w-72 overflow-y-auto glass-strong rounded-2xl p-4' : 'fixed inset-x-3 top-16 z-50 max-h-[80vh] overflow-y-auto glass-strong rounded-2xl p-4 sm:absolute sm:inset-x-auto sm:right-0 sm:top-14 sm:w-72'}
             >
               <p className="font-bold">
                 {session.name} <span className="font-mono text-xs text-muted-foreground">{session.id}</span>
@@ -430,7 +483,24 @@ function UserMenu({ session, onSignOut, card = false }) {
               <p className="mt-1 flex items-center gap-1.5 text-sm text-muted-foreground">
                 <Building2 size={14} aria-hidden="true" /> {session.branch}
               </p>
-              {confirmingSignOut ? (
+              {confirmingEndWork ? (
+                <div role="dialog" aria-modal="true" aria-labelledby="end-work-title" className="mt-4 rounded-xl border border-amber-300 bg-amber-50 p-3 text-foreground">
+                  <h2 id="end-work-title" className="font-bold">{t('work_end_review')}</h2>
+                  <p className="mt-1 text-sm text-muted-foreground">{t('work_end_review_note')}</p>
+                  <div className="mt-3 space-y-2 text-sm">
+                    {(workSession?.handover?.tables ?? []).map((table) => <p key={`table-${table.id}`} className="rounded-lg bg-white p-2">{t('work_table')}: {table.name} · {table.status}</p>)}
+                    {(workSession?.handover?.tickets ?? []).map((ticket) => <p key={`ticket-${ticket.id}`} className="rounded-lg bg-white p-2">{ticket.id} · {ticket.table || t('work_no_table')} · {ticket.status}</p>)}
+                    {workSession?.handover?.tillOpen && <p className="rounded-lg bg-white p-2">{t('work_till_open')}</p>}
+                    {!workSession?.handover?.tables?.length && !workSession?.handover?.tickets?.length && !workSession?.handover?.tillOpen && <p>{t('work_no_handover')}</p>}
+                  </div>
+                  <p className="mt-3 text-xs text-muted-foreground">{t('work_end_keeps_open')}</p>
+                  {workError && <p role="alert" className="mt-2 text-sm font-semibold text-red-700">{workError}</p>}
+                  <div className="mt-3 flex gap-2">
+                    <button onClick={() => setConfirmingEndWork(false)} className="min-h-11 flex-1 cursor-pointer rounded-lg border border-border bg-white font-semibold hover:bg-muted">{t('action_cancel')}</button>
+                    <button disabled={workBusy} onClick={() => changeWorkSession('end', true)} className="min-h-11 flex-1 cursor-pointer rounded-xl bg-primary px-3 font-semibold text-white disabled:opacity-60">{workBusy ? t('work_saving') : t('work_confirm_end')}</button>
+                  </div>
+                </div>
+              ) : confirmingSignOut ? (
                 <div role="alert" className="mt-4 rounded-lg border border-border bg-muted p-3">
                   <p className="text-sm font-semibold">{t('signout_question')}</p>
                   <div className="mt-3 flex gap-2">
@@ -443,6 +513,12 @@ function UserMenu({ session, onSignOut, card = false }) {
                   <button onClick={() => (setOpen(false), setProfileOpen(true))} className="flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 clay-sm clay-press font-semibold">
                     <CircleUserRound size={17} aria-hidden="true" /> {t('profile')}
                   </button>
+                  {workRole && <div className="rounded-xl border border-border p-3">
+                    <div className="flex items-center gap-2 text-sm font-semibold"><Clock3 size={16} /> {t('work_shift')}</div>
+                    {workSession?.session?.startedAt && <p className="mt-1 text-xs text-muted-foreground">{t('work_started')} {formatDateTime(workSession.session.startedAt, lang)} · {t(`role_${workSession.session.role || workRole}`)}</p>}
+                    {workError && <p role="alert" className="mt-2 text-xs font-semibold text-red-700">{workError}</p>}
+                    {workSession?.session?.startedAt ? <button disabled={workBusy} onClick={reviewEndWork} className="mt-2 flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-lg border border-amber-300 bg-amber-50 font-semibold text-amber-900 disabled:opacity-60"><ClipboardCheck size={16} />{workBusy ? t('work_saving') : t('work_end')}</button> : <button disabled={workBusy} onClick={() => changeWorkSession('start')} className="mt-2 flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-primary font-semibold text-white disabled:opacity-60"><Clock3 size={16} />{workBusy ? t('work_saving') : t('work_start')}</button>}
+                  </div>}
                   <button onClick={() => setConfirmingSignOut(true)} className="flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-red-200 bg-white font-semibold text-red-700 transition-colors hover:border-red-300 hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600 focus-visible:ring-offset-2">
                     <LogOut size={17} aria-hidden="true" /> {t('staff_signout')}
                   </button>

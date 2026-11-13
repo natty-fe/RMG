@@ -13,7 +13,7 @@ from datetime import datetime, time, timedelta
 
 import pytz
 
-from odoo import fields, models
+from odoo import api, fields, models
 
 LIVE = ('pending', 'accepted', 'preparing', 'ready')
 
@@ -31,12 +31,38 @@ class GebetaTicket(models.Model):
     ready_at = fields.Datetime()
     completed_at = fields.Datetime()
 
+    @api.model_create_multi
+    def create(self, vals_list):
+        tickets = super().create(vals_list)
+        actor = self.env.user if not self.env.user._is_public() and self.env.user.gebeta_staff_id else False
+        for ticket in tickets:
+            request_user = ticket.taken_by or actor
+            if request_user:
+                active = self.env['gebeta.work.session'].sudo().search([('staff_id', '=', request_user.id), ('config_id', '=', ticket.config_id.id), ('ended_at', '=', False)], limit=1)
+                self.env['gebeta.work.event'].sudo().create({
+                    'config_id': ticket.config_id.id, 'ticket_id': ticket.id,
+                    'staff_id': request_user.id, 'work_session_id': active.id if active else False,
+                    'action': 'order_received',
+                })
+        return tickets
+
     def write(self, vals):
         # When each step happened, for the kitchen-speed figures
         stamp = {'accepted': 'accepted_at', 'ready': 'ready_at', 'completed': 'completed_at'}.get(vals.get('status'))
         if stamp and stamp not in vals:
             vals = {**vals, stamp: fields.Datetime.now()}
-        return super().write(vals)
+        result = super().write(vals)
+        if 'status' in vals:
+            actor = self.env.user if not self.env.user._is_public() and self.env.user.gebeta_staff_id else False
+            for ticket in self:
+                if actor:
+                    active = self.env['gebeta.work.session'].sudo().search([('staff_id', '=', actor.id), ('config_id', '=', ticket.config_id.id), ('ended_at', '=', False)], limit=1)
+                    self.env['gebeta.work.event'].sudo().create({
+                        'config_id': ticket.config_id.id, 'ticket_id': ticket.id, 'staff_id': actor.id,
+                        'work_session_id': active.id if active else False,
+                        'action': f'ticket_{vals["status"]}',
+                    })
+        return result
 
 
 class PosConfig(models.Model):

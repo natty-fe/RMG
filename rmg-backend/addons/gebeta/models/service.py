@@ -304,6 +304,9 @@ class GebetaTicket(models.Model):
             'status': self.status,
             'createdAt': ms(self.create_date),
             'updatedAt': ms(self.write_date),
+            **({'acceptedAt': ms(self.accepted_at)} if self.accepted_at else {}),
+            **({'readyAt': ms(self.ready_at)} if self.ready_at else {}),
+            **({'completedAt': ms(self.completed_at)} if self.completed_at else {}),
             'items': self.items or [],
             'used': self.used or {},
         }

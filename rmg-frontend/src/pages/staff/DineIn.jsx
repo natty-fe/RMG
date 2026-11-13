@@ -559,6 +559,7 @@ export default function DineIn() {
   const [openId, setOpenId] = useState(null)
   const [addingFor, setAddingFor] = useState(null) // a table opened from "Add order" starts on the menu
   const [paying, setPaying] = useState(false)
+  const [payFromBills, setPayFromBills] = useState(false)
   const [assigning, setAssigning] = useState(false)
   const [expandedSummary, setExpandedSummary] = useState(null)
   const [editing, setEditing] = useState(Boolean(kept) && isManager)
@@ -638,7 +639,13 @@ export default function DineIn() {
 
   const closePanel = () => {
     setPaying(false)
+    setPayFromBills(false)
     setOpenId(null)
+  }
+  const payForTable = (tableId) => {
+    setOpenId(tableId)
+    setPayFromBills(true)
+    setPaying(true)
   }
   const open = (id, adding = false) => {
     setPaying(false)
@@ -678,8 +685,13 @@ export default function DineIn() {
   const calls = requests.filter((r) => !r.done && ids.includes(r.tableId)).length
   const ready = ids.filter((id) => tableStatus(id) === 'ready').length
   const atStatus = (status) => ids.filter((id) => tableStatus(id) === status).length
+  const hasAmountDue = (tableId) => {
+    const bill = openBillFor(tableId)
+    return Boolean(bill && billDue(bill) > confirmedPaid(bill))
+  }
   // The waiter's numbers: shown in the strip, and again on the filter tabs that stay in view
   const boardCounts = Object.fromEntries([['all', ids.length], ...['ordering', 'kitchen', 'ready', 'bill'].map((status) => [status, atStatus(status)])])
+  boardCounts.bill = ids.filter(hasAmountDue).length
   const summaryStat = (id) => ({
     id,
     onClick: () => setExpandedSummary((current) => current === id ? null : id),
@@ -706,20 +718,20 @@ export default function DineIn() {
     ordering: visibleTables.filter((table) => tableStatus(table.id) === 'ordering'),
     kitchen: visibleTables.filter((table) => tableStatus(table.id) === 'kitchen'),
     ready: visibleTables.filter((table) => tableStatus(table.id) === 'ready'),
-    bill: visibleTables.filter((table) => tableStatus(table.id) === 'bill'),
+    bill: visibleTables.filter((table) => hasAmountDue(table.id)),
     calls: visibleTables.filter((table) => callingFor(table.id)),
   }
-  const unpaid = ids.filter((id) => {
-    const b = openBillFor(id)
-    return b && billDue(b) > confirmedPaid(b)
-  }).length
+  const unpaid = ids.filter(hasAmountDue).length
   if (isWaiter && view === 'bills') {
     return (
       <>
         <PageHeader title={t('c_title')} desc={t('dine_bills_desc')} stats={[{ label: t('stat_bills_due'), value: unpaid, icon: Receipt }, { label: t('dine_tables'), value: ids.length, icon: LayoutGrid }]} />
         <div className="mt-5">
-          <Cashier tableIds={ids} embedded />
+          <Cashier tableIds={ids} embedded onPayForTable={payForTable} />
         </div>
+        <AnimatePresence>
+          {paying && payingBill && openTable && <PayDialog key="pay-from-bills" bill={payingBill} tableName={openTable.name} onClose={() => { setPaying(false); setOpenId(null); setPayFromBills(false) }} onPay={addPayment} onConfirm={confirmPayment} />}
+        </AnimatePresence>
       </>
     )
   }
@@ -960,7 +972,7 @@ export default function DineIn() {
       </AnimatePresence>
 
       <AnimatePresence>
-        {openTable && (
+        {openTable && !paying && (
           <>
             <motion.div key="overlay" className="fixed inset-0 z-40 bg-black/30" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={closePanel} aria-hidden="true" />
             <TablePanel key={openTable.id} table={openTable} startAdding={addingFor === openTable.id} onClose={closePanel} onPay={() => setPaying(true)} />
@@ -969,8 +981,8 @@ export default function DineIn() {
       </AnimatePresence>
 
       <AnimatePresence>
-        {paying && payingBill && (
-          <PayDialog key="pay" bill={payingBill} tableName={openTable.name} onClose={() => setPaying(false)} onPay={addPayment} onConfirm={confirmPayment} />
+        {paying && payingBill && openTable && (
+          <PayDialog key="pay" bill={payingBill} tableName={openTable.name} onClose={() => { setPaying(false); if (payFromBills) { setOpenId(null); setPayFromBills(false) } }} onPay={addPayment} onConfirm={confirmPayment} />
         )}
       </AnimatePresence>
 

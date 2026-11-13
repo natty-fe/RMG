@@ -1,0 +1,132 @@
+import { useEffect, useState } from 'react'
+import { Banknote, Smartphone, Clock3, CircleCheck, ChefHat } from 'lucide-react'
+import { PageHeader } from '../../components/StaffChrome'
+import { useLang, formatETB } from '../../lib/i18n'
+import { backendOn, staffHistory } from '../../lib/odoo'
+import { formatDateTime } from '../../lib/dates'
+import { getSession } from '../../lib/session'
+
+const ticketStatuses = {
+  pending: 'status_pending', accepted: 'k_active', preparing: 'stat_cooking',
+  ready: 'k_ready', completed: 'k_finished', rejected: 'k_rejected', cancelled: 'hist_cancelled',
+}
+
+export default function StaffHistory() {
+  const { t, pick, lang } = useLang()
+  const session = getSession()
+  const isWaiter = session?.roles.includes('waiter') && !session?.roles.includes('cashier')
+  const [days, setDays] = useState(30)
+  const [data, setData] = useState(null)
+  const [error, setError] = useState('')
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    let active = true
+    setLoading(true)
+    if (!backendOn) {
+      setData(null)
+      setError('')
+      setLoading(false)
+      return () => { active = false }
+    }
+    staffHistory(days).then((result) => {
+      if (!active) return
+      setData(result)
+      setError('')
+    }, (failure) => active && setError(failure.message || t('acc_failed')))
+      .finally(() => active && setLoading(false))
+    return () => { active = false }
+  }, [days, t])
+
+  const title = t('app_history')
+  const entries = data?.kind === 'waiter' ? data.tickets ?? [] : data?.payments ?? []
+  const date = (value) => value ? formatDateTime(value, lang) : null
+  const statusLabel = (status) => t(ticketStatuses[status] ?? 'k_pending')
+
+  return (
+    <>
+      <PageHeader title={title} desc={isWaiter ? t('hist_waiter_desc') : t('hist_cashier_desc')} />
+      <section className="clay mt-5 p-4 sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="font-bold">{isWaiter ? t('hist_waiter_title') : t('hist_cashier_title')}</h2>
+            <p className="mt-1 text-sm text-muted-foreground">{t('hist_period_desc')}</p>
+          </div>
+          <label className="flex items-center gap-2 text-sm font-semibold">
+            {t('hist_period')}
+            <select value={days} onChange={(event) => setDays(Number(event.target.value))} className="clay-sm min-h-10 rounded-lg px-3">
+              {[7, 30, 90].map((period) => <option key={period} value={period}>{t('hist_days').replace('{n}', String(period))}</option>)}
+            </select>
+          </label>
+        </div>
+
+        {!backendOn ? (
+          <p className="mt-5 rounded-xl bg-muted p-4 text-sm text-muted-foreground">{t('hist_backend_required')}</p>
+        ) : loading ? (
+          <p className="mt-5 text-sm text-muted-foreground">{t('tax_loading')}</p>
+        ) : error ? (
+          <p role="alert" className="mt-5 rounded-xl bg-danger-soft p-4 text-sm font-semibold text-primary">{error}</p>
+        ) : entries.length === 0 ? (
+          <p className="mt-5 rounded-xl bg-muted p-4 text-sm text-muted-foreground">{t('hist_empty')}</p>
+        ) : isWaiter ? (
+          <ul className="mt-4 divide-y divide-border">
+            {entries.map((ticket) => {
+              const itemSummary = (ticket.items ?? []).map((item) => `${item.qty ?? 1}× ${pick(item.name)}`).join(', ')
+              const milestones = [
+                [t('hist_order_sent'), ticket.createdAt],
+                [t('hist_kitchen_accepted'), ticket.acceptedAt],
+                [t('hist_ready_time'), ticket.readyAt],
+                [t('hist_completed_time'), ticket.completedAt],
+                ...(!ticket.completedAt && ticket.updatedAt ? [[t('hist_last_update'), ticket.updatedAt]] : []),
+              ].filter(([, value]) => value)
+              return (
+                <li key={ticket.id} className="py-4">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="flex min-w-0 items-start gap-3">
+                      <ChefHat size={18} className="mt-0.5 shrink-0 text-primary" aria-hidden="true" />
+                      <span className="min-w-0">
+                        <span className="block font-semibold">{ticket.id}{ticket.table ? ` · ${ticket.table}` : ''}</span>
+                        <span className="block text-sm text-muted-foreground">{itemSummary || ticket.note || t('hist_no_items')}</span>
+                      </span>
+                    </div>
+                    <span className="rounded-full bg-muted px-2.5 py-1 text-xs font-semibold">{statusLabel(ticket.status)}</span>
+                  </div>
+                  <ol className="ml-8 mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                    {milestones.map(([label, value]) => <li key={label}><span className="font-semibold text-foreground">{label}:</span> {date(value)}</li>)}
+                  </ol>
+                </li>
+              )
+            })}
+          </ul>
+        ) : (
+          <ul className="mt-4 divide-y divide-border">
+            {entries.map((payment, index) => (
+              <li key={`${payment.key}-${index}`} className="py-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <span className="flex min-w-0 items-center gap-3">
+                    {payment.method === 'cash' ? <Banknote size={18} className="shrink-0 text-success" aria-hidden="true" /> : <Smartphone size={18} className="shrink-0 text-info" aria-hidden="true" />}
+                    <span className="min-w-0">
+                      <span className="block font-semibold">{payment.bill}{payment.table ? ` · ${payment.table}` : ''} · {payment.method === 'cash' ? t('set_cash_method') : t('set_digital_method')}</span>
+                      {payment.ref && <span className="block text-xs text-muted-foreground">{t('pay_ref')}: {payment.ref}</span>}
+                    </span>
+                  </span>
+                  <span className="flex items-center gap-2">
+                    <span className="tabular font-bold">{formatETB((payment.amount ?? 0) / 100, lang)}</span>
+                    <span className={`rounded-full px-2 py-1 text-xs font-bold ${payment.status === 'confirmed' ? 'bg-success-soft text-success' : payment.status === 'reversed' || payment.status === 'void' ? 'bg-danger-soft text-primary' : 'bg-warning-soft text-warning'}`}>
+                      {t(({ confirmed: 'c_confirmed', initiated: 'c_initiated', void: 'notify_status_failed', reversed: 'c_reversed' })[payment.status] ?? 'c_initiated')}
+                    </span>
+                  </span>
+                </div>
+                <div className="ml-8 mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                  {payment.createdAt && <span><Clock3 size={12} className="mr-1 inline" aria-hidden="true" />{t('hist_payment_recorded')}: {date(payment.createdAt)}</span>}
+                  {payment.confirmedAt && <span><CircleCheck size={12} className="mr-1 inline text-success" aria-hidden="true" />{t('hist_payment_confirmed')}: {date(payment.confirmedAt)}</span>}
+                  {payment.reversedAt && <span>{t('hist_payment_reversed')}: {date(payment.reversedAt)}</span>}
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </>
+  )
+}

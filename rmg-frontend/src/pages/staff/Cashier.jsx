@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Banknote, Smartphone, CircleCheck, Clock, Ban, Undo2, AlertTriangle } from 'lucide-react'
+import { Banknote, Smartphone, CircleCheck, Clock, Ban, Undo2, AlertTriangle, Receipt, X, ArrowRight } from 'lucide-react'
 import { Button } from '../../components/ui'
 import { useLang, formatETB } from '../../lib/i18n'
 import { useSearchParams } from 'react-router-dom'
@@ -234,6 +234,7 @@ export function BillDetail({ bill, onPay, onConfirm }) {
                     {p.method === 'cash' ? <Banknote size={18} className="text-success" aria-hidden="true" /> : <Smartphone size={18} className="text-info" aria-hidden="true" />}
                     <span>
                       <span className="font-semibold">{payerName(p.payer)}</span>
+                      <span className="block text-xs text-muted-foreground">{p.method === 'cash' ? t('set_cash_method') : t('set_digital_method')}</span>
                       {p.ref && <span className="block text-xs text-muted-foreground">{p.provider && `${settings.providers.find((x) => x.id === p.provider)?.name ?? p.provider} · `}{t('pay_ref')}: {p.ref}</span>}
                       {p.queued && <span className="block text-xs font-semibold text-warning">{t('off_waiting')}</span>}
                     </span>
@@ -317,7 +318,7 @@ export function BillDetail({ bill, onPay, onConfirm }) {
         )}
       </section>
 
-      {canRecordPayment ? <section className="clay p-5">
+      {canRecordPayment && !settled && !bill.closed ? <section className="clay p-5">
         <h3 className="font-bold">{t('c_record_payment')}</h3>
         <p className="mt-2 text-sm text-muted-foreground">{t('dine_payment_wait')}</p>
         <p className="mt-3 text-sm font-semibold">{t('c_remaining')}: {formatETB(fromCents(availableToRecord), lang)}</p>
@@ -346,6 +347,9 @@ export function BillDetail({ bill, onPay, onConfirm }) {
             {recordSaving ? t('cart_placing') : t('c_record_payment')}
           </Button>
         </form>
+      </section> : canRecordPayment && settled ? <section className="clay p-5">
+        <h3 className="font-bold">{t('waiter_bill_settled')}</h3>
+        <p className="mt-2 text-sm font-semibold text-success">{t('payrec_confirmed')}</p>
       </section> : canTakePayment ? <section className="clay p-5">
         <h3 className="font-bold">{t('c_title')}</h3>
         <p className="mt-2 text-sm text-muted-foreground">{t('c_verify_hint')}</p>
@@ -357,11 +361,77 @@ export function BillDetail({ bill, onPay, onConfirm }) {
   )
 }
 
-// `tableIds` limits the screen to the tables this view should cover; waiters can cover any branch table.
-export default function Cashier({ tableIds = null, embedded = false }) {
+function PaymentConfirmations({ bills }) {
   const { t, lang } = useLang()
-  const { bills: allBills, addPayment, confirmPayment } = useStore()
+  const confirmed = bills.flatMap((bill) => bill.payments
+    .filter((payment) => payment.status === 'confirmed')
+    .map((payment) => ({ bill, payment })))
+    .slice(-12).reverse()
+
+  return (
+    <section className="clay p-4 sm:p-5" aria-label={t('payrec_title')}>
+      <h2 className="font-bold">{t('payrec_title')}</h2>
+      <p className="mt-1 text-sm text-muted-foreground">{t('payrec_desc')}</p>
+      <ul className="mt-3 divide-y divide-border">
+        {confirmed.map(({ bill, payment }) => (
+          <li key={`${bill.id}-${payment.key}`} className="flex min-h-14 items-center gap-3 py-2 text-sm">
+            {payment.method === 'cash' ? <Banknote size={18} className="shrink-0 text-success" aria-hidden="true" /> : <Smartphone size={18} className="shrink-0 text-info" aria-hidden="true" />}
+            <span className="min-w-0 flex-1">
+              <span className="block font-semibold">{bill.label} · {payment.method === 'cash' ? t('set_cash_method') : t('set_digital_method')}</span>
+              <span className="block text-xs text-muted-foreground">{bill.id}{payment.ref ? ` · ${t('pay_ref')}: ${payment.ref}` : ''}</span>
+            </span>
+            <span className="text-right">
+              <span className="block tabular font-bold">{formatETB(fromCents(payment.amount), lang)}</span>
+              <span className="text-xs font-semibold text-success">{t('payrec_confirmed')}</span>
+            </span>
+          </li>
+        ))}
+        {!confirmed.length && <li className="py-4 text-center text-sm text-muted-foreground">{t('payrec_none')}</li>}
+      </ul>
+    </section>
+  )
+}
+
+// `tableIds` limits the screen to the tables this view should cover; waiters can cover any branch table.
+function BillGroup({ title, bills, selectedId, onSelect, t, lang, empty, waiting = false }) {
+  return (
+    <section className="min-w-0 rounded-2xl border border-border bg-card p-4">
+      <h2 className="mb-3 flex items-center gap-2 font-bold">
+        {waiting ? <Clock size={17} className="text-warning" aria-hidden="true" /> : <CircleCheck size={17} className="text-success" aria-hidden="true" />}
+        <span>{title}</span><span className="rounded-full bg-muted px-2 py-0.5 text-xs tabular">{bills.length}</span>
+      </h2>
+      {bills.length ? <ul className="space-y-2">{bills.map((bill) => {
+        const amount = waiting
+          ? bill.payments.filter((payment) => payment.status === 'initiated').reduce((sum, payment) => sum + payment.amount, 0)
+          : confirmedPaid(bill)
+        return <li key={bill.id}>
+          <button type="button" onClick={() => onSelect(bill.id)} aria-pressed={selectedId === bill.id} className={`w-full rounded-xl border p-3 text-left transition-colors ${selectedId === bill.id ? 'border-primary bg-primary/5 ring-1 ring-primary' : 'border-border hover:bg-muted'}`}>
+            <span className="flex flex-wrap items-center justify-between gap-2"><span className="font-bold">{bill.label}</span><span className={`text-sm font-bold tabular ${waiting ? 'text-warning' : 'text-success'}`}>{formatETB(fromCents(amount), lang)}</span></span>
+            <span className="mt-1 block text-xs text-muted-foreground">{bill.id} · {waiting ? t('waiter_payment_waiting') : t('waiter_payment_confirmed')}</span>
+          </button>
+        </li>
+      })}</ul> : <p className="rounded-lg bg-muted/60 p-3 text-sm text-muted-foreground">{empty}</p>}
+    </section>
+  )
+}
+
+function TablePaymentPicker({ tables, onClose, onChoose, t, lang }) {
+  return (
+    <motion.div className="fixed inset-0 z-[70] grid place-items-center overflow-y-auto bg-black/50 p-3" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
+      <motion.section role="dialog" aria-modal="true" aria-labelledby="waiter-table-payment-title" initial={{ y: 18, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 18, opacity: 0 }} className="w-full max-w-lg rounded-2xl border border-border bg-card p-5 shadow-xl">
+        <div className="flex items-start justify-between gap-3"><div><h2 id="waiter-table-payment-title" className="text-xl font-bold">{t('waiter_choose_table')}</h2><p className="mt-1 text-sm text-muted-foreground">{t('waiter_choose_table_desc')}</p></div><button type="button" onClick={onClose} aria-label={t('fp_close')} className="grid h-10 w-10 shrink-0 cursor-pointer place-items-center rounded-lg hover:bg-muted"><X size={18} /></button></div>
+        <ul className="mt-4 max-h-[60vh] space-y-2 overflow-y-auto">{tables.map(({ table, bill, remaining }) => <li key={table.id}><button type="button" onClick={() => onChoose(table.id)} className="flex min-h-14 w-full items-center justify-between gap-3 rounded-xl border border-border p-3 text-left hover:border-primary hover:bg-primary/5"><span><span className="block font-bold">{t('menu_table')} {table.name}</span><span className="block text-xs text-muted-foreground">{bill.id}</span></span><span className="flex items-center gap-2 font-bold tabular">{formatETB(fromCents(remaining), lang)}<ArrowRight size={17} /></span></button></li>)}</ul>
+        {!tables.length && <p className="mt-4 rounded-lg bg-muted p-3 text-sm text-muted-foreground">{t('waiter_no_payable_tables')}</p>}
+      </motion.section>
+    </motion.div>
+  )
+}
+
+export default function Cashier({ tableIds = null, embedded = false, onPayForTable }) {
+  const { t, lang } = useLang()
+  const { bills: allBills, tables, addPayment, confirmPayment } = useStore()
   const [params, setParams] = useSearchParams()
+  const [choosingTable, setChoosingTable] = useState(false)
   const mine = allBills.filter((b) => !tableIds || tableIds.includes(b.tableId))
   const bills = mine.filter((b) => !b.closed)
   const [selectedId, setSelectedId] = useState(params.get('bill') ?? bills[0]?.id)
@@ -372,6 +442,13 @@ export default function Cashier({ tableIds = null, embedded = false }) {
     return current
   }, { replace: true })
   const awaitingBills = bills.filter((b) => b.payments.some((p) => p.status === 'initiated'))
+  const confirmedBills = mine.filter((b) => b.payments.some((p) => p.status === 'confirmed'))
+  const selectedEmbedded = [...awaitingBills, ...confirmedBills].find((b) => b.id === selectedId) ?? awaitingBills[0] ?? confirmedBills[0] ?? null
+  const payableTables = (tableIds ?? tables.map((table) => table.id)).map((id) => {
+    const table = tables.find((entry) => entry.id === id)
+    const bill = bills.find((entry) => entry.tableId === id && billDue(entry) > confirmedPaid(entry))
+    return table && bill ? { table, bill, remaining: billDue(bill) - confirmedPaid(bill) } : null
+  }).filter(Boolean)
   const visibleBills = billFilter === 'awaiting' ? awaitingBills : bills
   const selected = visibleBills.find((b) => b.id === selectedId) ?? visibleBills[0]
   const awaiting = awaitingBills.length
@@ -384,7 +461,23 @@ export default function Cashier({ tableIds = null, embedded = false }) {
           desc={t('c_desc')}
         />
       )}
-      <div className="mt-6 grid grid-cols-1 gap-5 lg:grid-cols-[260px_minmax(0,1fr)]">
+      {embedded ? (
+        <section className="mt-5 space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card p-4">
+            <div><h2 className="font-bold">{t('waiter_pay_table_title')}</h2><p className="text-sm text-muted-foreground">{t('waiter_pay_table_desc')}</p></div>
+            <Button onClick={() => setChoosingTable(true)} disabled={!payableTables.length}><Receipt size={17} />{t('waiter_pay_table_action')}</Button>
+          </div>
+          <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-2">
+            <BillGroup title={t('waiter_confirmed_bills')} bills={confirmedBills} selectedId={selectedEmbedded?.id} onSelect={setSelectedId} t={t} lang={lang} empty={t('waiter_no_confirmed_bills')} />
+            <BillGroup title={t('waiter_awaiting_bills')} bills={awaitingBills} selectedId={selectedEmbedded?.id} onSelect={setSelectedId} t={t} lang={lang} empty={t('c_no_awaiting')} waiting />
+          </div>
+          {selectedEmbedded && <BillDetail key={selectedEmbedded.id} bill={selectedEmbedded} onPay={addPayment} onConfirm={confirmPayment} />}
+          {!selectedEmbedded && <p className="rounded-xl border border-border bg-card p-5 text-center text-sm text-muted-foreground">{t('waiter_choose_bill')}</p>}
+          <AnimatePresence>
+            {choosingTable && <TablePaymentPicker tables={payableTables} onClose={() => setChoosingTable(false)} onChoose={(tableId) => { setChoosingTable(false); onPayForTable?.(tableId) }} t={t} lang={lang} />}
+          </AnimatePresence>
+        </section>
+      ) : <div className="mt-6 grid grid-cols-1 gap-5 lg:grid-cols-[260px_minmax(0,1fr)]">
         <nav aria-label={t('c_open_bills')} className="min-w-0">
           <ul className={`mb-3 grid grid-cols-2 gap-2 ${embedded ? '' : 'lg:hidden'}`}>
             <li>
@@ -428,13 +521,16 @@ export default function Cashier({ tableIds = null, embedded = false }) {
           </ul>
         </nav>
         {selected ? <BillDetail key={selected.id} bill={selected} onPay={addPayment} onConfirm={confirmPayment} /> : <p className="py-10 text-center text-muted-foreground">{t('k_empty')}</p>}
-      </div>
+      </div>}
       {/* Receipts and their registration with the Ministry of Revenues (backend only) */}
       {/* The till and the day's close, then receipts and their registration (backend only) */}
       {!embedded && (
         <div className="mt-5 grid items-start gap-5 lg:grid-cols-2">
           <ShiftPanel />
-          <ReceiptQueue canCancel={getSession()?.roles.includes('manager')} />
+          <div className="grid items-start gap-5">
+            <PaymentConfirmations bills={mine} />
+            <ReceiptQueue canCancel={getSession()?.roles.includes('manager')} />
+          </div>
         </div>
       )}
     </>
