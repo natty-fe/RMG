@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Banknote, Smartphone, CircleCheck, Clock, Ban, Undo2, AlertTriangle, Receipt, X, ArrowRight } from 'lucide-react'
 import { Button } from '../../components/ui'
@@ -471,6 +471,30 @@ export default function Cashier({ tableIds = null, embedded = false, onPayForTab
   const visibleBills = billFilter === 'awaiting' ? awaitingBills : bills
   const selected = visibleBills.find((b) => b.id === selectedId) ?? visibleBills[0]
   const awaiting = awaitingBills.length
+
+  useEffect(() => {
+    const overlayOpen = choosingTable || (embedded && Boolean(selectedEmbedded))
+    if (!overlayOpen) return undefined
+    const body = document.body
+    const scrollY = window.scrollY
+    const previous = {
+      position: body.style.position,
+      top: body.style.top,
+      width: body.style.width,
+      overflow: body.style.overflow,
+    }
+    body.style.position = 'fixed'
+    body.style.top = `-${scrollY}px`
+    body.style.width = '100%'
+    body.style.overflow = 'hidden'
+    return () => {
+      body.style.position = previous.position
+      body.style.top = previous.top
+      body.style.width = previous.width
+      body.style.overflow = previous.overflow
+      window.scrollTo(0, scrollY)
+    }
+  }, [choosingTable, embedded, selectedEmbedded?.id])
 
   return (
     <>
