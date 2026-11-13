@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { NavLink, Outlet, Navigate, Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
-import { LogOut, CircleUserRound, Building2, Bell, BellRing, ConciergeBell, X, RotateCcw, Smartphone, Settings as SettingsIcon, CloudOff, MessageSquareWarning, AlertTriangle, Boxes, MoreVertical, LayoutGrid, LayoutDashboard, UtensilsCrossed } from 'lucide-react'
+import { LogOut, CircleUserRound, Building2, Bell, BellRing, ConciergeBell, X, RotateCcw, Smartphone, Receipt, Settings as SettingsIcon, CloudOff, MessageSquareWarning, AlertTriangle, Boxes, MoreVertical, LayoutGrid, LayoutDashboard, UtensilsCrossed } from 'lucide-react'
 import { LangToggle } from '../../components/ui'
 import { useLang, formatETB } from '../../lib/i18n'
 import { useStore, fromCents } from '../../lib/store'
@@ -476,12 +476,19 @@ function UserMenu({ session, onSignOut, card = false }) {
 // What the sidebar lists. Someone with one job gets their everyday tools (the same as the phone
 // dock); a manager gets every app. Settings and other utilities go under "Others".
 function sideItems(session) {
+  const cashierFilters = [
+    { to: '/staff/cashier?filter=open', label: 'c_open_bills', icon: Receipt, match: (p, q) => p === '/staff/cashier' && q.get('filter') !== 'awaiting' },
+    { to: '/staff/cashier?filter=awaiting', label: 'c_initiated', icon: Smartphone, multiline: true, match: (p, q) => p === '/staff/cashier' && q.get('filter') === 'awaiting' },
+  ]
   if (workAppsFor(session).length > 1) {
-    const apps = liveAppsFor(session).map((a) => ({ to: a.route, label: a.label, icon: a.icon, utility: a.utility }))
+    const apps = liveAppsFor(session).flatMap((a) => a.id === 'cashier'
+      ? cashierFilters
+      : [{ to: a.route, label: a.label, icon: a.icon, utility: a.utility }])
     // A manager's first page is the dashboard; others with several jobs get the app grid
     const home = session.roles.includes('manager') ? { label: 'm_dashboard', icon: LayoutDashboard } : { label: 'nav_apps', icon: LayoutGrid }
     return [{ to: '/staff/apps', ...home }, ...apps]
   }
+  if (session.roles.includes('cashier')) return [...cashierFilters, { to: '/staff/settings', label: 'app_settings', icon: SettingsIcon, utility: true }]
   return dockFor(session).map((item) => ({ ...item, utility: item.to === '/staff/settings' }))
 }
 
@@ -503,12 +510,12 @@ function BoardSidebar({ session, onSignOut }) {
         key={item.to}
         to={item.to}
         aria-current={active ? 'page' : undefined}
-        className={`flex min-h-11 items-center gap-3 whitespace-nowrap rounded-[0.75rem] px-[0.85rem] text-sm transition-colors ${
+        className={`flex min-h-11 items-center gap-3 rounded-[0.75rem] px-[0.85rem] py-2 text-sm transition-colors ${item.multiline ? 'whitespace-normal leading-tight' : 'whitespace-nowrap'} ${
           active ? 'bg-gradient-to-r from-[#173f35] to-[#2c6b55] font-semibold text-white' : 'text-foreground hover:bg-muted'
         }`}
       >
         <Icon size={18} strokeWidth={1.8} className="shrink-0" aria-hidden="true" />
-        {t(item.label)}
+        <span className={item.multiline ? 'min-w-0' : 'truncate'}>{t(item.label)}</span>
       </Link>
     )
   }

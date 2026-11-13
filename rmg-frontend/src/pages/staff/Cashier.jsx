@@ -361,11 +361,16 @@ export function BillDetail({ bill, onPay, onConfirm }) {
 export default function Cashier({ tableIds = null, embedded = false }) {
   const { t, lang } = useLang()
   const { bills: allBills, addPayment, confirmPayment } = useStore()
-  const [params] = useSearchParams()
+  const [params, setParams] = useSearchParams()
   const mine = allBills.filter((b) => !tableIds || tableIds.includes(b.tableId))
   const bills = mine.filter((b) => !b.closed)
   const [selectedId, setSelectedId] = useState(params.get('bill') ?? bills[0]?.id)
-  const [billFilter, setBillFilter] = useState('all')
+  const billFilter = params.get('filter') === 'awaiting' ? 'awaiting' : 'open'
+  const setBillFilter = (next) => setParams((current) => {
+    if (next === 'awaiting') current.set('filter', 'awaiting')
+    else current.delete('filter')
+    return current
+  }, { replace: true })
   const awaitingBills = bills.filter((b) => b.payments.some((p) => p.status === 'initiated'))
   const visibleBills = billFilter === 'awaiting' ? awaitingBills : bills
   const selected = visibleBills.find((b) => b.id === selectedId) ?? visibleBills[0]
@@ -381,15 +386,15 @@ export default function Cashier({ tableIds = null, embedded = false }) {
       )}
       <div className="mt-6 grid grid-cols-1 gap-5 lg:grid-cols-[260px_minmax(0,1fr)]">
         <nav aria-label={t('c_open_bills')} className="min-w-0">
-          <ul className="mb-3 grid grid-cols-2 gap-2 lg:grid-cols-1">
+          <ul className={`mb-3 grid grid-cols-2 gap-2 ${embedded ? '' : 'lg:hidden'}`}>
             <li>
-              <button type="button" aria-pressed={billFilter === 'all'} onClick={() => setBillFilter('all')} className={`clay-sm flex min-h-12 w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm font-bold ${billFilter === 'all' ? 'ring-2 ring-foreground' : 'opacity-80 hover:opacity-100'}`}>
-                <span>{t('c_open_bills')}</span><span className="tabular rounded-full bg-muted px-2 py-0.5">{bills.length}</span>
+              <button type="button" aria-pressed={billFilter === 'open'} onClick={() => setBillFilter('open')} className={`flex min-h-12 w-full items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-sm font-bold ${billFilter === 'open' ? 'border-[#173f35] bg-[#173f35] text-white' : 'border-border bg-white text-foreground hover:bg-muted'}`}>
+                <span>{t('c_open_bills')}</span><span className={`tabular rounded-full px-2 py-0.5 ${billFilter === 'open' ? 'bg-white/15 text-white' : 'bg-muted text-foreground'}`}>{bills.length}</span>
               </button>
             </li>
             <li>
-              <button type="button" aria-pressed={billFilter === 'awaiting'} onClick={() => setBillFilter('awaiting')} className={`clay-sm flex min-h-12 w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm font-bold ${billFilter === 'awaiting' ? 'ring-2 ring-foreground' : awaiting > 0 ? 'text-warning hover:opacity-100' : 'text-muted-foreground opacity-70'}`}>
-                <span className="min-w-0">{t('c_initiated')}</span><span className={`tabular rounded-full px-2 py-0.5 ${awaiting > 0 ? 'bg-warning-soft text-warning' : 'bg-muted'}`}>{awaiting}</span>
+              <button type="button" aria-pressed={billFilter === 'awaiting'} onClick={() => setBillFilter('awaiting')} className={`flex min-h-12 w-full items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-sm font-bold ${billFilter === 'awaiting' ? 'border-[#173f35] bg-[#173f35] text-white' : 'border-border bg-white text-foreground hover:bg-muted'}`}>
+                <span className="min-w-0">{t('c_initiated')}</span><span className={`tabular rounded-full px-2 py-0.5 ${billFilter === 'awaiting' ? 'bg-white/15 text-white' : awaiting > 0 ? 'bg-warning-soft text-warning' : 'bg-muted text-foreground'}`}>{awaiting}</span>
               </button>
             </li>
           </ul>
