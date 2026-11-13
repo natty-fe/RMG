@@ -42,6 +42,8 @@ export default function StaffHistory() {
   const title = t('app_history')
   const isTicketHistory = data?.kind === 'waiter' || data?.kind === 'kitchen'
   const entries = isTicketHistory ? data.tickets ?? [] : data?.payments ?? []
+  const tips = isWaiter ? data?.tips ?? [] : []
+  const tipTotal = tips.reduce((sum, tip) => sum + (tip.tip ?? 0), 0)
   const date = (value) => value ? formatDateTime(value, lang) : null
   const statusLabel = (status) => t(ticketStatuses[status] ?? 'k_pending')
 
@@ -70,11 +72,24 @@ export default function StaffHistory() {
           <p className="mt-5 text-sm text-muted-foreground">{t('tax_loading')}</p>
         ) : error ? (
           <p role="alert" className="mt-5 rounded-xl bg-danger-soft p-4 text-sm font-semibold text-primary">{error}</p>
-        ) : entries.length === 0 ? (
+        ) : entries.length === 0 && tips.length === 0 ? (
           <p className="mt-5 rounded-xl bg-muted p-4 text-sm text-muted-foreground">{t('hist_empty')}</p>
         ) : isTicketHistory ? (
-          <ul className="mt-4 divide-y divide-border">
-            {entries.map((ticket) => {
+          <>
+            {tips.length > 0 && <section className="mt-4 rounded-xl border border-border bg-success-soft/40 p-4">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <h3 className="font-bold">{t('hist_tips_total')}</h3>
+                <span className="tabular text-lg font-bold text-success">{formatETB(tipTotal / 100, lang)}</span>
+              </div>
+              <ul className="mt-2 divide-y divide-border">
+                {tips.map((tip, index) => <li key={`${tip.bill}-${tip.at}-${index}`} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+                  <span className="text-muted-foreground">{tip.bill}{tip.table ? ` · ${tip.table}` : ''}{tip.at ? ` · ${date(tip.at)}` : ''}</span>
+                  <span className="tabular font-semibold text-success">{formatETB((tip.tip ?? 0) / 100, lang)}</span>
+                </li>)}
+              </ul>
+            </section>}
+            {entries.length > 0 && <ul className="mt-4 divide-y divide-border">
+              {entries.map((ticket) => {
               const itemSummary = (ticket.items ?? []).map((item) => `${item.qty ?? 1}× ${pick(item.name)}`).join(', ')
               const milestones = [
                 [t('hist_order_sent'), ticket.createdAt],
@@ -100,8 +115,9 @@ export default function StaffHistory() {
                   </ol>
                 </li>
               )
-            })}
-          </ul>
+              })}
+            </ul>}
+          </>
         ) : (
           <ul className="mt-4 divide-y divide-border">
             {entries.map((payment, index) => (
@@ -111,6 +127,7 @@ export default function StaffHistory() {
                     {payment.method === 'cash' ? <Banknote size={18} className="shrink-0 text-success" aria-hidden="true" /> : <Smartphone size={18} className="shrink-0 text-info" aria-hidden="true" />}
                     <span className="min-w-0">
                       <span className="block font-semibold">{payment.bill}{payment.table ? ` · ${payment.table}` : ''} · {payment.method === 'cash' ? t('set_cash_method') : t('set_digital_method')}</span>
+                      {payment.tip > 0 && <span className="block text-xs font-semibold text-success">{t('tip_for_waiter')}: {formatETB((payment.tip ?? 0) / 100, lang)}</span>}
                       {payment.ref && <span className="block text-xs text-muted-foreground">{t('pay_ref')}: {payment.ref}</span>}
                     </span>
                   </span>

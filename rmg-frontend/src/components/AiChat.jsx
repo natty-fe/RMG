@@ -116,7 +116,7 @@ function Formatted({ text }) {
     const bullet = line.match(/^\s*(?:[-*•]|\d+\.)\s+(.*)$/)
     if (bullet) return list.push(<li key={i}>{inline(bullet[1], i)}</li>)
     flush()
-    // A line ending in ":" that leads a list reads as a small heading ("Also, a heads-up:")
+    // A line ending in ":" that leads into a list reads as a small heading.
     if (line.trim()) blocks.push(<p key={i} className={`my-2 ${/:\s*$/.test(line) ? 'mt-4 font-semibold text-[#0b231e]' : ''}`}>{inline(line, i)}</p>)
   })
   flush()
@@ -228,7 +228,7 @@ function StockAnswer({ stock, play }) {
   )
 }
 
-const plain = (m) => [m.stock ? [m.stock.summary, ...m.stock.items.map((i) => `- ${i.name}: ${i.suggest} ${i.unit} (${i.reason})`)].join('\n') : m.text, m.heads_up && `Heads up: ${m.heads_up}`].filter(Boolean).join('\n\n').replace(/\*\*/g, '')
+const plain = (m) => (m.stock ? [m.stock.summary, ...m.stock.items.map((i) => `- ${i.name}: ${i.suggest} ${i.unit} (${i.reason})`)].join('\n') : m.text).replace(/\*\*/g, '')
 
 // Under a finished answer: copy it, share it, or ask the same thing again
 function Actions({ message, last }) {
@@ -293,7 +293,7 @@ function Answer({ message, compact, last, onTick }) {
   return (
     <motion.li initial={play ? { opacity: 0 } : false} animate={{ opacity: 1 }} transition={{ duration: 0.3 }} className="space-y-4">
       <LookedAt used={message.used} compact={compact} play={play} />
-      <div className={message.heads_up && !compact ? 'grid grid-cols-1 items-start gap-3 md:grid-cols-[minmax(0,1fr)_16rem]' : 'space-y-3'}>
+      <div className="space-y-3">
         <motion.div initial={play ? { opacity: 0, y: 8 } : false} animate={{ opacity: 1, y: 0 }} transition={{ delay: play ? 0.35 : 0, duration: 0.4, ease: EASE }} className={`relative overflow-hidden rounded-2xl border border-white/80 bg-white/75 shadow-[0_10px_30px_-18px_rgb(11_35_30/0.4)] backdrop-blur ${compact ? 'p-3 pl-4' : 'p-4 pl-5 sm:p-5 sm:pl-6'}`}>
           <span className="absolute inset-y-0 left-0 w-1 bg-gradient-to-b from-[#e3b46f] via-[#c68b42] to-[#2c6b55]" aria-hidden="true" />
           <p className="flex items-center gap-2 text-sm font-semibold text-[#0b231e]">
@@ -309,12 +309,6 @@ function Answer({ message, compact, last, onTick }) {
           </div>
           {(finished || message.stock) && <Actions message={message} last={last} />}
         </motion.div>
-        {message.heads_up && (
-          <aside className={`rounded-2xl border border-amber-300/60 bg-amber-50/90 p-3.5 shadow-sm ${compact ? '' : 'md:sticky md:top-4'}`} aria-label={t('ai_heads_up')}>
-            <p className="mb-1.5 flex items-center gap-2 text-sm font-bold text-amber-900"><AlertTriangle size={16} aria-hidden="true" />{t('ai_heads_up')}</p>
-            <Formatted text={message.heads_up} />
-          </aside>
-        )}
       </div>
     </motion.li>
   )

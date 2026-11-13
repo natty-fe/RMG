@@ -220,6 +220,7 @@ export function StationAssign() {
   const [categoryIds, setCategoryIds] = useState([])
   const [error, setError] = useState('')
   const [success, setSuccess] = useState(false)
+  const [choosingWorker, setChoosingWorker] = useState({})
 
   const addStation = (event) => {
     event.preventDefault()
@@ -292,8 +293,19 @@ export function StationAssign() {
       {kitchenStaff.map((k) => {
         const saved = assigned[k.id] ?? []
         const defaultsToAll = !saved.length && !k.roles.includes('barista')
-        const allWork = defaultsToAll || (stations.length > 0 && stations.every((station) => saved.includes(station.id)))
-        const mine = allWork ? stations.map((station) => station.id) : stationsFor(k, assigned, stations)
+        const configuredAllWork = defaultsToAll || (stations.length > 0 && stations.every((station) => saved.includes(station.id)))
+        const choosing = Boolean(choosingWorker[k.id])
+        const allWork = configuredAllWork && !choosing
+        const mine = configuredAllWork ? stations.map((station) => station.id) : stationsFor(k, assigned, stations)
+        const chooseTypes = () => {
+          if (configuredAllWork) {
+            const initialSelection = k.roles.includes('barista')
+              ? stationsFor(k, assigned, stations)
+              : stations.slice(0, 1).map((station) => station.id)
+            setWorkerStations(k.id, initialSelection)
+          }
+          setChoosingWorker((current) => ({ ...current, [k.id]: true }))
+        }
         return (
           <div key={k.id} className="clay p-4">
             <div className="flex items-center gap-3">
@@ -309,14 +321,14 @@ export function StationAssign() {
               </div>
             </div>
             <div className="mt-3 flex flex-wrap gap-2">
-              <button type="button" aria-pressed={allWork} onClick={() => setWorkerStations(k.id, stations.map((station) => station.id))} className={`min-h-10 rounded-xl border px-3 text-sm font-bold ${allWork ? 'border-primary bg-primary text-white' : 'border-border bg-card text-foreground'}`}>
+              <button type="button" aria-pressed={allWork} onClick={() => { setChoosingWorker((current) => ({ ...current, [k.id]: false })); setWorkerStations(k.id, stations.map((station) => station.id)) }} className={`min-h-10 rounded-xl border px-3 text-sm font-bold ${allWork ? 'border-primary bg-primary text-white' : 'border-border bg-card text-foreground'}`}>
                 {t('kw_all_work')}
               </button>
-              <button type="button" aria-pressed={!allWork} onClick={() => !allWork && saved.length ? null : setWorkerStations(k.id, mine)} className={`min-h-10 rounded-xl border px-3 text-sm font-bold ${!allWork ? 'border-primary bg-primary text-white' : 'border-border bg-card text-foreground'}`}>
+              <button type="button" aria-pressed={choosing || !allWork} onClick={chooseTypes} className={`min-h-10 rounded-xl border px-3 text-sm font-bold ${choosing || !allWork ? 'border-primary bg-primary text-white' : 'border-border bg-card text-foreground'}`}>
                 {t('kw_choose_types')}
               </button>
             </div>
-            {!allWork && <div className="mt-3 flex flex-wrap gap-2">
+            {(choosing || !allWork) && <div className="mt-3 flex flex-wrap gap-2">
               {stations.map((st) => {
                 const on = mine.includes(st.id)
                 return (

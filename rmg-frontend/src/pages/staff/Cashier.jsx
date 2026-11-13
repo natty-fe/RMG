@@ -18,6 +18,8 @@ export function BillDetail({ bill, onPay, onConfirm, compact = false }) {
   const canTakePayment = roles.includes('cashier') && !roles.some((role) => ['manager', 'owner'].includes(role))
   const canRecordPayment = roles.includes('waiter') && !roles.some((role) => ['manager', 'owner'].includes(role))
   const [recordAmount, setRecordAmount] = useState('')
+  const [recordAmountMode, setRecordAmountMode] = useState('full')
+  const [tipConfirmed, setTipConfirmed] = useState(false)
   const [recordMethod, setRecordMethod] = useState(settings.cash ? 'cash' : 'digital')
   const [recordProvider, setRecordProvider] = useState(settings.providers[0]?.id ?? '')
   const [recordRef, setRecordRef] = useState('')
@@ -36,6 +38,12 @@ export function BillDetail({ bill, onPay, onConfirm, compact = false }) {
   const settled = remaining === 0
   const availableToRecord = due - paid - pending
   const recordCents = toCents(Number(recordAmount) || 0)
+  const recordTipCents = Math.max(0, recordCents - availableToRecord)
+  const partialRecord = recordCents > 0 && recordCents < availableToRecord
+  useEffect(() => {
+    setRecordAmount(fromCents(Math.max(availableToRecord, 0)).toFixed(2))
+    setRecordAmountMode('full')
+  }, [bill.id, availableToRecord])
   const goodRecordRef = /^[A-Za-z0-9_-]{4,40}$/.test(recordRef.trim())
   const failedPaymentCount = bill.payments.filter((payment) => payment.status === 'void' && payment.reason !== 'Taken back by the guest').length
   const unresolvedFailures = bill.payments.filter((payment, index, payments) =>
@@ -60,18 +68,18 @@ export function BillDetail({ bill, onPay, onConfirm, compact = false }) {
 
   const recordPayment = async (event) => {
     event.preventDefault()
-    if (recordSaving || recordCents <= 0 || recordCents > availableToRecord || (recordMethod === 'digital' && !goodRecordRef)) return
+    if (recordSaving || recordCents <= 0 || (recordTipCents > 0 && !tipConfirmed) || (recordMethod === 'digital' && !goodRecordRef)) return
     setError('')
     setRecordSaving(true)
     try {
       const answer = await onPay(bill.id, {
-        payer: 'waiter', amount: recordCents, method: recordMethod, status: 'initiated',
+        payer: 'waiter', amount: recordCents, tipConfirmed, method: recordMethod, status: 'initiated',
         ref: recordMethod === 'digital' ? recordRef.trim() : null,
         provider: recordMethod === 'digital' ? recordProvider : null,
         key: paymentKey(bill, 'waiter', recordMethod, recordCents, paid + pending),
       })
       if (answer?.error) setError(answer.error)
-      else { setRecordAmount(''); setRecordRef('') }
+      else { setRecordRef('') }
     } catch (recordError) {
       setError(recordError.message || t('acc_failed'))
     } finally {
@@ -235,6 +243,7 @@ export function BillDetail({ bill, onPay, onConfirm, compact = false }) {
                     <span>
                       <span className="font-semibold">{payerName(p.payer)}</span>
                       <span className="block text-xs text-muted-foreground">{p.method === 'cash' ? t('set_cash_method') : t('set_digital_method')}</span>
+                      {p.tip > 0 && <span className="block text-xs font-semibold text-success">{t('tip_for_waiter')}: {formatETB(fromCents(p.tip), lang)}</span>}
                       {p.ref && <span className="block text-xs text-muted-foreground">{p.provider && `${settings.providers.find((x) => x.id === p.provider)?.name ?? p.provider} · `}{t('pay_ref')}: {p.ref}</span>}
                       {p.queued && <span className="block text-xs font-semibold text-warning">{t('off_waiting')}</span>}
                     </span>
@@ -323,9 +332,24 @@ export function BillDetail({ bill, onPay, onConfirm, compact = false }) {
         <p className="mt-2 text-sm text-muted-foreground">{t('dine_payment_wait')}</p>
         <p className="mt-3 text-sm font-semibold">{t('c_remaining')}: {formatETB(fromCents(availableToRecord), lang)}</p>
         <form className="mt-3 space-y-3" onSubmit={recordPayment}>
-          <label className="block text-sm font-semibold">{t('c_amount')}
-            <input inputMode="decimal" value={recordAmount} onChange={(event) => setRecordAmount(event.target.value.replace(/[^\d.]/g, ''))} className="clay-inset mt-1 h-11 w-full rounded-xl border-0 px-3 outline-none focus:ring-4 focus:ring-primary/15" />
+          <fieldset className="rounded-xl bg-muted p-3">
+            <legend className="px-1 text-sm font-bold">{t('pay_amount_mode')}</legend>
+            <label className="flex min-h-10 cursor-pointer items-center justify-between gap-3 text-sm">
+              <span className="flex items-center gap-2"><input type="radio" name={`record-amount-${bill.id}`} checked={recordAmountMode === 'full'} onChange={() => { setTipConfirmed(false); setRecordAmountMode('full'); setRecordAmount(fromCents(Math.max(availableToRecord, 0)).toFixed(2)) }} className="h-4 w-4 accent-[var(--color-primary)]" />{t('pay_full')}</span>
+              <span className="tabular font-semibold">{formatETB(fromCents(availableToRecord), lang)}</span>
+            </label>
+            <label className="flex min-h-10 cursor-pointer items-center gap-2 text-sm">
+              <input type="radio" name={`record-amount-${bill.id}`} checked={recordAmountMode === 'custom'} onChange={() => { setTipConfirmed(false); setRecordAmountMode('custom'); setRecordAmount('') }} className="h-4 w-4 accent-[var(--color-primary)]" />{t('pay_custom_amount')}
+            </label>
+          </fieldset>
+          <label className="block text-sm font-semibold">{t('amount_received')}
+            <input inputMode="decimal" value={recordAmount} readOnly={recordAmountMode === 'full'} onChange={(event) => { setTipConfirmed(false); setRecordAmountMode('custom'); setRecordAmount(event.target.value.replace(/[^\d.]/g, '')) }} className="clay-inset mt-1 h-11 w-full rounded-xl border-0 px-3 outline-none focus:ring-4 focus:ring-primary/15 read-only:opacity-80" />
           </label>
+          {recordTipCents > 0 && <div className="rounded-xl border border-success/30 bg-success-soft p-3 text-sm text-success">
+            <p className="font-bold">{t('tip_for_waiter')}: {formatETB(fromCents(recordTipCents), lang)}</p>
+            <label className="mt-2 flex cursor-pointer items-start gap-2 text-foreground"><input type="checkbox" checked={tipConfirmed} onChange={(event) => setTipConfirmed(event.target.checked)} className="mt-1 h-4 w-4 accent-[var(--color-primary)]" />{t('tip_confirm')}</label>
+          </div>}
+          {partialRecord && <p role="status" className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-900">{t('pay_partial_warning').replace('{amount}', formatETB(fromCents(availableToRecord - recordCents), lang))}</p>}
           <label className="block text-sm font-semibold">{t('c_payment_method')}
             <select value={recordMethod} onChange={(event) => setRecordMethod(event.target.value)} className="clay-sm mt-1 h-11 w-full rounded-xl px-3">
               {settings.cash && <option value="cash">{t('set_cash')}</option>}
@@ -343,7 +367,7 @@ export function BillDetail({ bill, onPay, onConfirm, compact = false }) {
             </label>
           </>}
           {error && <p role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-sm font-semibold text-primary">{error}</p>}
-          <Button type="submit" className="w-full" disabled={recordSaving || recordCents <= 0 || recordCents > availableToRecord || (recordMethod === 'digital' && !goodRecordRef)}>
+          <Button type="submit" className="w-full" disabled={recordSaving || recordCents <= 0 || (recordTipCents > 0 && !tipConfirmed) || (recordMethod === 'digital' && !goodRecordRef)}>
             {recordSaving ? t('cart_placing') : t('c_record_payment')}
           </Button>
         </form>

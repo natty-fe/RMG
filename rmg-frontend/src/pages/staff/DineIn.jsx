@@ -562,6 +562,7 @@ export default function DineIn() {
   const [payFromBills, setPayFromBills] = useState(false)
   const [assigning, setAssigning] = useState(false)
   const [expandedSummary, setExpandedSummary] = useState(null)
+  const summaryDetailsRef = useRef(null)
   const [editing, setEditing] = useState(Boolean(kept) && isManager)
   const [undo, setUndo] = useState(null) // tables just removed, offered back for a few seconds
   const [selectedId, setSelectedId] = useState(null)
@@ -721,6 +722,11 @@ export default function DineIn() {
     bill: visibleTables.filter((table) => hasAmountDue(table.id)),
     calls: visibleTables.filter((table) => callingFor(table.id)),
   }
+  useEffect(() => {
+    if (!expandedSummary) return
+    const frame = requestAnimationFrame(() => summaryDetailsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
+    return () => cancelAnimationFrame(frame)
+  }, [expandedSummary])
   if (isWaiter && view === 'bills') {
     return (
       <>
@@ -760,7 +766,7 @@ export default function DineIn() {
       <PageHeader title={t('app_dinein')} desc={isWaiter ? `${t('dine_desc_waiter')} ${t('my_tables')}: ${visibleTables.map((x) => x.name).join(', ') || '—'}` : t('dine_desc_mgr')} stats={stats} />
 
       {expandedSummary && (
-        <section className="mb-4 rounded-2xl border border-success/30 bg-card p-4 shadow-sm" aria-live="polite">
+        <section ref={summaryDetailsRef} className="mb-4 scroll-mt-4 rounded-2xl border border-success/30 bg-card p-4 shadow-sm" aria-live="polite">
           <div className="mb-3 flex items-center justify-between gap-3">
             <h2 className="font-semibold">{stats.find((stat) => stat.id === expandedSummary)?.label}</h2>
             <button type="button" onClick={() => setExpandedSummary(null)} className="min-h-10 rounded-lg px-3 text-sm font-semibold text-muted-foreground hover:bg-muted hover:text-foreground">

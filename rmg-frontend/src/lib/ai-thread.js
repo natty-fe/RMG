@@ -9,16 +9,19 @@ const EMPTY = { messages: [], busy: false, error: null }
 function load() {
   try {
     const saved = JSON.parse(sessionStorage.getItem(KEY))
-    return saved?.messages ? { ...EMPTY, messages: saved.messages.map((m) => ({ ...separateHeadsUp(m), fresh: false })) } : EMPTY
+    return saved?.messages ? { ...EMPTY, messages: saved.messages.map((m) => ({ ...removeLegacyAlert(m), fresh: false })) } : EMPTY
   } catch {
     return EMPTY
   }
 }
 
-function separateHeadsUp(message) {
-  if (message.heads_up || !message.text || message.role !== 'assistant') return message
-  const match = message.text.match(/\n(?:Also,\s*)?a heads-up:\s*\n?/i)
-  return match ? { ...message, text: message.text.slice(0, match.index).trim(), heads_up: message.text.slice(match.index + match[0].length).trim() || null } : message
+function removeLegacyAlert(message) {
+  const { heads_up: _headsUp, ...clean } = message
+  if (!clean.text || clean.role !== 'assistant') return clean
+  const marker = clean.text.search(/\n?\[\[HEADS_UP\]\]/i)
+  const legacy = clean.text.search(/\n(?:Also,\s*)?a heads-up:\s*\n?/i)
+  const cutAt = [marker, legacy].filter((index) => index >= 0).sort((a, b) => a - b)[0]
+  return cutAt === undefined ? clean : { ...clean, text: clean.text.slice(0, cutAt).trim() }
 }
 
 let state = load()
@@ -75,7 +78,7 @@ export async function sendToAi({ kind, question, label, lang, replyLang, snapsho
     // Which service answered goes to the console only, for whoever is debugging
     if (reply.provider) console.debug(`RMG AI answered by ${reply.provider} · ${reply.model ?? ''}`)
     // `fresh` answers are written out on screen once; ones restored after a reload appear at once
-    const answer = { id: nextId++, role: 'assistant', kind, used: lookedAt(snapshot), text: reply.text ?? '', heads_up: reply.heads_up ?? null, stock: reply.stock ?? null, request: { kind, question: text, label, replyLang }, fresh: true }
+    const answer = { id: nextId++, role: 'assistant', kind, used: lookedAt(snapshot), text: reply.text ?? '', stock: reply.stock ?? null, request: { kind, question: text, label, replyLang }, fresh: true }
     set({ messages: [...state.messages, answer], busy: false })
   } catch (e) {
     // Keep the question visible when the service fails, with a retry that reuses it instead

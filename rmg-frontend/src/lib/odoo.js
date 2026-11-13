@@ -356,6 +356,7 @@ export const submitStockReport = (payload) => call('/gebeta/stock/report', paylo
 export const fetchStockReports = () => call('/gebeta/stock/reports', { state: 'open' })
 export const resolveStockReport = (report) => call('/gebeta/stock/report/resolve', { report })
 export const fetchTeam = () => call('/gebeta/team/list')
+export const staffSchedule = (action = 'list', values = {}) => call('/gebeta/staff/schedule', { action, ...values })
 export const addTeamMember = (person) => call('/gebeta/team/add', { person })
 export const updateTeamMember = (id, values) => call('/gebeta/team/update', { id, values })
 export const setTeamMemberActive = (id, active) => call('/gebeta/team/active', { id, active })
@@ -613,7 +614,7 @@ export const openShift = (openingCash) => call('/gebeta/shift/open', { openingCa
 export const closeShift = (countedCash) => call('/gebeta/shift/close', { countedCash })
 export const shiftHistory = (limit = 10) => call('/gebeta/shift/history', { limit })
 export const staffHistory = (days = 30) => call('/gebeta/staff/history', { days })
-export const staffWorkSession = (action = 'current', role, acknowledged = false) => call('/gebeta/work/session', { action, role, acknowledged })
+export const staffWorkSession = (action = 'current', role, acknowledged = false, extra = {}) => call('/gebeta/work/session', { action, role, acknowledged, ...extra })
 
 // --- Purchasing: suppliers, purchase orders, goods arriving -----------------------------------
 // Each answers with { purchasing: { suppliers, orders, suggestions }, stock }

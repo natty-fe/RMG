@@ -25,8 +25,8 @@ const demoDataPromise = backendOn ? null : import('./data').then((module) => (de
 export const toCents = (birr) => Math.round(birr * 100)
 export const fromCents = (c) => c / 100
 export const billDue = (bill) => bill.items.reduce((s, i) => s + toCents(i.price), 0)
-export const confirmedPaid = (bill) => bill.payments.filter((p) => p.status === 'confirmed').reduce((s, p) => s + p.amount, 0)
-export const pendingPaid = (bill) => bill.payments.filter((p) => p.status === 'initiated').reduce((s, p) => s + p.amount, 0)
+export const confirmedPaid = (bill) => bill.payments.filter((p) => p.status === 'confirmed').reduce((s, p) => s + p.amount - (p.tip ?? 0), 0)
+export const pendingPaid = (bill) => bill.payments.filter((p) => p.status === 'initiated').reduce((s, p) => s + p.amount - (p.tip ?? 0), 0)
 
 // Same bill, payer, method and amount with nothing cancelled in between: the same key, so a retry
 // isn't counted twice. A cancelled payment changes the key: paying again after a void or an undo is
@@ -596,7 +596,12 @@ export function StoreProvider({ children }) {
   const addPayment = (billId, payment) =>
     backendOn
       ? serve('/gebeta/payment/add', { bill: billId, payment }, { queue: payment.method === 'cash' }).then((a) => {
-          if (a.queued) setState((st) => ({ ...st, bills: st.bills.map((b) => (b.id === billId ? { ...b, payments: [...b.payments, { ...payment, queued: true }] } : b)) }))
+          if (a.queued) setState((st) => ({ ...st, bills: st.bills.map((b) => {
+            if (b.id !== billId) return b
+            const room = Math.max(0, billDue(b) - confirmedPaid(b) - pendingPaid(b))
+            const tip = Math.max(0, payment.amount - room)
+            return { ...b, payments: [...b.payments, { ...payment, tip, tipWaiterId: tip > 0 ? (b.waiterId ?? b.waiter?.id ?? null) : null, queued: true }] }
+          }) }))
           return a
         })
       : update((s) => closeSettledRequests({
@@ -605,7 +610,10 @@ export function StoreProvider({ children }) {
         if (b.id !== billId) return b
         // Idempotency: ignore a payment whose key is already recorded
         if (b.payments.some((p) => p.key === payment.key)) return b
-        return { ...b, payments: [...b.payments, payment] }
+        const room = Math.max(0, billDue(b) - confirmedPaid(b) - pendingPaid(b))
+        const tip = Math.max(0, payment.amount - room)
+        if (tip > 0 && !payment.tipConfirmed) return b
+        return { ...b, payments: [...b.payments, { ...payment, tip, tipWaiterId: tip > 0 ? (b.waiterId ?? b.waiter?.id ?? null) : null }] }
       }),
     }))
 
@@ -652,17 +660,19 @@ export function StoreProvider({ children }) {
 
   // Guest pays from their own phone and gives the transaction number from the payment message. This
   // is only an initiated payment: the cashier must check it arrived and confirm it.
-  const guestPay = (tableId, amountCents, ref, provider) => {
+  const guestPay = (tableId, amountCents, ref, provider, tipConfirmed = false) => {
     if (backendOn)
-      return serve('/gebeta/guest/pay', { ...atTable(tableId), amount: amountCents, ref, provider }).then((a) => (a.ref && rememberPayment(a.ref), a))
+      return serve('/gebeta/guest/pay', { ...atTable(tableId), amount: amountCents, ref, provider, tipConfirmed }).then((a) => (a.ref && rememberPayment(a.ref), a))
     rememberPayment(ref)
     return update((s) => {
       const bill = s.bills.find((b) => b.tableId === tableId && !b.closed)
       if (!bill) return s
       const open = billDue(bill) - confirmedPaid(bill) - pendingPaid(bill)
-      const amount = Math.min(amountCents, open)
+      const amount = amountCents
       if (amount <= 0) return s
-      const payment = { key: `${bill.id}:guest:${ref}`, payer: 'guest', amount, method: 'digital', provider, status: 'initiated', ref }
+      const tip = Math.max(0, amount - open)
+      if (tip > 0 && !tipConfirmed) return s
+      const payment = { key: `${bill.id}:guest:${ref}`, payer: 'guest', amount, tip, tipWaiterId: tip > 0 ? (bill.waiterId ?? bill.waiter?.id ?? null) : null, method: 'digital', provider, status: 'initiated', ref }
       return {
         ...s,
         bills: s.bills.map((b) => (b === bill ? { ...b, payments: [...b.payments, payment] } : b)),

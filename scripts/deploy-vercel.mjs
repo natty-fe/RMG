@@ -33,20 +33,23 @@ for (const [name, { page, project }] of Object.entries(SITES)) {
   for (const file of own) if (!existsSync(join(HTML, file))) throw new Error(`html/${file} is missing; run npm run build:files in rmg-frontend`)
 
   const dir = join(OUT, project)
+  // The existing staff project is configured with Root Directory `rmg-frontend`.
+  // Keep its static deployment payload at that path so Vercel CLI can resolve it.
+  const siteRoot = project === 'rmg-staff' ? join(dir, 'rmg-frontend') : dir
   // Keep .vercel (the link to the project) between runs; replace everything else
-  if (existsSync(dir)) for (const entry of ['index.html', 'css', 'js', 'fonts', 'images', 'vercel.json']) rmSync(join(dir, entry), { recursive: true, force: true })
-  mkdirSync(join(dir, 'css'), { recursive: true })
-  mkdirSync(join(dir, 'js'), { recursive: true })
+  if (existsSync(dir)) for (const entry of ['index.html', 'css', 'js', 'fonts', 'images', 'vercel.json', 'rmg-frontend']) rmSync(join(dir, entry), { recursive: true, force: true })
+  mkdirSync(join(siteRoot, 'css'), { recursive: true })
+  mkdirSync(join(siteRoot, 'js'), { recursive: true })
   const indexHtml = readFileSync(join(HTML, `${page}.html`), 'utf8').replace('<head>', '<head>\n    <base href="/" />')
-  writeFileSync(join(dir, 'index.html'), indexHtml)
-  cpSync(join(HTML, `css/${page}.css`), join(dir, `css/${page}.css`))
-  cpSync(join(HTML, 'css/fonts.css'), join(dir, 'css/fonts.css'))
-  cpSync(join(HTML, `js/${page}.js`), join(dir, `js/${page}.js`))
-  cpSync(join(HTML, 'fonts'), join(dir, 'fonts'), { recursive: true })
-  cpSync(join(HTML, 'images'), join(dir, 'images'), { recursive: true })
+  writeFileSync(join(siteRoot, 'index.html'), indexHtml)
+  cpSync(join(HTML, `css/${page}.css`), join(siteRoot, `css/${page}.css`))
+  cpSync(join(HTML, 'css/fonts.css'), join(siteRoot, 'css/fonts.css'))
+  cpSync(join(HTML, `js/${page}.js`), join(siteRoot, `js/${page}.js`))
+  cpSync(join(HTML, 'fonts'), join(siteRoot, 'fonts'), { recursive: true })
+  cpSync(join(HTML, 'images'), join(siteRoot, 'images'), { recursive: true })
   // The staff site stays out of search engines
   const privateConsole = ['staff', 'admin'].includes(name) ? [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }] : []
-  writeFileSync(join(dir, 'vercel.json'), JSON.stringify({
+  writeFileSync(join(siteRoot, 'vercel.json'), JSON.stringify({
     rewrites: [{ source: '/(.*)', destination: '/index.html' }],
     headers: [{ source: '/(.*)', headers: [...HEADERS, ...privateConsole] }],
   }, null, 2))

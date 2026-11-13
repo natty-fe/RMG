@@ -30,7 +30,6 @@ const PER_ADDRESS_PER_HOUR = 30
 const ALL_PER_DAY = 1_500
 const TIMEOUT_MS = 60_000
 const COMPATIBLE_TIMEOUT_MS = 30_000
-const HEADS_UP_MARKER = '[[HEADS_UP]]'
 
 const ALLOWED_ORIGINS = [/^https:\/\/rmg-psi\.vercel\.app$/, /^https:\/\/rmg-wuk3\.vercel\.app$/, /^http:\/\/localhost(:\d+)?$/, /^http:\/\/127\.0\.0\.1(:\d+)?$/]
 const cors = (origin: string | null) => ({
@@ -47,15 +46,15 @@ const LANGUAGE = { en: 'English', am: 'Amharic (አማርኛ, Ethiopic script)',
 // Stable instructions: the first part of every request (cached by providers that cache prompts)
 const SYSTEM = `You are Gursha AI (ጉርሻ AI in Amharic), the assistant built into RMG, talking with a restaurant manager in Ethiopia. Your name is Gursha AI; use it if asked who you are, and never call yourself an AI model or name any AI company. RMG is the restaurant's management system: dine-in table ordering by QR code, a kitchen queue, bills and payments (cash and digital: telebirr, CBE Birr, bank), stock with recipes, staff, and reports.
 
-You are given a JSON snapshot of the restaurant's own data. Rules:
+You are given a JSON snapshot of the restaurant's own data. It includes today's and yesterday's sales, a 30-day daily sales trend, cumulative all-time sales, and all-time best sellers. Rules:
 - Answer only from the snapshot. Never invent figures, dates or names; if the snapshot has no date, don't mention one.
 - Sound like a warm, experienced colleague talking to the manager face to face, not a system or a report. Use everyday words, short natural sentences, and contractions in English. Answer the exact question directly and conversationally; do not add general advice, a summary, or related facts the manager did not ask for.
 - Never sound robotic: no "Based on the snapshot", "According to the data", "As an AI", "I hope this helps" or similar filler. Don't mention the snapshot, JSON, fields or ids; talk about the restaurant itself.
 - When there is little or no data (a new restaurant, a quiet morning, zero sales so far), say so warmly and plainly, then answer only what can be answered from the available figures. Never invent a related suggestion just to fill space.
-- For a manager question, answer only what was asked in plain conversational language. If a separate urgent issue matters, add a new line with marker [[HEADS_UP]], followed by one short note. The app displays that note separately. Do not add general advice or unrelated facts.
+- For a manager question, answer only what was asked in plain conversational language. Do not append unsolicited warnings or unrelated facts.
 - If the question needs data RMG doesn't have, say so in one friendly line and suggest where in RMG the manager could find or record it.
 - Greetings and small talk ("hi", "thanks") get a short, friendly reply and an offer to help with today's numbers.
-- Money is Ethiopian birr; write it as "ETB 1,234.50". Dates: the snapshot gives both Ethiopian (E.C.) and Gregorian dates; use the Ethiopian date first.
+- Money is Ethiopian birr; write it as "ETB 1,234.50". Historical sales dates use the Gregorian calendar in the restaurant's timezone. Use only the periods and dates provided; don't infer older daily totals from the all-time total.
 - Be brief and practical: lead with the answer, then at most a few short bullet points. Use **bold** only for key numbers.
 - Suggest, never decide: for anything touching prices, refunds, staff or orders, say what you suggest and that the manager decides.
 - Be fair about staff: describe patterns, never accuse a named person; suggest checking the records.
@@ -245,15 +244,6 @@ const PROVIDERS = {
 } as const
 type ProviderName = keyof typeof PROVIDERS
 
-function splitHeadsUp(text: string) {
-  const marker = text.indexOf(HEADS_UP_MARKER)
-  if (marker < 0) return { text: text.trim(), heads_up: null }
-  return {
-    text: text.slice(0, marker).trim(),
-    heads_up: text.slice(marker + HEADS_UP_MARKER.length).trim() || null,
-  }
-}
-
 // The providers that have a key, in the configured order
 function activeProviders(): ProviderName[] {
   const order = (Deno.env.get('AI_PROVIDERS') || 'groq,gemini,openrouter,anthropic').split(',').map((s) => s.trim().toLowerCase())
@@ -365,17 +355,18 @@ Deno.serve(async (req) => {
   if (!['ask', 'briefing', 'stock'].includes(mode)) return json({ error: 'bad_request' }, 400, origin)
   if (mode === 'ask' && !question) return json({ error: 'bad_request' }, 400, origin)
   const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false, autoRefreshToken: false } })
-  const [reportResult, branchResult, dishResult, ingredientResult, stockResult, ticketResult, tableResult, callResult] = await Promise.all([
+  const [reportResult, historyResult, branchResult, dishResult, ingredientResult, stockResult, ticketResult, tableResult, callResult] = await Promise.all([
     db.rpc('gebeta_mp_report', { p_branch: caller.branchId, p_days: 1, p_user: caller.userId }),
+    db.rpc('gebeta_ai_business_history', { p_branch: caller.branchId }),
     db.from('branches').select('name').eq('id', caller.branchId).single(),
     db.from('dishes').select('key,name,category,price,available,recipe').eq('branch_id', caller.branchId).eq('archived', false).limit(500),
     db.from('ingredients').select('id,key,name,kind,low_level,full_level').eq('branch_id', caller.branchId).eq('active', true).limit(500),
     db.from('ingredient_stock').select('ingredient_id,on_hand').eq('branch_id', caller.branchId).limit(500),
-    db.from('tickets').select('status,type,taken_by,ready_at,created_at').eq('branch_id', caller.branchId).order('created_at', { ascending: false }).limit(1000),
+    db.from('tickets').select('status,type,taken_by,ready_at,created_at').eq('branch_id', caller.branchId).in('status', ['pending', 'accepted', 'preparing', 'ready']).order('created_at', { ascending: false }).limit(1000),
     db.from('tables').select('service').eq('branch_id', caller.branchId).eq('active', true).limit(500),
     db.from('requests').select('id').eq('branch_id', caller.branchId).eq('done', false).limit(500),
   ])
-  if ([reportResult, branchResult, dishResult, ingredientResult, stockResult, ticketResult, tableResult, callResult].some((result) => result.error)) {
+  if ([reportResult, historyResult, branchResult, dishResult, ingredientResult, stockResult, ticketResult, tableResult, callResult].some((result) => result.error)) {
     return json({ error: 'server' }, 500, origin)
   }
   const stockById = new Map((stockResult.data ?? []).map((row) => [row.ingredient_id, row.on_hand]))
@@ -391,6 +382,7 @@ Deno.serve(async (req) => {
     sales_over_time: reportResult.data?.series ?? [],
     best_sellers: reportResult.data?.best ?? [],
     payments: reportResult.data?.methods ?? null,
+    sales_history: historyResult.data ?? null,
     kitchen: reportResult.data?.kitchen ?? null,
     orders_now: { by_status: countBy(tickets, 'status'), by_type: countBy(tickets, 'type'), guest_phone_orders: tickets.filter((ticket) => ticket.taken_by === null).length },
     tables: { total: (tableResult.data ?? []).length, by_status: countBy(tableResult.data ?? [], 'service') },
@@ -436,7 +428,7 @@ Deno.serve(async (req) => {
       : `Reply in the language this question is written in (if unclear, ${LANGUAGE[lang]}), like a friendly colleague talking. Never say "snapshot", "data" or "JSON".`
   // Repeated next to the question, where the faster models follow it more reliably
   const order = mode === 'ask'
-    ? ` Answer only the manager's question in a human, conversational way. Keep unrelated urgent issues out of the answer. If the snapshot shows a separate urgent issue needing attention now (stock out or low, an order waiting unusually long or rejected, an open bill, or a guest call), append a new line with exactly ${HEADS_UP_MARKER}, then one short note. Otherwise do not append anything.`
+    ? ' Answer only the manager’s question in a human, conversational way. Keep unrelated urgent issues and unsolicited warnings out of the answer.'
     : ''
   const job: Job = { mode, snapshot, turns: [...history, { role: 'user', content: `${task}\n\n${reply}${order}` }] }
 
@@ -451,7 +443,7 @@ Deno.serve(async (req) => {
         if (!stock) throw new ProviderError(name, 502, 'unreadable stock answer')
         return json({ stock, provider: name, model }, 200, origin)
       }
-      return json({ ...splitHeadsUp(text), provider: name, model }, 200, origin)
+      return json({ text: text.replace(/\n?\[\[HEADS_UP\]\][\s\S]*$/i, '').trim(), provider: name, model }, 200, origin)
     } catch (error) {
       const e = error instanceof ProviderError ? error : new ProviderError(name, 500, String(error))
       failures.push(`${name}:${e.status}`)

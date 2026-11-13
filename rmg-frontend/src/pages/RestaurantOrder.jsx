@@ -711,6 +711,7 @@ function TableBill({ tableId, restaurant, tableLabel, invoiceFormOpen, setInvoic
   const [people, setPeople] = useState(2)
   const [selectedItems, setSelectedItems] = useState([])
   const [custom, setCustom] = useState('')
+  const [tipConfirmed, setTipConfirmed] = useState(false)
   const [chosen, setProvider] = useState(null)
   const provider = chosen ?? settings.providers[0]?.id
   const account = settings.providers.find((p) => p.id === provider)?.account
@@ -738,13 +739,13 @@ function TableBill({ tableId, restaurant, tableLabel, invoiceFormOpen, setInvoic
   const ownPaymentRefs = myPayments()
   const ownPaymentTotal = (bill.payments ?? [])
     .filter((p) => p.payer === 'guest' && ownPaymentRefs.includes(p.ref) && ['initiated', 'confirmed'].includes(p.status))
-    .reduce((sum, p) => sum + p.amount, 0)
+    .reduce((sum, p) => sum + p.amount - (p.tip ?? 0), 0)
   // A ticket marked ready is not served yet. Wait until every table ticket is completed.
   const waitingForService = (tickets ?? []).some((ticket) => ticket.tableId === tableId && ['pending', 'accepted', 'preparing', 'ready'].includes(ticket.status))
   const canPay = !waitingForService
   const typed = Number(custom)
   const customBad = mode === 'custom' && custom !== '' && (!Number.isFinite(typed) || typed <= 0)
-  const customCapped = mode === 'custom' && Number.isFinite(typed) && toCents(typed) > open
+  const customTipCents = mode === 'custom' && Number.isFinite(typed) ? Math.max(0, toCents(typed) - open) : 0
   const equalShare = Math.max(0, Math.ceil(due / people) - ownPaymentTotal)
   const splitItems = (bill.items ?? []).filter((item) => !item.fixed)
   const itemTotal = splitItems.reduce((sum, item) => sum + toCents(item.price), 0)
@@ -753,7 +754,8 @@ function TableBill({ tableId, restaurant, tableLabel, invoiceFormOpen, setInvoic
     ? selectedItemTotal + Math.round((due - itemTotal) * selectedItemTotal / itemTotal)
     : 0
   const itemShare = Math.max(0, itemShareTarget - ownPaymentTotal)
-  const amount = mode === 'full' ? open : mode === 'equal' ? Math.min(open, equalShare) : mode === 'items' ? Math.min(open, itemShare) : Math.min(toCents(Number.isFinite(typed) ? typed : 0), open)
+  const amount = mode === 'full' ? open : mode === 'equal' ? Math.min(open, equalShare) : mode === 'items' ? Math.min(open, itemShare) : toCents(Number.isFinite(typed) ? typed : 0)
+  const partialPayment = amount > 0 && amount < open
   const goodTxn = /^[A-Za-z0-9_-]{4,40}$/.test(txn.trim())
   const firstOrderTime = (tickets ?? [])
     .filter((ticket) => ticket.tableId === tableId && ticket.createdAt)
@@ -877,6 +879,7 @@ function TableBill({ tableId, restaurant, tableLabel, invoiceFormOpen, setInvoic
         <div key={latestConfirmedPayment.key} className="rounded-xl border border-success/20 bg-success-soft p-3 text-success" role="status">
           <p className="flex items-center gap-2 font-bold"><CircleCheck size={17} aria-hidden="true" />{t('notify_paid_t')}</p>
           <p className="mt-1 text-sm">{t('notify_paid_d')}</p>
+          {latestConfirmedPayment.tip > 0 && <p className="mt-1 text-sm font-semibold">{t('tip_for_waiter')}: {formatETB(fromCents(latestConfirmedPayment.tip), lang)}</p>}
         </div>
       )}
       {/* "I've paid" sent from this phone by mistake: take it back before the waiter checks it */}
@@ -916,14 +919,15 @@ function TableBill({ tableId, restaurant, tableLabel, invoiceFormOpen, setInvoic
                 className="overflow-hidden"
                 onSubmit={async (e) => {
                   e.preventDefault()
-                  if (amount <= 0 || !goodTxn || submitting) return
+                  if (amount <= 0 || !goodTxn || submitting || (customTipCents > 0 && !tipConfirmed)) return
                   setSubmitting(true)
-                  const answer = await guestPay(tableId, amount, txn.trim(), provider)
+                  const answer = await guestPay(tableId, amount, txn.trim(), provider, tipConfirmed)
                   setSubmitting(false)
                   // If it was refused the form stays open; the notice at the top says why
                   if (answer?.error) return
                   setPaying(false)
                   setCustom('')
+                  setTipConfirmed(false)
                   setTxn('')
                 }}
               >
@@ -932,14 +936,14 @@ function TableBill({ tableId, restaurant, tableLabel, invoiceFormOpen, setInvoic
                   <p className="mb-2 text-xs leading-5 text-muted-foreground">{t('guest_split_hint')}</p>
                   <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3">
                     <span className="flex items-center gap-2">
-                      <input type="radio" name="pay-mode" checked={mode === 'full'} onChange={() => setMode('full')} className="h-4 w-4 accent-[var(--color-primary)]" />
+                      <input type="radio" name="pay-mode" checked={mode === 'full'} onChange={() => { setMode('full'); setTipConfirmed(false) }} className="h-4 w-4 accent-[var(--color-primary)]" />
                       {t('pay_full')}
                     </span>
                     <span className="tabular font-semibold">{formatETB(fromCents(open), lang)}</span>
                   </label>
                   <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3">
                     <span className="flex items-center gap-2">
-                      <input type="radio" name="pay-mode" checked={mode === 'equal'} onChange={() => setMode('equal')} className="h-4 w-4 accent-[var(--color-primary)]" />
+                      <input type="radio" name="pay-mode" checked={mode === 'equal'} onChange={() => { setMode('equal'); setTipConfirmed(false) }} className="h-4 w-4 accent-[var(--color-primary)]" />
                       {t('guest_pay_split_equal')}
                     </span>
                     <span className="tabular font-semibold">{formatETB(fromCents(Math.min(open, equalShare)), lang)}</span>
@@ -960,7 +964,7 @@ function TableBill({ tableId, restaurant, tableLabel, invoiceFormOpen, setInvoic
                   {splitItems.length > 0 && <>
                     <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3">
                       <span className="flex items-center gap-2">
-                        <input type="radio" name="pay-mode" checked={mode === 'items'} onChange={() => setMode('items')} className="h-4 w-4 accent-[var(--color-primary)]" />
+                        <input type="radio" name="pay-mode" checked={mode === 'items'} onChange={() => { setMode('items'); setTipConfirmed(false) }} className="h-4 w-4 accent-[var(--color-primary)]" />
                         {t('guest_pay_split_items')}
                       </span>
                       <span className="tabular font-semibold">{formatETB(fromCents(Math.min(open, itemShare)), lang)}</span>
@@ -979,25 +983,26 @@ function TableBill({ tableId, restaurant, tableLabel, invoiceFormOpen, setInvoic
                   </>}
                   <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3">
                     <span className="flex items-center gap-2">
-                      <input type="radio" name="pay-mode" checked={mode === 'custom'} onChange={() => setMode('custom')} className="h-4 w-4 accent-[var(--color-primary)]" />
+                      <input type="radio" name="pay-mode" checked={mode === 'custom'} onChange={() => { setMode('custom'); setTipConfirmed(false) }} className="h-4 w-4 accent-[var(--color-primary)]" />
                       {t('guest_pay_split_custom')}
                     </span>
                     <input
                       inputMode="decimal"
                       aria-label={t('pay_amount')}
                       value={custom}
-                      onFocus={() => setMode('custom')}
-                      onChange={(e) => setCustom(e.target.value.replace(/[^\d.]/g, ''))}
+                      onFocus={() => { setMode('custom'); setTipConfirmed(false) }}
+                      onChange={(e) => { setCustom(e.target.value.replace(/[^\d.]/g, '')); setTipConfirmed(false) }}
                       placeholder="0.00"
                       className="tabular h-11 w-28 clay-sm rounded-lg px-2 text-right font-semibold outline-none focus:border-primary"
                     />
                   </label>
                   {customBad && <p className="mt-1 text-sm font-semibold text-primary">{t('pay_amount_bad')}</p>}
-                  {customCapped && !customBad && (
-                    <p className="mt-1 text-sm text-muted-foreground">
-                      {t('pay_amount_capped')} {formatETB(fromCents(open), lang)}
-                    </p>
-                  )}
+                  {mode === 'custom' && <p className="mt-1 text-xs text-muted-foreground">{t('guest_tip_note')}</p>}
+                  {customTipCents > 0 && !customBad && <div className="mt-2 rounded-xl border border-success/30 bg-success-soft p-3 text-sm text-success">
+                    <p className="font-bold">{t('tip_for_waiter')}: {formatETB(fromCents(customTipCents), lang)}</p>
+                    <label className="mt-2 flex cursor-pointer items-start gap-2 text-foreground"><input type="checkbox" checked={tipConfirmed} onChange={(e) => setTipConfirmed(e.target.checked)} className="mt-1 h-4 w-4 accent-[var(--color-primary)]" />{t('tip_confirm')}</label>
+                  </div>}
+                  {partialPayment && <p role="status" className="mt-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-900">{t('pay_partial_warning').replace('{amount}', formatETB(fromCents(open - amount), lang))}</p>}
                   <label className="mt-2 flex min-h-11 items-center justify-between gap-3">
                     <span>{t('pay_provider')}</span>
                     <select value={provider} onChange={(e) => setProvider(e.target.value)} className="h-11 clay-sm rounded-lg px-2 font-semibold">
@@ -1024,7 +1029,7 @@ function TableBill({ tableId, restaurant, tableLabel, invoiceFormOpen, setInvoic
                     />
                     <span className="mt-1 block text-xs text-muted-foreground">{t('pay_ref_d')}</span>
                   </label>
-                  <Button type="submit" className="mt-2 w-full" disabled={amount <= 0 || !goodTxn || submitting}>
+                  <Button type="submit" className="mt-2 w-full" disabled={amount <= 0 || !goodTxn || submitting || (customTipCents > 0 && !tipConfirmed)}>
                     {t('pay_submit')} · <span className="tabular">{formatETB(fromCents(Math.max(amount, 0)), lang)}</span>
                   </Button>
                   <p className="mt-2 text-xs text-muted-foreground">{t('pay_demo_note')}</p>
