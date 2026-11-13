@@ -15,6 +15,7 @@ export default function StaffHistory() {
   const { t, pick, lang } = useLang()
   const session = getSession()
   const isWaiter = session?.roles.includes('waiter') && !session?.roles.includes('cashier')
+  const isKitchen = !isWaiter && !session?.roles.includes('cashier') && session?.roles.some((role) => ['kitchen', 'barista'].includes(role))
   const [days, setDays] = useState(30)
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
@@ -39,22 +40,25 @@ export default function StaffHistory() {
   }, [days, t])
 
   const title = t('app_history')
-  const entries = data?.kind === 'waiter' ? data.tickets ?? [] : data?.payments ?? []
+  const isTicketHistory = data?.kind === 'waiter' || data?.kind === 'kitchen'
+  const entries = isTicketHistory ? data.tickets ?? [] : data?.payments ?? []
   const date = (value) => value ? formatDateTime(value, lang) : null
   const statusLabel = (status) => t(ticketStatuses[status] ?? 'k_pending')
 
   return (
     <>
-      <PageHeader title={title} desc={isWaiter ? t('hist_waiter_desc') : t('hist_cashier_desc')} />
+      <PageHeader title={title} desc={isWaiter ? t('hist_waiter_desc') : isKitchen ? t('hist_kitchen_desc') : t('hist_cashier_desc')} />
       <section className="clay mt-5 p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="font-bold">{isWaiter ? t('hist_waiter_title') : t('hist_cashier_title')}</h2>
+            <h2 className="font-bold">{isWaiter ? t('hist_waiter_title') : isKitchen ? t('hist_kitchen_title') : t('hist_cashier_title')}</h2>
             <p className="mt-1 text-sm text-muted-foreground">{t('hist_period_desc')}</p>
           </div>
           <label className="flex items-center gap-2 text-sm font-semibold">
             {t('hist_period')}
             <select value={days} onChange={(event) => setDays(Number(event.target.value))} className="clay-sm min-h-10 rounded-lg px-3">
+              <option value={0}>{t('hist_yesterday')}</option>
+              <option value={3}>{t('hist_3_days')}</option>
               {[7, 30, 90].map((period) => <option key={period} value={period}>{t('hist_days').replace('{n}', String(period))}</option>)}
             </select>
           </label>
@@ -68,7 +72,7 @@ export default function StaffHistory() {
           <p role="alert" className="mt-5 rounded-xl bg-danger-soft p-4 text-sm font-semibold text-primary">{error}</p>
         ) : entries.length === 0 ? (
           <p className="mt-5 rounded-xl bg-muted p-4 text-sm text-muted-foreground">{t('hist_empty')}</p>
-        ) : isWaiter ? (
+        ) : isTicketHistory ? (
           <ul className="mt-4 divide-y divide-border">
             {entries.map((ticket) => {
               const itemSummary = (ticket.items ?? []).map((item) => `${item.qty ?? 1}× ${pick(item.name)}`).join(', ')

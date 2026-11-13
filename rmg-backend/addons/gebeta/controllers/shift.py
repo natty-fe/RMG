@@ -11,7 +11,9 @@ opens it with the cash float in the drawer). Closing it:
 The answer is the day's summary (a "Z report"). Cashiers and managers may do this.
 """
 
-from datetime import timedelta
+from datetime import datetime, time, timedelta
+
+import pytz
 
 from odoo import _, fields, http
 from odoo.exceptions import UserError
@@ -119,21 +121,46 @@ class GebetaShift(http.Controller):
 
     @http.route('/gebeta/staff/history', type='json', auth='user', methods=['POST'], csrf=False)
     def staff_history(self, days=30):
-        user, config = staff_branch({'waiter', 'cashier'})
+        user, config = staff_branch({'waiter', 'cashier', 'kitchen', 'barista'})
         roles = set(user.gebeta_roles())
-        days = min(max(int(days or 30), 1), 90)
-        since = fields.Datetime.now() - timedelta(days=days)
+        requested_days = int(days if days is not None else 30)
+        end = None
+        if requested_days == 0:
+            # Yesterday is a calendar day in the restaurant timezone, not a rolling 24 hours.
+            tz = config._gebeta_tz()
+            today = datetime.now(tz).date()
+            start = tz.localize(datetime.combine(today - timedelta(days=1), time.min)).astimezone(pytz.utc).replace(tzinfo=None)
+            end = tz.localize(datetime.combine(today, time.min)).astimezone(pytz.utc).replace(tzinfo=None)
+        else:
+            days = min(max(requested_days, 1), 90)
+            start = fields.Datetime.now() - timedelta(days=days)
         if 'waiter' in roles and 'cashier' not in roles:
-            tickets = request.env['gebeta.ticket'].sudo().search([
-                ('config_id', '=', config.id), ('create_date', '>=', since), '|',
+            domain = [
+                ('config_id', '=', config.id), ('create_date', '>=', start), '|',
                 ('taken_by', '=', user.id), ('order_id.gebeta_waiter_id', '=', user.id),
-            ], order='create_date desc', limit=200)
+            ]
+            if end:
+                domain.append(('create_date', '<', end))
+            tickets = request.env['gebeta.ticket'].sudo().search(domain, order='create_date desc', limit=200)
             return {'kind': 'waiter', 'tickets': [ticket.gebeta_ticket() for ticket in tickets]}
 
-        payments = request.env['gebeta.payment'].sudo().search([
+        if roles.intersection({'kitchen', 'barista'}) and 'cashier' not in roles:
+            domain = [
+                ('config_id', '=', config.id), ('accepted_by', '=', user.id), ('create_date', '>=', start),
+            ]
+            if end:
+                domain.append(('create_date', '<', end))
+            tickets = request.env['gebeta.ticket'].sudo().search(domain, order='create_date desc', limit=200)
+            return {'kind': 'kitchen', 'tickets': [ticket.gebeta_ticket() for ticket in tickets]}
+
+        payment_domain = [
             ('order_id.config_id', '=', config.id), '|', ('taken_by', '=', user.id), ('confirmed_by', '=', user.id),
-            '|', ('confirmed_at', '>=', since), ('create_date', '>=', since),
-        ], order='create_date desc', limit=200)
+        ]
+        if end:
+            payment_domain += ['|', '&', ('confirmed_at', '>=', start), ('confirmed_at', '<', end), '&', ('create_date', '>=', start), ('create_date', '<', end)]
+        else:
+            payment_domain += ['|', ('confirmed_at', '>=', start), ('create_date', '>=', start)]
+        payments = request.env['gebeta.payment'].sudo().search(payment_domain, order='create_date desc', limit=200)
         return {'kind': 'cashier', 'payments': [{
             **payment.gebeta_payment(),
             'createdAt': int(payment.create_date.timestamp() * 1000) if payment.create_date else None,

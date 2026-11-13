@@ -128,10 +128,10 @@ function TicketHead({ ticket }) {
         </span>
         <StatusBadge status={ticket.status} />
       </div>
-      {ticket.acceptedBy?.id && ticket.acceptedBy?.name && (
+      {ticket.acceptedBy?.name && (
         <div className="mt-2 flex items-center gap-2 border-t border-border pt-2">
           <Avatar staffId={ticket.acceptedBy.id} name={ticket.acceptedBy.name} profile={ticket.acceptedBy} size={30} />
-          <span className="min-w-0 text-xs text-muted-foreground"><span className="mr-1">{t('k_accepted_by')}</span><span className="font-semibold text-foreground">{ticket.acceptedBy.name}</span></span>
+          <span className="min-w-0 text-xs text-muted-foreground"><span className="mr-1">{t('k_assigned_to')}</span><span className="font-semibold text-foreground">{ticket.acceptedBy.name}</span></span>
         </div>
       )}
     </>
@@ -721,11 +721,10 @@ export default function DineIn() {
     bill: visibleTables.filter((table) => hasAmountDue(table.id)),
     calls: visibleTables.filter((table) => callingFor(table.id)),
   }
-  const unpaid = ids.filter(hasAmountDue).length
   if (isWaiter && view === 'bills') {
     return (
       <>
-        <PageHeader title={t('c_title')} desc={t('dine_bills_desc')} stats={[{ label: t('stat_bills_due'), value: unpaid, icon: Receipt }, { label: t('dine_tables'), value: ids.length, icon: LayoutGrid }]} />
+        <PageHeader title={t('c_title')} desc={t('dine_bills_desc')} />
         <div className="mt-5">
           <Cashier tableIds={ids} embedded onPayForTable={payForTable} />
         </div>

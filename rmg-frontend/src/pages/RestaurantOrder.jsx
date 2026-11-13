@@ -1623,7 +1623,7 @@ function RestaurantPage({ scope }) {
         const canCancel = order.isMine && ticket?.status === 'pending' && settings.cancelMinutes > 0 && now - (ticket.createdAt ?? order.createdAt ?? now) < settings.cancelMinutes * 60000
         return <li key={order.number} className="rounded-2xl border border-border bg-white p-4">
           <div className="flex items-center justify-between gap-3"><h2 className="font-bold">{order.isMine ? t('my_order') : t('menu_table')} {order.number}</h2><StatusBadge status={ticket?.status ?? order.status ?? 'pending'} /></div>
-          {ticket?.acceptedBy?.id && ticket.acceptedBy.name && <div className="mt-3 flex items-center gap-2 rounded-xl bg-muted/60 px-3 py-2"><Avatar staffId={ticket.acceptedBy.id} name={ticket.acceptedBy.name} profile={ticket.acceptedBy} size={34} /><span className="min-w-0 text-sm text-muted-foreground"><span className="mr-1">{t('k_accepted_by')}</span><span className="font-semibold text-foreground">{ticket.acceptedBy.name}</span></span></div>}
+          {ticket?.acceptedBy?.name && <div className="mt-3 flex items-center gap-2 rounded-xl bg-muted/60 px-3 py-2"><Avatar staffId={ticket.acceptedBy.id} name={ticket.acceptedBy.name} profile={ticket.acceptedBy} size={34} /><span className="min-w-0 text-sm text-muted-foreground"><span className="mr-1">{t('k_assigned_to')}</span><span className="font-semibold text-foreground">{ticket.acceptedBy.name}</span></span></div>}
           <ul className="mt-3 space-y-3">{order.lines.map((line, index) => {
             const dish = menu.find((item) => item.id === line.itemId)
             return <li key={`${line.key ?? line.itemId ?? index}`} className="flex items-start gap-3 border-t border-border pt-3">

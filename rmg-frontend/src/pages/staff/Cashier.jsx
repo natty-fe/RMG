@@ -405,7 +405,7 @@ function BillGroup({ title, bills, selectedId, onSelect, t, lang, empty, waiting
           ? bill.payments.filter((payment) => payment.status === 'initiated').reduce((sum, payment) => sum + payment.amount, 0)
           : confirmedPaid(bill)
         return <li key={bill.id}>
-          <button type="button" onClick={() => onSelect(bill.id)} aria-pressed={selectedId === bill.id} className={`w-full rounded-xl border p-3 text-left transition-colors ${selectedId === bill.id ? 'border-primary bg-primary/5 ring-1 ring-primary' : 'border-border hover:bg-muted'}`}>
+          <button type="button" onClick={() => onSelect(bill.id)} aria-expanded={selectedId === bill.id} className={`w-full rounded-xl border p-3 text-left transition-colors ${selectedId === bill.id ? 'border-success bg-success-soft/40 ring-1 ring-success/30' : 'border-border hover:bg-muted'}`}>
             <span className="flex flex-wrap items-center justify-between gap-2"><span className="font-bold">{bill.label}</span><span className={`text-sm font-bold tabular ${waiting ? 'text-warning' : 'text-success'}`}>{formatETB(fromCents(amount), lang)}</span></span>
             <span className="mt-1 block text-xs text-muted-foreground">{bill.id} · {waiting ? t('waiter_payment_waiting') : t('waiter_payment_confirmed')}</span>
           </button>
@@ -434,7 +434,7 @@ export default function Cashier({ tableIds = null, embedded = false, onPayForTab
   const [choosingTable, setChoosingTable] = useState(false)
   const mine = allBills.filter((b) => !tableIds || tableIds.includes(b.tableId))
   const bills = mine.filter((b) => !b.closed)
-  const [selectedId, setSelectedId] = useState(params.get('bill') ?? bills[0]?.id)
+  const [selectedId, setSelectedId] = useState(() => params.get('bill') ?? (embedded ? null : bills[0]?.id))
   const billFilter = params.get('filter') === 'awaiting' ? 'awaiting' : 'open'
   const setBillFilter = (next) => setParams((current) => {
     if (next === 'awaiting') current.set('filter', 'awaiting')
@@ -442,8 +442,10 @@ export default function Cashier({ tableIds = null, embedded = false, onPayForTab
     return current
   }, { replace: true })
   const awaitingBills = bills.filter((b) => b.payments.some((p) => p.status === 'initiated'))
-  const confirmedBills = mine.filter((b) => b.payments.some((p) => p.status === 'confirmed'))
-  const selectedEmbedded = [...awaitingBills, ...confirmedBills].find((b) => b.id === selectedId) ?? awaitingBills[0] ?? confirmedBills[0] ?? null
+  // Put a bill in one status group only; an invoice with both paid and pending portions
+  // belongs in the cashier-verification group until its latest payment is resolved.
+  const confirmedBills = mine.filter((b) => b.payments.some((p) => p.status === 'confirmed') && !b.payments.some((p) => p.status === 'initiated'))
+  const selectedEmbedded = [...awaitingBills, ...confirmedBills].find((b) => b.id === selectedId) ?? null
   const payableTables = (tableIds ?? tables.map((table) => table.id)).map((id) => {
     const table = tables.find((entry) => entry.id === id)
     const bill = bills.find((entry) => entry.tableId === id && billDue(entry) > confirmedPaid(entry))
