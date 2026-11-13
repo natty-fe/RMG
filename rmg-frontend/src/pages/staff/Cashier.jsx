@@ -1,13 +1,12 @@
 import { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Banknote, Smartphone, Receipt, CircleCheck, Clock, Ban, Undo2, AlertTriangle } from 'lucide-react'
+import { Banknote, Smartphone, CircleCheck, Clock, Ban, Undo2, AlertTriangle } from 'lucide-react'
 import { Button } from '../../components/ui'
 import { useLang, formatETB } from '../../lib/i18n'
 import { useSearchParams } from 'react-router-dom'
 import { PageHeader } from '../../components/StaffChrome'
 import { useStore, toCents, fromCents, billDue, confirmedPaid, pendingPaid, paymentKey } from '../../lib/store'
 import { getSession } from '../../lib/session'
-import { backendOn } from '../../lib/odoo'
 import { BillTaxLines, ReceiptQueue } from './TaxReceipts'
 import { ShiftPanel } from './Shift'
 
@@ -366,11 +365,11 @@ export default function Cashier({ tableIds = null, embedded = false }) {
   const mine = allBills.filter((b) => !tableIds || tableIds.includes(b.tableId))
   const bills = mine.filter((b) => !b.closed)
   const [selectedId, setSelectedId] = useState(params.get('bill') ?? bills[0]?.id)
-
-  const cashTaken = mine.flatMap((b) => b.payments).filter((p) => p.method === 'cash' && p.status === 'confirmed').reduce((s, p) => s + p.amount, 0)
-  const selected = bills.find((b) => b.id === selectedId) ?? bills[0]
-
-  const awaiting = bills.reduce((n, b) => n + b.payments.filter((p) => p.status === 'initiated').length, 0)
+  const [billFilter, setBillFilter] = useState('all')
+  const awaitingBills = bills.filter((b) => b.payments.some((p) => p.status === 'initiated'))
+  const visibleBills = billFilter === 'awaiting' ? awaitingBills : bills
+  const selected = visibleBills.find((b) => b.id === selectedId) ?? visibleBills[0]
+  const awaiting = awaitingBills.length
 
   return (
     <>
@@ -378,19 +377,25 @@ export default function Cashier({ tableIds = null, embedded = false }) {
         <PageHeader
           title={t('c_title')}
           desc={t('c_desc')}
-          stats={[
-            { label: t('c_open_bills'), value: bills.filter((b) => billDue(b) > confirmedPaid(b)).length, icon: Receipt },
-            // With the backend the till panel below has the real shift's figure
-            ...(backendOn ? [] : [{ label: t('c_cash_taken'), value: formatETB(fromCents(cashTaken), lang), icon: Banknote, tone: 'text-success' }]),
-            { label: t('c_initiated'), value: awaiting, alert: awaiting > 0, icon: Smartphone },
-          ]}
         />
       )}
       <div className="mt-6 grid grid-cols-1 gap-5 lg:grid-cols-[260px_minmax(0,1fr)]">
         <nav aria-label={t('c_open_bills')} className="min-w-0">
-          <h2 className="mb-2 px-1 text-sm font-bold text-muted-foreground">{t('c_open_bills')}</h2>
+          <ul className="mb-3 grid grid-cols-2 gap-2 lg:grid-cols-1">
+            <li>
+              <button type="button" aria-pressed={billFilter === 'all'} onClick={() => setBillFilter('all')} className={`clay-sm flex min-h-12 w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm font-bold ${billFilter === 'all' ? 'ring-2 ring-foreground' : 'opacity-80 hover:opacity-100'}`}>
+                <span>{t('c_open_bills')}</span><span className="tabular rounded-full bg-muted px-2 py-0.5">{bills.length}</span>
+              </button>
+            </li>
+            <li>
+              <button type="button" aria-pressed={billFilter === 'awaiting'} onClick={() => setBillFilter('awaiting')} className={`clay-sm flex min-h-12 w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm font-bold ${billFilter === 'awaiting' ? 'ring-2 ring-foreground' : awaiting > 0 ? 'text-warning hover:opacity-100' : 'text-muted-foreground opacity-70'}`}>
+                <span className="min-w-0">{t('c_initiated')}</span><span className={`tabular rounded-full px-2 py-0.5 ${awaiting > 0 ? 'bg-warning-soft text-warning' : 'bg-muted'}`}>{awaiting}</span>
+              </button>
+            </li>
+          </ul>
+          <h2 className="mb-2 px-1 text-sm font-bold text-muted-foreground">{billFilter === 'awaiting' ? t('c_initiated') : t('c_open_bills')}</h2>
           <ul className="flex gap-2 overflow-x-auto lg:flex-col">
-            {bills.map((b) => {
+            {visibleBills.map((b) => {
               const remaining = billDue(b) - confirmedPaid(b)
               const missingPayments = b.payments.filter((payment) => payment.status === 'void' && payment.reason !== 'Taken back by the guest').length
               return (
@@ -414,6 +419,7 @@ export default function Cashier({ tableIds = null, embedded = false }) {
                 </li>
               )
             })}
+            {billFilter === 'awaiting' && visibleBills.length === 0 && <li className="rounded-xl border border-border bg-card p-3 text-sm text-muted-foreground">{t('c_no_awaiting')}</li>}
           </ul>
         </nav>
         {selected ? <BillDetail key={selected.id} bill={selected} onPay={addPayment} onConfirm={confirmPayment} /> : <p className="py-10 text-center text-muted-foreground">{t('k_empty')}</p>}
