@@ -10,7 +10,7 @@ import { getSession } from '../../lib/session'
 import { BillTaxLines, ReceiptQueue } from './TaxReceipts'
 import { ShiftPanel } from './Shift'
 
-export function BillDetail({ bill, onPay, onConfirm }) {
+export function BillDetail({ bill, onPay, onConfirm, compact = false }) {
   const { t, pick, lang } = useLang()
   const { settings, voidPayment, unvoidPayment, reversePayment, discountBill, compItem } = useStore()
   const roles = getSession()?.roles ?? []
@@ -80,7 +80,7 @@ export function BillDetail({ bill, onPay, onConfirm }) {
   }
 
   return (
-    <div className="grid min-w-0 grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
+    <div className={compact ? 'grid min-w-0 grid-cols-1 gap-4' : 'grid min-w-0 grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]'}>
       {/* Bill summary */}
       <section className="clay p-5">
         <div className="flex items-start justify-between">
@@ -347,10 +347,7 @@ export function BillDetail({ bill, onPay, onConfirm }) {
             {recordSaving ? t('cart_placing') : t('c_record_payment')}
           </Button>
         </form>
-      </section> : canRecordPayment && settled ? <section className="clay p-5">
-        <h3 className="font-bold">{t('waiter_bill_settled')}</h3>
-        <p className="mt-2 text-sm font-semibold text-success">{t('payrec_confirmed')}</p>
-      </section> : canTakePayment ? <section className="clay p-5">
+      </section> : canRecordPayment && settled ? null : canTakePayment ? <section className="clay p-5">
         <h3 className="font-bold">{t('c_title')}</h3>
         <p className="mt-2 text-sm text-muted-foreground">{t('c_verify_hint')}</p>
       </section> : <section className="clay p-5">
@@ -425,7 +422,7 @@ function BillGroup({ title, bills, selectedId, onSelect, t, lang, empty, waiting
               </span>
               <span className={`text-sm font-bold tabular ${waiting ? 'text-warning' : 'text-success'}`}>{formatETB(fromCents(amount), lang)}</span>
             </div>
-            <button type="button" onClick={() => onSelect(bill.id)} aria-haspopup="dialog" className="mt-2 min-h-8 cursor-pointer text-xs font-semibold text-primary underline underline-offset-2 hover:text-primary/80">
+            <button type="button" onClick={() => onSelect(bill.id)} aria-haspopup="dialog" className="mt-2 min-h-9 cursor-pointer text-sm font-semibold text-primary underline underline-offset-2 hover:text-primary/80">
               {t('waiter_see_details')}
             </button>
           </div>
@@ -485,9 +482,9 @@ export default function Cashier({ tableIds = null, embedded = false, onPayForTab
       )}
       {embedded ? (
         <section className="mt-5 space-y-5">
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card p-4">
+          <div className="grid gap-3 rounded-2xl border border-border bg-card p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
             <div><h2 className="font-bold">{t('waiter_pay_table_title')}</h2><p className="text-sm text-muted-foreground">{t('waiter_pay_table_desc')}</p></div>
-            <Button onClick={() => setChoosingTable(true)} disabled={!payableTables.length}><Receipt size={17} />{t('waiter_pay_table_action')}</Button>
+            <Button className="justify-self-end" onClick={() => setChoosingTable(true)} disabled={!payableTables.length}><Receipt size={17} />{t('waiter_pay_table_action')}</Button>
           </div>
           <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-2">
             <BillGroup title={t('waiter_confirmed_bills')} bills={confirmedBills} selectedId={selectedEmbedded?.id} onSelect={setSelectedId} t={t} lang={lang} empty={t('waiter_no_confirmed_bills')} />
@@ -495,12 +492,12 @@ export default function Cashier({ tableIds = null, embedded = false, onPayForTab
           </div>
           <AnimatePresence>
             {selectedEmbedded && <motion.div key={selectedEmbedded.id} className="fixed inset-0 z-[80] grid place-items-center overflow-y-auto bg-black/55 p-3 sm:p-6" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onMouseDown={(event) => event.target === event.currentTarget && setSelectedId(null)}>
-              <motion.section role="dialog" aria-modal="true" aria-label={`${t('waiter_see_details')}: ${selectedEmbedded.label}`} className="flex max-h-[94vh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl border border-border bg-background shadow-2xl" initial={{ y: 16, scale: 0.99 }} animate={{ y: 0, scale: 1 }} exit={{ y: 12, scale: 0.99 }}>
+              <motion.section role="dialog" aria-modal="true" aria-label={`${t('waiter_see_details')}: ${selectedEmbedded.label}`} className="flex max-h-[86vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-border bg-background shadow-2xl" initial={{ y: 16, scale: 0.99 }} animate={{ y: 0, scale: 1 }} exit={{ y: 12, scale: 0.99 }}>
                 <header className="flex shrink-0 items-center justify-between gap-3 border-b border-border bg-card px-4 py-3 sm:px-5">
                   <div className="min-w-0"><h2 className="truncate font-bold">{selectedEmbedded.label}</h2><p className="text-xs text-muted-foreground">{selectedEmbedded.id}</p></div>
                   <Button variant="secondary" size="sm" onClick={() => setSelectedId(null)}><X size={15} aria-hidden="true" />{t('dismiss')}</Button>
                 </header>
-                <div className="overflow-y-auto p-3 sm:p-5"><BillDetail key={selectedEmbedded.id} bill={selectedEmbedded} onPay={addPayment} onConfirm={confirmPayment} /></div>
+                <div className="overflow-y-auto p-3 sm:p-4"><BillDetail key={selectedEmbedded.id} bill={selectedEmbedded} onPay={addPayment} onConfirm={confirmPayment} compact /></div>
               </motion.section>
             </motion.div>}
           </AnimatePresence>
