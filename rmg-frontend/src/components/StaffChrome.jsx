@@ -36,18 +36,19 @@ const tintOf = (s, first) => {
 
 function StatCard({ stat, first }) {
   const Icon = stat.icon ?? CircleDot
+  const compact = stat.compact
   const body = (
     <>
-      <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-full ${tintOf(stat, first)}`}>
-        <Icon size={18} aria-hidden="true" />
+      <span className={`grid shrink-0 place-items-center rounded-full ${compact ? 'h-7 w-7' : 'h-10 w-10'} ${tintOf(stat, first)}`}>
+        <Icon size={compact ? 15 : 18} aria-hidden="true" />
       </span>
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-xs font-medium text-muted-foreground">{stat.label}</span>
-        <span className={`tabular mt-0.5 block truncate text-xl font-bold leading-tight tracking-tight ${stat.tone ?? (stat.alert && stat.value ? 'text-danger' : 'text-foreground')}`}>{stat.value}</span>
+      <span className={`min-w-0 ${compact ? 'w-full' : 'flex-1'}`}>
+        <span className={`block text-xs font-medium text-muted-foreground ${compact ? 'whitespace-normal leading-tight' : 'truncate'}`}>{stat.label}</span>
+        <span className={`tabular mt-0.5 block truncate font-bold leading-tight tracking-tight ${compact ? 'text-base' : 'text-xl'} ${stat.tone ?? (stat.alert && stat.value ? 'text-danger' : 'text-foreground')}`}>{stat.value}</span>
       </span>
     </>
   )
-  const box = 'flex min-w-0 items-center gap-3 rounded-[1rem] border bg-card p-3.5'
+  const box = `flex min-w-0 ${compact ? 'min-h-[5.25rem] flex-col items-start gap-1.5 rounded-xl p-2' : 'items-center gap-3 rounded-[1rem] p-3.5'} border bg-card`
   return stat.onClick ? (
     <button
       type="button"
@@ -65,6 +66,7 @@ function StatCard({ stat, first }) {
 
 function BoardHeader({ title, desc, stats, actions, children }) {
   const cols = { 1: 'lg:grid-cols-1', 2: 'lg:grid-cols-2', 3: 'lg:grid-cols-3', 4: 'lg:grid-cols-4', 5: 'lg:grid-cols-5', 6: 'lg:grid-cols-6' }[stats.length] ?? 'lg:grid-cols-4 2xl:grid-cols-7'
+  const compactStats = stats.length > 0 && stats.every((stat) => stat.compact)
   return (
     <header className="contents">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-3 rounded-[1rem] border border-border bg-card px-5 py-4">
@@ -77,7 +79,7 @@ function BoardHeader({ title, desc, stats, actions, children }) {
         <div className="flex shrink-0 items-center gap-1">{actions}</div>
       </div>
       {stats.length > 0 && (
-        <div className={`mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3 ${cols}`}>
+        <div className={`mb-4 grid ${compactStats ? 'grid-cols-4 gap-2' : `grid-cols-2 gap-3 sm:grid-cols-3 ${cols}`}`}>
           {stats.map((s, i) => (
             <StatCard key={s.label} stat={s} first={i === 0} />
           ))}

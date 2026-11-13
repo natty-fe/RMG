@@ -698,6 +698,7 @@ export default function DineIn() {
   boardCounts.bill = ids.filter(hasAmountDue).length
   const summaryStat = (id) => ({
     id,
+    compact: isWaiter,
     onClick: () => setExpandedSummary((current) => current === id ? null : id),
     active: expandedSummary === id,
     activeTone: 'border-success ring-2 ring-success/30',

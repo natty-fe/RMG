@@ -27,8 +27,8 @@ function dockItems(session) {
     return [
       { to: '/staff/dine-in', label: 'dine_tables', icon: LayoutGrid, match: (p, q) => p === '/staff/dine-in' && q.get('view') !== 'bills' },
       { to: '/staff/dine-in?view=bills', label: 'c_title', icon: Receipt, match: (p, q) => p === '/staff/dine-in' && q.get('view') === 'bills' },
-      settings,
       { to: '/staff/history', label: 'app_history', icon: Clock3 },
+      settings,
     ]
   if (role === 'kitchen')
     return [
