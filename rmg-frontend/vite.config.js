@@ -30,7 +30,7 @@ function siteFile(site) {
       name: 'rmg-public-strings',
       enforce: 'pre',
       transform(code, id) {
-        if (/lib[\\/]i18n(-om)?\.jsx?$/.test(id)) return code.replace(/^\s*(staff|adm|roles)_\w*: .*\r?\n/gm, '').replace(/\bfooter_staff: '[^'\n]*',[ \t]*/g, '')
+        if (/lib[\\/]i18n(-om)?\.jsx?$/.test(id)) return code.replace(/^\s*(staff|adm|roles|team_credentials)_\w*: .*\r?\n/gm, '').replace(/\bfooter_staff: '[^'\n]*',[ \t]*/g, '')
       },
     },
   ].filter(Boolean)
