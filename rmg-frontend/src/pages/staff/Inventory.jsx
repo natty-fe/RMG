@@ -307,7 +307,7 @@ function KitchenStock({ stock, ingredients, menu, pendingOrders, roles }) {
 
   return (
     <>
-      <PageHeader title={t(bar && !cook ? 'inv_bar_title' : 'inv_kitchen_title')} desc={t(bar && !cook ? 'inv_bar_desc' : 'inv_kitchen_desc')} stats={stripStats(counts, t)} />
+      <PageHeader title={t(bar && !cook ? 'inv_bar_title' : 'inv_kitchen_title')} desc={t(bar && !cook ? 'inv_bar_desc' : 'inv_kitchen_desc')} stats={stripStats(counts, t, setShow)} />
       <KitchenModeSwitch active="stock" pending={pendingOrders} />
       <StockToolbar show={show} setShow={setShow} counts={counts} query={query} setQuery={setQuery} kind={shelf} setKind={setShelf} kindCounts={kindCounts} />
       {message && <p role="status" className="mb-3 rounded-[0.75rem] bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-700">{message}</p>}
@@ -450,17 +450,23 @@ function useStockList(stock, ingredients, show, query, kind) {
 }
 
 // The header strip: what needs restocking stands out, then each level
-const stripStats = (counts, t) => [
-  { label: t('inv_need'), value: counts.need, icon: AlertTriangle },
-  ...['out', 'low', 'ok', 'full'].map((id) => ({ label: t(`inv_${id}`), value: counts[id], tone: levels[id].tone, icon: { out: PackageX, low: AlertTriangle, ok: Package, full: PackagePlus }[id] })),
-]
+const stripStats = (counts, t, setShow) => {
+  const go = (level) => {
+    setShow(level)
+    requestAnimationFrame(() => document.getElementById('inventory-stock-list')?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
+  }
+  return [
+    { label: t('inv_need'), value: counts.need, icon: AlertTriangle, onClick: () => go('need') },
+    ...['out', 'low', 'ok', 'full'].map((id) => ({ label: t(`inv_${id}`), value: counts[id], tone: levels[id].tone, icon: { out: PackageX, low: AlertTriangle, ok: Package, full: PackagePlus }[id], onClick: () => go(id) })),
+  ]
+}
 
 function StockList({ list, children }) {
   const { t } = useLang()
-  if (!list.length) return <p className="rounded-[1rem] border border-dashed border-border bg-white p-10 text-center text-sm font-medium text-muted-foreground">{t('inv_none')}</p>
+  if (!list.length) return <div id="inventory-stock-list" className="scroll-mt-6"><p className="rounded-[1rem] border border-dashed border-border bg-white p-10 text-center text-sm font-medium text-muted-foreground">{t('inv_none')}</p></div>
   const groups = ingredientKinds.map((k) => [k, list.filter((i) => kindOf(i) === k)]).filter(([, items]) => items.length)
   return (
-    <div className="space-y-4">
+    <div id="inventory-stock-list" className="scroll-mt-6 space-y-4">
       {groups.map(([k, items]) => {
         const Icon = kindIcon[k]
         return (
@@ -497,7 +503,7 @@ export default function Inventory() {
 
   return (
     <>
-      <PageHeader title={t('f_inventory_t')} desc={t('inv_sub')} stats={stripStats(counts, t)}>
+      <PageHeader title={t('f_inventory_t')} desc={t('inv_sub')} stats={stripStats(counts, t, setShow)}>
         {!form && (
           <button type="button" onClick={() => setForm('new')} className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-[0.75rem] bg-gradient-to-r from-[#173f35] to-[#2c6b55] px-4 text-sm font-semibold text-white hover:brightness-110">
             <Plus size={17} aria-hidden="true" /> {t('inv_add')}

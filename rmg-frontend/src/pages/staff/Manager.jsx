@@ -36,9 +36,9 @@ const STATUS_PILL = {
 
 
 // A white card with a title row; `action` sits at the right of the title (a link or a control)
-function Panel({ title, note, action, children, className = '' }) {
+function Panel({ title, note, action, children, className = '', id }) {
   return (
-    <section className={`min-w-0 rounded-[1rem] border border-border bg-card p-4 shadow-[0_1px_3px_rgb(23_63_53/0.05)] sm:p-5 ${className}`}>
+    <section id={id} className={`min-w-0 scroll-mt-6 rounded-[1rem] border border-border bg-card p-4 shadow-[0_1px_3px_rgb(23_63_53/0.05)] sm:p-5 ${className}`}>
       <div className="flex min-h-9 items-center justify-between gap-3">
         <div className="min-w-0">
           <h2 className="truncate text-[0.95rem] font-semibold tracking-tight">{title}</h2>
@@ -78,9 +78,9 @@ const TONES = {
   danger: 'bg-danger-soft text-danger',
 }
 
-function StatCard({ icon: Icon, tone, label, value, note, spark, sparkColor = GREEN, link }) {
-  return (
-    <div className="min-w-0 rounded-[1rem] border border-border bg-card p-4 shadow-[0_1px_3px_rgb(23_63_53/0.05)]">
+function StatCard({ icon: Icon, tone, label, value, note, spark, sparkColor = GREEN, link, onClick }) {
+  const content = (
+    <>
       <div className="flex min-w-0 items-center gap-3">
         <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-full ${TONES[tone]}`}>
           <Icon size={20} aria-hidden="true" />
@@ -100,8 +100,14 @@ function StatCard({ icon: Icon, tone, label, value, note, spark, sparkColor = GR
         )}
         {spark && <Spark values={spark} color={sparkColor} />}
       </div>
-    </div>
+    </>
   )
+  const className = `min-w-0 rounded-[1rem] border border-border bg-card p-4 text-left shadow-[0_1px_3px_rgb(23_63_53/0.05)] ${onClick ? 'w-full cursor-pointer transition-colors hover:border-primary/40 hover:bg-muted/30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary' : ''}`
+  return onClick ? <button type="button" onClick={onClick} className={className}>{content}</button> : <div className={className}>{content}</div>
+}
+
+function scrollToDashboardSection(id) {
+  document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
 
 // Sales over time as a filled line. Hover or focus a point for its figures; screen readers get the table.
@@ -209,6 +215,7 @@ function Occupancy() {
   }, {})
   return (
     <Panel
+      id="manager-occupancy"
       title={t('rp_occupancy')}
       className="lg:col-span-6"
       action={
@@ -281,7 +288,7 @@ function RecentOrders() {
   const recent = useMemo(() => [...tickets].sort((a, b) => (b.updatedAt ?? b.createdAt ?? 0) - (a.updatedAt ?? a.createdAt ?? 0)).slice(0, 5), [tickets])
   const totalOf = (ticket) => bills.flatMap((b) => b.items).filter((i) => i.id?.startsWith(`${ticket.id}-`)).reduce((s, i) => s + i.price, 0)
   return (
-    <Panel title={t('m_recent')} className="lg:col-span-3">
+    <Panel id="manager-recent-orders" title={t('m_recent')} className="lg:col-span-3">
       {recent.length === 0 ? (
         <p className="mt-4 text-sm text-muted-foreground">{t('m_no_orders')}</p>
       ) : (
@@ -324,7 +331,7 @@ function AcceptedOrders() {
   )
 
   return (
-    <Panel title={`${t('status_accepted')} · ${accepted.length}`} className="lg:col-span-3">
+    <Panel id="manager-kitchen-orders" title={`${t('status_accepted')} · ${accepted.length}`} className="lg:col-span-3">
       {accepted.length ? (
         <ul className="mt-2 divide-y divide-border/70">
           {accepted.map((ticket) => (
@@ -429,10 +436,10 @@ export default function Manager({ home = false, extra = null }) {
       {home && (
         <>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            <StatCard icon={UtensilsCrossed} tone="green" label={t('rp_occupancy')} value={`${occupiedTables} / ${store.tables.length}`} note={t('fs_occupied')} />
-            <StatCard icon={ShoppingBag} tone="info" label={t('m_orders')} value={activeOrders.length} note={t('m_live')} />
-            <StatCard icon={ChefHat} tone="gold" label={t('rp_kitchen')} value={kitchenOrders} note={t('m_team')} />
-            <StatCard icon={Clock} tone="green" label={t('status_ready')} value={readyOrders} note={t('m_recent')} />
+            <StatCard icon={UtensilsCrossed} tone="green" label={t('rp_occupancy')} value={`${occupiedTables} / ${store.tables.length}`} note={t('fs_occupied')} onClick={() => scrollToDashboardSection('manager-occupancy')} />
+            <StatCard icon={ShoppingBag} tone="info" label={t('m_orders')} value={activeOrders.length} note={t('m_live')} onClick={() => scrollToDashboardSection('manager-recent-orders')} />
+            <StatCard icon={ChefHat} tone="gold" label={t('rp_kitchen')} value={kitchenOrders} note={t('m_team')} onClick={() => scrollToDashboardSection('manager-kitchen-orders')} />
+            <StatCard icon={Clock} tone="green" label={t('status_ready')} value={readyOrders} note={t('m_recent')} onClick={() => scrollToDashboardSection('manager-recent-orders')} />
           </div>
           {r && (
             <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-12">

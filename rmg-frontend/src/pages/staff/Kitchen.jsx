@@ -138,6 +138,8 @@ export default function Kitchen() {
     return moveTicket(ticket.id, next)
   }
   const [tab, setTab] = useState('pending')
+  const pendingTabScroll = useRef(false)
+  const columnRefs = useRef({})
   const [assigning, setAssigning] = useState(false)
   const [filter, setFilter] = useState('all')
 
@@ -177,15 +179,30 @@ export default function Kitchen() {
 
   const count = (statuses) => visible.filter((tk) => statuses.includes(tk.status)).length
 
+  useEffect(() => {
+    if (!pendingTabScroll.current) return
+    pendingTabScroll.current = false
+    columnRefs.current[tab]?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }, [tab])
+
+  const goToColumn = (key) => {
+    if (tab === key) {
+      columnRefs.current[key]?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      return
+    }
+    pendingTabScroll.current = true
+    setTab(key)
+  }
+
   return (
     <>
       <PageHeader
         title={t(isBarista ? 'b_title' : 'k_title')}
         desc={isBarista ? t('b_desc') : isCook ? t('k_desc_cook') : t('k_desc_mgr')}
         stats={[
-          { label: t('k_pending'), value: count(['pending']), alert: count(['pending']) > 0, icon: BellRing },
-          { label: t('stat_cooking'), value: count(['accepted', 'preparing']), icon: Flame, tone: 'text-warning' },
-          { label: t('k_ready'), value: count(['ready']), icon: CircleCheck, tone: 'text-success' },
+          { label: t('k_pending'), value: count(['pending']), alert: count(['pending']) > 0, icon: BellRing, onClick: () => goToColumn('pending') },
+          { label: t('stat_cooking'), value: count(['accepted', 'preparing']), icon: Flame, tone: 'text-warning', onClick: () => goToColumn('active') },
+          { label: t('k_ready'), value: count(['ready']), icon: CircleCheck, tone: 'text-success', onClick: () => goToColumn('ready') },
         ]}
       />
       <KitchenModeSwitch active="queue" pending={count(['pending'])} />
@@ -286,7 +303,7 @@ export default function Kitchen() {
         {columns.map(([key, title, statuses]) => {
           const list = visible.filter((tk) => statuses.includes(tk.status))
           return (
-            <section key={key} aria-labelledby={`col-${key}`} className={`glass min-w-0 rounded-[1.75rem] p-2 sm:p-3 ${tab === key ? '' : 'hidden md:block'}`}>
+            <section key={key} ref={(node) => { columnRefs.current[key] = node }} aria-labelledby={`col-${key}`} className={`glass min-w-0 scroll-mt-24 rounded-[1.75rem] p-2 sm:p-3 ${tab === key ? '' : 'hidden md:block'}`}>
               <h2 id={`col-${key}`} className="hidden items-center justify-between px-1 pb-3 font-bold md:flex">
                 {title}
                 <span className="tabular grid h-7 min-w-7 place-items-center rounded-full bg-card px-2 text-sm">{list.length}</span>
