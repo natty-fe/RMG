@@ -401,14 +401,34 @@ function BillGroup({ title, bills, selectedId, onSelect, t, lang, empty, waiting
         <span>{title}</span><span className="rounded-full bg-muted px-2 py-0.5 text-xs tabular">{bills.length}</span>
       </h2>
       {bills.length ? <ul className="space-y-2">{bills.map((bill) => {
+        const due = billDue(bill)
+        const paid = confirmedPaid(bill)
+        const pending = pendingPaid(bill)
         const amount = waiting
-          ? bill.payments.filter((payment) => payment.status === 'initiated').reduce((sum, payment) => sum + payment.amount, 0)
-          : confirmedPaid(bill)
+          ? pending
+          : paid
+        const status = due <= paid
+          ? t('waiter_status_fully_paid')
+          : pending > 0
+            ? paid > 0
+              ? `${t('waiter_status_not_fully_paid')} · ${t('waiter_payment_waiting')}`
+              : t('waiter_status_awaiting')
+            : paid > 0
+              ? `${t('waiter_status_not_fully_paid')} · ${t('waiter_payment_confirmed')}`
+              : t('waiter_status_not_paid')
         return <li key={bill.id}>
-          <button type="button" onClick={() => onSelect(bill.id)} aria-expanded={selectedId === bill.id} className={`w-full rounded-xl border p-3 text-left transition-colors ${selectedId === bill.id ? 'border-success bg-success-soft/40 ring-1 ring-success/30' : 'border-border hover:bg-muted'}`}>
-            <span className="flex flex-wrap items-center justify-between gap-2"><span className="font-bold">{bill.label}</span><span className={`text-sm font-bold tabular ${waiting ? 'text-warning' : 'text-success'}`}>{formatETB(fromCents(amount), lang)}</span></span>
-            <span className="mt-1 block text-xs text-muted-foreground">{bill.id} · {waiting ? t('waiter_payment_waiting') : t('waiter_payment_confirmed')}</span>
-          </button>
+          <div className={`rounded-xl border p-3 transition-colors ${selectedId === bill.id ? 'border-success bg-success-soft/40 ring-1 ring-success/30' : 'border-border'}`}>
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <span className="min-w-0">
+                <span className="block font-bold">{bill.label}</span>
+                <span className="mt-1 block text-xs text-muted-foreground">{bill.id} · {status}</span>
+              </span>
+              <span className={`text-sm font-bold tabular ${waiting ? 'text-warning' : 'text-success'}`}>{formatETB(fromCents(amount), lang)}</span>
+            </div>
+            <button type="button" onClick={() => onSelect(bill.id)} aria-haspopup="dialog" className="mt-2 min-h-8 cursor-pointer text-xs font-semibold text-primary underline underline-offset-2 hover:text-primary/80">
+              {t('waiter_see_details')}
+            </button>
+          </div>
         </li>
       })}</ul> : <p className="rounded-lg bg-muted/60 p-3 text-sm text-muted-foreground">{empty}</p>}
     </section>
@@ -473,8 +493,17 @@ export default function Cashier({ tableIds = null, embedded = false, onPayForTab
             <BillGroup title={t('waiter_confirmed_bills')} bills={confirmedBills} selectedId={selectedEmbedded?.id} onSelect={setSelectedId} t={t} lang={lang} empty={t('waiter_no_confirmed_bills')} />
             <BillGroup title={t('waiter_awaiting_bills')} bills={awaitingBills} selectedId={selectedEmbedded?.id} onSelect={setSelectedId} t={t} lang={lang} empty={t('c_no_awaiting')} waiting />
           </div>
-          {selectedEmbedded && <BillDetail key={selectedEmbedded.id} bill={selectedEmbedded} onPay={addPayment} onConfirm={confirmPayment} />}
-          {!selectedEmbedded && <p className="rounded-xl border border-border bg-card p-5 text-center text-sm text-muted-foreground">{t('waiter_choose_bill')}</p>}
+          <AnimatePresence>
+            {selectedEmbedded && <motion.div key={selectedEmbedded.id} className="fixed inset-0 z-[80] grid place-items-center overflow-y-auto bg-black/55 p-3 sm:p-6" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onMouseDown={(event) => event.target === event.currentTarget && setSelectedId(null)}>
+              <motion.section role="dialog" aria-modal="true" aria-label={`${t('waiter_see_details')}: ${selectedEmbedded.label}`} className="flex max-h-[94vh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl border border-border bg-background shadow-2xl" initial={{ y: 16, scale: 0.99 }} animate={{ y: 0, scale: 1 }} exit={{ y: 12, scale: 0.99 }}>
+                <header className="flex shrink-0 items-center justify-between gap-3 border-b border-border bg-card px-4 py-3 sm:px-5">
+                  <div className="min-w-0"><h2 className="truncate font-bold">{selectedEmbedded.label}</h2><p className="text-xs text-muted-foreground">{selectedEmbedded.id}</p></div>
+                  <Button variant="secondary" size="sm" onClick={() => setSelectedId(null)}><X size={15} aria-hidden="true" />{t('dismiss')}</Button>
+                </header>
+                <div className="overflow-y-auto p-3 sm:p-5"><BillDetail key={selectedEmbedded.id} bill={selectedEmbedded} onPay={addPayment} onConfirm={confirmPayment} /></div>
+              </motion.section>
+            </motion.div>}
+          </AnimatePresence>
           <AnimatePresence>
             {choosingTable && <TablePaymentPicker tables={payableTables} onClose={() => setChoosingTable(false)} onChoose={(tableId) => { setChoosingTable(false); onPayForTable?.(tableId) }} t={t} lang={lang} />}
           </AnimatePresence>
