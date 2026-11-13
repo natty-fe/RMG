@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { motion } from 'framer-motion'
-import { Lock, Clock, Wallet, Smartphone, HandCoins, Banknote, Type, Vibrate, Languages, Volume2, Printer, CalendarDays, Store, ShoppingBag, ShieldCheck, Tablet, KeyRound } from 'lucide-react'
+import { Building2, CircleUserRound, Lock, Clock, Wallet, Smartphone, HandCoins, Banknote, Type, Vibrate, Languages, Volume2, Printer, CalendarDays, Store, ShoppingBag, ShieldCheck, Tablet, KeyRound } from 'lucide-react'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Button, LangToggle } from '../../components/ui'
 import { useLang } from '../../lib/i18n'
 import { useStore } from '../../lib/store'
@@ -178,10 +179,28 @@ export default function Settings() {
   const [prefs, setPref] = usePrefs()
   const session = getSession()
   const isManager = session.roles.includes('manager')
+  const location = useLocation()
+  const navigate = useNavigate()
+
+  // Older links opened these profile sections as anchors inside Settings. Keep them
+  // working by sending staff to the new, dedicated profile pages.
+  useEffect(() => {
+    if (location.hash === '#restaurant-profile') navigate('/staff/restaurant-profile', { replace: true })
+    else if (location.hash === '#personal-profile') navigate('/staff/profile', { replace: true })
+  }, [location.hash, navigate])
 
   return (
     <div className="space-y-5 [&>*]:max-w-3xl">
       <PageHeader title={t('app_settings')} desc={isManager ? t('set_desc_mgr') : t('set_desc')} />
+
+      <section className="clay flex flex-wrap gap-2 p-3">
+        <Link to="/staff/profile" className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border bg-white px-4 text-sm font-semibold hover:bg-muted">
+          <CircleUserRound size={17} aria-hidden="true" /> {t('set_personal_profile')}
+        </Link>
+        {isManager && <Link to="/staff/restaurant-profile" className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border bg-white px-4 text-sm font-semibold hover:bg-muted">
+          <Building2 size={17} aria-hidden="true" /> {t('set_restaurant_profile')}
+        </Link>}
+      </section>
 
       <Card title={t('set_device')}>
         <div className="flex items-center gap-3 py-3">
