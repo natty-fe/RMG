@@ -579,11 +579,13 @@ export function StoreProvider({ children }) {
       const stock = rejecting ? restock(s.stock, ticket.used) : undo
         ? Object.fromEntries(Object.entries(s.stock).map(([key, qty]) => [key, qty - (ticket.used?.[key] ?? 0)]))
         : s.stock
+      const worker = status === 'accepted' ? getSession() : null
       return closeSettledRequests({
         ...s,
         stock,
         tickets: s.tickets.map((x) => (x.id === id ? {
           ...x, status,
+          ...(worker ? { acceptedBy: { id: worker.id, name: worker.name, photo: worker.photo ?? null, roles: worker.roles } } : {}),
           ...(rejecting ? { rejectedFromStatus: x.status } : {}),
           ...(undo ? { rejectedFromStatus: undefined } : {}),
         } : x)),

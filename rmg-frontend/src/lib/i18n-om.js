@@ -128,6 +128,7 @@ export default {
   by_guest: 'Bilbila keessummaa',
   by_you: 'Siin kan dabalame',
   by_staff: 'Kan dabale',
+  k_accepted_by: 'Kan ajaja fudhate',
   fp_table_number: 'Lakkoofsa gabatee',
   fp_type_table_d: 'Lakkoofsa gabatee keessummoonni irra taa’an barreessi.',
   fp_no_such_table: 'Gabateewwan kee keessaa maqaa kanaan kan jiru hin jiru:',

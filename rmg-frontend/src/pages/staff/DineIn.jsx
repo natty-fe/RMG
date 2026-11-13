@@ -116,17 +116,25 @@ function TicketHead({ ticket }) {
   // Orders from before this was recorded carry no `by` at all; show nothing for those
   const who = ticket.by === undefined ? null : ticket.by === null ? t('by_guest') : ticket.by === me ? t('by_you') : `${t('by_staff')} ${staffName(ticket.by) ?? ticket.by}`
   return (
-    <div className="flex items-center justify-between gap-2">
-      <span className="min-w-0">
-        <span className="font-bold">{ticket.id}</span>
-        {who && (
-          <span className={`ml-2 inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-semibold ${ticket.by === null ? 'bg-info-soft text-info' : 'bg-muted text-muted-foreground'}`}>
-            {ticket.by === null ? <Smartphone size={11} aria-hidden="true" /> : <UserCog size={11} aria-hidden="true" />} {who}
-          </span>
-        )}
-      </span>
-      <StatusBadge status={ticket.status} />
-    </div>
+    <>
+      <div className="flex items-center justify-between gap-2">
+        <span className="min-w-0">
+          <span className="font-bold">{ticket.id}</span>
+          {who && (
+            <span className={`ml-2 inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-semibold ${ticket.by === null ? 'bg-info-soft text-info' : 'bg-muted text-muted-foreground'}`}>
+              {ticket.by === null ? <Smartphone size={11} aria-hidden="true" /> : <UserCog size={11} aria-hidden="true" />} {who}
+            </span>
+          )}
+        </span>
+        <StatusBadge status={ticket.status} />
+      </div>
+      {ticket.acceptedBy?.id && ticket.acceptedBy?.name && (
+        <div className="mt-2 flex items-center gap-2 border-t border-border pt-2">
+          <Avatar staffId={ticket.acceptedBy.id} name={ticket.acceptedBy.name} profile={ticket.acceptedBy} size={30} />
+          <span className="min-w-0 text-xs text-muted-foreground"><span className="mr-1">{t('k_accepted_by')}</span><span className="font-semibold text-foreground">{ticket.acceptedBy.name}</span></span>
+        </div>
+      )}
+    </>
   )
 }
 

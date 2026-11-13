@@ -60,11 +60,11 @@ function Outfit({ role, skin }) {
 }
 
 // A staff member's uploaded photo, or an illustrated portrait in their role's colours and clothes
-export default function Avatar({ staffId, name, size = 40, className = '' }) {
+export default function Avatar({ staffId, name, size = 40, className = '', profile: profileOverride }) {
   const { profiles } = useStore()
   const gid = useId().replace(/:/g, '')
   const session = getSession()
-  const profile = profiles?.[staffId]
+  const profile = profileOverride ?? profiles?.[staffId]
   // An explicit null means the photo was intentionally removed. Only use the
   // sign-in snapshot when this profile has never provided a photo value.
   const photo = profile && Object.hasOwn(profile, 'photo')
@@ -74,7 +74,7 @@ export default function Avatar({ staffId, name, size = 40, className = '' }) {
 
   if (photo) return <img loading="lazy" decoding="async" src={photo} alt={name} style={style} className={`shrink-0 rounded-full object-cover ring-2 ring-white ${className}`} />
 
-  const role = demoStaffIds.find((s) => s.id === staffId)?.roles[0] ?? 'manager'
+  const role = profile?.roles?.[0] ?? demoStaffIds.find((s) => s.id === staffId)?.roles[0] ?? 'manager'
   const [c1, c2] = roleBg[role] ?? roleBg.manager
   const h = [...(staffId ?? '')].reduce((a, c) => a + c.charCodeAt(0) * 7, 0)
   const skin = ['#8d5524', '#a0673f', '#6b4226', '#7a4a2a', '#b07a4f'][h % 5]

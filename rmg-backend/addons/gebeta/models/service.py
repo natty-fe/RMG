@@ -309,6 +309,17 @@ class GebetaTicket(models.Model):
         }
         if self.note:
             data['note'] = self.note
+        if self.accepted_by:
+            worker = self.accepted_by.sudo()
+            photo = worker.gebeta_photo
+            if photo and not photo.startswith('data:'):
+                photo = f'data:image/webp;base64,{photo}'
+            data['acceptedBy'] = {
+                'id': worker.gebeta_staff_id,
+                'name': worker.name,
+                'photo': photo or None,
+                'roles': worker.gebeta_roles(),
+            }
         # A guest's phone never gets other people's names, phones or addresses
         if self.customer and not guest:
             data['customer'] = self.customer
