@@ -1169,7 +1169,7 @@ html[lang='am'] .uppercase {
 }
 
 button[aria-pressed='true'],
-button[aria-checked='true'],
+button[aria-checked='true']:not([role='switch']),
 button[aria-selected='true'],
 button[aria-current='page'] {
   background-color: var(--color-primary) !important;
