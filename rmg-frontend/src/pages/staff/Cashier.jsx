@@ -525,8 +525,8 @@ export default function Cashier({ tableIds = null, embedded = false, onPayForTab
     <>
       {!embedded && (
         <PageHeader
-          title={t('c_title')}
-          desc={t('c_desc')}
+          title={billFilter === 'awaiting' ? t('c_initiated') : t('c_title')}
+          desc={billFilter === 'awaiting' ? t('c_verify_hint') : t('c_desc')}
         />
       )}
       {embedded ? (
@@ -610,7 +610,7 @@ export default function Cashier({ tableIds = null, embedded = false, onPayForTab
       </div>}
       {/* Receipts and their registration with the Ministry of Revenues (backend only) */}
       {/* The till and the day's close, then receipts and their registration (backend only) */}
-      {!embedded && (
+      {!embedded && billFilter === 'open' && (
         <div className="mt-5 grid items-start gap-5 lg:grid-cols-2">
           <ShiftPanel />
           <div className="grid items-start gap-5">
