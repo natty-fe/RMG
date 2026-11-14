@@ -1114,9 +1114,12 @@ export function StoreProvider({ children }) {
     if (active.length) return 'kitchen'
     if (drafts[tableId]?.length) return 'ordering'
     if (bill) return billDue(bill) === confirmedPaid(bill) ? 'paid' : 'bill'
-    // A guest confirming they are seated opens a server-side table visit. Show that
-    // occupancy immediately, before the guest places their first order.
-    if (index.byId.get(tableId)?.occupied) return 'occupied'
+    // A guest confirming they are seated opens a server-side table visit. New API
+    // responses expose that as `occupied`; older deployed APIs expose the active
+    // visit's table code to staff instead. Accept both so a seated guest is never
+    // shown as a free table before their first order is placed.
+    const table = index.byId.get(tableId)
+    if (table?.occupied || Boolean(table?.code)) return 'occupied'
     return 'free'
   }
 
@@ -1127,7 +1130,7 @@ export function StoreProvider({ children }) {
     if (table?.service === 'out' && order === 'free' && !index.calling.has(tableId)) return 'out'
     if (order === 'ready' || index.calling.has(tableId)) return 'attention'
     if (order !== 'free') return 'occupied'
-    if (table?.occupied) return 'occupied'
+    if (table?.occupied || Boolean(table?.code)) return 'occupied'
     if (table?.service === 'cleaning') return 'cleaning'
     return 'available'
   }
