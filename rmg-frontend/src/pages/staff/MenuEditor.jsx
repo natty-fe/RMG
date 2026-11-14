@@ -12,6 +12,42 @@ import { toSquareWebp } from '../../lib/image'
 const field = 'clay-inset h-12 w-full rounded-2xl border-0 px-4 outline-none focus:ring-4 focus:ring-primary/15'
 const small = 'clay-inset h-11 w-full min-w-0 rounded-xl border-0 px-3 text-sm outline-none focus:ring-4 focus:ring-primary/15'
 const newId = (prefix) => `${prefix}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`
+const normalizeDishName = (value) => String(value ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, '')
+
+function dishNameDistance(a, b) {
+  const rows = Array.from({ length: a.length + 1 }, () => Array(b.length + 1).fill(0))
+  for (let i = 0; i <= a.length; i++) rows[i][0] = i
+  for (let j = 0; j <= b.length; j++) rows[0][j] = j
+  for (let i = 1; i <= a.length; i++) {
+    for (let j = 1; j <= b.length; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1
+      rows[i][j] = Math.min(rows[i - 1][j] + 1, rows[i][j - 1] + 1, rows[i - 1][j - 1] + cost)
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) {
+        rows[i][j] = Math.min(rows[i][j], rows[i - 2][j - 2] + 1)
+      }
+    }
+  }
+  return rows[a.length][b.length]
+}
+
+function findLikelyDuplicate(dish, menu) {
+  let closest = null
+  for (const existing of menu) {
+    if (dish.id && existing.id === dish.id) continue
+    for (const language of ['en', 'am']) {
+      const nextName = normalizeDishName(dish.name?.[language])
+      const existingName = normalizeDishName(existing.name?.[language])
+      if (!nextName || !existingName) continue
+      const length = Math.max(nextName.length, existingName.length)
+      const distance = dishNameDistance(nextName, existingName)
+      const allowedDistance = length >= 10 ? 2 : 1
+      if (distance === 0 || (length >= 4 && distance <= allowedDistance)) {
+        if (!closest || distance < closest.distance) closest = { dish: existing, distance }
+      }
+    }
+  }
+  return closest?.dish ?? null
+}
 
 function Switch({ checked, onChange, label }) {
   return (
@@ -65,28 +101,28 @@ const blankDish = () => ({
 })
 
 // Full editor for one dish; works on a copy and saves it in one go
-function DishEditor({ editing, onClose }) {
+function DishEditor({ editing, onClose, menu, onEditExisting }) {
   const { t, pick, lang } = useLang()
   const { ingredients, saveDish, settings: { categories } } = useStore()
   const [d, setD] = useState(() => structuredClone(editing ?? { ...blankDish(), category: categories[0]?.id ?? '' }))
   const [error, setError] = useState('')
+  const [duplicateDish, setDuplicateDish] = useState(null)
   const fileRef = useRef(null)
   const moreRef = useRef(null)
   const gallery = d.gallery ?? []
-  const set = (patch) => setD((x) => ({ ...x, ...patch }))
+  const set = (patch) => {
+    setDuplicateDish(null)
+    setD((x) => ({ ...x, ...patch }))
+  }
   const setIn = (key, i, patch) => setD((x) => ({ ...x, [key]: x[key].map((row, n) => (n === i ? { ...row, ...patch } : row)) }))
   const drop = (key, i) => setD((x) => ({ ...x, [key]: x[key].filter((_, n) => n !== i) }))
   const choices = d.options?.choices ?? []
   const setChoice = (i, patch) => set({ options: { ...d.options, choices: choices.map((c, n) => (n === i ? { ...c, ...patch } : c)) } })
 
-  const save = (e) => {
-    e.preventDefault()
+  const saveDishRecord = () => {
+    setDuplicateDish(null)
     const price = Number(d.price)
-    if (!d.name.en.trim()) return setError(t('menu_err_name'))
-    if (!(price >= 0) || d.price === '') return setError(t('menu_err_price'))
-    if (d.upgrades.some((u) => !u.name.en.trim()) || choices.some((c) => !c.name.en.trim())) return setError(t('menu_err_rows'))
     const fill = (pair) => ({ en: pair.en.trim(), am: pair.am.trim() || pair.en.trim() })
-    // Keep one row per ingredient
     const recipe = d.recipe.filter((r, i) => r.ing && d.recipe.findIndex((x) => x.ing === r.ing) === i)
     saveDish({
       ...d,
@@ -100,6 +136,19 @@ function DishEditor({ editing, onClose }) {
       options: choices.length ? { label: fill(d.options.label), choices: choices.map((c) => ({ ...c, name: fill(c.name), price: Number(c.price) || 0 })) } : null,
     })
     onClose()
+  }
+
+  const save = (e) => {
+    e.preventDefault()
+    const price = Number(d.price)
+    if (!d.name.en.trim()) return setError(t('menu_err_name'))
+    if (!(price >= 0) || d.price === '') return setError(t('menu_err_price'))
+    if (d.upgrades.some((u) => !u.name.en.trim()) || choices.some((c) => !c.name.en.trim())) return setError(t('menu_err_rows'))
+    if (!d.id) {
+      const match = findLikelyDuplicate(d, menu)
+      if (match) return setDuplicateDish(match)
+    }
+    saveDishRecord()
   }
 
   return (
@@ -122,6 +171,23 @@ function DishEditor({ editing, onClose }) {
             <X size={20} />
           </button>
         </div>
+
+        {duplicateDish && (
+          <section role="alert" aria-live="assertive" className="mx-4 mt-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-amber-950 sm:mx-5">
+            <div className="flex items-start gap-3">
+              <AlertTriangle size={20} className="mt-0.5 shrink-0 text-amber-700" aria-hidden="true" />
+              <div className="min-w-0">
+                <h3 className="font-bold">{t('menu_duplicate_title')}</h3>
+                <p className="mt-1 text-sm">{t('menu_duplicate_desc')}</p>
+                <p className="mt-2 rounded-lg bg-white/70 px-3 py-2 text-sm font-semibold">{pick(duplicateDish.name)}</p>
+              </div>
+            </div>
+            <div className="mt-3 grid gap-2 sm:grid-cols-2">
+              <Button type="button" variant="secondary" onClick={() => onEditExisting(duplicateDish)}>{t('menu_duplicate_edit')}</Button>
+              <Button type="button" onClick={saveDishRecord}>{t('menu_duplicate_add')}</Button>
+            </div>
+          </section>
+        )}
 
         <div className="flex-1 space-y-4 overflow-y-auto overscroll-contain p-4 sm:p-5">
           {/* Live preview: the dish exactly as guests will see it on the menu, updated as the manager types */}
@@ -490,7 +556,7 @@ export default function MenuEditor() {
         </AnimatePresence>
       </ul>
 
-      <AnimatePresence>{editing && <DishEditor key={editing === 'new' ? 'new' : editing.id} editing={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}</AnimatePresence>
+      <AnimatePresence>{editing && <DishEditor key={editing === 'new' ? 'new' : editing.id} editing={editing === 'new' ? null : editing} menu={menu} onEditExisting={(dish) => setEditing(dish)} onClose={() => setEditing(null)} />}</AnimatePresence>
     </div>
   )
 }
