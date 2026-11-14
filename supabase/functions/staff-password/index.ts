@@ -2,7 +2,7 @@
 // session; Supabase Auth performs the password update after this function checks the new value.
 
 const cors = (origin: string | null) => ({
-  'Access-Control-Allow-Origin': origin && /^https:\/\/rmg-(psi|wuk3)\.vercel\.app$/.test(origin) ? origin : 'https://rmg-psi.vercel.app',
+  'Access-Control-Allow-Origin': origin && [/^https:\/\/rmg-(psi|wuk3)\.vercel\.app$/, /^https:\/\/stafs\.pages\.dev$/].some((rule) => rule.test(origin)) ? origin : 'https://rmg-psi.vercel.app',
   'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
   Vary: 'Origin',

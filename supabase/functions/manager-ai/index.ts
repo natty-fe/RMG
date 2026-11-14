@@ -31,7 +31,7 @@ const ALL_PER_DAY = 1_500
 const TIMEOUT_MS = 60_000
 const COMPATIBLE_TIMEOUT_MS = 30_000
 
-const ALLOWED_ORIGINS = [/^https:\/\/rmg-psi\.vercel\.app$/, /^https:\/\/rmg-wuk3\.vercel\.app$/, /^http:\/\/localhost(:\d+)?$/, /^http:\/\/127\.0\.0\.1(:\d+)?$/]
+const ALLOWED_ORIGINS = [/^https:\/\/rmg-psi\.vercel\.app$/, /^https:\/\/rmg-wuk3\.vercel\.app$/, /^https:\/\/stafs\.pages\.dev$/, /^https:\/\/admean\.pages\.dev$/, /^http:\/\/localhost(:\d+)?$/, /^http:\/\/127\.0\.0\.1(:\d+)?$/]
 const cors = (origin: string | null) => ({
   'Access-Control-Allow-Origin': origin && ALLOWED_ORIGINS.some((r) => r.test(origin)) ? origin : 'https://rmg-psi.vercel.app',
   'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info',

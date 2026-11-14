@@ -20,7 +20,7 @@ const admin = createClient(url, serviceKey, noSession)
 const auth = createClient(url, anonKey, noSession)
 
 const cors = (origin: string | null) => ({
-  'Access-Control-Allow-Origin': origin && [/^https:\/\/rmg-admin\.vercel\.app$/, /^https:\/\/rmg-psi\.vercel\.app$/, /^http:\/\/localhost(:\d+)?$/, /^http:\/\/127\.0\.0\.1(:\d+)?$/].some((rule) => rule.test(origin)) ? origin : 'https://rmg-admin.vercel.app',
+  'Access-Control-Allow-Origin': origin && [/^https:\/\/rmg-admin\.vercel\.app$/, /^https:\/\/rmg-psi\.vercel\.app$/, /^https:\/\/admean\.pages\.dev$/, /^http:\/\/localhost(:\d+)?$/, /^http:\/\/127\.0\.0\.1(:\d+)?$/].some((rule) => rule.test(origin)) ? origin : 'https://rmg-admin.vercel.app',
   'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
   Vary: 'Origin',
