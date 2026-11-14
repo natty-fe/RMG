@@ -226,6 +226,13 @@ async function signInSupabase(params, infoFunction) {
   }
   keepSession(answer)
   const profile = await rpc(infoFunction, {})
+  // The password was valid, but the person's restaurant account has been disabled. This
+  // response is only available to the authenticated account itself, never before password
+  // verification, so it does not disclose staff status to someone guessing IDs.
+  if (profile?.status === 'deactivated') {
+    await signOutSupabase()
+    throw new BackendError(profile.message || 'This staff account has been deactivated. Contact your manager.', { code: 'access_denied' })
+  }
   // A real account, but not staff here: don't leave it signed in
   if (!profile) await signOutSupabase()
   return profile

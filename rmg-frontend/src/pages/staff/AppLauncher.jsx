@@ -55,7 +55,7 @@ export default function AppLauncher() {
         home
         extra={
           <section id="apps" className="scroll-mt-4 rounded-[1rem] border border-border bg-card p-4 shadow-[0_1px_3px_rgb(23_63_53/0.05)] sm:p-5">
-            <h2 className="text-[0.95rem] font-semibold tracking-tight">{t('m_quick')}</h2>
+            <h2 className="text-[0.95rem] font-semibold tracking-tight">{t('nav_apps')}</h2>
             <ul className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-5">
               {apps.map((app) => (
                 <li key={app.id}>

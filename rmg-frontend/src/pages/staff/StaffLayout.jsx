@@ -612,11 +612,12 @@ function sideItems(session) {
       { to: '/staff/team', label: 'f_staff_t', icon: UsersRound },
       { to: '/staff/restaurant-profile', label: 'set_restaurant_profile', icon: Building2 },
       { to: '/staff/ledger', label: 'ledger_title', icon: Landmark },
+      { to: '/staff/apps#apps', label: 'nav_apps', icon: LayoutGrid },
       { to: '/staff/profile', label: 'set_personal_profile', icon: CircleUserRound, utility: true },
     ]
   }
   // Managers need the live floor and camera views at hand, while every less
-  // frequent tool remains one click away through Quick access after the ledger.
+  // frequent tool remains one click away through Apps after the ledger.
   if (session.roles.includes('manager')) {
     return [
       { to: '/staff/apps', label: 'm_dashboard', icon: LayoutDashboard },
@@ -626,7 +627,7 @@ function sideItems(session) {
       { to: '/staff/cameras', label: 'cam_page', icon: Cctv },
       { to: '/staff/manager', label: 'app_reports', icon: LayoutDashboard },
       { to: '/staff/ledger', label: 'ledger_title', icon: Landmark },
-      { to: '/staff/apps#apps', label: 'm_quick', icon: LayoutGrid },
+      { to: '/staff/apps#apps', label: 'nav_apps', icon: LayoutGrid },
       { to: '/staff/profile', label: 'set_personal_profile', icon: CircleUserRound, utility: true },
     ]
   }
@@ -671,7 +672,7 @@ function BoardSidebar({ session, onSignOut }) {
   const { pathname } = useLocation()
   const [params] = useSearchParams()
   const [confirmReset, setConfirmReset] = useState(false)
-  const items = sideItems(session).filter((item) => item.label !== 'nav_apps' && !(session.roles.includes('cashier') && item.to === '/staff/apps'))
+  const items = sideItems(session).filter((item) => !(session.roles.includes('cashier') && item.to === '/staff/apps'))
   const isActive = (item) => (item.match ? item.match(pathname, params) : item.to === '/staff/apps' ? pathname === item.to : pathname.startsWith(item.to.split('?')[0]))
   const link = (item) => {
     const Icon = item.icon
