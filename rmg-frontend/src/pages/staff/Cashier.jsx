@@ -471,14 +471,12 @@ function TablePaymentPicker({ tables, onClose, onChoose, t, lang }) {
 export default function Cashier({ tableIds = null, embedded = false, onPayForTable }) {
   const { t, lang } = useLang()
   const { bills: allBills, tables, addPayment, confirmPayment } = useStore()
-  const session = getSession()
-  const isManager = session?.roles?.some((role) => ['manager', 'owner'].includes(role))
   const [params, setParams] = useSearchParams()
   const [choosingTable, setChoosingTable] = useState(false)
   const mine = allBills.filter((b) => !tableIds || tableIds.includes(b.tableId))
   const bills = mine.filter((b) => !b.closed)
   const [selectedId, setSelectedId] = useState(() => params.get('bill') ?? null)
-  const billFilter = !isManager && params.get('filter') === 'awaiting' ? 'awaiting' : 'open'
+  const billFilter = params.get('filter') === 'awaiting' ? 'awaiting' : 'open'
   const setBillFilter = (next) => setParams((current) => {
     if (next === 'awaiting') current.set('filter', 'awaiting')
     else current.delete('filter')
@@ -557,17 +555,17 @@ export default function Cashier({ tableIds = null, embedded = false, onPayForTab
         </section>
       ) : <div className="mt-6 grid grid-cols-1 gap-5 lg:grid-cols-[260px_minmax(0,1fr)]">
         <nav aria-label={t('c_open_bills')} className="min-w-0">
-          <ul className={`mb-3 grid ${isManager ? 'grid-cols-1' : 'grid-cols-2'} gap-2 ${embedded ? '' : 'lg:hidden'}`}>
+          <ul className={`mb-3 grid grid-cols-2 gap-2 ${embedded ? '' : 'lg:hidden'}`}>
             <li>
               <button type="button" aria-pressed={billFilter === 'open'} onClick={() => setBillFilter('open')} className={`flex min-h-12 w-full items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-sm font-bold ${billFilter === 'open' ? 'border-[#173f35] bg-[#173f35] text-white' : 'border-border bg-white text-foreground hover:bg-muted'}`}>
                 <span>{t('c_open_bills')}</span><span className={`tabular rounded-full px-2 py-0.5 ${billFilter === 'open' ? 'bg-white/15 text-white' : 'bg-muted text-foreground'}`}>{bills.length}</span>
               </button>
             </li>
-            {!isManager && <li>
+            <li>
               <button type="button" aria-pressed={billFilter === 'awaiting'} onClick={() => setBillFilter('awaiting')} className={`flex min-h-12 w-full items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-sm font-bold ${billFilter === 'awaiting' ? 'border-[#173f35] bg-[#173f35] text-white' : 'border-border bg-white text-foreground hover:bg-muted'}`}>
                 <span className="min-w-0">{t('c_initiated')}</span><span className={`tabular rounded-full px-2 py-0.5 ${billFilter === 'awaiting' ? 'bg-white/15 text-white' : awaiting > 0 ? 'bg-warning-soft text-warning' : 'bg-muted text-foreground'}`}>{awaiting}</span>
               </button>
-            </li>}
+            </li>
           </ul>
           <h2 className="mb-2 px-1 text-sm font-bold text-muted-foreground">{billFilter === 'awaiting' ? t('c_initiated') : t('c_open_bills')}</h2>
           <ul className="flex gap-2 overflow-x-auto lg:flex-col">
@@ -612,7 +610,7 @@ export default function Cashier({ tableIds = null, embedded = false, onPayForTab
       </div>}
       {/* Receipts and their registration with the Ministry of Revenues (backend only) */}
       {/* The till and the day's close, then receipts and their registration (backend only) */}
-      {!embedded && !isManager && (
+      {!embedded && (
         <div className="mt-5 grid items-start gap-5 lg:grid-cols-2">
           <ShiftPanel />
           <div className="grid items-start gap-5">
