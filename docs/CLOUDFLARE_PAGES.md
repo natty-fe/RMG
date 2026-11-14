@@ -5,10 +5,10 @@ Cloudflare serves each `pages.dev` hostname over HTTPS automatically.
 
 | Site | Pages project / hostname | Root directory | Build command | Output directory | Build variable |
 | --- | --- | --- | --- | --- | --- |
-| Customer ordering and QR ordering | `rms` / `rms.pages.dev` | `rmg-frontend` | `npm run build` | `dist` | `RMG_SITE=customer` |
-| Staff, including managers | `rms-staff` / `rms-staff.pages.dev` | `rmg-frontend` | `npm run build` | `dist` | `RMG_SITE=staff` |
-| Platform admin and moderators | `rms-admin` / `rms-admin.pages.dev` | `rmg-frontend` | `npm run build` | `dist` | `RMG_SITE=admin` |
-| Restaurant marketing | `rms-marketing` / `rms-marketing.pages.dev` | `rmg-marketing` | `npm run build` | `dist` | none |
+| Customer ordering and QR ordering | `restonus` / `restonus.pages.dev` | `rmg-frontend` | `npm run build` | `dist` | `RMG_SITE=customer` |
+| Staff, including managers | `stafs` / `stafs.pages.dev` | `rmg-frontend` | `npm run build` | `dist` | `RMG_SITE=staff` |
+| Platform admin and moderators | `admean` / `admean.pages.dev` | `rmg-frontend` | `npm run build` | `dist` | `RMG_SITE=admin` |
+| Restaurant marketing | `restonus-ms` / `restonus-ms.pages.dev` | `rmg-marketing` | `npm run build` | `dist` | none |
 
 Create three Pages projects from the same GitHub repository for customer, staff, and admin, setting the
 listed root directory and `RMG_SITE` build variable separately in each project. Create the marketing
