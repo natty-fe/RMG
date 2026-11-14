@@ -238,23 +238,6 @@ async function signOutSupabase() {
   return true
 }
 
-// A PIN on a trusted device: the staff-pin Edge Function checks it and opens a session for that
-// person (see supabase/functions/staff-pin). Answers the profile, or null for a wrong ID, PIN or device.
-async function signInPinSupabase(params) {
-  const staff_id = String(params?.staff_id ?? '').trim()
-  if (!staff_id || !params?.pin || !params?.device) return null
-  const { res, answer } = await sbFetch('/functions/v1/staff-pin', { staff_id, pin: String(params.pin), device: params.device })
-  if (!res.ok || answer?.error) {
-    throw new BackendError(answer?.error || httpErrorMessage(res.status), { code: answer?.code || (res.status === 429 ? 'access_denied' : 'server'), status: res.status })
-  }
-  if (!answer?.session?.access_token || !answer.profile) return null
-  // The person who used the tablet before is signed out of it
-  const before = sbSession()?.access
-  keepSession(answer.session)
-  if (before && before !== answer.session.access_token) sbFetch('/auth/v1/logout?scope=local', undefined, before).catch(() => null)
-  return answer.profile
-}
-
 // --- Customer accounts: email + password (with a 6-digit code by email) or Google, through Supabase
 // Auth. A signed-in customer's token goes with every call, so the orders they place are theirs.
 const authError = (answer, status) => {
@@ -333,7 +316,6 @@ const CUSTOMER = {
 
 function callSupabase(path, params) {
   if (CUSTOMER[path]) return CUSTOMER[path](params ?? {})
-  if (path === '/gebeta/login/pin') return signInPinSupabase(params)
   if (SIGN_IN[path]) return signInSupabase(params, SIGN_IN[path])
   if (SIGN_OUT.has(path)) return signOutSupabase()
   return rpc(`gebeta_${path.replace(/^\/gebeta\//, '').replace(/[^A-Za-z0-9]+/g, '_')}`, params)
@@ -343,13 +325,6 @@ function callSupabase(path, params) {
 
 export const login = (staffId, password) => call('/gebeta/login', { staff_id: staffId, password })
 
-// A shared tablet a manager has trusted: staff switch user on it with their PIN
-const DEVICE = 'gebeta-device'
-export const deviceToken = () => localStorage.getItem(DEVICE)
-export const trustDevice = async (name) => localStorage.setItem(DEVICE, (await call('/gebeta/device/trust', { name })).device)
-export const untrustDevice = () => localStorage.removeItem(DEVICE)
-export const loginPin = (staffId, pin) => call('/gebeta/login/pin', { staff_id: staffId, pin, device: deviceToken() })
-export const setPin = (pin) => call('/gebeta/pin/set', { pin })
 export const logout = () => call('/gebeta/logout').catch(() => null)
 export const me = () => call('/gebeta/me')
 export const submitStockReport = (payload) => call('/gebeta/stock/report', payload)

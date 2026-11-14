@@ -1,77 +1,17 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { Eye, EyeOff, Lock, IdCard } from 'lucide-react'
 import { Logo, LangToggle, Button } from '../components/ui'
 import { useLang } from '../lib/i18n'
-import { signIn, signInPin, homeFor, demoStaffIds } from '../lib/session'
-import { backendOn, deviceToken } from '../lib/odoo'
+import { signIn, homeFor, demoStaffIds } from '../lib/session'
+import { backendOn } from '../lib/odoo'
 import { photo, photos } from '../lib/data'
 import PublicFooter from '../components/PublicFooter'
-
-// On a tablet a manager has trusted: enter your staff ID and PIN without exposing a staff directory.
-function PinSignIn({ onPassword }) {
-  const { t } = useLang()
-  const navigate = useNavigate()
-  const [staffId, setStaffId] = useState('')
-  const [pin, setPin] = useState('')
-  const [error, setError] = useState('')
-
-  const submit = async (e) => {
-    e.preventDefault()
-    try {
-      const session = await signInPin(staffId.trim().toUpperCase(), pin)
-      if (session) return navigate(homeFor(session))
-      setError(t('staff_pin_wrong'))
-    } catch (err) {
-      setError(err.message)
-    }
-    setPin('')
-  }
-
-  return (
-    <div className="mx-auto my-auto w-full max-w-md py-6">
-      <h1 className="text-2xl font-semibold tracking-tight">{t('staff_pin_title')}</h1>
-      <form onSubmit={submit} className="mt-4">
-        <label className="block">
-          <span className="font-bold">{t('staff_id')}</span>
-          <input required pattern="[A-Za-z]{1,3}-[0-9]{3,6}" title="Use a staff ID such as W-4001." autoComplete="username" autoCapitalize="characters" value={staffId} onChange={(e) => (setStaffId(e.target.value), setPin(''), setError(''))} className="clay-inset mt-2 h-12 w-full rounded-xl border-0 px-3 font-semibold uppercase outline-none focus:ring-4 focus:ring-primary/15" />
-        </label>
-        <label className="mt-3 block">
-          <span className="font-bold">{t('staff_pin')}</span>
-          <input
-            type="password"
-            required
-            inputMode="numeric"
-            autoComplete="off"
-            maxLength={6}
-            value={pin}
-            onChange={(e) => (setPin(e.target.value.replace(/\D/g, '')), setError(''))}
-            className="clay-inset mt-2 h-14 w-full rounded-2xl border-0 px-3 text-center text-2xl tracking-[0.4em] outline-none focus:ring-4 focus:ring-primary/15"
-          />
-        </label>
-        {error && (
-          <p role="alert" className="mt-2 text-sm font-semibold text-primary">
-            {error}
-          </p>
-        )}
-        <Button type="submit" size="lg" className="mt-3 w-full" disabled={!staffId.trim() || pin.length < 4}>
-          {t('staff_signin')}
-        </Button>
-      </form>
-      <Button variant="ghost" className="mt-4 w-full" onClick={onPassword}>
-        {t('staff_pin_use_password')}
-      </Button>
-    </div>
-  )
-}
 
 export default function StaffSignIn() {
   const { t } = useLang()
   const navigate = useNavigate()
-  const [trustedDevice, setTrustedDevice] = useState(false)
-  const [usePassword, setUsePassword] = useState(false)
-  useEffect(() => setTrustedDevice(backendOn && Boolean(deviceToken())), [])
   const [staffId, setStaffId] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
@@ -115,9 +55,6 @@ export default function StaffSignIn() {
 
       <main className="flex min-h-0 flex-col px-4 py-5 sm:px-10 lg:overflow-y-auto">
         <div className="h-2" />
-        {trustedDevice && !usePassword ? (
-          <PinSignIn onPassword={() => setUsePassword(true)} />
-        ) : (
         <motion.form
           onSubmit={submit}
           initial={{ opacity: 0, y: 16 }}
@@ -213,7 +150,6 @@ export default function StaffSignIn() {
           </div>
           )}
         </motion.form>
-        )}
       </main>
       </div>
       <PublicFooter staff standalone />

@@ -1,5 +1,5 @@
 import { workAppsFor } from './apps'
-import { backendOn, login, loginPin, logout, STORE_KEY } from './odoo'
+import { backendOn, login, logout, STORE_KEY } from './odoo'
 
 // Staff directory. In demo mode it is the fixed list below and anyone can sign in by ID.
 // With the Odoo backend, Odoo checks the staff ID and password and decides the person's roles
@@ -83,9 +83,6 @@ function start(p) {
   return session
 }
 
-// Switching user on a trusted tablet
-export const signInPin = (staffId, pin) => loginPin(staffId.trim().toUpperCase(), pin).then(start)
-
 // Demo: returns the session or null. Backend: async, resolves to the session or null for a wrong
 // ID or password, and throws a BackendError if the server can't be reached.
 export function signIn(staffId, password) {
@@ -115,7 +112,6 @@ export function signOut() {
   sessionStorage.removeItem(KEY)
   if (backendOn) {
     logout()
-    // Nothing of the branch's stays on a shared device (work still waiting to send is kept)
     localStorage.removeItem(STORE_KEY)
     window.dispatchEvent(new Event('gebeta-session'))
   }

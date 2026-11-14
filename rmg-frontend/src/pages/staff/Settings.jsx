@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { motion } from 'framer-motion'
-import { Lock, Clock, Wallet, Smartphone, HandCoins, Banknote, Type, Vibrate, Languages, Volume2, Printer, CalendarDays, Store, ShoppingBag, ShieldCheck, Tablet, KeyRound } from 'lucide-react'
+import { Lock, Clock, Wallet, Smartphone, HandCoins, Banknote, Type, Vibrate, Languages, Volume2, Printer, CalendarDays, Store, ShoppingBag, ShieldCheck } from 'lucide-react'
 import { Navigate, useLocation } from 'react-router-dom'
 import { Button, LangToggle } from '../../components/ui'
 import { useLang } from '../../lib/i18n'
@@ -9,7 +9,7 @@ import { usePrefs } from '../../lib/prefs'
 import { getSession } from '../../lib/session'
 import { TaxSettingsCard, ReceiptQueue } from './TaxReceipts'
 import BranchSetup from './BranchSetup'
-import { backendOn, deviceToken, setPin, trustDevice, untrustDevice, verifyReceipts } from '../../lib/odoo'
+import { backendOn, verifyReceipts } from '../../lib/odoo'
 
 function Switch({ checked, onChange, icon: Icon, label, desc, disabled }) {
   return (
@@ -71,92 +71,6 @@ function Choice({ icon: Icon, label, value, options, onChange }) {
   )
 }
 
-// A short sign-in for shared tablets
-function PinCard() {
-  const { t } = useLang()
-  const [pin, setValue] = useState('')
-  const [note, setNote] = useState(null)
-  return (
-    <Card title={t('set_pin')}>
-      <form
-        className="flex flex-wrap items-center gap-3 py-3"
-        onSubmit={async (e) => {
-          e.preventDefault()
-          try {
-            await setPin(pin)
-            setNote(t('set_pin_saved'))
-            setValue('')
-          } catch (err) {
-            setNote(err.message)
-          }
-        }}
-      >
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-muted text-muted-foreground">
-          <KeyRound size={18} aria-hidden="true" />
-        </span>
-        <span className="min-w-40 flex-1 text-sm text-muted-foreground">{t('set_pin_d')}</span>
-        <input
-          type="password"
-          inputMode="numeric"
-          autoComplete="new-password"
-          maxLength={6}
-          aria-label={t('set_pin')}
-          value={pin}
-          onChange={(e) => (setValue(e.target.value.replace(/\D/g, '')), setNote(null))}
-          className="clay-inset h-11 w-24 rounded-xl border-0 text-center font-semibold outline-none focus:ring-4 focus:ring-primary/15"
-        />
-        <Button size="sm" type="submit" disabled={pin.length !== 4 && pin.length !== 6}>
-          {t('set_pin_save')}
-        </Button>
-        {note && (
-          <p role="status" className="w-full text-sm font-semibold">
-            {note}
-          </p>
-        )}
-      </form>
-    </Card>
-  )
-}
-
-function DeviceSecurityCard() {
-  const { t } = useLang()
-  const [trusted, setTrusted] = useState(Boolean(deviceToken()))
-  const [note, setNote] = useState(null)
-  return (
-    <Card title={t('set_security')}>
-      <div className="flex flex-wrap items-center gap-3 py-3">
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-muted text-muted-foreground">
-          <Tablet size={18} aria-hidden="true" />
-        </span>
-        <div className="min-w-40 flex-1">
-          <p className="font-semibold">{t('set_trust')}</p>
-          <p className="text-sm text-muted-foreground">{trusted ? t('set_trust_done') : t('set_trust_d')}</p>
-        </div>
-        <Button
-          size="sm"
-          variant="secondary"
-          onClick={async () => {
-            try {
-              if (trusted) untrustDevice()
-              else await trustDevice(navigator.platform)
-              setTrusted(!trusted)
-            } catch (e) {
-              setNote(e.message)
-            }
-          }}
-        >
-          {trusted ? t('set_trust_off') : t('set_trust_on')}
-        </Button>
-      </div>
-      {note && (
-        <p role="alert" className="py-2 text-sm font-semibold text-primary">
-          {note}
-        </p>
-      )}
-    </Card>
-  )
-}
-
 function ReceiptIntegrityCard() {
   const { t } = useLang()
   const [check, setCheck] = useState(null)
@@ -207,8 +121,6 @@ function SettingsSections({ section }) {
         <Choice icon={Clock} label={t('set_clock')} value={prefs.clock} onChange={(v) => setPref('clock', v)} options={[['24h', t('set_clock_24')], ['ethiopian', t('set_clock_eth')]]} />
       </Card>
 
-      {backendOn && <PinCard />}
-      {backendOn && <DeviceSecurityCard />}
       </>}
 
       {section === 'restaurant' && (

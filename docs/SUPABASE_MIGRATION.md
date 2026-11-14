@@ -34,7 +34,6 @@ Everyone gets a Supabase Auth account; what they may do comes from RMG's own tab
 | Who | How they sign in | How it works |
 |---|---|---|
 | **Staff** | Staff ID + password, as today | Each staff member's Auth account uses an internal address made from their ID (`w-4001@staff.<your-domain>`). The app turns the typed ID into that address. Nobody ever emails it. Only managers and owners create staff, through an Edge Function. |
-| **Staff on a shared tablet** | Staff ID + PIN on a trusted device | An Edge Function checks the device token, the PIN (hashed) and the 5-tries-per-10-minutes limit, then opens a normal session. |
 | **Platform admins and moderators** | Staff ID + password | Same as staff, with a row in `platform_team` instead of a restaurant. |
 | **Guests at a table** | Nothing to type | Supabase anonymous sign-in. Scanning the table's QR code adds them to the table's current visit, and the second phone still needs the 4-digit code. Row-level security then shows them only their visit's orders and bill. |
 | **Customer accounts** | Email + password with a 6-digit code, Google, or Telegram | Email and Google are built into Supabase Auth. Telegram uses a small Edge Function that checks Telegram's signature, the same check as today. A guest who signs up keeps their orders, because the anonymous account is upgraded rather than replaced. |
@@ -48,9 +47,8 @@ which is where rounding bugs hide. Every restaurant-owned row carries `branch_id
 
 **Restaurants and people**
 - `branches`: key (slug), name `{en, am}`, settings (the same JSON as today, clamped), tax settings, public listing (area, cuisine, address, lat/lng, cover image, listed)
-- `staff`: user, branch, staff ID (unique), name, phone, roles (`waiter`, `kitchen`, `barista`, `cashier`, `manager`, `owner`), active, PIN hash. One person can belong to several branches with one login.
+- `staff`: user, branch, staff ID (unique), name, phone, roles (`waiter`, `kitchen`, `barista`, `cashier`, `manager`, `owner`), active. One person can belong to several branches with one login.
 - `platform_team`: user, role (`admin` / `moderator`)
-- `devices`: trusted tablets (branch, name, token hash, last used, active)
 
 **Floor**
 - `areas`, `tables` (name, seats, shape, position, status, waiter, QR secret)
@@ -106,7 +104,6 @@ limits:
 - table move, merge and split; closing a bill issues its receipt
 - shift close refused while bills are open or payments are waiting
 - the cancel window and pending-ticket limit for guests
-- PIN rules and rate limits
 - owners alone manage managers; nobody edits an owner through the app
 
 ---
@@ -145,7 +142,7 @@ Each stage ends deployed and tested. Odoo keeps working until stage 6.
 | 2 | **Service**: guest join by QR, orders, tickets, bills, payments, calls, table move/merge/split, discounts and comps, offline outbox, Realtime | A full dine-in and takeaway service runs end to end |
 | 3 | **Shifts, receipts and reports**: open/close shift, fiscal receipts (simulator) with per-branch chain, credit notes, chain check, manager dashboard | The dashboard shows live numbers; receipts verify |
 | 4 | **Purchasing**: suppliers, purchase orders, receiving, reorder suggestions | Stock goes up when goods arrive |
-| 5 | **Customers and platform**: email, Google and Telegram accounts, order history, admin console (restaurants, listings, ads, issue inbox, team, audit, health), trusted devices and PINs | Admin can add a restaurant from the console |
+| 5 | **Customers and platform**: email, Google and Telegram accounts, order history, admin console (restaurants, listings, ads, issue inbox, team, audit, health) | Admin can add a restaurant from the console |
 | 6 | **Retire Odoo**: port the backend checks (`rmg-backend/tests`) to tests against a local Supabase, then archive `rmg-backend` | All checks pass with Odoo switched off |
 
 ---
