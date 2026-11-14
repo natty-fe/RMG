@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { appsLauncherAvailable, dockFor, sideItemsFor } from '../roles'
+import { homeFor } from '../session'
 
 const routes = (items) => items.map(({ to }) => to)
 
@@ -62,5 +63,9 @@ describe('role navigation', () => {
     expect(mobileRoutes).toContain('/staff/settings')
     expect(mobileRoutes).not.toContain('/staff/apps#apps')
     expect(appsLauncherAvailable(session)).toBe(false)
+  })
+
+  it.each(['kitchen', 'barista'])('sends %s directly to the kitchen queue', (role) => {
+    expect(homeFor({ roles: [role] })).toBe('/staff/kitchen')
   })
 })
