@@ -1,16 +1,16 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { NavLink, Outlet, Navigate, Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
-import { LogOut, CircleUserRound, Building2, Bell, BellRing, ConciergeBell, MoveRight, X, RotateCcw, Smartphone, Receipt, Settings as SettingsIcon, CloudOff, MessageSquareWarning, AlertTriangle, Boxes, Cctv, MoreVertical, LayoutGrid, LayoutDashboard, UtensilsCrossed, Clock3, ClipboardCheck, Crown, Landmark, UsersRound } from 'lucide-react'
+import { LogOut, CircleUserRound, Building2, Bell, BellRing, ConciergeBell, MoveRight, X, RotateCcw, Smartphone, Receipt, Settings as SettingsIcon, CloudOff, MessageSquareWarning, AlertTriangle, Boxes, MoreVertical, UtensilsCrossed, Clock3, ClipboardCheck } from 'lucide-react'
 import { LangToggle } from '../../components/ui'
 import { useLang, formatETB } from '../../lib/i18n'
 import { useStore, fromCents } from '../../lib/store'
 import { getSession, signOut, homeFor } from '../../lib/session'
-import { liveAppsFor, workAppsFor } from '../../lib/apps'
+import { liveAppsFor } from '../../lib/apps'
 import Avatar from '../../components/Avatar'
 import RoleArt from '../../components/RoleArt'
 import { RoleDock, HeaderActions } from '../../components/StaffChrome'
-import { dockFor, mainRole } from '../../lib/roles'
+import { appsLauncherAvailable, mainRole, sideItemsFor } from '../../lib/roles'
 import { buzz } from '../../lib/prefs'
 import { ding } from '../../lib/sound'
 import ReportDialog from '../../components/ReportDialog'
@@ -602,70 +602,6 @@ function UserMenu({ session, onSignOut, card = false }) {
   )
 }
 
-// What the sidebar lists. Someone with one job gets their everyday tools (the same as the phone
-// dock); a manager gets every app. Settings and other utilities go under "Others".
-function sideItems(session) {
-  // Keep the owner's navigation focused on oversight and high-risk controls,
-  // rather than repeating every day-to-day operational application.
-  if (session.roles.includes('owner')) {
-    return [
-      { to: '/staff/owner', label: 'role_owner', icon: Crown },
-      { to: '/staff/manager', label: 'app_reports', icon: LayoutDashboard },
-      { to: '/staff/team', label: 'f_staff_t', icon: UsersRound },
-      { to: '/staff/restaurant-profile', label: 'set_restaurant_profile', icon: Building2 },
-      { to: '/staff/ledger', label: 'ledger_title', icon: Landmark },
-      { to: '/staff/apps#apps', label: 'nav_apps', icon: LayoutGrid },
-      { to: '/staff/profile', label: 'set_personal_profile', icon: CircleUserRound, utility: true },
-    ]
-  }
-  // Managers need the live floor and camera views at hand, while every less
-  // frequent tool remains one click away through Apps after the ledger.
-  if (session.roles.includes('manager')) {
-    return [
-      { to: '/staff/apps', label: 'm_dashboard', icon: LayoutDashboard },
-      { to: '/staff/dine-in', label: 'dine_tables', icon: LayoutGrid },
-      { to: '/staff/kitchen', label: 'role_kitchen', icon: ConciergeBell },
-      { to: '/staff/cashier?filter=open', label: 'app_cashier', icon: Receipt },
-      { to: '/staff/cameras', label: 'cam_page', icon: Cctv },
-      { to: '/staff/manager', label: 'app_reports', icon: LayoutDashboard },
-      { to: '/staff/ledger', label: 'ledger_title', icon: Landmark },
-      { to: '/staff/apps#apps', label: 'nav_apps', icon: LayoutGrid },
-      { to: '/staff/profile', label: 'set_personal_profile', icon: CircleUserRound, utility: true },
-    ]
-  }
-  // Waiters use a direct work menu: tables, their dedicated bills view, and their history.
-  // Sending them through the Apps launcher hides the bills view on both desktop and mobile.
-  if (session.roles.includes('waiter') && !session.roles.some((role) => ['manager', 'owner'].includes(role))) {
-    return [
-      { to: '/staff/dine-in', label: 'dine_tables', icon: LayoutGrid, match: (p, q) => p === '/staff/dine-in' && q.get('view') !== 'bills' },
-      { to: '/staff/dine-in?view=bills', label: 'c_title', icon: Receipt, match: (p, q) => p === '/staff/dine-in' && q.get('view') === 'bills' },
-      { to: '/staff/history', label: 'app_history', icon: Clock3 },
-      { to: '/staff/settings', label: 'app_settings', icon: SettingsIcon, utility: true },
-    ]
-  }
-  const cashierFilters = [
-    { to: '/staff/cashier?filter=open', label: 'c_open_bills', icon: Receipt, match: (p, q) => p === '/staff/cashier' && q.get('filter') !== 'awaiting' },
-    { to: '/staff/cashier?filter=awaiting', label: 'c_initiated', icon: Smartphone, multiline: true, match: (p, q) => p === '/staff/cashier' && q.get('filter') === 'awaiting' },
-  ]
-  // Cashiers should land on their work screens directly. The Apps launcher hides the bill
-  // filters and their history behind an extra tap, especially on shared/mobile devices.
-  if (session.roles.includes('cashier') && !session.roles.some((role) => ['manager', 'owner'].includes(role))) {
-    return liveAppsFor(session).flatMap((app) => app.id === 'cashier'
-      ? cashierFilters
-      : [{ to: app.route, label: app.label, icon: app.icon, utility: app.utility }])
-  }
-  if (workAppsFor(session).length > 1) {
-    const apps = liveAppsFor(session).flatMap((a) => a.id === 'cashier'
-      ? session.roles.some((role) => ['manager', 'owner'].includes(role)) ? [cashierFilters[0]] : cashierFilters
-      : [{ to: a.route, label: a.label, icon: a.icon, utility: a.utility }])
-    // A manager's first page is the dashboard; others with several jobs get the app grid
-    const home = session.roles.includes('owner') ? { label: 'role_owner', icon: LayoutDashboard, to: '/staff/owner' } : session.roles.includes('manager') ? { label: 'm_dashboard', icon: LayoutDashboard, to: '/staff/apps' } : { label: 'nav_apps', icon: LayoutGrid, to: '/staff/apps' }
-    return [home, ...apps]
-  }
-  if (session.roles.includes('cashier')) return [...cashierFilters, { to: '/staff/settings', label: 'app_settings', icon: SettingsIcon, utility: true }]
-  return dockFor(session).map((item) => ({ ...item, utility: item.to === '/staff/settings' }))
-}
-
 // The staff sidebar, always open beside the page: logo and branch, the person's screens under
 // "Menu", Settings under "Others", a picture of their role, and who is signed in at the bottom.
 function BoardSidebar({ session, onSignOut }) {
@@ -674,7 +610,7 @@ function BoardSidebar({ session, onSignOut }) {
   const { pathname } = useLocation()
   const [params] = useSearchParams()
   const [confirmReset, setConfirmReset] = useState(false)
-  const items = sideItems(session).filter((item) => !(session.roles.includes('cashier') && item.to === '/staff/apps'))
+  const items = sideItemsFor(session).filter((item) => !(session.roles.includes('cashier') && item.to === '/staff/apps'))
   const isActive = (item) => (item.match ? item.match(pathname, params) : item.to === '/staff/apps' ? pathname === item.to : pathname.startsWith(item.to.split('?')[0]))
   const link = (item) => {
     const Icon = item.icon
@@ -804,7 +740,7 @@ export default function StaffLayout() {
   if (!session) return <Navigate to="/staff" replace />
   const live = liveAppsFor(session)
   // Settings is always available but isn't a job, so it doesn't make someone "multi-app"
-  const multi = workAppsFor(session).length > 1
+  const multi = appsLauncherAvailable(session)
   const ownerAccess = session.roles.includes('owner')
   const allowed = live.some((a) => pathname.startsWith(a.route))
     || (multi && pathname === '/staff/apps')

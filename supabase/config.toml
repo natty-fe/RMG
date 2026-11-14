@@ -27,6 +27,10 @@ verify_jwt = false
 # Supabase user token itself and confirms the caller is an active manager or owner.
 verify_jwt = false
 
+[functions.customer-telegram]
+# The handler verifies Telegram's signed identity before creating a customer session.
+verify_jwt = false
+
 [api]
 enabled = true
 # Port to use for the API URL.

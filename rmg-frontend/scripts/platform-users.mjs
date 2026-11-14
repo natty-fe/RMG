@@ -34,45 +34,58 @@ const ask = async (label) => (await rl.question(`${label}: `)).trim()
 const confirm = async (label) => /^y(es)?$/i.test(await ask(`${label} (yes/no)`))
 const password = () => `${randomBytes(24).toString('base64url')}aA7!`
 const headers = (key = service) => ({ apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' })
-async function request(path, { method = 'GET', body, key = service } = {}) {
-  const response = await fetch(`${base}${path}`, { method, headers: headers(key), ...(body !== undefined && { body: JSON.stringify(body) }), signal: AbortSignal.timeout(20_000) })
+async function request(path, { method = 'GET', body, key = service, prefer } = {}) {
+  const response = await fetch(`${base}${path}`, { method, headers: { ...headers(key), ...(prefer && { Prefer: prefer }) }, ...(body !== undefined && { body: JSON.stringify(body) }), signal: AbortSignal.timeout(20_000) })
   const text = await response.text()
   let value
   try { value = text ? JSON.parse(text) : null } catch { value = text }
   if (!response.ok) throw new Error(value?.msg || value?.message || value?.error_description || value?.error || `Supabase request failed (${response.status})`)
   return value
 }
-const validId = (value) => /^[A-Z]{1,3}-\d{3,6}$/.test(value)
 const validEmail = (value) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value) && !value.toLowerCase().endsWith('@staff.rmg.app')
+const validPhone = (value) => /^\+?[0-9\s()-]{7,20}$/.test(value) && value.replace(/\D/g, '').length >= 7
 
 async function make(role) {
   if (!['admin', 'moderator'].includes(role)) throw new Error('Usage: npm.cmd run make -- admin|moderator')
-  const staffId = (await ask('Staff ID (for example P-1001)')).toUpperCase()
   const name = await ask('Full name')
   const email = (await ask('Email address for login codes')).toLowerCase()
-  if (!validId(staffId) || !name || name.length > 80 || !validEmail(email)) throw new Error('Enter a valid staff ID, name, and reachable email address.')
+  const phone = await ask('Phone number (include country code if needed)')
+  if (!name || name.length > 80 || !validEmail(email) || !validPhone(phone)) throw new Error('Enter a valid name, reachable email address, and phone number.')
   const initial = password()
-  const existing = await request(`/rest/v1/platform_team?staff_id=eq.${encodeURIComponent(staffId)}&active=eq.true&select=user_id,role`)
-  const emailOwner = await request(`/rest/v1/platform_team?email=eq.${encodeURIComponent(email)}&select=user_id`)
-  if (existing?.[0]) {
-    if (!await confirm(`This ID is already an active ${existing[0].role}. Update its email and issue a new password`)) return
-    if (emailOwner?.some((row) => row.user_id !== existing[0].user_id)) throw new Error('That email address belongs to another platform account.')
-    await request(`/auth/v1/admin/users/${existing[0].user_id}`, { method: 'PUT', body: { email, password: initial, email_confirm: true } })
-    await request('/rest/v1/rpc/gebeta_platform_terminal_update', { method: 'POST', body: { p_staff_id: staffId, p_email: email } })
-    console.log(`\nAccount updated.\nStaff ID: ${staffId}\nEmail: ${email}\nNew password: ${initial}`)
+  const emailOwner = await request(`/rest/v1/platform_team?email=eq.${encodeURIComponent(email)}&select=user_id,staff_id,role,active`)
+  const existing = emailOwner?.[0]
+  if (existing) {
+    if (!existing.active) {
+      if (!await confirm(`This email belongs to an inactive ${existing.role} account. Reactivate it as ${role}, update the name and phone, issue a new password, and require security setup`)) return
+      await request(`/auth/v1/admin/users/${existing.user_id}`, { method: 'PUT', body: { email, password: initial, email_confirm: true, ban_duration: 'none', user_metadata: { name, phone } } })
+      const restored = await request(`/rest/v1/platform_team?user_id=eq.${encodeURIComponent(existing.user_id)}&active=eq.false`, {
+        method: 'PATCH',
+        prefer: 'return=representation',
+        body: { active: true, role, name, email, phone, security_question: null, security_answer_salt: null, security_answer_hash: null },
+      })
+      if (!Array.isArray(restored) || restored.length !== 1) throw new Error('The password was updated, but the platform account was not reactivated. Contact an administrator before signing in.')
+      console.log(`\n${role === 'admin' ? 'Administrator' : 'Moderator'} reactivated.`)
+      console.log(`Staff ID: ${existing.staff_id}\nEmail: ${email}\nPhone: ${phone}\nNew password: ${initial}`)
+      console.log('The user will choose a security question and answer at the next sign-in.')
+      return
+    }
+    if (!await confirm(`This email belongs to an active ${existing.role}. Update the name and phone and issue a new password`)) return
+    await request(`/auth/v1/admin/users/${existing.user_id}`, { method: 'PUT', body: { email, password: initial, email_confirm: true, user_metadata: { name, phone } } })
+    await request('/rest/v1/rpc/gebeta_platform_terminal_update_contact', { method: 'POST', body: { p_staff_id: existing.staff_id, p_email: email, p_name: name, p_phone: phone } })
+    console.log(`\nAccount updated.\nStaff ID: ${existing.staff_id}\nEmail: ${email}\nPhone: ${phone}\nNew password: ${initial}`)
     console.log('The user will choose a security question and answer at the next sign-in.')
     return
   }
-  if (emailOwner?.length) throw new Error('That email address belongs to another platform account.')
-  const user = await request('/auth/v1/admin/users', { method: 'POST', body: { email, password: initial, email_confirm: true, user_metadata: { staff_id: staffId, name } } })
+  const user = await request('/auth/v1/admin/users', { method: 'POST', body: { email, password: initial, email_confirm: true, user_metadata: { name, phone } } })
+  let account
   try {
-    await request('/rest/v1/rpc/gebeta_platform_bootstrap_add', { method: 'POST', body: { p_user: user.id, p_staff_id: staffId, p_name: name, p_role: role, p_email: email } })
+    account = await request('/rest/v1/rpc/gebeta_platform_bootstrap_add', { method: 'POST', body: { p_user: user.id, p_name: name, p_role: role, p_email: email, p_phone: phone } })
   } catch (error) {
     try { await request(`/auth/v1/admin/users/${user.id}`, { method: 'DELETE' }) } catch { /* keep original provisioning error */ }
     throw error
   }
   console.log(`\n${role === 'admin' ? 'Administrator' : 'Moderator'} created.`)
-  console.log(`Staff ID: ${staffId}\nEmail: ${email}\nInitial password: ${initial}`)
+  console.log(`Staff ID: ${account.id}\nEmail: ${email}\nPhone: ${phone}\nInitial password: ${initial}`)
   console.log('Save this password securely. The user will choose a security question and answer at first sign-in.')
 }
 

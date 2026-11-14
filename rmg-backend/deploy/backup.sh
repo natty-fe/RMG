@@ -1,3 +1,4 @@
+
 #!/usr/bin/env bash
 # Backs up the database and Odoo's stored files (dish photos). Run it every night from cron:
 #   0 3 * * * BACKUP_DIR=/var/backups/gebeta /opt/rmg/rmg-backend/deploy/backup.sh >> /var/log/gebeta-backup.log 2>&1
