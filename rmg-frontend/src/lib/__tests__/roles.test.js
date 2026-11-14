@@ -25,8 +25,13 @@ describe('role navigation', () => {
       '/staff/inventory',
       '/staff/settings',
     ]))
-    expect(mobileRoutes).toContain('/staff/team')
-    expect(mobileRoutes).not.toContain('/staff/apps#apps')
+    expect(mobileRoutes).toEqual([
+      '/staff/dine-in',
+      '/staff/kitchen',
+      '/staff/team',
+      '/staff/manager',
+      '/staff/apps#apps',
+    ])
   })
 
   it('adds Gursha AI to the owner sidebar without removing existing links', () => {

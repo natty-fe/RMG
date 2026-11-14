@@ -3,6 +3,8 @@ import { stdin as input, stdout as output } from 'node:process'
 import { randomBytes } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
+import { findAuthUserByEmail } from './platform-auth-user.mjs'
+import { resolveSupabaseProjectUrl } from './supabase-project-url.mjs'
 
 const root = resolve(import.meta.dirname, '../..')
 const env = { ...process.env }
@@ -14,11 +16,19 @@ for (const file of ['supabase/.env.local', 'supabase/functions/.env', 'rmg-front
     }
   } catch { /* optional local env file */ }
 }
-const base = (env.SUPABASE_URL || env.VITE_SUPABASE_URL || '').replace(/\/$/, '')
+const configuredBase = resolveSupabaseProjectUrl(env.SUPABASE_URL)
+const base = configuredBase || resolveSupabaseProjectUrl(env.VITE_SUPABASE_URL)
 const anon = env.SUPABASE_ANON_KEY || env.VITE_SUPABASE_ANON_KEY
 const service = env.SUPABASE_SERVICE_ROLE_KEY
-if (!base || !anon || !service) {
-  console.error('Missing Supabase configuration. Set SUPABASE_URL, SUPABASE_ANON_KEY, and SUPABASE_SERVICE_ROLE_KEY in supabase/functions/.env or your terminal environment.')
+if (env.SUPABASE_URL && !configuredBase && base) {
+  console.warn('SUPABASE_URL is not a project API URL; using VITE_SUPABASE_URL for this run. Update SUPABASE_URL in your local configuration.')
+}
+if (!base) {
+  console.error('Invalid Supabase project URL. Set SUPABASE_URL to your project API URL (for example, https://<project-ref>.supabase.co), not the Supabase dashboard URL.')
+  process.exit(1)
+}
+if (!anon || !service) {
+  console.error('Missing Supabase credentials. Set SUPABASE_ANON_KEY (or VITE_SUPABASE_ANON_KEY) and SUPABASE_SERVICE_ROLE_KEY in supabase/functions/.env or your terminal environment.')
   process.exit(1)
 }
 
@@ -39,6 +49,9 @@ async function request(path, { method = 'GET', body, key = service, prefer } = {
   const text = await response.text()
   let value
   try { value = text ? JSON.parse(text) : null } catch { value = text }
+  if (typeof value === 'string' && /^<!doctype html|^<html/i.test(value.trim())) {
+    throw new Error('Supabase returned a dashboard page instead of API data. Check that SUPABASE_URL is your project API URL.')
+  }
   if (!response.ok) throw new Error(value?.msg || value?.message || value?.error_description || value?.error || `Supabase request failed (${response.status})`)
   return value
 }
@@ -53,7 +66,11 @@ async function make(role) {
   if (!name || name.length > 80 || !validEmail(email) || !validPhone(phone)) throw new Error('Enter a valid name, reachable email address, and phone number.')
   const initial = password()
   const emailOwner = await request(`/rest/v1/platform_team?email=eq.${encodeURIComponent(email)}&select=user_id,staff_id,role,active`)
+  if (!Array.isArray(emailOwner)) throw new Error('Supabase returned an unexpected account lookup response. No account changes were made.')
   const existing = emailOwner?.[0]
+  if (existing && (!existing.user_id || !existing.staff_id || !existing.role || typeof existing.active !== 'boolean')) {
+    throw new Error('Supabase returned incomplete platform account data. No account changes were made.')
+  }
   if (existing) {
     if (!existing.active) {
       if (!await confirm(`This email belongs to an inactive ${existing.role} account. Reactivate it as ${role}, update the name and phone, issue a new password, and require security setup`)) return
@@ -74,6 +91,36 @@ async function make(role) {
     await request('/rest/v1/rpc/gebeta_platform_terminal_update_contact', { method: 'POST', body: { p_staff_id: existing.staff_id, p_email: email, p_name: name, p_phone: phone } })
     console.log(`\nAccount updated.\nStaff ID: ${existing.staff_id}\nEmail: ${email}\nPhone: ${phone}\nNew password: ${initial}`)
     console.log('The user will choose a security question and answer at the next sign-in.')
+    return
+  }
+  const authUsers = await request('/auth/v1/admin/users?per_page=1000')
+  const existingAuthUser = findAuthUserByEmail(authUsers, email)
+  if (existingAuthUser) {
+    if (!await confirm(`This email already has an Auth account but no platform account. Link it as ${role}, update the name and phone, and issue a new password`)) return
+    const account = await request('/rest/v1/rpc/gebeta_platform_bootstrap_add', { method: 'POST', body: { p_user: existingAuthUser.id, p_name: name, p_role: role, p_email: email, p_phone: phone } })
+    if (typeof account?.id !== 'string') {
+      throw new Error('The platform account response was incomplete. Check the platform team before retrying.')
+    }
+    try {
+      await request(`/auth/v1/admin/users/${existingAuthUser.id}`, { method: 'PUT', body: { email, password: initial, email_confirm: true, ban_duration: 'none', user_metadata: { name, phone } } })
+    } catch (error) {
+      let removed
+      try {
+        removed = await request(`/rest/v1/platform_team?staff_id=eq.${encodeURIComponent(account.id)}`, {
+          method: 'DELETE',
+          prefer: 'return=representation',
+        })
+      } catch (cleanupError) {
+        throw new Error(`The Auth update failed (${error.message}) and platform record cleanup also failed. Contact an administrator before signing in.`, { cause: cleanupError })
+      }
+      if (!Array.isArray(removed) || removed.length !== 1) {
+        throw new Error('The Auth update failed, and the new platform record could not be confirmed as removed. Contact an administrator before signing in.', { cause: error })
+      }
+      throw new Error('The existing Auth account was not updated, and the new platform record was removed.', { cause: error })
+    }
+    console.log(`\n${role === 'admin' ? 'Administrator' : 'Moderator'} created using the existing Auth account.`)
+    console.log(`Staff ID: ${account.id}\nEmail: ${email}\nPhone: ${phone}\nInitial password: ${initial}`)
+    console.log('Save this password securely. The user will choose a security question and answer at first sign-in.')
     return
   }
   const user = await request('/auth/v1/admin/users', { method: 'POST', body: { email, password: initial, email_confirm: true, user_metadata: { name, phone } } })
@@ -115,7 +162,7 @@ try {
   else if (action === 'reset') await reset(arg)
   else throw new Error('Usage: npm.cmd run make -- admin|moderator  OR  npm.cmd run reset -- admin@example.com')
 } catch (error) {
-  console.error(`\n${error.message}`)
+  console.error(`\n${error.message}${error.cause ? ` ${error.cause.message}` : ''}`)
   process.exitCode = 1
 } finally {
   rl.close()

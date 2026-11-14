@@ -60,9 +60,9 @@ function dockItems(session) {
   if (role === 'manager') return [
     { to: '/staff/dine-in', label: 'app_dinein', icon: Utensils },
     { to: '/staff/kitchen', label: 'role_kitchen', icon: ChefHat },
-    { to: '/staff/menu', label: 'menu_tab', icon: QrCode },
-    { to: '/staff/manager', label: 'app_reports', icon: BarChart3 },
     STAFF,
+    { to: '/staff/manager', label: 'app_reports', icon: BarChart3 },
+    APPS,
   ]
   // Keep the owner's phone dock focused on oversight and account administration.
   if (role === 'owner') return [
