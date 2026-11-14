@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { NavLink, Outlet, Navigate, Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
-import { LogOut, CircleUserRound, Building2, Bell, BellRing, ConciergeBell, X, RotateCcw, Smartphone, Receipt, Settings as SettingsIcon, CloudOff, MessageSquareWarning, AlertTriangle, Boxes, MoreVertical, LayoutGrid, LayoutDashboard, UtensilsCrossed, Clock3, ClipboardCheck } from 'lucide-react'
+import { LogOut, CircleUserRound, Building2, Bell, BellRing, ConciergeBell, X, RotateCcw, Smartphone, Receipt, Settings as SettingsIcon, CloudOff, MessageSquareWarning, AlertTriangle, Boxes, MoreVertical, LayoutGrid, LayoutDashboard, UtensilsCrossed, Clock3, ClipboardCheck, Crown, Landmark, UsersRound } from 'lucide-react'
 import { LangToggle } from '../../components/ui'
 import { useLang, formatETB } from '../../lib/i18n'
 import { useStore, fromCents } from '../../lib/store'
@@ -388,6 +388,7 @@ function UserMenu({ session, onSignOut, card = false }) {
   const workRoles = session.roles.filter((role) => ['waiter', 'kitchen', 'barista', 'cashier'].includes(role))
   const workRole = workRoles.includes(mainRole(session)) ? mainRole(session) : workRoles[0]
   const managerAccess = session.roles.includes('manager')
+  const ownerAccess = session.roles.includes('owner')
   useEffect(() => {
     if (!open || (!workRole && !managerAccess)) return
     let active = true
@@ -561,7 +562,7 @@ function UserMenu({ session, onSignOut, card = false }) {
                   <button onClick={() => { setOpen(false); navigate('/staff/profile') }} className="flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 clay-sm clay-press font-semibold">
                     <CircleUserRound size={17} aria-hidden="true" /> {t('set_personal_profile')}
                   </button>
-                  {managerAccess && <button onClick={() => { setOpen(false); navigate('/staff/restaurant-profile') }} className="flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-border bg-white font-semibold transition-colors hover:bg-muted">
+                  {ownerAccess && <button onClick={() => { setOpen(false); navigate('/staff/restaurant-profile') }} className="flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-border bg-white font-semibold transition-colors hover:bg-muted">
                     <Building2 size={17} aria-hidden="true" /> {t('set_restaurant_profile')}
                   </button>}
                   {workRole && <div className="rounded-xl border border-border p-3">
@@ -602,6 +603,18 @@ function UserMenu({ session, onSignOut, card = false }) {
 // What the sidebar lists. Someone with one job gets their everyday tools (the same as the phone
 // dock); a manager gets every app. Settings and other utilities go under "Others".
 function sideItems(session) {
+  // Keep the owner's navigation focused on oversight and high-risk controls,
+  // rather than repeating every day-to-day operational application.
+  if (session.roles.includes('owner')) {
+    return [
+      { to: '/staff/owner', label: 'role_owner', icon: Crown },
+      { to: '/staff/manager', label: 'app_reports', icon: LayoutDashboard },
+      { to: '/staff/team', label: 'f_staff_t', icon: UsersRound },
+      { to: '/staff/restaurant-profile', label: 'set_restaurant_profile', icon: Building2 },
+      { to: '/staff/ledger', label: 'ledger_title', icon: Landmark },
+      { to: '/staff/profile', label: 'set_personal_profile', icon: CircleUserRound, utility: true },
+    ]
+  }
   // Waiters use a direct work menu: tables, their dedicated bills view, and their history.
   // Sending them through the Apps launcher hides the bills view on both desktop and mobile.
   if (session.roles.includes('waiter') && !session.roles.some((role) => ['manager', 'owner'].includes(role))) {
@@ -663,8 +676,8 @@ function BoardSidebar({ session, onSignOut }) {
     )
   }
   return (
-    <div className="relative hidden w-64 shrink-0 lg:block">
-      <aside aria-label={t('nav_apps')} className="sticky top-4 z-40 flex h-[calc(100dvh-6.5rem)] min-h-[34rem] flex-col rounded-[1rem] bg-white p-2.5">
+    <div className="relative hidden w-56 shrink-0 lg:block">
+      <aside aria-label={t('nav_apps')} className="sticky top-4 z-40 flex h-[calc(100dvh-6.5rem)] min-h-[34rem] flex-col rounded-[1rem] bg-white p-2">
           <Link to="/staff" aria-label={t('nav_home')} className="flex min-h-11 shrink-0 items-center gap-2.5 whitespace-nowrap px-[0.45rem] pt-1">
             <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#173f35] text-white">
               <UtensilsCrossed size={18} aria-hidden="true" />
@@ -734,7 +747,7 @@ function BoardLayout({ session, onSignOut }) {
       <SessionCheck />
       <SyncBanner />
       <div className="min-h-dvh bg-[#e7e9ec] lg:p-6">
-        <div className="mx-auto flex min-h-dvh max-w-[96rem] gap-4 bg-[#f4f5f7] p-3 sm:p-4 lg:min-h-[calc(100dvh-3rem)] lg:rounded-[1.25rem]">
+        <div className="mx-auto flex min-h-dvh max-w-[96rem] gap-3 bg-[#f4f5f7] p-2.5 sm:p-3 lg:min-h-[calc(100dvh-3rem)] lg:rounded-[1.25rem]">
           <BoardSidebar session={session} onSignOut={onSignOut} />
           <CallAlerts session={session} />
           <main className="min-w-0 flex-1 pb-28 lg:pb-2">
@@ -774,11 +787,11 @@ export default function StaffLayout() {
   const live = liveAppsFor(session)
   // Settings is always available but isn't a job, so it doesn't make someone "multi-app"
   const multi = workAppsFor(session).length > 1
-  const canManageRestaurant = session.roles.some((role) => ['manager', 'owner'].includes(role))
+  const ownerAccess = session.roles.includes('owner')
   const allowed = live.some((a) => pathname.startsWith(a.route))
     || (multi && pathname === '/staff/apps')
     || pathname === '/staff/profile'
-    || (pathname === '/staff/restaurant-profile' && canManageRestaurant)
+    || (pathname === '/staff/restaurant-profile' && ownerAccess)
     || /^\/staff\/(help|terms|privacy)$/.test(pathname)
   if (!allowed) return <Navigate to={homeFor(session)} replace />
 

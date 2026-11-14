@@ -9,7 +9,8 @@ export default function RestaurantProfilePage() {
   const { t } = useLang()
   const session = getSession()
   if (!session) return <Navigate to="/staff" replace />
-  if (!session.roles.some((role) => ['manager', 'owner'].includes(role))) return <Navigate to="/staff/settings" replace />
+  // Legal identity and tax details are owner-only controls.
+  if (!session.roles.includes('owner')) return <Navigate to="/staff/manager" replace />
 
   return (
     <div className="max-w-3xl space-y-5">
