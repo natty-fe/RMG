@@ -1007,6 +1007,7 @@ export const strings = {
     k_offline: 'Offline — changes will sync when you reconnect',
     c_title: 'Bills',
     c_open_bills: 'Open bills',
+    c_no_open_bills: 'No open bills right now.',
     c_no_awaiting: 'No bills are waiting for cashier verification.',
     c_due: 'Amount due',
     c_paid: 'Confirmed paid',
