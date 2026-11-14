@@ -311,7 +311,7 @@ function TablePanel({ table, startAdding = false, onClose, onPay, onMove }) {
 
         {tab === 'order' && (
           <>
-          {canClearTable && status === 'occupied' && (
+          {canClearTable && (status === 'occupied' || hasCommittedOrder) && (
             <section className="rounded-2xl border border-border bg-muted/40 p-3">
               <p className="text-sm font-bold">Table visit</p>
               <p className="mt-1 text-sm text-muted-foreground">
