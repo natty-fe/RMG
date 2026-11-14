@@ -1308,11 +1308,9 @@ const DishCard = memo(function DishCard({ item, index, out, canOrder, isTable, a
           <p className="mt-1 min-h-9 line-clamp-2 text-xs text-muted-foreground sm:min-h-10 sm:text-sm">{pick(item.desc) || t('item_no_description')}</p>
         </div>
       </button>
-      {!isTable && (
-        <button type="button" onClick={() => onAbout(item)} aria-label={`${t('menu_about_dish')} · ${pick(item.name)}`} title={t('menu_about_dish')} className="dish-info absolute right-3 top-3 grid h-9 w-9 cursor-pointer place-items-center rounded-full bg-white/90 text-foreground shadow-sm transition-colors hover:bg-white">
-          <Info size={17} aria-hidden="true" />
-        </button>
-      )}
+      <button type="button" onClick={() => onAbout(item)} aria-label={`${t('menu_about_dish')} · ${pick(item.name)}`} title={t('menu_about_dish')} className="dish-info absolute right-3 top-3 grid h-9 w-9 cursor-pointer place-items-center rounded-full bg-white/90 text-foreground shadow-sm transition-colors hover:bg-white">
+        <Info size={17} aria-hidden="true" />
+      </button>
       <div className="mt-auto px-3 pb-3 pt-2 sm:px-4 sm:pb-4 sm:pt-3">
         {open && canOrder ? (
           <motion.button
@@ -1714,7 +1712,7 @@ function RestaurantPage({ scope }) {
           <div className="min-w-0 flex-1"><h1 className="truncate text-base font-bold sm:text-xl">{pick(restaurant.name)}</h1><p className="hidden truncate text-sm text-muted-foreground sm:block">{pick(restaurant.cuisine)}</p></div>
           {isTable && <span className="hidden items-center gap-2 rounded-xl bg-primary/10 px-3 py-2 text-sm font-bold text-primary sm:inline-flex"><Utensils size={16} />{t('menu_table')} {tableLabel}</span>}
           {isTable && access.state !== 'ok' && <Button size="sm" className="shrink-0" onClick={access.confirmTable}>{t('header_seated')}</Button>}
-          {access.code && <span className="hidden rounded-lg bg-muted px-3 py-2 text-xs text-muted-foreground md:inline-block">{t('code_share')}: <b className="tabular text-foreground">{access.code}</b></span>}
+          {isTable && access.code && <span className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-muted px-3 py-2 text-xs text-muted-foreground">{t('code_share')}: <b className="tabular text-foreground">{access.code}</b></span>}
           <div className="ml-auto flex shrink-0 items-center gap-2 max-sm:gap-1"><UpdatesBell restaurantId={restaurant.id} onOpenDish={isTable ? openItem : setAboutItem} /><GuestThemeToggle dark={darkTheme} onToggle={toggleTheme} /><LangToggle compact /><GuestAccountMenu back={isTable ? `${location.pathname}${location.search}` : null} /></div>
         </div>
       </header>
