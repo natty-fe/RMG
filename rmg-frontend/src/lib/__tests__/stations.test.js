@@ -44,4 +44,11 @@ describe('drink station routing', () => {
 
     expect(stationsFor({ id: 'B-1', roles: ['barista'] }, {}, customDrinkStations, categories)).toEqual(['coffee-bar'])
   })
+
+  it('keeps kitchen and barista routing safe when saved categories are null', () => {
+    const menu = [{ id: 'coffee', category: 'coffee-tea', name: { en: 'Coffee' } }]
+
+    expect(stationOf(menu, { en: 'Coffee' }, stations, null)).toBe('hot')
+    expect(stationsFor({ id: 'B-1', roles: ['barista'] }, {}, stations, null)).toEqual([])
+  })
 })

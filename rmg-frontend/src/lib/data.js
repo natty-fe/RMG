@@ -356,7 +356,7 @@ export function stationOf(liveMenu, itemName, stations, categories = []) {
 
   const drinkCategories = new Set([
     'drinks',
-    ...categories.filter((category) => category.drink).map((category) => category.id),
+    ...(Array.isArray(categories) ? categories.filter((category) => category.drink).map((category) => category.id) : []),
   ])
   if (drinkCategories.has(item?.category)) {
     const drinkStation = stations.find((station) => station.categories.some((id) => drinkCategories.has(id)))

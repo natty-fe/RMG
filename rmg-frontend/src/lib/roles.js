@@ -161,10 +161,12 @@ export function sideItemsFor(session) {
 // drinks, so drinks orders always reach someone.
 export function stationsFor(worker, assigned, stations, categories = []) {
   const own = assigned[worker.id] ?? []
-  if (own.length || !worker.roles?.includes('barista')) return own
+  if (!worker.roles?.includes('barista')) return own
+  if (!Array.isArray(categories)) return []
+  if (own.length) return own
   const drinkCategories = new Set([
     'drinks',
-    ...categories.filter((category) => category.drink).map((category) => category.id),
+    ...(Array.isArray(categories) ? categories.filter((category) => category.drink).map((category) => category.id) : []),
   ])
   return stations.filter((station) => station.categories.some((id) => drinkCategories.has(id))).map((station) => station.id)
 }
