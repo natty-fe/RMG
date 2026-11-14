@@ -1,4 +1,4 @@
-import { ChefHat, Coffee, LayoutGrid, Receipt, Settings, Boxes, Utensils, QrCode, BarChart3, Clock3, Crown } from 'lucide-react'
+import { ChefHat, Coffee, LayoutGrid, Receipt, Settings, Boxes, Utensils, QrCode, BarChart3, Clock3, Crown, Cctv, Users } from 'lucide-react'
 import { workAppsFor } from './apps'
 
 export const mainRole = (session) => session.roles.includes('owner') ? 'owner' : session.roles[0]
@@ -47,11 +47,20 @@ function dockItems(session) {
     { to: '/staff/history', label: 'app_history', icon: Clock3 },
     settings,
   ]
+  // Keep the owner's phone dock focused on oversight and account administration.
+  // Daily floor and kitchen work remains available from Apps.
+  if (role === 'owner') return [
+    { to: '/staff/owner', label: 'role_owner', icon: Crown },
+    { to: '/staff/cameras', label: 'cam_page', icon: Cctv },
+    { to: '/staff/manager', label: 'app_reports', icon: BarChart3 },
+    { to: '/staff/team', label: 'f_staff_t', icon: Users },
+    APPS,
+  ]
   return [
     { to: '/staff/dine-in', label: 'app_dinein', icon: Utensils },
     { to: '/staff/kitchen', label: 'role_kitchen', icon: ChefHat },
     { to: '/staff/menu', label: 'menu_tab', icon: QrCode },
-    { to: role === 'owner' ? '/staff/owner' : '/staff/manager', label: role === 'owner' ? 'role_owner' : 'app_reports', icon: role === 'owner' ? Crown : BarChart3 },
+    { to: '/staff/manager', label: 'app_reports', icon: BarChart3 },
     APPS,
   ]
 }

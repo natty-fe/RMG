@@ -17,7 +17,9 @@ function AppTile({ app, compact }) {
       <span className={`grid shrink-0 place-items-center rounded-lg ${compact ? 'h-9 w-9 bg-accent-soft text-primary' : 'h-10 w-10 border border-border bg-muted text-foreground'}`}>
         <Icon size={compact ? 17 : 19} aria-hidden="true" />
       </span>
-      <span className="min-w-0 flex-1 truncate text-sm font-semibold">{t(app.label)}</span>
+      <span className="min-w-0 flex-1 truncate text-sm font-semibold">
+        {app.id === 'ai' && compact ? <><span className="sm:hidden">AI</span><span className="hidden sm:inline">{t(app.label)}</span></> : t(app.label)}
+      </span>
       {app.soon ? (
         <span className="rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground ring-1 ring-border">{t('app_soon')}</span>
       ) : (
@@ -58,7 +60,7 @@ export default function AppLauncher() {
             <h2 className="text-[0.95rem] font-semibold tracking-tight">{t('nav_apps')}</h2>
             <ul className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-5">
               {apps.map((app) => (
-                <li key={app.id}>
+                <li key={app.id} className={app.id === 'ai' ? 'col-span-2 sm:col-span-1' : ''}>
                   <AppTile app={app} compact />
                 </li>
               ))}
