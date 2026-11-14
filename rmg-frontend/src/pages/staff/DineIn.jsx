@@ -141,7 +141,7 @@ function TicketHead({ ticket }) {
   )
 }
 
-function TablePanel({ table, startAdding = false, onClose, onPay }) {
+function TablePanel({ table, startAdding = false, onClose, onPay, onMove }) {
   const { t, pick, lang } = useLang()
   const { tickets, drafts, setDraftQty, sendToKitchen, moveTicket, openBillFor, tableStatus, clearTable, restoreTable, requests, resolveRequest, setTableService, tables, splitTable } = useStore()
   const session = getSession()
@@ -185,6 +185,7 @@ function TablePanel({ table, startAdding = false, onClose, onPay }) {
   const cookingTickets = tableTickets.filter((x) => x.status !== 'ready')
   const due = bill ? billDue(bill) : 0
   const paid = bill ? confirmedPaid(bill) : 0
+  const hasCommittedOrder = Boolean(bill || tableTickets.length || draft.length)
 
   // Group identical bill lines for a compact summary
   const grouped = Object.values(
@@ -306,6 +307,22 @@ function TablePanel({ table, startAdding = false, onClose, onPay }) {
 
         {tab === 'order' && (
           <>
+          {canClearTable && status === 'occupied' && (
+            <section className="rounded-2xl border border-border bg-muted/40 p-3">
+              <p className="text-sm font-bold">Table visit</p>
+              <p className="mt-1 text-sm text-muted-foreground">
+                {hasCommittedOrder ? 'This table cannot be cleared after an order has started. Move the table instead.' : 'No order has started. Clear this table if the guests leave before ordering.'}
+              </p>
+              <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                <Button variant="secondary" disabled={hasCommittedOrder} onClick={() => clearTable(table.id)}>
+                  <Sparkles size={16} aria-hidden="true" /> Clear this table
+                </Button>
+                <Button variant="dark" disabled={!hasCommittedOrder} onClick={onMove}>
+                  <Move size={16} aria-hidden="true" /> Move table
+                </Button>
+              </div>
+            </section>
+          )}
             {/* Food to take to the table first, then what's cooking, then the waiter's own additions */}
           {readyTickets.length > 0 && (
             <section>
@@ -769,11 +786,6 @@ export default function DineIn() {
     <>
       <PageHeader title={t('app_dinein')} desc={isWaiter ? `${t('dine_desc_waiter')} ${t('my_tables')}: ${visibleTables.map((x) => x.name).join(', ') || '—'}` : t('dine_desc_mgr')} stats={stats} />
 
-      {isWaiter && <div className="mb-4 flex items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3">
-        <Avatar staffId={session.id} name={session.name ?? t('role_waiter')} size={44} />
-        <span className="min-w-0"><span className="block text-xs text-muted-foreground">{t('role_waiter')}</span><span className="block truncate font-semibold">{session.name ?? t('role_waiter')}</span></span>
-      </div>}
-
       {expandedSummary && (
         <section ref={summaryDetailsRef} className="mb-4 scroll-mt-4 rounded-2xl border border-success/30 bg-card p-4 shadow-sm" aria-live="polite">
           <div className="mb-3 flex items-center justify-between gap-3">
@@ -981,7 +993,7 @@ export default function DineIn() {
         {modal?.kind === 'edit' && <TableFormModal key="edit" editing={modal.table} onClose={() => setModal(null)} />}
         {modal?.kind === 'areas' && <AreasModal key="areas" onClose={() => setModal(null)} />}
         {modal?.kind === 'quick' && (
-          <QuickActionModal key="quick" mode={modal.mode} tables={visibleTables} onClose={() => setModal(null)} onOpen={goTo} />
+          <QuickActionModal key="quick" mode={modal.mode} tables={isWaiter ? tables : visibleTables} fromId={modal.fromId} onClose={() => setModal(null)} onOpen={goTo} />
         )}
       </AnimatePresence>
 
@@ -989,7 +1001,7 @@ export default function DineIn() {
         {openTable && !paying && (
           <>
             <motion.div key="overlay" className="fixed inset-0 z-40 bg-black/30" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={closePanel} aria-hidden="true" />
-            <TablePanel key={openTable.id} table={openTable} startAdding={addingFor === openTable.id} onClose={closePanel} onPay={() => setPaying(true)} />
+            <TablePanel key={openTable.id} table={openTable} startAdding={addingFor === openTable.id} onClose={closePanel} onPay={() => setPaying(true)} onMove={() => { closePanel(); setModal({ kind: 'quick', mode: 'move', fromId: openTable.id }) }} />
           </>
         )}
       </AnimatePresence>

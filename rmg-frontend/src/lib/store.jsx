@@ -231,8 +231,8 @@ function retarget(s, fromId, toId) {
     bills: s.bills.map((b) => (b.tableId === fromId && !b.closed ? { ...b, tableId: toId, label: `T${to.name}` } : b)),
     drafts: { ...drafts, [toId]: joined },
     requests: s.requests.map((r) => (r.tableId === fromId && !r.done ? { ...r, tableId: toId } : r)),
-    // Guests now sit at the new table; the old one needs a wipe
-    tables: s.tables.map((t) => (t.id === toId ? { ...t, service: undefined } : t.id === fromId && !t.service ? { ...t, service: 'cleaning' } : t)),
+    // Guests now sit at the new table. Moving a party releases the old table immediately.
+    tables: s.tables.map((t) => (t.id === toId || t.id === fromId ? { ...t, service: undefined } : t)),
   }
 }
 

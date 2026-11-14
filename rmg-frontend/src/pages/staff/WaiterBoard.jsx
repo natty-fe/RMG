@@ -48,10 +48,7 @@ export function BoardToolbar({ query, setQuery, mode, setMode, onNew }) {
           <kbd className="pointer-events-none absolute right-3 hidden rounded-md bg-muted px-1.5 py-0.5 font-sans text-xs text-muted-foreground sm:block">{isMac ? '⌘K' : 'Ctrl K'}</kbd>
         </label>
       </div>
-      <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
-        <button onClick={onNew} className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-[0.75rem] bg-gradient-to-r from-[#173f35] to-[#2c6b55] px-4 text-sm font-semibold text-white hover:brightness-110">
-          <PlusCircle size={17} aria-hidden="true" /> {t('t_add_order')}
-        </button>
+      <div className="mb-1 flex flex-wrap items-center gap-2">
         <div role="tablist" aria-label={t('fp_view')} className="flex gap-1 rounded-[0.75rem] border border-border bg-white p-1">
           {[
             ['cards', t('board_cards'), LayoutGrid],
@@ -70,6 +67,9 @@ export function BoardToolbar({ query, setQuery, mode, setMode, onNew }) {
             </button>
           ))}
         </div>
+        <button onClick={onNew} className="ml-auto inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-[0.75rem] bg-gradient-to-r from-[#173f35] to-[#2c6b55] px-4 text-sm font-semibold text-white hover:brightness-110">
+          <PlusCircle size={17} aria-hidden="true" /> {t('t_add_order')}
+        </button>
       </div>
     </>
   )

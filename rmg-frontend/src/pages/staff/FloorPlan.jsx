@@ -612,7 +612,7 @@ function AddOrderModal({ tables, onClose, onOpen }) {
 }
 
 // New order, move guests to another table, or merge two tables' orders
-export function QuickActionModal({ mode, tables, onClose, onOpen }) {
+export function QuickActionModal({ mode, tables, onClose, onOpen, fromId: forcedFrom }) {
   const { t, pick } = useLang()
   const { areas, floorStatus, tableStatus, isBusy, drafts, moveGuests, mergeTables } = useStore()
   const free = tables.filter((x) => floorStatus(x.id) === 'available' && !isBusy(x.id) && !drafts[x.id]?.length)
@@ -620,7 +620,9 @@ export function QuickActionModal({ mode, tables, onClose, onOpen }) {
   const list = mode === 'new' ? free : seated
   const [pickedFrom, setFrom] = useState('')
   // Re-checked every render, so a table another device just filled can't stay selected
-  const from = list.some((x) => x.id === pickedFrom) ? pickedFrom : (list[0]?.id ?? '')
+  const from = forcedFrom && list.some((x) => x.id === forcedFrom)
+    ? forcedFrom
+    : (list.some((x) => x.id === pickedFrom) ? pickedFrom : (list[0]?.id ?? ''))
   const targets = mode === 'merge' ? seated.filter((x) => x.id !== from) : free.filter((x) => x.id !== from)
   const [to, setTo] = useState('')
   const target = targets.some((x) => x.id === to) ? to : (targets[0]?.id ?? '')
@@ -654,12 +656,12 @@ export function QuickActionModal({ mode, tables, onClose, onOpen }) {
         <p className="mt-4 rounded-2xl bg-muted p-4 text-center font-semibold text-muted-foreground">{mode === 'merge' ? t('fp_none_merge') : list.length === 0 && mode !== 'new' ? t('fp_none_seated') : t('fp_no_free')}</p>
       ) : (
         <div className="mt-4 space-y-3">
-          <label className="block">
+          {!forcedFrom && <label className="block">
             <span className="text-sm font-bold">{mode === 'new' ? t('fp_pick') : t('fp_from')}</span>
             <select value={from} onChange={(e) => (setFrom(e.target.value), setError(''))} className={`${field} mt-1.5 cursor-pointer`}>
               {list.map(option)}
             </select>
-          </label>
+          </label>}
           {mode !== 'new' && (
             <label className="block">
               <span className="text-sm font-bold">{mode === 'merge' ? t('fp_into') : t('fp_to')}</span>
