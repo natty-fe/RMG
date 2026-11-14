@@ -23,8 +23,6 @@ class GebetaAccess(http.Controller):
         config = _branch(branch)
         config.gebeta_lock_branch()
         t = _table(config, table, staff=False)
-        if not same(t.gebeta_secret, secret):
-            raise AccessError(_('This QR code isn’t valid. Ask your waiter.'))
         closing = t.gebeta_visit_state == 'closing'
         busy = t.gebeta_busy()
         reserved = t.gebeta_visit_reserved()
@@ -33,6 +31,15 @@ class GebetaAccess(http.Controller):
             # closing before the unpaid-bill reservation rule was applied.
             t.write({'gebeta_visit_state': 'active', 'gebeta_freed_at': False})
             closing = False
+        if same(t.gebeta_visit, visit) and t.gebeta_visit_visible(visit):
+            return {
+                'visit': t.gebeta_visit,
+                'code': t.gebeta_visit_code,
+                'closing': closing,
+                'service': config.gebeta_service(staff=False, table=t, tickets=[]),
+            }
+        if not same(t.gebeta_secret, secret):
+            raise AccessError(_('This QR code isn’t valid. Ask your waiter.'))
         returning_guest = closing and same(t.gebeta_visit, visit) and t.gebeta_visit_visible(visit)
         if returning_guest:
             return {

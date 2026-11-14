@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
-import { ClipboardList, ChefHat, BellRing, ConciergeBell, Users, X, Send, Plus, PlusCircle, Minus, CircleCheck, Receipt, Sparkles, UserCog, Check, Smartphone, AlertTriangle, LayoutGrid, Search, Map as MapIcon, List, Layers, Move, Ban, Unlink, Undo2, MoreHorizontal } from 'lucide-react'
+import { ClipboardList, ChefHat, BellRing, ConciergeBell, Users, X, Send, Plus, PlusCircle, Minus, CircleCheck, Receipt, Sparkles, UserCog, Check, Smartphone, AlertTriangle, LayoutGrid, Search, Map as MapIcon, List, Layers, Move, MoveRight, Ban, Unlink, Undo2, MoreHorizontal } from 'lucide-react'
 import { Button, StatusBadge } from '../../components/ui'
 import { useLang, formatETB } from '../../lib/i18n'
 import { useStore, billDue, confirmedPaid, fromCents, areaName } from '../../lib/store'
@@ -279,11 +279,15 @@ function TablePanel({ table, startAdding = false, onClose, onPay, onMove }) {
                 className="flex items-start gap-3 rounded-2xl border-2 border-primary/30 bg-danger-soft p-3"
               >
                 <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary text-white">
-                  {r.kind === 'paid' ? <Smartphone size={18} aria-hidden="true" /> : <ConciergeBell size={18} aria-hidden="true" />}
+                  {r.kind === 'paid' ? <Smartphone size={18} aria-hidden="true" /> : r.kind === 'move' ? <MoveRight size={18} aria-hidden="true" /> : <ConciergeBell size={18} aria-hidden="true" />}
                 </span>
                 <div className="min-w-0 flex-1">
                   <p className="font-bold">
-                    {r.kind === 'paid' ? `${formatETB(fromCents(r.amount), lang)} · ${t('req_paid')}` : t('req_call')}
+                    {r.kind === 'paid'
+                      ? `${formatETB(fromCents(r.amount), lang)} · ${t('req_paid')}`
+                      : r.kind === 'move'
+                        ? t('req_table_moved').replace('{table}', nameOf(r.sourceTableId))
+                        : t('req_call')}
                   </p>
                   <div className="mt-2 flex flex-wrap gap-2">
                     {r.kind === 'paid' && canTakePayment && bill && (
@@ -293,7 +297,7 @@ function TablePanel({ table, startAdding = false, onClose, onPay, onMove }) {
                     )}
                     {r.kind !== 'paid' || canTakePayment ? (
                       <Button size="sm" variant="secondary" onClick={() => resolveRequest(r.id)}>
-                        <Check size={15} aria-hidden="true" /> {r.kind === 'call' ? t('req_answered') : t('assign_done')}
+                        <Check size={15} aria-hidden="true" /> {r.kind === 'call' ? t('req_answered') : r.kind === 'move' ? t('req_move_ack') : t('assign_done')}
                       </Button>
                     ) : (
                       <span className="self-center text-xs font-semibold text-muted-foreground">{t('t_bill_cashier')}</span>
@@ -610,7 +614,7 @@ export default function DineIn() {
   // The most urgent open call per table: a phone payment to check beats a call
   const callingFor = (tableId) => {
     const open = requests.filter((r) => r.tableId === tableId && !r.done)
-    return open.some((r) => r.kind === 'paid') ? 'paid' : open.length ? 'call' : null
+    return open.some((r) => r.kind === 'paid') ? 'paid' : open.some((r) => r.kind === 'move') ? 'move' : open.some((r) => r.kind === 'call') ? 'call' : null
   }
 
   // Search covers table numbers and service state on every table, plus order details on your own tables.
@@ -809,7 +813,7 @@ export default function DineIn() {
                       </span>
                       <span className="flex shrink-0 flex-col items-end gap-1 text-xs font-semibold">
                         <span>{t(`tstat_${status}`)}</span>
-                        {call && <span className="text-warning">{t(call === 'paid' ? 'req_paid' : 'req_call')}</span>}
+                        {call && <span className="text-warning">{t(call === 'paid' ? 'req_paid' : call === 'move' ? 'req_table_move_short' : 'req_call')}</span>}
                       </span>
                     </button>
                   </li>

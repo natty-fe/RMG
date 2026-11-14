@@ -12,6 +12,8 @@ from api_check_client import Client, check, failures, BRANCH, reset_stock, reset
 
 guest, waiter, kitchen, cashier, manager = Client(), Client(), Client(), Client(), Client()
 waiter.login('W-4002')  # serves tables 5-8
+other_waiter = Client()
+other_waiter.login('W-4001')
 kitchen.login('K-1001')
 cashier.login('C-2001')
 manager.login('M-3001')
@@ -137,6 +139,10 @@ t5 = next(t for t in manager.call('/gebeta/floor')['tables'] if t['id'] == 't5')
 check('a cleared table waits to be cleaned', t5['service'] == 'cleaning')
 
 # --- Moving, merging and splitting -----------------------------------------------------------
+floor = manager.call('/gebeta/floor')
+source_qr = next(t for t in floor['tables'] if t['id'] == 't6')
+guest_visit = guest.call('/gebeta/table/join', branch=BRANCH, table='t6', secret=source_qr['secret'])
+manager.call('/gebeta/floor/apply', changes={'assignments': {'t8': 'W-4001'}})
 waiter.call('/gebeta/order/send', table='t6', lines=[{'key': 'buna|', 'itemId': 'buna', 'qty': 2}])
 waiter.call('/gebeta/order/send', table='t7', lines=[{'key': 'macchiato|', 'itemId': 'macchiato', 'qty': 1}])
 check('a busy table can’t be removed', len(manager.call('/gebeta/floor/apply', changes={'tables': {'remove': ['t6']}})['refused']) == 1)
@@ -145,8 +151,18 @@ r = waiter.call('/gebeta/table/move', source='t6', target='t8')
 s = r['service']
 check('guests move to a free table with their bill', bill_for(s, 't8') and not bill_for(s, 't6') and len(bill_for(s, 't8')['items']) == 2)
 floor = manager.call('/gebeta/floor')
-check('the waiter follows the guests', 't8' in floor['assignments'].get('W-4002', []))
-check('the old table needs cleaning', next(t for t in floor['tables'] if t['id'] == 't6')['service'] == 'cleaning')
+check('the destination waiter keeps their table assignment', 't8' in floor['assignments'].get('W-4001', []))
+check('the old table is free immediately', next(t for t in floor['tables'] if t['id'] == 't6')['service'] is None)
+move_notice = next((request for request in s['requests'] if request['kind'] == 'move' and request['tableId'] == 't8' and request.get('sourceTableId') == 't6' and not request['done']), None)
+other_service = other_waiter.call('/gebeta/service')['service']
+check('the destination waiter receives a move notice', move_notice and any(r['id'] == move_notice['id'] for r in other_service['requests']), other_service.get('requests'))
+poll = guest.call('/gebeta/poll', branch=BRANCH, table='t6', visit=guest_visit.get('visit'))
+check('the guest phone learns the new table', poll.get('visit') == 'moved' and poll.get('movedTo') == 't8', poll)
+rejoined = guest.call('/gebeta/table/join', branch=BRANCH, table='t8', visit=guest_visit.get('visit'))
+check('the guest visit can rejoin without scanning the new QR', rejoined.get('visit') == guest_visit.get('visit'), rejoined)
+if move_notice:
+    other_waiter.call('/gebeta/request/resolve', id=move_notice['id'])
+manager.call('/gebeta/floor/apply', changes={'assignments': {'t8': 'W-4002'}})
 r = waiter.call('/gebeta/table/merge', source='t7', target='t8')
 b = bill_for(r['service'], 't8')
 check('merging makes one bill', b and len(b['items']) == 3 and not bill_for(r['service'], 't7') and b.get('merged', [{}])[0].get('fromId') == 't7', b)

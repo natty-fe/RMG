@@ -252,6 +252,7 @@ export function StoreProvider({ children }) {
   const [visitEnded, setVisitEnded] = useState(0) // bumped when a guest's table visit stops working
   const [visitClosing, setVisitClosing] = useState(0) // bumped when staff frees the guest's table
   const [visitRestored, setVisitRestored] = useState(0) // bumped when staff reopens the visit
+  const [visitMoved, setVisitMoved] = useState(null)
   const stamps = useRef({}) // the server's version of what this tab last saw
   const visitStatus = useRef({ key: null, status: null })
   const pending = useRef(0) // changes on their way to the server
@@ -373,7 +374,13 @@ export function StoreProvider({ children }) {
         Object.assign(stamps.current, answer.stamps)
         const visitKey = scope?.table ? `${scope.branch}/${scope.table}` : null
         if (visitStatus.current.key !== visitKey) visitStatus.current = { key: visitKey, status: null }
-        if (answer.visit === 'ended' && scope?.table && visitStatus.current.status !== 'ended') {
+        if (answer.visit === 'moved' && answer.movedTo && scope?.table) {
+          const movedStatus = `moved:${answer.movedTo}`
+          if (visitStatus.current.status !== movedStatus) {
+            visitStatus.current.status = movedStatus
+            setVisitMoved({ branch: scope.branch, from: scope.table, to: answer.movedTo })
+          }
+        } else if (answer.visit === 'ended' && scope?.table && visitStatus.current.status !== 'ended') {
           visitStatus.current.status = 'ended'
           forgetVisit(scope.branch, scope.table)
           setVisitEnded((n) => n + 1)
@@ -897,7 +904,14 @@ export function StoreProvider({ children }) {
     const latest = load()
     if (fromId === toId || tableBusy(latest, toId) || latest.drafts[toId]?.length) return false
     if (backendOn) return serve('/gebeta/table/move', { source: fromId, target: toId }, { floor: true }).then((a) => !a.error && (moveDrafts(fromId, toId), true))
-    update((s) => retarget(s, fromId, toId))
+    const targetWaiter = Object.keys(latest.assignments).find((waiterId) => latest.assignments[waiterId].includes(toId))
+    const notifyTargetWaiter = targetWaiter && targetWaiter !== getSession()?.id
+    update((s) => {
+      const moved = retarget(s, fromId, toId)
+      return notifyTargetWaiter
+        ? { ...moved, requests: [...moved.requests, { id: `R-${Date.now()}`, tableId: toId, sourceTableId: fromId, kind: 'move', at: Date.now(), done: false }] }
+        : moved
+    })
     return true
   }
 
@@ -1143,7 +1157,7 @@ export function StoreProvider({ children }) {
         callWaiter, cancelCall, guestPay, requestTaxInvoice, resolveRequest, cancelOrder, toggleStation, setWorkerStations, setPhoto, updateSetting, setStock, saveTable, removeTable, removeTableFromQr, saveDish, deleteDish, saveIngredient, deleteIngredient,
         saveLayout, setTableService, saveArea, removeArea, moveGuests, mergeTables, splitTable, restoreTables, voidPayment, unvoidPayment, reversePayment, guestPayCancel,
         toggleAssignment, setTableWaiter, resetDemo, waiterFor, openBillFor, billFor, liveTicketsFor, tableStatus, floorStatus, discountBill, compItem, loadBranches,
-        loaded: state.loaded, branches: state.branches, branchesAt: state.branchesAt, offline, waiting, visitEnded, visitClosing, visitRestored, guestWaiter: state.guestWaiter,
+        loaded: state.loaded, branches: state.branches, branchesAt: state.branchesAt, offline, waiting, visitEnded, visitClosing, visitRestored, visitMoved, guestWaiter: state.guestWaiter,
         applyGuestService: takeService,
         isBusy: (id) => index.live.has(id) || index.openBill.has(id),
         syncError,

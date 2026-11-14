@@ -288,11 +288,16 @@ def _retarget(config, src, dst):
     if src.gebeta_waiter_id and not dst.gebeta_waiter_id:
         dst.gebeta_waiter_id = src.gebeta_waiter_id
     dst.gebeta_status = 'available'
-    if src.gebeta_status == 'available':
-        src.gebeta_status = 'cleaning'
+    src.gebeta_status = 'available'
     # The phones at the table come with the guests; the old table starts clean
     if not dst.gebeta_visit:
-        dst.write({'gebeta_visit': src.gebeta_visit, 'gebeta_visit_code': src.gebeta_visit_code, 'gebeta_visit_at': src.gebeta_visit_at})
+        dst.write({
+            'gebeta_visit': src.gebeta_visit,
+            'gebeta_visit_code': src.gebeta_visit_code,
+            'gebeta_visit_at': src.gebeta_visit_at,
+            'gebeta_visit_state': 'active',
+            'gebeta_freed_at': False,
+        })
     src.gebeta_end_visit()
 
 
@@ -785,13 +790,30 @@ class GebetaService(http.Controller):
     def move(self, source, target):
         """The guests change table: their bill, food and calls go with them to a free table."""
         user, config = self._staff_branch({'waiter', 'manager'})
+        config.gebeta_lock_branch()
         src, dst = _table(config, source), _table(config, target)
-        if src == dst or _open_bill(dst) or request.env['gebeta.ticket'].sudo().search_count([('table_id', '=', dst.id), ('status', 'in', LIVE)]) or dst.gebeta_status == 'out':
+        Request = request.env['gebeta.request'].sudo()
+        destination_waiter = dst.gebeta_waiter_id
+        if (
+            src == dst
+            or dst.gebeta_status != 'available'
+            or dst.gebeta_visit
+            or _open_bill(dst)
+            or request.env['gebeta.ticket'].sudo().search_count([('table_id', '=', dst.id), ('status', 'in', LIVE)])
+            or Request.search_count([('table_id', '=', dst.id), ('done', '=', False)])
+        ):
             raise UserError(_('That table just got guests. Pick another free table.'))
         order = _open_bill(src)
         if order:
             order.table_id = dst
         _retarget(config, src, dst)
+        if destination_waiter and destination_waiter != user and destination_waiter.active and 'waiter' in destination_waiter.gebeta_roles():
+            Request.create({
+                'config_id': config.id,
+                'table_id': dst.id,
+                'source_table_id': src.id,
+                'kind': 'move',
+            })
         return self._answer(config, user)
 
     @http.route('/gebeta/table/merge', type='json', auth='user', methods=['POST'], csrf=False)

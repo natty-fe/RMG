@@ -18,6 +18,15 @@ function readAll() {
   }
 }
 
+export function moveCart(fromScope, toScope) {
+  if (fromScope === toScope) return
+  const all = readAll()
+  if (all[fromScope]) all[toScope] = all[fromScope]
+  else delete all[toScope]
+  delete all[fromScope]
+  localStorage.setItem(KEY, JSON.stringify(all))
+}
+
 // What a line costs with today's menu: prices the manager changed apply, and a dish (or choice, or
 // extra) that is off the menu marks the line as no longer available
 function reprice(line, menu) {

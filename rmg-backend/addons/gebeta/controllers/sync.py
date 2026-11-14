@@ -7,6 +7,7 @@ changed, so a phone on mobile data sends a few hundred bytes while nothing is ha
 from odoo import http
 from odoo.http import request
 
+from ..models.access import same
 from ..models.kitchen_stock import fingerprint
 from .main import _branch, _floor, _is_staff, _staff, public_input
 from .service import _guest_tickets, _need, _table, answer
@@ -29,7 +30,16 @@ class GebetaSync(http.Controller):
             if table:
                 guest_table = _table(config, table)
                 if not guest_table.gebeta_visit_visible(visit):
-                    out['visit'] = 'ended'
+                    moved_to = config.floor_ids.mapped('table_ids').filtered(
+                        lambda candidate: candidate.id != guest_table.id
+                        and candidate.active
+                        and candidate.gebeta_visit_state == 'active'
+                        and same(candidate.gebeta_visit, visit)
+                    )[:1]
+                    if moved_to:
+                        out.update({'visit': 'moved', 'movedTo': moved_to.gebeta_key})
+                    else:
+                        out['visit'] = 'ended'
                     guest_table = None
                 elif guest_table.gebeta_visit_state == 'closing':
                     out['visit'] = 'closing'

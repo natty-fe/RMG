@@ -410,18 +410,21 @@ class GebetaPayment(models.Model):
 
 class GebetaRequest(models.Model):
     _name = 'gebeta.request'
-    _description = 'Guest call'
+    _description = 'Table service request'
     _order = 'id'
 
     config_id = fields.Many2one('pos.config', 'Branch', required=True, index=True, ondelete='cascade')
     table_id = fields.Many2one('restaurant.table', 'Table', required=True, index=True, ondelete='cascade')
-    kind = fields.Selection([('call', 'Calls the waiter'), ('paid', 'Paid by phone')], required=True)
+    source_table_id = fields.Many2one('restaurant.table', 'Source table', ondelete='set null')
+    kind = fields.Selection([('call', 'Calls the waiter'), ('paid', 'Paid by phone'), ('move', 'Guests moved tables')], required=True)
     amount = fields.Integer('Amount (santim)')
     done = fields.Boolean(index=True)
 
     def gebeta_request(self):
         self.ensure_one()
         data = {'id': f'R-{self.id}', 'tableId': self.table_id.gebeta_key, 'kind': self.kind, 'at': ms(self.create_date), 'done': self.done}
+        if self.source_table_id:
+            data['sourceTableId'] = self.source_table_id.gebeta_key
         if self.amount:
             data['amount'] = self.amount
         return data

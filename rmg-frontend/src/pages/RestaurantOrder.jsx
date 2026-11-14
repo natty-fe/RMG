@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useRef, useState } from 'react'
-import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { motion, AnimatePresence, useMotionValue, useTransform } from 'framer-motion'
 import { MessageSquareWarning, ArrowLeft, ArrowRight, ArrowUpRight, Mail, Plus, Minus, ShoppingBag, ClipboardList, X, CircleCheck, Clock, ChefHat, AlertTriangle, Utensils, Bell, BellRing, Receipt, Smartphone, Check, Trash2, Search, Info, MapPin, ConciergeBell, QrCode, UserRound, SlidersHorizontal, ChevronDown, Printer } from 'lucide-react'
 import GuestUpdates from '../components/GuestUpdates'
@@ -10,7 +10,7 @@ import PublicFooter from '../components/PublicFooter'
 import { customerSession } from '../lib/customer-account'
 import { useLang, formatETB } from '../lib/i18n'
 import { formatDateTime } from '../lib/dates'
-import { useCart, CartProvider } from '../lib/cart'
+import { useCart, CartProvider, moveCart } from '../lib/cart'
 import { useDialog } from '../lib/useDialog'
 import { TableCode, TableConfirm, TableRating, GuestLanguageHint } from './TableWelcome'
 import ReportDialog from '../components/ReportDialog'
@@ -1082,6 +1082,19 @@ const rememberPlaced = (scope, list, visit) => {
   all[scope] = { visit, orders: list.slice(-10) }
   localStorage.setItem(PLACED_KEY, JSON.stringify(all))
 }
+const movePlaced = (fromScope, toScope, visit) => {
+  let all = {}
+  try {
+    all = JSON.parse(localStorage.getItem(PLACED_KEY)) ?? {}
+  } catch {
+    // The server remains the source of truth if local order history cannot be read.
+  }
+  const saved = all[fromScope]
+  if (saved?.visit === visit) all[toScope] = saved
+  else delete all[toScope]
+  delete all[fromScope]
+  localStorage.setItem(PLACED_KEY, JSON.stringify(all))
+}
 
 // A phone's place at the table. Backend only: it joins the table's visit with the QR code's secret,
 // and asks for the table's code if others are already seated. Rejoins if the visit stops working.
@@ -1403,15 +1416,27 @@ function RestaurantPage({ scope }) {
   const [darkTheme, toggleTheme] = useGuestTheme()
   const { restaurantId, tableId, view } = useParams()
   const location = useLocation()
+  const navigate = useNavigate()
   const { t, pick, lang } = useLang()
   const { count, subtotal, add, clear, lines: cartLines } = useCart()
   const [justAdded, setJustAdded] = useState(null) // dish id, for a moment, after a quick add
-  const { placeOrder, cancelOrder, waiterFor, openBillFor, billFor, stock, tables, menu, ingredients, settings, tax, branches, branchesAt, loadBranches, loaded, refresh, offline, callWaiter, cancelCall, requests } = useStore()
+  const { placeOrder, cancelOrder, waiterFor, openBillFor, billFor, stock, tables, menu, ingredients, settings, tax, branches, branchesAt, loadBranches, loaded, refresh, offline, callWaiter, cancelCall, requests, visitMoved } = useStore()
   const branch = branches.find((b) => b.id === restaurantId)
   const restaurant = backendOn ? branch && liveRestaurant(branch) : demoDirectory().find((r) => r.id === restaurantId)
   const isTable = Boolean(tableId)
   const isDemo = backendOn ? Boolean(restaurant) : restaurant?.id === demoRestaurantId
   const access = useTableAccess(restaurantId, tableId)
+  useEffect(() => {
+    if (!isTable || visitMoved?.branch !== restaurantId || visitMoved.from !== tableId || !visitMoved.to) return
+    const visit = visitFor(restaurantId, tableId)
+    if (!visit?.visit) return
+    const nextScope = `${restaurantId}/${visitMoved.to}`
+    rememberVisit(restaurantId, visitMoved.to, { visit: visit.visit, code: visit.code })
+    forgetVisit(restaurantId, tableId)
+    moveCart(scope, nextScope)
+    movePlaced(scope, nextScope, visit.visit)
+    navigate(`/order/${encodeURIComponent(restaurantId)}/${encodeURIComponent(visitMoved.to)}${view ? `/${view}` : ''}`, { replace: true })
+  }, [isTable, navigate, restaurantId, scope, tableId, view, visitMoved])
   useEffect(() => {
     if (!backendOn) return
     loadBranches()
@@ -1431,6 +1456,14 @@ function RestaurantPage({ scope }) {
   const [returnNotice, setReturnNotice] = useState(false)
   const [waiterNotified, setWaiterNotified] = useState(false)
   const [invoiceFormOpen, setInvoiceFormOpen] = useState(false)
+  useEffect(() => {
+    if (isTable && access.state === 'closing') {
+      setReturnNotice(true)
+      setWaiterNotified(false)
+    } else {
+      setReturnNotice(false)
+    }
+  }, [isTable, access.state])
   const menuToolbarRef = useRef(null)
   useEffect(() => {
     if (!filtersOpen) return undefined
@@ -1759,7 +1792,7 @@ function RestaurantPage({ scope }) {
       </header>
       <GuestNotice />
 
-        <main className={`mx-auto grid w-full min-w-0 max-w-[1600px] grid-cols-1 gap-6 px-4 pb-6 pt-3 sm:px-6 ${isTable ? 'lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_360px]' : ''}`}>
+        <main inert={tableVisitClosing} className={`mx-auto grid w-full min-w-0 max-w-[1600px] grid-cols-1 gap-6 px-4 pb-6 pt-3 transition-opacity duration-300 sm:px-6 ${isTable ? 'lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_360px]' : ''} ${tableVisitClosing ? 'pointer-events-none opacity-40' : ''}`}>
           <section className="min-w-0">
             {!isTable ? (
               <p role="status" className="mb-4 flex items-center gap-2 rounded-xl bg-primary/10 p-3 text-sm font-semibold text-primary"><QrCode size={18} aria-hidden="true" />{t('menu_scan_table_qr')}</p>
@@ -1770,7 +1803,6 @@ function RestaurantPage({ scope }) {
             ) : null}
             <RestaurantBanner restaurant={restaurant} isTable={isTable} tableLabel={tableLabel} report={<GuestReport branch={restaurantId} tableId={tableId} />} darkTheme={darkTheme} />
             <GuestVatNote tax={tax} className="-mt-2 mb-3 px-1" />
-            {tableVisitClosing && <Button variant="secondary" className="my-4 w-full cursor-pointer opacity-60" onClick={() => { setReturnNotice(true); setWaiterNotified(false) }}><Utensils size={17} />{t('visit_order_button')}</Button>}
             <div ref={menuToolbarRef} id="guest-menu" className="guest-menu-toolbar relative z-10 mb-5 w-full scroll-mt-20 rounded-2xl border border-border bg-white/95 p-2 shadow-sm backdrop-blur-xl">
               <div className="guest-menu-search-row flex min-w-0 items-center gap-2">
                 <label className="guest-menu-search-field relative block min-w-0 flex-1"><span className="sr-only">{t('menu_search')}</span><Search size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground" /><input value={menuQuery} onChange={(e) => setMenuQuery(e.target.value)} placeholder={t('menu_search')} className="guest-menu-search h-12 w-full rounded-xl border border-border bg-muted/50 pl-11 pr-11 text-base outline-none transition focus:border-primary focus:bg-white" />{menuQuery && <button type="button" onClick={() => setMenuQuery('')} aria-label={t('menu_clear_search')} className="absolute right-2 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-lg text-muted-foreground transition hover:bg-muted hover:text-foreground active:bg-primary active:text-white"><X size={17} /></button>}</label>
