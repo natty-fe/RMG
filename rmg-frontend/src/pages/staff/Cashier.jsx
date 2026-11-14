@@ -485,7 +485,6 @@ export default function Cashier({ tableIds = null, embedded = false, onPayForTab
     return current
   }, { replace: true })
   const awaitingBills = bills.filter((b) => b.payments.some((p) => p.status === 'initiated'))
-  const openBills = bills.filter((b) => !b.payments.some((p) => p.status === 'initiated'))
   // Put a bill in one status group only; an invoice with both paid and pending portions
   // belongs in the cashier-verification group until its latest payment is resolved.
   const confirmedBills = mine.filter((b) => b.payments.some((p) => p.status === 'confirmed') && !b.payments.some((p) => p.status === 'initiated'))
@@ -495,7 +494,7 @@ export default function Cashier({ tableIds = null, embedded = false, onPayForTab
     const bill = bills.find((entry) => entry.tableId === id && billDue(entry) > confirmedPaid(entry))
     return table && bill ? { table, bill, remaining: billDue(bill) - confirmedPaid(bill) } : null
   }).filter(Boolean)
-  const visibleBills = billFilter === 'awaiting' ? awaitingBills : openBills
+  const visibleBills = billFilter === 'awaiting' ? awaitingBills : bills
   const selected = visibleBills.find((b) => b.id === selectedId) ?? null
   const awaiting = awaitingBills.length
 
@@ -561,7 +560,7 @@ export default function Cashier({ tableIds = null, embedded = false, onPayForTab
           <ul className={`mb-3 grid ${isManager ? 'grid-cols-1' : 'grid-cols-2'} gap-2 ${embedded ? '' : 'lg:hidden'}`}>
             <li>
               <button type="button" aria-pressed={billFilter === 'open'} onClick={() => setBillFilter('open')} className={`flex min-h-12 w-full items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-sm font-bold ${billFilter === 'open' ? 'border-[#173f35] bg-[#173f35] text-white' : 'border-border bg-white text-foreground hover:bg-muted'}`}>
-                <span>{t('c_open_bills')}</span><span className={`tabular rounded-full px-2 py-0.5 ${billFilter === 'open' ? 'bg-white/15 text-white' : 'bg-muted text-foreground'}`}>{openBills.length}</span>
+                <span>{t('c_open_bills')}</span><span className={`tabular rounded-full px-2 py-0.5 ${billFilter === 'open' ? 'bg-white/15 text-white' : 'bg-muted text-foreground'}`}>{bills.length}</span>
               </button>
             </li>
             {!isManager && <li>
