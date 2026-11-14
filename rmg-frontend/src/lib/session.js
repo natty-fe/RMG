@@ -119,6 +119,7 @@ export function signOut() {
 
 // One app: go straight to it. Several: open the app launcher.
 export function homeFor(session) {
+  if (session.roles.includes('owner')) return '/staff/owner'
   if (session.roles.includes('waiter') && !session.roles.some((role) => ['manager', 'owner'].includes(role))) return '/staff/dine-in'
   if (session.roles.includes('cashier') && !session.roles.some((role) => ['manager', 'owner'].includes(role))) return '/staff/cashier'
   const work = workAppsFor(session)

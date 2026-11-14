@@ -1,7 +1,7 @@
-import { ChefHat, Coffee, LayoutGrid, Receipt, Settings, Boxes, Utensils, QrCode, BarChart3, Clock3 } from 'lucide-react'
+import { ChefHat, Coffee, LayoutGrid, Receipt, Settings, Boxes, Utensils, QrCode, BarChart3, Clock3, Crown } from 'lucide-react'
 import { workAppsFor } from './apps'
 
-export const mainRole = (session) => session.roles[0]
+export const mainRole = (session) => session.roles.includes('owner') ? 'owner' : session.roles[0]
 
 // The bottom dock: each role's everyday tools in one place (phones and tablets)
 // Apps: straight to the list of the person's apps (the #apps section of the launcher)
@@ -51,7 +51,7 @@ function dockItems(session) {
     { to: '/staff/dine-in', label: 'app_dinein', icon: Utensils },
     { to: '/staff/kitchen', label: 'role_kitchen', icon: ChefHat },
     { to: '/staff/menu', label: 'menu_tab', icon: QrCode },
-    { to: '/staff/manager', label: 'app_reports', icon: BarChart3 },
+    { to: role === 'owner' ? '/staff/owner' : '/staff/manager', label: role === 'owner' ? 'role_owner' : 'app_reports', icon: role === 'owner' ? Crown : BarChart3 },
     APPS,
   ]
 }

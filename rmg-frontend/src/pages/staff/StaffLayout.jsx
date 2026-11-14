@@ -628,8 +628,8 @@ function sideItems(session) {
       ? session.roles.some((role) => ['manager', 'owner'].includes(role)) ? [cashierFilters[0]] : cashierFilters
       : [{ to: a.route, label: a.label, icon: a.icon, utility: a.utility }])
     // A manager's first page is the dashboard; others with several jobs get the app grid
-    const home = session.roles.includes('manager') ? { label: 'm_dashboard', icon: LayoutDashboard } : { label: 'nav_apps', icon: LayoutGrid }
-    return [{ to: '/staff/apps', ...home }, ...apps]
+    const home = session.roles.includes('owner') ? { label: 'role_owner', icon: LayoutDashboard, to: '/staff/owner' } : session.roles.includes('manager') ? { label: 'm_dashboard', icon: LayoutDashboard, to: '/staff/apps' } : { label: 'nav_apps', icon: LayoutGrid, to: '/staff/apps' }
+    return [home, ...apps]
   }
   if (session.roles.includes('cashier')) return [...cashierFilters, { to: '/staff/settings', label: 'app_settings', icon: SettingsIcon, utility: true }]
   return dockFor(session).map((item) => ({ ...item, utility: item.to === '/staff/settings' }))

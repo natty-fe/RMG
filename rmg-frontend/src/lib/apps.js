@@ -1,9 +1,12 @@
-import { Utensils, ChefHat, Calculator, BarChart3, Boxes, QrCode, Users, Settings, MessageSquareWarning, Cctv, Megaphone, BookOpenCheck, History, CalendarDays } from 'lucide-react'
+import { Utensils, ChefHat, Calculator, BarChart3, Boxes, QrCode, Users, Settings, MessageSquareWarning, Cctv, Megaphone, BookOpenCheck, History, CalendarDays, Crown } from 'lucide-react'
 import { GurshaIcon } from '../components/GurshaLogo'
 
 // Staff apps, shown in the launcher and sidebar. `roles` lists who may open each one.
 // Orders are dine-in (at a table) or takeaway.
 export const apps = [
+  // Owners get a separate control desk. They still inherit the operational apps
+  // below, but their landing screen focuses on business control rather than a shift.
+  { id: 'owner', label: 'role_owner', icon: Crown, tone: 'from-amber-500 to-yellow-700', route: '/staff/owner', roles: ['owner'] },
   { id: 'dinein', label: 'app_dinein', icon: Utensils, tone: 'from-red-600 to-red-800', route: '/staff/dine-in', roles: ['waiter', 'manager'] },
   { id: 'kitchen', label: 'role_kitchen', icon: ChefHat, tone: 'from-amber-500 to-orange-600', route: '/staff/kitchen', roles: ['kitchen', 'barista', 'manager'] },
   { id: 'cashier', label: 'app_cashier', icon: Calculator, tone: 'from-emerald-600 to-green-800', route: '/staff/cashier', roles: ['cashier', 'manager'] },
@@ -22,7 +25,7 @@ export const apps = [
   { id: 'inventory', label: 'f_inventory_t', icon: Boxes, tone: 'from-stone-500 to-stone-700', route: '/staff/inventory', roles: ['manager', 'kitchen', 'barista'], utility: true },
 ]
 
-export const appsFor = (session) => apps.filter((a) => a.roles.some((r) => session.roles.includes(r)))
+export const appsFor = (session) => apps.filter((a) => a.roles.some((r) => session.roles.includes(r) || (r === 'manager' && session.roles.includes('owner'))))
 export const liveAppsFor = (session) => appsFor(session).filter((a) => !a.soon)
 // The apps that make up someone's actual job; Settings is always there but doesn't count
 export const workAppsFor = (session) => liveAppsFor(session).filter((a) => !a.utility)

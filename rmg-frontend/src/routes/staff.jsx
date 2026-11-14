@@ -14,6 +14,7 @@ const MenuAndQR = lazy(() => import('../pages/staff/MenuAndQR'))
 const Inventory = lazy(() => import('../pages/staff/Inventory'))
 const Cashier = lazy(() => import('../pages/staff/Cashier'))
 const Manager = lazy(() => import('../pages/staff/Manager'))
+const Owner = lazy(() => import('../pages/staff/Owner'))
 const Ledger = lazy(() => import('../pages/staff/Ledger'))
 const StaffHistory = lazy(() => import('../pages/staff/StaffHistory'))
 const Issues = lazy(() => import('../pages/staff/Issues'))
@@ -27,6 +28,7 @@ const SiteInfo = lazy(() => import('../pages/SiteInfo'))
 export const staffScreens = [
   () => import('../pages/staff/AppLauncher'),
   () => import('../pages/staff/Manager'),
+  () => import('../pages/staff/Owner'),
   () => import('../pages/staff/Ledger'),
   () => import('../pages/staff/StaffHistory'),
   () => import('../pages/staff/DineIn'),
@@ -56,6 +58,7 @@ export default [
       { path: '/staff/kitchen', element: <Kitchen /> },
       { path: '/staff/cashier', element: <Cashier /> },
       { path: '/staff/manager', element: <Manager /> },
+      { path: '/staff/owner', element: <Owner /> },
       { path: '/staff/ledger', element: <Ledger /> },
       { path: '/staff/history', element: <StaffHistory /> },
       { path: '/staff/team', element: <Team /> },
