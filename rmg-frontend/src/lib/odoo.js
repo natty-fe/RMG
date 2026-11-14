@@ -363,6 +363,10 @@ export const staffSchedule = (action = 'list', values = {}) => call('/gebeta/sta
 export const addTeamMember = (person) => call('/gebeta/team/add', { person })
 export const updateTeamMember = (id, values) => call('/gebeta/team/update', { id, values })
 export const setTeamMemberActive = (id, active) => call('/gebeta/team/active', { id, active })
+// Account protection actions are deliberately separate from normal staff edits.
+// Deactivation always records why it happened; permanent deletion is owner-only
+// for managers and requires an explicit confirmation on the server.
+export const staffAccountAction = (id, action, reason = '', confirmed = false) => call('/gebeta/team/account-action', { id, action, reason, confirmed })
 
 // --- The signed-in person's own name and password ---------------------------------------------
 

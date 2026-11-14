@@ -1,11 +1,11 @@
-import { ChefHat, LayoutGrid, Users, Check, Plus, Crown, UserRoundCog, UserRoundX, Copy, KeyRound, RefreshCw } from 'lucide-react'
+import { ChefHat, LayoutGrid, Users, Check, Plus, Crown, Copy, KeyRound, RefreshCw, Ban, Trash2, ShieldAlert, X } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { Button } from '../../components/ui'
 import Avatar from '../../components/Avatar'
 import { useLang } from '../../lib/i18n'
 import { useStore } from '../../lib/store'
 import { demoStaffIds, getSession, kitchenStaff, waiters } from '../../lib/session'
-import { addTeamMember, backendOn, fetchTeam, passwordProblem, setTeamMemberActive, updateTeamMember } from '../../lib/odoo'
+import { addTeamMember, backendOn, fetchTeam, passwordProblem, staffAccountAction, updateTeamMember } from '../../lib/odoo'
 import { PageHeader } from '../../components/StaffChrome'
 import { stationsFor } from '../../lib/roles'
 
@@ -49,19 +49,6 @@ function ManagerAccess() {
     }
   }
 
-  const toggleManager = async (manager) => {
-    setBusy(true)
-    setError('')
-    try {
-      const people = await setTeamMemberActive(manager.id, !manager.active)
-      setManagers(people.filter((person) => person.roles.includes('manager') && !person.roles.includes('owner') && person.id !== session.id))
-    } catch (e) {
-      setError(e.message)
-    } finally {
-      setBusy(false)
-    }
-  }
-
   return (
     <section className="clay space-y-4 p-4 sm:p-5">
       <div className="flex items-start gap-3">
@@ -97,10 +84,6 @@ function ManagerAccess() {
                     <p className="font-semibold">{manager.name} <span className="font-mono text-xs text-muted-foreground">{manager.id}</span></p>
                     <p className={`text-xs font-semibold ${manager.active ? 'text-success' : 'text-muted-foreground'}`}>{t(manager.active ? 'owner_manager_active' : 'owner_manager_inactive')}</p>
                   </div>
-                  <Button size="sm" variant="secondary" disabled={busy} onClick={() => toggleManager(manager)}>
-                    {manager.active ? <UserRoundX size={15} aria-hidden="true" /> : <UserRoundCog size={15} aria-hidden="true" />}
-                    {t(manager.active ? 'owner_deactivate_manager' : 'owner_activate_manager')}
-                  </Button>
                 </li>
               ))}
             </ul>
@@ -204,6 +187,134 @@ function StaffCredentials() {
         </div>
       )) : <p className="text-sm text-muted-foreground">{error || t('team_credentials_empty')}</p>}
       {error && <p role="alert" className="text-sm font-semibold text-danger">{error}</p>}
+    </section>
+  )
+}
+
+function AccountProtection() {
+  const session = getSession()
+  const isOwner = session?.roles?.includes('owner')
+  const canManage = isOwner || session?.roles?.includes('manager')
+  const [people, setPeople] = useState([])
+  const [error, setError] = useState('')
+  const [dialog, setDialog] = useState(null)
+  const [reason, setReason] = useState('')
+  const [confirmed, setConfirmed] = useState(false)
+  const [busy, setBusy] = useState(false)
+
+  const load = useCallback(async () => {
+    try {
+      setPeople(await fetchTeam())
+      setError('')
+    } catch (err) {
+      setError(err.message)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (backendOn && canManage) load()
+  }, [canManage, load])
+
+  if (!backendOn || !canManage) return null
+
+  const open = (person, action) => {
+    setDialog({ person, action })
+    setReason('')
+    setConfirmed(false)
+    setError('')
+  }
+  const close = () => !busy && setDialog(null)
+  const submit = async (event) => {
+    event.preventDefault()
+    if (!dialog) return
+    if (dialog.action !== 'activate' && reason.trim().length < 8) {
+      setError('Give a clear reason of at least 8 characters.')
+      return
+    }
+    if (dialog.action === 'delete' && !confirmed) {
+      setError('Confirm that you understand this permanent action.')
+      return
+    }
+    setBusy(true)
+    setError('')
+    try {
+      setPeople(await staffAccountAction(dialog.person.id, dialog.action, reason.trim(), confirmed))
+      setDialog(null)
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const manageable = people.filter((person) => person.id !== session.id && !person.roles?.includes('owner'))
+  return (
+    <section className="clay space-y-4 p-4 sm:p-5">
+      <div className="flex items-start gap-3">
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-danger-soft text-danger"><ShieldAlert size={19} aria-hidden="true" /></span>
+        <div>
+          <h2 className="font-bold">Account protection</h2>
+          <p className="text-sm text-muted-foreground">Deactivate a staff account with a recorded reason. Owners may permanently delete manager sign-ins.</p>
+        </div>
+      </div>
+      {manageable.length ? (
+        <div className="grid gap-2">
+          {manageable.map((person) => {
+            const isManager = person.roles?.includes('manager')
+            const mayDelete = !isManager || isOwner
+            return (
+              <div key={person.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card p-3">
+                <Avatar staffId={person.id} name={person.name} size={40} />
+                <div className="min-w-0 flex-1">
+                  <p className="font-semibold">{person.name} <span className="font-mono text-xs text-muted-foreground">{person.id}</span></p>
+                  <p className="text-xs text-muted-foreground">{person.roles?.join(', ') || 'staff'} · {person.active ? 'Active' : 'Deactivated'}</p>
+                </div>
+                {person.active ? (
+                  <Button size="sm" variant="secondary" onClick={() => open(person, 'deactivate')}><Ban size={15} aria-hidden="true" />Deactivate</Button>
+                ) : (
+                  <Button size="sm" variant="secondary" onClick={() => open(person, 'activate')}>Activate</Button>
+                )}
+                {mayDelete && <Button size="sm" variant="danger" onClick={() => open(person, 'delete')}><Trash2 size={15} aria-hidden="true" />Delete account</Button>}
+              </div>
+            )
+          })}
+        </div>
+      ) : <p className="text-sm text-muted-foreground">There are no other accounts you can manage.</p>}
+      {error && !dialog && <p role="alert" className="text-sm font-semibold text-danger">{error}</p>}
+
+      {dialog && (
+        <div className="fixed inset-0 z-[100] grid place-items-center bg-foreground/45 p-4" role="dialog" aria-modal="true" aria-labelledby="account-action-title">
+          <form onSubmit={submit} className="w-full max-w-lg rounded-2xl border border-border bg-background p-5 shadow-2xl">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <h3 id="account-action-title" className="text-lg font-bold">
+                  {dialog.action === 'delete' ? 'Permanently delete account?' : dialog.action === 'deactivate' ? 'Deactivate account?' : 'Activate account?'}
+                </h3>
+                <p className="mt-1 text-sm text-muted-foreground"><strong>{dialog.person.name}</strong> · {dialog.person.id}</p>
+              </div>
+              <button type="button" onClick={close} aria-label="Close" className="rounded-lg p-2 text-muted-foreground hover:bg-muted"><X size={19} /></button>
+            </div>
+            {dialog.action === 'delete' ? (
+              <p className="mt-4 rounded-xl bg-danger-soft p-3 text-sm text-danger">This removes the person’s sign-in and recovery email permanently. Their historical operational records remain for audit purposes.</p>
+            ) : dialog.action === 'deactivate' ? (
+              <p className="mt-4 text-sm text-muted-foreground">They will be signed out and cannot use this account until it is activated again.</p>
+            ) : <p className="mt-4 text-sm text-muted-foreground">This allows the person to sign in again.</p>}
+            {dialog.action !== 'activate' && (
+              <label className="mt-4 block text-sm font-semibold">Why is this happening?
+                <textarea required minLength={8} value={reason} onChange={(event) => setReason(event.target.value)} className="clay-inset mt-1.5 min-h-24 w-full rounded-xl border-0 p-3 outline-none focus:ring-2 focus:ring-primary/20" placeholder="Explain the decision for the account record." />
+              </label>
+            )}
+            {dialog.action === 'delete' && (
+              <label className="mt-3 flex items-start gap-2 text-sm font-semibold"><input type="checkbox" checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)} className="mt-1 h-4 w-4" />I understand this cannot be undone.</label>
+            )}
+            {error && <p role="alert" className="mt-3 text-sm font-semibold text-danger">{error}</p>}
+            <div className="mt-5 flex justify-end gap-2">
+              <Button type="button" variant="secondary" onClick={close}>Cancel</Button>
+              <Button type="submit" variant={dialog.action === 'delete' ? 'danger-solid' : 'primary'} disabled={busy}>{busy ? 'Saving…' : dialog.action === 'delete' ? 'Delete permanently' : dialog.action === 'deactivate' ? 'Deactivate account' : 'Activate account'}</Button>
+            </div>
+          </form>
+        </div>
+      )}
     </section>
   )
 }
@@ -381,6 +492,7 @@ export default function Team() {
 
       <ManagerAccess />
       <StaffCredentials />
+      <AccountProtection />
 
       <section>
         <div className="flex flex-wrap items-end justify-between gap-2">

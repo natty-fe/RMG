@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { NavLink, Outlet, Navigate, Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
-import { LogOut, CircleUserRound, Building2, Bell, BellRing, ConciergeBell, X, RotateCcw, Smartphone, Receipt, Settings as SettingsIcon, CloudOff, MessageSquareWarning, AlertTriangle, Boxes, MoreVertical, LayoutGrid, LayoutDashboard, UtensilsCrossed, Clock3, ClipboardCheck, Crown, Landmark, UsersRound } from 'lucide-react'
+import { LogOut, CircleUserRound, Building2, Bell, BellRing, ConciergeBell, X, RotateCcw, Smartphone, Receipt, Settings as SettingsIcon, CloudOff, MessageSquareWarning, AlertTriangle, Boxes, Cctv, MoreVertical, LayoutGrid, LayoutDashboard, UtensilsCrossed, Clock3, ClipboardCheck, Crown, Landmark, UsersRound } from 'lucide-react'
 import { LangToggle } from '../../components/ui'
 import { useLang, formatETB } from '../../lib/i18n'
 import { useStore, fromCents } from '../../lib/store'
@@ -612,6 +612,21 @@ function sideItems(session) {
       { to: '/staff/team', label: 'f_staff_t', icon: UsersRound },
       { to: '/staff/restaurant-profile', label: 'set_restaurant_profile', icon: Building2 },
       { to: '/staff/ledger', label: 'ledger_title', icon: Landmark },
+      { to: '/staff/profile', label: 'set_personal_profile', icon: CircleUserRound, utility: true },
+    ]
+  }
+  // Managers need the live floor and camera views at hand, while every less
+  // frequent tool remains one click away through Quick access after the ledger.
+  if (session.roles.includes('manager')) {
+    return [
+      { to: '/staff/apps', label: 'm_dashboard', icon: LayoutDashboard },
+      { to: '/staff/dine-in', label: 'dine_tables', icon: LayoutGrid },
+      { to: '/staff/kitchen', label: 'role_kitchen', icon: ConciergeBell },
+      { to: '/staff/cashier?filter=open', label: 'app_cashier', icon: Receipt },
+      { to: '/staff/cameras', label: 'cam_page', icon: Cctv },
+      { to: '/staff/manager', label: 'app_reports', icon: LayoutDashboard },
+      { to: '/staff/ledger', label: 'ledger_title', icon: Landmark },
+      { to: '/staff/apps#apps', label: 'm_quick', icon: LayoutGrid },
       { to: '/staff/profile', label: 'set_personal_profile', icon: CircleUserRound, utility: true },
     ]
   }
