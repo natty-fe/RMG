@@ -17,6 +17,11 @@ verify_jwt = false
 # role, email-code and password requirements itself.
 verify_jwt = false
 
+[functions.marketing-lead]
+# Restaurant registration begins without a session. The function validates and rate-limits its
+# write through the database RPC before asking Brevo to send an acknowledgement.
+verify_jwt = false
+
 [functions.manager-ai]
 # The gateway's legacy JWT check can reject current signing keys. The handler verifies the
 # Supabase user token itself and confirms the caller is an active manager or owner.
@@ -173,12 +178,12 @@ max_indexes = 5
 enabled = true
 # The base URL of your website. Used as an allow-list for redirects and for constructing URLs used
 # in emails.
-site_url = "https://rmg-psi.vercel.app"
+site_url = "https://rms.pages.dev"
 # The public URL that Auth serves on. Defaults to the API external URL with `/auth/v1` appended.
 # external_url = ""
 # A list of *exact* URLs that auth providers are permitted to redirect to post authentication.
 # Customers come back to their account page after Google sign-in, on the live site or while testing
-additional_redirect_urls = ["https://rmg-psi.vercel.app/account**", "http://localhost:5173/account**", "http://localhost:5199/account**"]
+additional_redirect_urls = ["https://rmg-psi.vercel.app/account**", "https://rms.pages.dev/account**", "https://stafs.pages.dev/account**", "http://localhost:5173/account**", "http://localhost:5199/account**"]
 # How long tokens are valid for, in seconds. Defaults to 3600 (1 hour), maximum 604,800 (1 week).
 jwt_expiry = 3600
 # JWT issuer URL. If not set, defaults to auth.external_url.

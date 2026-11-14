@@ -8,6 +8,7 @@ import { useLang } from './lib/i18n'
 const FIELDS = [
   ['restaurant', 'organization', 'text', true],
   ['name', 'name', 'text', true],
+  ['email', 'email', 'email', true],
   ['phone', 'tel', 'tel', true],
   ['city', 'address-level2', 'text', false],
 ]
@@ -46,8 +47,9 @@ export function Thanks() {
   )
 }
 
-// With Supabase set (VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY) the form goes to its submit_lead
-// function; otherwise to the local server in server/. Resolves to nothing when saved, or to an error
+// With Supabase set the form goes through an Edge Function. It records the lead and lets Brevo
+// send the owner an acknowledgement without exposing any email-provider secret in the browser.
+// Without it, the local marketing server still accepts the basic registration.
 // code: a field name, 'too_many' or 'failed'.
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL
 const SUPABASE_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY
@@ -56,10 +58,10 @@ async function sendLead(form) {
   // Only bots fill the hidden "website" field: thank them and keep nothing
   if (form.website) return undefined
   if (SUPABASE_URL && SUPABASE_KEY) {
-    const res = await fetch(new URL('/rest/v1/rpc/submit_lead', SUPABASE_URL), {
+    const res = await fetch(new URL('/functions/v1/marketing-lead', SUPABASE_URL), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` },
-      body: JSON.stringify({ p_name: form.name, p_restaurant: form.restaurant, p_phone: form.phone, p_city: form.city, p_branches: Number(form.branches) || 1, p_lang: form.lang }),
+      body: JSON.stringify({ name: form.name, restaurant: form.restaurant, email: form.email, phone: form.phone, city: form.city, branches: Number(form.branches) || 1, lang: form.lang }),
     })
     if (!res.ok) return 'failed'
     const answer = await res.json()
@@ -73,7 +75,7 @@ async function sendLead(form) {
 export default function Register() {
   const { t, lang } = useLang()
   const navigate = useNavigate()
-  const [form, setForm] = useState({ restaurant: '', name: '', phone: '', city: '', branches: '1', website: '' })
+  const [form, setForm] = useState({ restaurant: '', name: '', email: '', phone: '', city: '', branches: '1', website: '' })
   const [bad, setBad] = useState(null) // the field the server refused
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -82,7 +84,7 @@ export default function Register() {
     setBad(null)
     setError('')
   }
-  const ready = form.restaurant.trim() && form.name.trim() && form.phone.trim()
+  const ready = form.restaurant.trim() && form.name.trim() && form.email.trim() && form.phone.trim()
 
   const submit = async (e) => {
     e.preventDefault()

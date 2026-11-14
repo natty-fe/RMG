@@ -299,6 +299,35 @@ async function customerLogin({ email, password }) {
   return customerSignedIn(answer)
 }
 
+// Customer recovery uses Supabase Auth's recovery email. SMTP delivery is configured with
+// Brevo server-side, so the browser never receives a Brevo credential.
+async function customerStartPasswordRecovery({ email }) {
+  if (!supabaseOn) throw new BackendError('Password recovery is available when the live service is connected.', { code: 'server' })
+  const redirectTo = `${window.location.origin}/account?mode=reset`
+  const { res, answer } = await sbFetch('/auth/v1/recover', { email: String(email).trim(), redirect_to: redirectTo })
+  if (!res.ok) throw authError(answer, res.status)
+  return { message: 'If this email belongs to an account, we sent a password reset link.' }
+}
+
+// Supabase places the short-lived recovery session in the URL fragment. Keep it tab-local and
+// remove it from the browser address immediately.
+export function customerRecoveryLinkPresent() {
+  if (!supabaseOn || typeof window === 'undefined') return false
+  const hash = new URLSearchParams(window.location.hash.replace(/^#/, ''))
+  if (hash.get('type') !== 'recovery' || !hash.get('access_token')) return false
+  keepSession({ access_token: hash.get('access_token'), refresh_token: hash.get('refresh_token'), expires_in: Number(hash.get('expires_in')) || 3600 })
+  window.history.replaceState({}, '', `${window.location.pathname}${window.location.search}`)
+  return true
+}
+
+async function customerFinishPasswordRecovery({ password }) {
+  if (String(password ?? '').length < 6) throw new BackendError('Use a password with at least 6 characters.', { code: 'access_denied' })
+  const token = await accessToken()
+  const { res, answer } = await sbFetch('/auth/v1/user', { password: String(password) }, token, 'PUT')
+  if (!res.ok) throw authError(answer, res.status)
+  return true
+}
+
 // Google: Supabase sends the customer to Google and back to /account?google=success#access_token=…
 export function customerGoogleUrl() {
   const back = `${window.location.origin}/account?google=success`
@@ -323,6 +352,8 @@ const CUSTOMER = {
   '/gebeta/customer/register': customerRegister,
   '/gebeta/customer/verify-email': customerVerify,
   '/gebeta/customer/login': customerLogin,
+  '/gebeta/customer/recovery/start': customerStartPasswordRecovery,
+  '/gebeta/customer/recovery/finish': customerFinishPasswordRecovery,
   '/gebeta/customer/google/finish': customerGoogleFinish,
   '/gebeta/customer/logout': signOutSupabase,
 }

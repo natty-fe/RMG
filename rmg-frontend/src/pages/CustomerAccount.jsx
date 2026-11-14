@@ -7,7 +7,7 @@ import GuestThemeToggle, { useGuestTheme } from '../components/GuestThemeToggle'
 import PublicFooter from '../components/PublicFooter'
 import { useLang } from '../lib/i18n'
 import { formatDate } from '../lib/dates'
-import { beginCustomerGoogleLogin, beginCustomerTelegramLogin, telegramBotId, telegramResult, customerDemo, customerOrders, customerSession, finishCustomerGoogleLogin, loginCustomer, loginCustomerTelegram, registerCustomer, saveCustomerProfile, verifyCustomerEmail } from '../lib/customer-account'
+import { beginCustomerGoogleLogin, beginCustomerTelegramLogin, telegramBotId, telegramResult, customerDemo, customerOrders, customerSession, customerRecoveryLinkPresent, finishCustomerGoogleLogin, finishCustomerPasswordRecovery, loginCustomer, loginCustomerTelegram, registerCustomer, saveCustomerProfile, startCustomerPasswordRecovery, verifyCustomerEmail } from '../lib/customer-account'
 
 const field = 'mt-1 h-12 w-full rounded-lg border border-border bg-white px-3 outline-none focus:border-primary focus:ring-2 focus:ring-primary/15'
 
@@ -20,13 +20,14 @@ export default function CustomerAccount() {
   const navigate = useNavigate()
   // Opened from a table's page: only a way back to that table, never to the rest of the site
   const back = /^\/order\/[\w-]+\/[\w-]+(\?[\w=&%.-]*)?$/.test(params.get('back') ?? '') ? params.get('back') : null
-  const [view, setView] = useState(params.get('mode') === 'register' ? 'register' : 'login')
+  const [view, setView] = useState(params.get('mode') === 'register' ? 'register' : params.get('mode') === 'reset' ? 'reset-request' : 'login')
   const [email, setEmail] = useState('')
   const [code, setCode] = useState('')
   const [form, setForm] = useState({ name: '', email: '', phone: '', password: '' })
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
+  const [resetPassword, setResetPassword] = useState('')
   const accept = useCallback((session) => {
     setProfile(session)
     setError('')
@@ -55,6 +56,10 @@ export default function CustomerAccount() {
       setError(t('customer_google_failed'))
     }
   }, [accept, t])
+
+  useEffect(() => {
+    if (customerRecoveryLinkPresent()) setView('reset-finish')
+  }, [])
 
   useEffect(() => {
     if (profile?.token) customerOrders().then(setOrders).catch(() => setOrders([]))
@@ -94,6 +99,8 @@ export default function CustomerAccount() {
   const startGoogle = () => (customerDemo ? setNotice(t('customer_demo_social')) : beginCustomerGoogleLogin())
   const startTelegram = () => (customerDemo ? setNotice(t('customer_demo_social')) : telegramBotId ? beginCustomerTelegramLogin() : setNotice(t('customer_telegram_setup')))
   const submitLogin = (e) => { e.preventDefault(); run(async () => accept(await loginCustomer(email, form.password))) }
+  const requestReset = (e) => { e.preventDefault(); run(async () => { const answer = await startCustomerPasswordRecovery(email); setNotice(answer.message); setView('login') }) }
+  const finishReset = (e) => { e.preventDefault(); run(async () => { await finishCustomerPasswordRecovery(resetPassword); setNotice('Password updated. Sign in with your new password.'); setView('login'); setResetPassword('') }) }
 
   return (
     <div className={`guest min-h-dvh ${darkTheme ? 'guest-dark' : ''}`}>
@@ -135,7 +142,22 @@ export default function CustomerAccount() {
             <div className="flex items-center gap-3"><CircleUserRound className="text-primary" size={28} /><div><h1 className="text-2xl font-bold">{t('customer_account')}</h1><p className="text-sm text-muted-foreground">{t('customer_account_sub')}</p></div></div>
             {notice && <p role="status" className="mt-4 rounded-lg border border-green-200 bg-green-50 p-3 text-sm font-semibold text-green-800">{notice}</p>}
             {error && <p role="alert" className="mt-4 rounded-lg bg-danger-soft p-3 text-sm font-semibold text-primary">{error}</p>}
-            {view === 'verify' ? (
+            {view === 'reset-request' ? (
+              <form onSubmit={requestReset} className="mt-5 space-y-4">
+                <h2 className="text-lg font-bold">Reset your password</h2>
+                <p className="text-sm text-muted-foreground">Enter your account email. If it belongs to an account, we will send a reset link.</p>
+                <label className="block text-sm font-semibold">{t('customer_email')}<input required type="email" autoComplete="email" className={field} value={email} onChange={(e) => setEmail(e.target.value)} /></label>
+                <Button className="w-full" disabled={busy}>Send reset link</Button>
+                <button type="button" onClick={() => setView('login')} className="w-full min-h-11 text-sm font-semibold text-primary">{t('customer_back_login')}</button>
+              </form>
+            ) : view === 'reset-finish' ? (
+              <form onSubmit={finishReset} className="mt-5 space-y-4">
+                <h2 className="text-lg font-bold">Choose a new password</h2>
+                <p className="text-sm text-muted-foreground">This secure link works once. Choose a new password with at least 6 characters.</p>
+                <label className="block text-sm font-semibold">New password<input required minLength={6} type="password" autoComplete="new-password" className={field} value={resetPassword} onChange={(e) => setResetPassword(e.target.value)} /></label>
+                <Button className="w-full" disabled={busy || resetPassword.length < 6}>Save new password</Button>
+              </form>
+            ) : view === 'verify' ? (
               <form onSubmit={verify} className="mt-5 space-y-4">
                 <p className="text-sm text-muted-foreground">{t('customer_code_prompt')} <b>{email}</b></p>
                 <label className="block text-sm font-semibold">{t('customer_code')}<input required inputMode="numeric" autoComplete="one-time-code" maxLength={6} className={field} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} /></label>
@@ -164,6 +186,7 @@ export default function CustomerAccount() {
                 {view === 'register' && <label className="block text-sm font-semibold">{t('cart_phone')}<input type="tel" autoComplete="tel" className={field} value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></label>}
                 <label className="block text-sm font-semibold">{t('staff_password')}<input required minLength={view === 'register' ? 6 : 1} type="password" autoComplete={view === 'register' ? 'new-password' : 'current-password'} className={field} value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} /></label>
                 <Button className="w-full" disabled={busy}><LogIn size={17} />{view === 'register' ? t('customer_send_code') : t('staff_signin')}</Button>
+                {view === 'login' && !customerDemo && <button type="button" onClick={() => { setView('reset-request'); setError(''); setNotice('') }} className="w-full min-h-10 text-sm font-semibold text-primary">Forgot password?</button>}
               </form>
             </>}
           </section>

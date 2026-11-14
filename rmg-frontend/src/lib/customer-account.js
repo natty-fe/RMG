@@ -1,4 +1,4 @@
-import { backendOn, call, customerGoogleUrl, usesSupabase } from './odoo'
+import { backendOn, call, customerGoogleUrl, customerRecoveryLinkPresent, usesSupabase } from './odoo'
 
 const KEY = 'gebeta-customer-account'
 const EVENT = 'gebeta-customer-session'
@@ -92,6 +92,9 @@ export const customerDemo = !backendOn
 export const registerCustomer = (values) => (backendOn ? call('/gebeta/customer/register', values) : demoRegister(values))
 export const verifyCustomerEmail = (email, code, password) => call('/gebeta/customer/verify-email', { email, code, password })
 export const loginCustomer = async (email, password) => (backendOn ? remember(await call('/gebeta/customer/login', { email, password })) : demoLogin(email, password))
+export const startCustomerPasswordRecovery = (email) => call('/gebeta/customer/recovery/start', { email })
+export const finishCustomerPasswordRecovery = (password) => call('/gebeta/customer/recovery/finish', { password })
+export { customerRecoveryLinkPresent }
 export const loginCustomerTelegram = async (identity) => remember(await call('/gebeta/customer/telegram', { identity }))
 export const beginCustomerGoogleLogin = () => {
   if (usesSupabase) return window.location.assign(customerGoogleUrl())
