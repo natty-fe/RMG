@@ -12,6 +12,29 @@ const TITLES = {
   admin: 'RMG — Admin console',
 }
 
+const SITE_ENTRIES = {
+  customer: '/src/sites/customer.jsx',
+  qr: '/src/sites/qr.jsx',
+  staff: '/src/sites/staff.jsx',
+  admin: '/src/sites/admin.jsx',
+}
+
+function hostedSite(site) {
+  if (!SITE_ENTRIES[site]) throw new Error(`Unknown RMG_SITE "${site}". Choose customer, staff, or admin.`)
+  return {
+    name: 'rmg-hosted-site-entry',
+    transformIndexHtml: {
+      order: 'pre',
+      handler(html) {
+        return html
+          .replace('/src/main.jsx', SITE_ENTRIES[site])
+          .replace('RMG â€” Order food from restaurants near you', TITLES[site])
+          .replace(/\s*<link rel="manifest"[^>]*>/, '')
+      },
+    },
+  }
+}
+
 function siteFile(site) {
   return [
     {
@@ -53,9 +76,9 @@ export default defineConfig(({ mode }) => {
   const site = process.env.RMG_SITE
   return {
     test: { environment: 'jsdom' },
-    plugins: [react(), tailwindcss(), leafletWebp, ...(mode === 'file' ? siteFile(site) : [])],
+    plugins: [react(), tailwindcss(), leafletWebp, ...(mode === 'file' ? siteFile(site) : site ? [hostedSite(site)] : [])],
     // Only public customer and QR files omit staff/platform capabilities.
-    define: { __STAFF_AREA__: JSON.stringify(mode !== 'file' || ['staff', 'admin'].includes(site)) },
+    define: { __STAFF_AREA__: JSON.stringify(mode === 'file' ? ['staff', 'admin'].includes(site) : site ? ['staff', 'admin'].includes(site) : true) },
     build: {
       rolldownOptions: {
         output: {
