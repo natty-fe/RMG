@@ -12,6 +12,11 @@ verify_jwt = false
 # The function validates the caller's current staff access token against Supabase Auth itself.
 verify_jwt = false
 
+[functions.manager-auth]
+# Sign-in and recovery begin before a staff session exists. The handler verifies all identity,
+# role, email-code and password requirements itself.
+verify_jwt = false
+
 [functions.manager-ai]
 # The gateway's legacy JWT check can reject current signing keys. The handler verifies the
 # Supabase user token itself and confirms the caller is an active manager or owner.

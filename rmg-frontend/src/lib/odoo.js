@@ -231,6 +231,19 @@ async function signInSupabase(params, infoFunction) {
   return profile
 }
 
+async function signInManagerEmailSupabase(email, password) {
+  const { res, answer } = await sbFetch('/functions/v1/manager-auth', { action: 'email_login', email, password })
+  if (!res.ok || answer?.error) {
+    if (res.status === 429) throw new BackendError('Too many tries. Please wait a few minutes.', { code: 'access_denied', status: 429 })
+    return null
+  }
+  if (!answer?.session?.access_token) return null
+  keepSession(answer.session)
+  const profile = await rpc('gebeta_login_info', {})
+  if (!profile) await signOutSupabase()
+  return profile
+}
+
 async function signOutSupabase() {
   const token = sbSession()?.access
   keepSession(null)
@@ -324,6 +337,20 @@ function callSupabase(path, params) {
 // --- Staff sign-in -------------------------------------------------------------------------
 
 export const login = (staffId, password) => call('/gebeta/login', { staff_id: staffId, password })
+export const loginManagerEmail = (email, password) => supabaseOn ? signInManagerEmailSupabase(email, password) : Promise.resolve(null)
+const managerAuth = async (action, values = {}) => {
+  // Verification requests use the signed-in manager's session. Public sign-in
+  // and recovery requests simply use the anonymous project key.
+  const token = await accessToken()
+  const { res, answer } = await sbFetch('/functions/v1/manager-auth', { action, ...values }, token)
+  if (!res.ok || answer?.error) throw new BackendError(answer?.error || httpErrorMessage(res.status), { code: res.status === 429 ? 'access_denied' : 'server', status: res.status })
+  return answer
+}
+export const managerEmailStatus = () => managerAuth('status')
+export const startManagerEmailVerification = (email) => managerAuth('start_verification', { email })
+export const finishManagerEmailVerification = (challengeId, code) => managerAuth('finish_verification', { challenge_id: challengeId, code })
+export const startManagerPasswordRecovery = (email) => managerAuth('recovery_start', { email })
+export const finishManagerPasswordRecovery = (email, code, password) => managerAuth('recovery_finish', { email, code, password })
 
 export const logout = () => call('/gebeta/logout').catch(() => null)
 export const me = () => call('/gebeta/me')

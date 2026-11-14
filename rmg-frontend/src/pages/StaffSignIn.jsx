@@ -5,7 +5,7 @@ import { Eye, EyeOff, Lock, IdCard } from 'lucide-react'
 import { Logo, LangToggle, Button } from '../components/ui'
 import { useLang } from '../lib/i18n'
 import { signIn, homeFor, demoStaffIds } from '../lib/session'
-import { backendOn } from '../lib/odoo'
+import { backendOn, finishManagerPasswordRecovery, loginManagerEmail, startManagerPasswordRecovery } from '../lib/odoo'
 import { photo, photos } from '../lib/data'
 import PublicFooter from '../components/PublicFooter'
 
@@ -13,10 +13,15 @@ export default function StaffSignIn() {
   const { t } = useLang()
   const navigate = useNavigate()
   const [staffId, setStaffId] = useState('')
+  const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [mode, setMode] = useState('staff')
+  const [recovery, setRecovery] = useState(null)
+  const [code, setCode] = useState('')
+  const [newPassword, setNewPassword] = useState('')
 
   // The staff ID decides the role, so there is nothing to pick. With the backend, Odoo checks the
   // password; in the demo any listed ID works.
@@ -26,7 +31,7 @@ export default function StaffSignIn() {
     if (backendOn && !password) return setError(t('staff_need_password'))
     setBusy(true)
     try {
-      const session = await signIn(staffId, password)
+      const session = mode === 'email' ? await loginManagerEmail(email, password) : await signIn(staffId, password)
       if (!session) return setError(t(backendOn ? 'staff_wrong' : 'staff_unknown'))
       navigate(homeFor(session))
     } catch (err) {
@@ -71,16 +76,14 @@ export default function StaffSignIn() {
           <p className="mt-2 text-muted-foreground">{t('staff_sub')}</p>
 
           <label className="mt-5 block">
-            <span className="font-bold">{t('staff_id')}</span>
+            <span className="font-bold">{mode === 'email' ? 'Manager or owner email' : t('staff_id')}</span>
             <span className="relative mt-2 block">
               <IdCard size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-          <input
-            required
-            pattern="[A-Za-z]{1,3}-[0-9]{3,6}"
-            title="Use a staff ID such as W-4001."
-                value={staffId}
+          <input required type={mode === 'email' ? 'email' : 'text'} pattern={mode === 'email' ? undefined : '[A-Za-z]{1,3}-[0-9]{3,6}'} title={mode === 'email' ? undefined : 'Use a staff ID such as W-4001.'}
+                value={mode === 'email' ? email : staffId}
                 onChange={(e) => {
-                  setStaffId(e.target.value)
+                  if (mode === 'email') setEmail(e.target.value)
+                  else setStaffId(e.target.value)
                   setError('')
                 }}
                 autoComplete="username"
@@ -119,9 +122,10 @@ export default function StaffSignIn() {
             </label>
           )}
 
-          <Button type="submit" size="lg" className="mt-5 w-full" disabled={busy || !staffId.trim() || (backendOn && !password)} aria-busy={busy}>
+          <Button type="submit" size="lg" className="mt-5 w-full" disabled={busy || !(mode === 'email' ? email.trim() : staffId.trim()) || (backendOn && !password)} aria-busy={busy}>
             {busy ? t('staff_signing_in') : t('staff_signin')}
           </Button>
+          {backendOn && <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-sm font-semibold"><button type="button" onClick={() => { setMode(mode === 'staff' ? 'email' : 'staff'); setError('') }} className="text-primary hover:underline">{mode === 'staff' ? 'Manager or owner: use email' : 'Use Staff ID instead'}</button><button type="button" onClick={() => { setRecovery({ stage: 'request' }); setError('') }} className="text-primary hover:underline">Forgot password?</button></div>}
           {backendOn && <p className="mt-4 rounded-xl border border-border bg-muted/70 p-3 text-sm text-muted-foreground">{t('staff_credential_help')}</p>}
 
           {/* Only the in-browser demo has sample accounts. Real sign-ins are never listed. */}
@@ -150,6 +154,14 @@ export default function StaffSignIn() {
           </div>
           )}
         </motion.form>
+        {recovery && <div className="mx-auto mb-auto w-full max-w-md rounded-2xl border border-border bg-card p-5 shadow-sm">
+          <h2 className="text-lg font-bold">Reset manager or owner password</h2>
+          <p className="mt-1 text-sm text-muted-foreground">Use the verified email on the manager or owner account.</p>
+          {recovery.stage === 'request' && <form className="mt-4 space-y-3" onSubmit={async (e) => { e.preventDefault(); setBusy(true); try { const answer = await startManagerPasswordRecovery(email); setRecovery({ stage: 'code', message: answer.message }); } catch (err) { setError(err.message) } finally { setBusy(false) } }}><input required type="email" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} className="clay-inset h-12 w-full rounded-xl border-0 px-3 outline-none" /><Button disabled={busy} className="w-full">Send reset code</Button></form>}
+          {recovery.stage === 'code' && <form className="mt-4 space-y-3" onSubmit={async (e) => { e.preventDefault(); setBusy(true); try { await finishManagerPasswordRecovery(email, code, newPassword); setRecovery({ stage: 'done' }) } catch (err) { setError(err.message) } finally { setBusy(false) } }}><p className="text-sm text-success">{recovery.message}</p><p className="text-sm text-muted-foreground">Enter the code from your email. For security, a code is only shown after a matching account receives one.</p><input required inputMode="numeric" maxLength={6} placeholder="Six-digit code" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} className="clay-inset h-12 w-full rounded-xl border-0 px-3" /><input required type="password" minLength={10} placeholder="New password (at least 10 characters)" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} className="clay-inset h-12 w-full rounded-xl border-0 px-3" /><Button disabled={busy || code.length !== 6 || newPassword.length < 10} className="w-full">Set new password</Button></form>}
+          {recovery.stage === 'done' && <p className="mt-4 rounded-xl bg-success-soft p-3 text-sm font-semibold text-success">Password updated. You can now sign in.</p>}
+          <button type="button" onClick={() => { setRecovery(null); setError('') }} className="mt-4 text-sm font-semibold text-muted-foreground hover:underline">Back to sign in</button>
+        </div>}
       </main>
       </div>
       <PublicFooter staff standalone />

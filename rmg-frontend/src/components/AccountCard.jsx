@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { Check, Eye, EyeOff, KeyRound, Loader2, UserRound } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { Check, Eye, EyeOff, KeyRound, Loader2, Mail, UserRound } from 'lucide-react'
 import { useLang } from '../lib/i18n'
 import { getSession, updateSessionProfile } from '../lib/session'
 import * as backend from '../lib/odoo'
@@ -132,6 +132,20 @@ function PasswordForm() {
   )
 }
 
+function ManagerRecoveryEmail() {
+  const session = getSession()
+  const [email, setEmail] = useState('')
+  const [challengeId, setChallengeId] = useState('')
+  const [code, setCode] = useState('')
+  const [state, setState] = useState(null)
+  const eligible = session?.roles?.some((role) => role === 'manager' || role === 'owner')
+  useEffect(() => { if (eligible && backend.managerEmailStatus) backend.managerEmailStatus().then((answer) => { setEmail(answer.email || ''); if (answer.verified) setState('verified') }).catch(() => {}) }, [eligible])
+  if (!eligible || !backend.backendOn) return null
+  const send = async (event) => { event.preventDefault(); setState('busy'); try { const answer = await backend.startManagerEmailVerification(email); setChallengeId(answer.challengeId); setState('sent') } catch (error) { setState(error.message) } }
+  const verify = async (event) => { event.preventDefault(); setState('busy'); try { await backend.finishManagerEmailVerification(challengeId, code); setState('verified') } catch (error) { setState(error.message) } }
+  return <><hr className="my-5 border-border" /><section><h3 className="flex items-center gap-2 text-sm font-bold"><Mail size={16} className="text-primary" aria-hidden="true" /> Manager/owner recovery email</h3><p className="mt-1 text-sm text-muted-foreground">A verified personal or work email lets you sign in and reset a forgotten password.</p>{state === 'verified' ? <p className="mt-3 rounded-xl bg-success-soft p-3 text-sm font-semibold text-success">Email verified: {email}</p> : <>{state === 'sent' ? <form onSubmit={verify} className="mt-3 flex flex-wrap gap-2"><input required inputMode="numeric" maxLength={6} placeholder="Six-digit code" value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, ''))} className={`${INPUT} min-w-48 flex-1`} /><button className="rounded-xl bg-primary px-4 text-sm font-semibold text-white" disabled={code.length !== 6}>Verify email</button></form> : <form onSubmit={send} className="mt-3 flex flex-wrap gap-2"><input required type="email" placeholder="you@example.com" value={email} onChange={(event) => { setEmail(event.target.value); setState(null) }} className={`${INPUT} min-w-48 flex-1`} /><button className="rounded-xl bg-primary px-4 text-sm font-semibold text-white" disabled={state === 'busy'}>Send verification code</button></form>}<Status state={state === 'sent' ? 'saved' : state} /></>}</section></>
+}
+
 // A staff member's own account: their name, and their password
 export default function AccountCard() {
   const { t } = useLang()
@@ -151,6 +165,7 @@ export default function AccountCard() {
       <div className="mt-3">
         <PasswordForm />
       </div>
+      <ManagerRecoveryEmail />
     </section>
   )
 }
