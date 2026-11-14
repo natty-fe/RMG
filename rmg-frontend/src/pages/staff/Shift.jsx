@@ -124,43 +124,6 @@ function ZReport({ shift, onClose }) {
   )
 }
 
-function OpenShiftConfirmation({ amount, updatingFloat, busy, onConfirm, onClose }) {
-  const { t, lang } = useLang()
-  const ref = useDialog(onClose)
-  const action = updatingFloat ? t('sh_set_float') : t('sh_open')
-  return (
-    <motion.div className="fixed inset-0 z-[70] overflow-y-auto bg-black/40 p-3 sm:p-6" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose}>
-      <motion.div
-        ref={ref}
-        tabIndex={-1}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="shift-opening-confirm-title"
-        initial={{ y: 20, opacity: 0 }}
-        animate={{ y: 0, opacity: 1 }}
-        onClick={(event) => event.stopPropagation()}
-        className="mx-auto mt-[12vh] max-w-sm rounded-2xl border border-border bg-card p-5 shadow-xl"
-      >
-        <div className="flex items-start gap-3">
-          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-success-soft text-success"><Banknote size={21} aria-hidden="true" /></span>
-          <div>
-            <h2 id="shift-opening-confirm-title" className="text-lg font-bold">{action}?</h2>
-            <p className="mt-1 text-sm text-muted-foreground">{t('sh_set_float_desc')}</p>
-          </div>
-        </div>
-        <div className="mt-4 rounded-xl bg-muted/70 p-3">
-          <p className="text-xs font-semibold text-muted-foreground">{t('sh_float_in')}</p>
-          <p className="tabular mt-1 text-xl font-bold">{formatETB(amount, lang)}</p>
-        </div>
-        <div className="mt-5 flex justify-end gap-2">
-          <Button variant="secondary" disabled={busy} onClick={onClose}>{t('qr_cancel')}</Button>
-          <Button disabled={busy} onClick={onConfirm}><CircleCheck size={16} aria-hidden="true" />{action}</Button>
-        </div>
-      </motion.div>
-    </motion.div>
-  )
-}
-
 // Cashier and manager: open the till with its float, follow the day, count the cash and close
 export function ShiftPanel() {
   const { t, lang } = useLang()
@@ -169,7 +132,6 @@ export function ShiftPanel() {
   const [counted, setCounted] = useState('')
   const [differenceReason, setDifferenceReason] = useState('')
   const [float, setFloat] = useState('')
-  const [confirmingOpen, setConfirmingOpen] = useState(false)
   const [confirming, setConfirming] = useState(false)
   const [busy, setBusy] = useState(false)
   const [report, setReport] = useState(null)
@@ -203,8 +165,6 @@ export function ShiftPanel() {
   }
   const shift = data?.current
   const blocked = shift && shift.waitingPayments > 0
-  const openingAmount = Number(float)
-  const validOpeningAmount = float.trim() !== '' && Number.isFinite(openingAmount) && openingAmount >= 0
   const countedValue = counted === '' ? null : Number(counted)
   const cashDifference = countedValue === null || !shift ? 0 : Math.round((countedValue - shift.expectedCash) * 100) / 100
   const needsDifferenceReason = cashDifference !== 0
@@ -272,7 +232,7 @@ export function ShiftPanel() {
             {t('sh_float_in')}
             <input type="number" inputMode="decimal" min={0} step="0.01" value={float} onChange={(e) => setFloat(e.target.value)} placeholder="0" className={`${field} tabular mt-1`} />
           </label>
-          <Button disabled={busy || !validOpeningAmount} onClick={() => setConfirmingOpen(true)}>
+          <Button disabled={busy} onClick={() => act(async () => (setData(await openShift(Number(float) || 0)), setFloat('')))}>
             <Unlock size={16} aria-hidden="true" /> {shift ? t('sh_set_float') : t('sh_open')}
           </Button>
           {data.last && (
@@ -434,22 +394,7 @@ export function ShiftPanel() {
         </ul>
       )}
 
-      <AnimatePresence>
-        {confirmingOpen && <OpenShiftConfirmation
-          amount={openingAmount}
-          updatingFloat={Boolean(shift)}
-          busy={busy}
-          onClose={() => setConfirmingOpen(false)}
-          onConfirm={() => {
-            setConfirmingOpen(false)
-            act(async () => {
-              setData(await openShift(openingAmount))
-              setFloat('')
-            })
-          }}
-        />}
-        {report && <ZReport key={report.id} shift={report} onClose={() => setReport(null)} />}
-      </AnimatePresence>
+      <AnimatePresence>{report && <ZReport key={report.id} shift={report} onClose={() => setReport(null)} />}</AnimatePresence>
     </section>
   )
 }
