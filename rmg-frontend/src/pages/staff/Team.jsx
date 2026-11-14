@@ -324,7 +324,7 @@ export function StationAssign() {
   const { t, pick } = useLang()
   const { stations: assigned, toggleStation, setWorkerStations, settings, updateSetting } = useStore()
   const { stations, categories } = settings
-  const uncovered = stations.filter((st) => !kitchenStaff.some((k) => (!(assigned[k.id] ?? []).length && !k.roles.includes('barista')) || stationsFor(k, assigned, stations).includes(st.id)))
+  const uncovered = stations.filter((st) => !kitchenStaff.some((k) => (!(assigned[k.id] ?? []).length && !k.roles.includes('barista')) || stationsFor(k, assigned, stations, categories).includes(st.id)))
   const [adding, setAdding] = useState(false)
   const [name, setName] = useState('')
   const [nameAm, setNameAm] = useState('')
@@ -407,11 +407,11 @@ export function StationAssign() {
         const configuredAllWork = defaultsToAll || (stations.length > 0 && stations.every((station) => saved.includes(station.id)))
         const choosing = Boolean(choosingWorker[k.id])
         const allWork = configuredAllWork && !choosing
-        const mine = configuredAllWork ? stations.map((station) => station.id) : stationsFor(k, assigned, stations)
+        const mine = configuredAllWork ? stations.map((station) => station.id) : stationsFor(k, assigned, stations, categories)
         const chooseTypes = () => {
           if (configuredAllWork) {
             const initialSelection = k.roles.includes('barista')
-              ? stationsFor(k, assigned, stations)
+              ? stationsFor(k, assigned, stations, categories)
               : stations.slice(0, 1).map((station) => station.id)
             setWorkerStations(k.id, initialSelection)
           }

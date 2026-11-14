@@ -159,8 +159,12 @@ export function sideItemsFor(session) {
 
 // The kinds of work someone in the kitchen or at the bar takes. A barista nobody has set up makes the
 // drinks, so drinks orders always reach someone.
-export function stationsFor(worker, assigned, stations) {
+export function stationsFor(worker, assigned, stations, categories = []) {
   const own = assigned[worker.id] ?? []
   if (own.length || !worker.roles?.includes('barista')) return own
-  return stations.filter((s) => s.categories.includes('drinks')).map((s) => s.id)
+  const drinkCategories = new Set([
+    'drinks',
+    ...categories.filter((category) => category.drink).map((category) => category.id),
+  ])
+  return stations.filter((station) => station.categories.some((id) => drinkCategories.has(id))).map((station) => station.id)
 }

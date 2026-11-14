@@ -24,7 +24,7 @@ function printTicket(ticket, { t, pick, lang }) {
 
 function Ticket({ ticket, onMove, readOnly, myStations }) {
   const { t, pick, lang } = useLang()
-  const { menu, settings: { stations, lateMinutes } } = useStore()
+  const { menu, settings: { stations, categories, lateMinutes } } = useStore()
   const Icon = typeIcon[ticket.type]
   // Seeded demo tickets carry a fixed age; new ones count from when they arrived
   const minutes = ticket.createdAt ? Math.floor((Date.now() - ticket.createdAt) / 60000) : ticket.minutes
@@ -66,7 +66,7 @@ function Ticket({ ticket, onMove, readOnly, myStations }) {
       </div>
       <ul className="mt-3 space-y-1.5 border-t border-border pt-3">
         {ticket.items.map((it, i) => {
-          const station = stationOf(menu, it.name, stations)
+          const station = stationOf(menu, it.name, stations, categories)
           // Lines for another station stay visible for context but are dimmed
           const other = myStations && !myStations.includes(station)
           return (
@@ -118,7 +118,7 @@ function Ticket({ ticket, onMove, readOnly, myStations }) {
 
 export default function Kitchen() {
   const { t, pick, lang } = useLang()
-  const { tickets, moveTicket, stations: assigned, menu, offline, settings: { stations } } = useStore()
+  const { tickets, moveTicket, stations: assigned, menu, offline, settings: { stations, categories } } = useStore()
   const session = getSession()
   // Only kitchen workers and baristas act on tickets; a manager watches the status
   const isBarista = session.roles.includes('barista')
@@ -126,7 +126,7 @@ export default function Kitchen() {
   const readOnly = !isCook
   // A cook with no stations yet sees everything: no order may go unseen because nobody set them up.
   // A barista starts on the drinks.
-  const own = isCook ? stationsFor(session, assigned, stations) : []
+  const own = isCook ? stationsFor(session, assigned, stations, categories) : []
   const myStations = own.length ? own : null
   // Accept takes a new order straight to "preparing". The server only lets a new order become
   // "accepted" first, so one tap sends both steps, in order.
@@ -143,7 +143,7 @@ export default function Kitchen() {
 
   // Workers see tickets with work for their stations; the manager can filter by station
   const visible = tickets.filter((tk) => {
-    const st = tk.items.map((i) => stationOf(menu, i.name, stations))
+    const st = tk.items.map((i) => stationOf(menu, i.name, stations, categories))
     if (myStations) return st.some((s) => myStations.includes(s))
     return filter === 'all' || st.includes(filter)
   })

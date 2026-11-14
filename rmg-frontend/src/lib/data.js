@@ -349,9 +349,21 @@ export const defaultProviders = [
 ]
 
 // Which station prepares a ticket line, found from the dish name in the current menu
-export function stationOf(liveMenu, itemName, stations) {
+export function stationOf(liveMenu, itemName, stations, categories = []) {
   const item = liveMenu.find((m) => m.name.en === itemName.en)
-  return (stations.find((s) => s.categories.includes(item?.category)) ?? stations[0])?.id
+  const assigned = stations.find((s) => s.categories.includes(item?.category))
+  if (assigned) return assigned.id
+
+  const drinkCategories = new Set([
+    'drinks',
+    ...categories.filter((category) => category.drink).map((category) => category.id),
+  ])
+  if (drinkCategories.has(item?.category)) {
+    const drinkStation = stations.find((station) => station.categories.some((id) => drinkCategories.has(id)))
+    if (drinkStation) return drinkStation.id
+  }
+
+  return stations[0]?.id
 }
 
 // Ingredients (each of a kind: drinks, produce, meat, dairy or other) and what each dish is made of. `optional` ingredients can be left out by the guest.
