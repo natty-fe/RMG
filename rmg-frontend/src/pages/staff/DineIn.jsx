@@ -14,7 +14,7 @@ import { getSession, waiters, staffName } from '../../lib/session'
 import Cashier, { BillDetail } from './Cashier'
 import { PageHeader } from '../../components/StaffChrome'
 import Avatar from '../../components/Avatar'
-import { BoardToolbar, OrderCards, orderTone } from './WaiterBoard'
+import { BoardToolbar, OrderCards, countKitchenAndReadyOrders, orderTone } from './WaiterBoard'
 
 const statusStyle = {
   free: { card: 'bg-card border-white', ring: '', chip: 'bg-white text-muted-foreground', dot: 'bg-stone-300', text: 'text-muted-foreground' },
@@ -715,7 +715,14 @@ export default function DineIn() {
     return Boolean(bill && billDue(bill) > confirmedPaid(bill))
   }
   // The waiter's numbers: shown in the strip, and again on the filter tabs that stay in view
-  const boardCounts = Object.fromEntries([['all', ids.length], ...['ordering', 'kitchen', 'ready', 'bill'].map((status) => [status, atStatus(status)])])
+  const orderCounts = countKitchenAndReadyOrders(ids.flatMap(liveTicketsFor))
+  const boardCounts = {
+    all: ids.length,
+    ordering: atStatus('ordering'),
+    kitchen: orderCounts.kitchen,
+    ready: orderCounts.ready,
+    bill: atStatus('bill'),
+  }
   boardCounts.bill = ids.filter(hasAmountDue).length
   const summaryStat = (id) => ({
     id,

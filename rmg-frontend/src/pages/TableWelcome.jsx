@@ -148,11 +148,11 @@ export function TableRating({ onFinish }) {
   const [submitted, setSubmitted] = useState(false)
 
   return (
-    <Stage table>
-      <div className="mt-10 grid h-14 w-14 place-items-center rounded-full bg-primary/10 text-primary"><Star size={26} fill="currentColor" aria-hidden="true" /></div>
-      <div className="mt-7 w-full">
-        <h1 className="font-display text-xl font-bold sm:text-2xl">{submitted ? t('rating_thanks') : t('rating_title')}</h1>
-        {!submitted && <p className="mt-2 text-sm text-muted-foreground sm:text-base">{t('rating_sub')}</p>}
+    <div>
+      <div className="grid h-12 w-12 place-items-center rounded-full bg-primary/10 text-primary"><Star size={24} fill="currentColor" aria-hidden="true" /></div>
+      <div className="mt-4">
+        <h2 className="font-display text-xl font-bold">{submitted ? t('rating_thanks') : t('rating_title')}</h2>
+        {!submitted && <p className="mt-2 text-sm text-muted-foreground">{t('rating_sub')}</p>}
         {!submitted ? (
           <>
             <div className="mt-5 flex justify-center gap-2" role="group" aria-label={t('rating_title')}>
@@ -168,6 +168,6 @@ export function TableRating({ onFinish }) {
           <Button className="mt-5 w-full" onClick={() => onFinish(rating)}>{t('table_confirm_action')}</Button>
         )}
       </div>
-    </Stage>
+    </div>
   )
 }

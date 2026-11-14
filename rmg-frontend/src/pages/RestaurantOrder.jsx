@@ -902,7 +902,7 @@ function TableBill({ tableId, restaurant, tableLabel, invoiceFormOpen, setInvoic
         <div className="mt-4 space-y-2">
           {settings.guestPay && settings.digital && open > 0 && (
             <div className="space-y-2">
-              <Button variant="secondary" className="w-full" onClick={() => setPaying(!paying)} aria-expanded={paying}>
+              <Button variant="secondary" className="w-full" onClick={() => { setMode('full'); setPaying(true) }} aria-expanded={paying}>
                 <Smartphone size={18} aria-hidden="true" /> {t('pay_phone')}
               </Button>
               <Button variant="ghost" className="w-full border border-border" onClick={() => { setMode('equal'); setPaying(true) }} aria-expanded={paying}>
@@ -910,30 +910,27 @@ function TableBill({ tableId, restaurant, tableLabel, invoiceFormOpen, setInvoic
               </Button>
             </div>
           )}
-          <AnimatePresence>
-            {paying && open > 0 && (
-              <motion.form
-                initial={{ height: 0, opacity: 0 }}
-                animate={{ height: 'auto', opacity: 1 }}
-                exit={{ height: 0, opacity: 0 }}
-                className="overflow-hidden"
-                onSubmit={async (e) => {
-                  e.preventDefault()
-                  if (amount <= 0 || !goodTxn || submitting || (customTipCents > 0 && !tipConfirmed)) return
-                  setSubmitting(true)
-                  const answer = await guestPay(tableId, amount, txn.trim(), provider, tipConfirmed)
-                  setSubmitting(false)
-                  // If it was refused the form stays open; the notice at the top says why
-                  if (answer?.error) return
-                  setPaying(false)
-                  setCustom('')
-                  setTipConfirmed(false)
-                  setTxn('')
-                }}
-              >
-                <fieldset className="rounded-xl bg-muted p-3">
-                  <legend className="w-full pb-2 text-sm font-bold">{t('guest_pay_split_title')}</legend>
-                  <p className="mb-2 text-xs leading-5 text-muted-foreground">{t('guest_split_hint')}</p>
+          <Sheet open={paying && open > 0} onClose={() => setPaying(false)} label={t('pay_phone')}>
+            <form
+              className="space-y-3"
+              onSubmit={async (e) => {
+                e.preventDefault()
+                if (amount <= 0 || !goodTxn || submitting || (customTipCents > 0 && !tipConfirmed)) return
+                setSubmitting(true)
+                const answer = await guestPay(tableId, amount, txn.trim(), provider, tipConfirmed)
+                setSubmitting(false)
+                // If it was refused the form stays open; the notice at the top says why
+                if (answer?.error) return
+                setPaying(false)
+                setCustom('')
+                setTipConfirmed(false)
+                setTxn('')
+              }}
+            >
+              <h2 className="font-display text-xl font-bold">{t('pay_phone')}</h2>
+              <p className="text-sm leading-5 text-muted-foreground">{t('guest_split_hint')}</p>
+              <fieldset className="rounded-xl bg-muted p-3">
+                <legend className="w-full pb-2 text-sm font-bold">{t('guest_pay_split_title')}</legend>
                   <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3">
                     <span className="flex items-center gap-2">
                       <input type="radio" name="pay-mode" checked={mode === 'full'} onChange={() => { setMode('full'); setTipConfirmed(false) }} className="h-4 w-4 accent-[var(--color-primary)]" />
@@ -1033,10 +1030,10 @@ function TableBill({ tableId, restaurant, tableLabel, invoiceFormOpen, setInvoic
                     {t('pay_submit')} · <span className="tabular">{formatETB(fromCents(Math.max(amount, 0)), lang)}</span>
                   </Button>
                   <p className="mt-2 text-xs text-muted-foreground">{t('pay_demo_note')}</p>
-                </fieldset>
-              </motion.form>
-            )}
-          </AnimatePresence>
+              </fieldset>
+              <Button type="button" variant="secondary" className="w-full" onClick={() => setPaying(false)}>{t('qr_cancel')}</Button>
+            </form>
+          </Sheet>
         </div>
       )}
     </section>
@@ -1103,6 +1100,7 @@ function useTableAccess(branch, tableId) {
   const { visitEnded, visitClosing, visitRestored, applyGuestService } = useStore()
   const needed = backendOn && Boolean(tableId)
   const [state, setState] = useState(() => tableId ? (needed && visitFor(branch, tableId)?.visit ? 'joining' : 'confirm') : 'ok')
+  const [ratingOpen, setRatingOpen] = useState(false)
   const [code, setCode] = useState(null)
   const [visitToken, setVisitToken] = useState(() => tableId ? visitFor(branch, tableId)?.visit ?? null : null)
 
@@ -1155,7 +1153,10 @@ function useTableAccess(branch, tableId) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- when the table changes, or the visit ends
   }, [branch, tableId, visitEnded, state])
   useEffect(() => {
-    if (needed && visitEnded) setState('rate')
+    if (needed && visitEnded) {
+      setState('rate')
+      setRatingOpen(true)
+    }
   }, [needed, visitEnded])
   useEffect(() => {
     if (needed && visitClosing) setState('closing')
@@ -1171,9 +1172,9 @@ function useTableAccess(branch, tableId) {
         // The guest can continue if this browser blocks local storage.
       }
     }
-    setState('confirm')
+    setRatingOpen(false)
   }
-  return { state, code, visitToken, join, confirmTable, browseFirst, ensureVisitForOrder, finishRating }
+  return { state, code, visitToken, join, confirmTable, browseFirst, ensureVisitForOrder, finishRating, ratingOpen }
 }
 
 function Waiting({ title, sub, onRetry }) {
@@ -1381,7 +1382,12 @@ function GuestTableActions({ ordersTo, waiterTo, billTo, waiterCalled, canCall, 
   </nav>
 }
 
-function GuestTableSubpage({ title, restaurant, tableLabel, backTo, darkTheme, headerAction, waiter, children }) {
+function RatingDialog({ open, onClose }) {
+  const { t } = useLang()
+  return <Sheet open={open} onClose={onClose} label={t('rating_title')}><TableRating onFinish={onClose} /></Sheet>
+}
+
+function GuestTableSubpage({ title, restaurant, tableLabel, backTo, darkTheme, headerAction, waiter, visitEnded = false, ratingOpen = false, onFinishRating, children }) {
   const { t, pick } = useLang()
   return <div className={`guest guest-order min-h-dvh ${darkTheme ? 'guest-dark' : ''}`}>
     <header className="glass sticky top-0 z-40 border-x-0 border-t-0">
@@ -1392,6 +1398,7 @@ function GuestTableSubpage({ title, restaurant, tableLabel, backTo, darkTheme, h
         <LangToggle compact />
       </div>
     </header>
+    {visitEnded && <p role="status" className="mx-auto mt-4 w-[calc(100%-2rem)] max-w-3xl rounded-xl bg-success-soft p-3 text-sm font-semibold text-success">{t('visit_ended_stay_message')}</p>}
     <main className="mx-auto w-full max-w-3xl px-4 py-5 pb-28">
       {waiter && staffName(waiter) && <div className="mb-4 flex items-center gap-3 rounded-2xl border border-border bg-white px-4 py-3">
         <Avatar staffId={waiter} name={staffName(waiter)} size={44} />
@@ -1399,6 +1406,7 @@ function GuestTableSubpage({ title, restaurant, tableLabel, backTo, darkTheme, h
       </div>}
       {children}
     </main>
+    <RatingDialog open={ratingOpen} onClose={onFinishRating} />
   </div>
 }
 
@@ -1603,8 +1611,6 @@ function RestaurantPage({ scope }) {
     }
     if (!branchesAt || access.state === 'joining' || (restaurant && !loaded)) return <Waiting />
   }
-  if (isTable && access.state === 'rate') return <TableRating onFinish={access.finishRating} />
-
   // A table QR is valid only for an active restaurant and one of its tables (the demo branch's tables are live)
   const tableIds = isDemo ? tables.map((x) => x.id) : restaurant?.tables ?? []
   const validTable = !isTable || (restaurant?.open && tableIds.includes(tableId))
@@ -1644,7 +1650,8 @@ function RestaurantPage({ scope }) {
   // and a closed restaurant shows its menu without taking orders
   const online = isDemo
   const tableVisitClosing = isTable && access.state === 'closing'
-  const canOrder = isTable && online && restaurant.open && settings.open && !tableVisitClosing
+  const tableVisitEnded = isTable && access.state === 'rate'
+  const canOrder = isTable && online && restaurant.open && settings.open && !tableVisitClosing && !tableVisitEnded
   const items = menu.filter((m) => (cat === 'all' || m.category === cat) && (!menuQuery.trim() || `${pick(m.name)} ${m.desc ? pick(m.desc) : ''}`.toLowerCase().includes(menuQuery.trim().toLowerCase())))
   const baseCategories = [...defaultCategories, ...additionalCategories]
   const configuredCategories = new Map(settings.categories.map((category) => [category.id, category]))
@@ -1659,7 +1666,7 @@ function RestaurantPage({ scope }) {
   const tableLabel = tables.find((x) => x.id === tableId)?.name ?? tableId?.replace(/^t/i, '')
 
   if (isTable && view === 'orders') {
-    return <GuestTableSubpage title={t('my_orders')} restaurant={restaurant} tableLabel={tableLabel} backTo={`${tablePath}${location.search}`} darkTheme={darkTheme} waiter={tableWaiter}>
+    return <GuestTableSubpage title={t('my_orders')} restaurant={restaurant} tableLabel={tableLabel} backTo={`${tablePath}${location.search}`} darkTheme={darkTheme} waiter={tableWaiter} visitEnded={tableVisitEnded} ratingOpen={access.ratingOpen} onFinishRating={access.finishRating}>
       {tableOrderRows.length ? <ul className="space-y-3">{[...tableOrderRows].reverse().map((order) => {
         const ticket = order.ticket ?? tickets.find((item) => item.id === order.number)
         const canCancel = order.isMine && ticket?.status === 'pending' && settings.cancelMinutes > 0 && now - (ticket.createdAt ?? order.createdAt ?? now) < settings.cancelMinutes * 60000
@@ -1697,13 +1704,13 @@ function RestaurantPage({ scope }) {
     const bill = billFor(tableId)
     const taxInvoiceAvailable = bill && !bill.closed && !bill.invoiceBuyer && tax?.vatRegistered
     const invoiceHeaderAction = taxInvoiceAvailable ? <Button type="button" size="sm" variant="secondary" aria-label={t('tax_invoice_request')} title={t('tax_invoice_request')} onClick={() => setInvoiceFormOpen((open) => !open)}><Receipt size={17} aria-hidden="true" /><span className="hidden sm:inline">{t('tax_invoice_request')}</span></Button> : null
-    return <GuestTableSubpage title={t('bill_title')} restaurant={restaurant} tableLabel={tableLabel} backTo={`${tablePath}${location.search}`} darkTheme={darkTheme} headerAction={invoiceHeaderAction} waiter={tableWaiter}>
+    return <GuestTableSubpage title={t('bill_title')} restaurant={restaurant} tableLabel={tableLabel} backTo={`${tablePath}${location.search}`} darkTheme={darkTheme} headerAction={invoiceHeaderAction} waiter={tableWaiter} visitEnded={tableVisitEnded} ratingOpen={access.ratingOpen} onFinishRating={access.finishRating}>
       {bill ? <TableBill tableId={tableId} restaurant={restaurant} tableLabel={tableLabel} invoiceFormOpen={invoiceFormOpen} setInvoiceFormOpen={setInvoiceFormOpen} /> : <p className="rounded-2xl border border-border bg-white p-5 text-muted-foreground">{t('bill_not_open')}</p>}
       <GuestTableActions ordersTo={tablePage('orders')} waiterTo={tablePage('waiter')} billTo={tablePage('bill')} waiterCalled={waiterCalled} canCall={settings.guestCall} onCallToggle={() => (waiterCalled ? cancelCall(tableId) : callWaiter(tableId))} t={t} />
     </GuestTableSubpage>
   }
   if (isTable && view === 'waiter') {
-    return <GuestTableSubpage title={t('waiter_profile')} restaurant={restaurant} tableLabel={tableLabel} backTo={`${tablePath}${location.search}`} darkTheme={darkTheme}>
+    return <GuestTableSubpage title={t('waiter_profile')} restaurant={restaurant} tableLabel={tableLabel} backTo={`${tablePath}${location.search}`} darkTheme={darkTheme} visitEnded={tableVisitEnded} ratingOpen={access.ratingOpen} onFinishRating={access.finishRating}>
       <section className="rounded-2xl border border-border bg-white p-6 text-center">
         {tableWaiter && staffName(tableWaiter) ? <>
           <Avatar staffId={tableWaiter} name={staffName(tableWaiter)} size={96} className="mx-auto block" />
@@ -1717,7 +1724,7 @@ function RestaurantPage({ scope }) {
     </GuestTableSubpage>
   }
   if (isTable && view === 'call-waiter') {
-    return <GuestTableSubpage title={t('welcome_call')} restaurant={restaurant} tableLabel={tableLabel} backTo={`${tablePath}${location.search}`} darkTheme={darkTheme}>
+    return <GuestTableSubpage title={t('welcome_call')} restaurant={restaurant} tableLabel={tableLabel} backTo={`${tablePath}${location.search}`} darkTheme={darkTheme} visitEnded={tableVisitEnded} ratingOpen={access.ratingOpen} onFinishRating={access.finishRating}>
       <div className="rounded-2xl border border-border bg-white p-5 text-center">
         <span className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-primary/10 text-primary"><ConciergeBell size={26} /></span>
         {tableWaiter && staffName(tableWaiter) && <p className="mt-3 text-muted-foreground">{t('your_waiter')}: <b className="text-foreground">{staffName(tableWaiter)}</b></p>}
@@ -1744,11 +1751,12 @@ function RestaurantPage({ scope }) {
           {/* On a phone at a table the banner below already names the restaurant, so the waiter gets this space */}
           <div className="min-w-0 flex-1"><h1 className="truncate text-base font-bold sm:text-xl">{pick(restaurant.name)}</h1><p className="hidden truncate text-sm text-muted-foreground sm:block">{pick(restaurant.cuisine)}</p></div>
           {isTable && <span className="hidden items-center gap-2 rounded-xl bg-primary/10 px-3 py-2 text-sm font-bold text-primary sm:inline-flex"><Utensils size={16} />{t('menu_table')} {tableLabel}</span>}
-          {isTable && access.state !== 'ok' && <Button size="sm" className="shrink-0" onClick={access.confirmTable}>{t('header_seated')}</Button>}
+          {isTable && access.state !== 'ok' && access.state !== 'rate' && <Button size="sm" className="shrink-0" onClick={access.confirmTable}>{t('header_seated')}</Button>}
           {isTable && access.code && <span className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-muted px-3 py-2 text-xs text-muted-foreground">{t('code_share')}: <b className="tabular text-foreground">{access.code}</b></span>}
           <div className="ml-auto flex shrink-0 items-center gap-2 max-sm:gap-1"><UpdatesBell restaurantId={restaurant.id} onOpenDish={isTable ? openItem : setAboutItem} /><GuestThemeToggle dark={darkTheme} onToggle={toggleTheme} /><LangToggle compact /><GuestAccountMenu back={isTable ? `${location.pathname}${location.search}` : null} /></div>
         </div>
       </header>
+      {tableVisitEnded && <p role="status" className="mx-auto mt-4 w-[calc(100%-2rem)] max-w-3xl rounded-xl bg-success-soft p-3 text-sm font-semibold text-success">{t('visit_ended_stay_message')}</p>}
       {isTable && access.state === 'ok' && <GuestLanguageHint />}
       <header className="hidden relative overflow-hidden text-white">
         <img src={restaurant.cover ?? photo(photoOf(restaurant.id), 1400)} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" />
@@ -1901,6 +1909,7 @@ function RestaurantPage({ scope }) {
 
       <ItemSheet item={selected?.item ?? null} editing={selected?.editing} stock={liveStock} canOrder={canOrder} submitting={sendingOrder} onSubmitDish={isTable ? (draft) => sendOrderLines([...cartLines, draft]) : undefined} onClose={() => setSelected(null)} />
       <AboutDishSheet item={aboutItem} onClose={() => setAboutItem(null)} />
+      <RatingDialog open={access.ratingOpen} onClose={access.finishRating} />
       <CartSheet
         open={cartOpen}
         onClose={() => setCartOpen(false)}

@@ -14,6 +14,15 @@ export const orderPill = {
   paid: 'bg-emerald-50 text-emerald-800',
 }
 export const orderTone = { ordering: 'text-sky-600', kitchen: 'text-amber-600', ready: 'text-emerald-600', bill: 'text-rose-600', paid: 'text-emerald-700' }
+export function countKitchenAndReadyOrders(tickets) {
+  let kitchen = 0
+  let ready = 0
+  for (const ticket of tickets) {
+    if (ticket.status === 'ready') ready += 1
+    else if (['pending', 'accepted', 'preparing'].includes(ticket.status)) kitchen += 1
+  }
+  return { kitchen, ready }
+}
 const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)
 
 // Search (Ctrl/⌘ K jumps to it), the way to see the tables, and a new order.
@@ -105,7 +114,8 @@ export function OrderCards({ tables, info, orders, areaLabel, mine, onOpen, canO
             </li>
           )
         }
-        const latest = orders(x.id).at(-1)
+        const tableOrders = orders(x.id)
+        const latest = tableOrders.at(-1)
         return (
           <li key={x.id}>
             <article className="flex h-full flex-col gap-2 rounded-[1rem] bg-white p-5">
@@ -124,6 +134,9 @@ export function OrderCards({ tables, info, orders, areaLabel, mine, onOpen, canO
                   <>
                     <span className="font-mono text-xs">#{latest.id}</span>
                     {latest.createdAt && <span className="tabular">{formatTime(latest.createdAt, lang)}</span>}
+                    <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-semibold text-foreground">
+                      {tableOrders.length === 1 ? t('board_one_active_order') : t('board_many_active_orders').replace('{n}', String(tableOrders.length))}
+                    </span>
                   </>
                 ) : (
                   <span>{t('board_no_orders')}</span>
