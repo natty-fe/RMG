@@ -540,6 +540,7 @@ export const fetchBranches = () => call('/gebeta/branches')
 
 // A guest's place at a table: the QR code's secret and the visit it let them join
 const VISITS = 'gebeta-visits'
+const VISIT_COOKIE = 'gebeta-visit-'
 const visits = () => {
   try {
     return JSON.parse(localStorage.getItem(VISITS)) ?? {}
@@ -547,8 +548,29 @@ const visits = () => {
     return {}
   }
 }
-const saveVisit = (id, value) => localStorage.setItem(VISITS, JSON.stringify({ ...visits(), [id]: value }))
-export const visitFor = (branch, table) => visits()[`${branch}/${table}`] ?? null
+const visitCookieName = (id) => `${VISIT_COOKIE}${encodeURIComponent(id)}`
+const readVisitCookie = (id) => {
+  try {
+    const prefix = `${visitCookieName(id)}=`
+    const item = document.cookie.split('; ').find((cookie) => cookie.startsWith(prefix))
+    return item ? JSON.parse(decodeURIComponent(item.slice(prefix.length))) : null
+  } catch {
+    return null
+  }
+}
+const saveVisit = (id, value) => {
+  localStorage.setItem(VISITS, JSON.stringify({ ...visits(), [id]: value }))
+  try {
+    const secure = window.location.protocol === 'https:' ? '; Secure' : ''
+    document.cookie = `${visitCookieName(id)}=${encodeURIComponent(JSON.stringify(value))}; Path=/; Max-Age=2592000; SameSite=Lax${secure}`
+  } catch {
+    // Keep local storage as the primary store if cookies are unavailable.
+  }
+}
+export const visitFor = (branch, table) => {
+  const id = `${branch}/${table}`
+  return visits()[id] ?? readVisitCookie(id)
+}
 export const rememberVisit = (branch, table, value) => {
   const visit = { ...visitFor(branch, table), ...value }
   saveVisit(`${branch}/${table}`, visit)
