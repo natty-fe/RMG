@@ -998,38 +998,38 @@ body {
 
 .guest-order .guest-table-actions > div {
   gap: 0.5rem;
-  border: 1px solid rgb(255 255 255 / 0.42);
+  border: 1px solid rgb(255 255 255 / 0.72);
   border-radius: 1.75rem;
   padding: 0.4rem;
-  background: rgb(8 11 13 / 0.36);
-  box-shadow: 0 16px 38px -18px rgb(0 0 0 / 0.68), inset 0 1px 0 rgb(255 255 255 / 0.44), inset 0 -1px 0 rgb(255 255 255 / 0.1);
+  background: rgb(235 242 246 / 0.58);
+  box-shadow: 0 14px 34px -20px rgb(15 23 32 / 0.44), inset 0 1px 0 rgb(255 255 255 / 0.82), inset 0 -1px 0 rgb(255 255 255 / 0.22);
   -webkit-backdrop-filter: blur(30px) saturate(190%);
   backdrop-filter: blur(30px) saturate(190%);
 }
 
 .guest-order .guest-table-action {
   min-height: 4.25rem;
-  border: 1px solid rgb(255 255 255 / 0.44) !important;
+  border: 1px solid rgb(255 255 255 / 0.78) !important;
   border-radius: 1.5rem;
-  background: linear-gradient(145deg, rgb(255 255 255 / 0.25), rgb(255 255 255 / 0.08) 38%, rgb(4 7 9 / 0.38)) !important;
-  color: #fff !important;
-  text-shadow: 0 1px 2px rgb(0 0 0 / 0.42);
-  box-shadow: inset 0 1.5px 0 rgb(255 255 255 / 0.62), inset 0 -1px 0 rgb(255 255 255 / 0.08), 0 7px 18px -11px rgb(0 0 0 / 0.75) !important;
+  background: linear-gradient(145deg, rgb(255 255 255 / 0.82), rgb(255 255 255 / 0.55) 48%, rgb(226 234 239 / 0.48)) !important;
+  color: #19392f !important;
+  text-shadow: 0 1px 0 rgb(255 255 255 / 0.62);
+  box-shadow: inset 0 1.5px 0 rgb(255 255 255 / 0.94), inset 0 -1px 0 rgb(255 255 255 / 0.32), 0 7px 18px -12px rgb(20 38 47 / 0.4) !important;
   -webkit-backdrop-filter: blur(24px) saturate(190%);
   backdrop-filter: blur(24px) saturate(190%);
   transition: transform 160ms ease, background 160ms ease, box-shadow 160ms ease;
 }
 
 .guest-order .guest-table-action-icon {
-  background: rgb(255 255 255 / 0.15);
-  color: #fff;
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.48), 0 1px 3px rgb(0 0 0 / 0.24);
+  background: rgb(255 255 255 / 0.62);
+  color: #315c4d;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.92), 0 1px 3px rgb(28 47 53 / 0.12);
 }
 
-.guest-order .guest-icon-orders { background: rgb(96 165 250 / 0.22); color: #93c5fd; }
-.guest-order .guest-icon-menu { background: rgb(52 211 153 / 0.2); color: #6ee7b7; }
-.guest-order .guest-icon-waiter { background: rgb(192 132 252 / 0.2); color: #d8b4fe; }
-.guest-order .guest-icon-bill { background: rgb(251 191 36 / 0.2); color: #fcd34d; }
+.guest-order .guest-icon-orders { background: rgb(96 165 250 / 0.2); color: #2563a8; }
+.guest-order .guest-icon-menu { background: rgb(52 211 153 / 0.2); color: #187653; }
+.guest-order .guest-icon-waiter { background: rgb(192 132 252 / 0.2); color: #7844a8; }
+.guest-order .guest-icon-bill { background: rgb(251 191 36 / 0.24); color: #92600a; }
 
 .guest-order .guest-table-action-label {
   display: block;
@@ -1046,14 +1046,14 @@ body {
 
 .guest-order .guest-table-action:hover:not(:disabled) {
   transform: translateY(-2px);
-  background: linear-gradient(145deg, rgb(255 255 255 / 0.36), rgb(255 255 255 / 0.13) 38%, rgb(4 7 9 / 0.46)) !important;
-  box-shadow: inset 0 1.5px 0 rgb(255 255 255 / 0.76), 0 10px 20px -12px rgb(0 0 0 / 0.82) !important;
+  background: linear-gradient(145deg, rgb(255 255 255 / 0.94), rgb(255 255 255 / 0.68) 48%, rgb(226 234 239 / 0.58)) !important;
+  box-shadow: inset 0 1.5px 0 rgb(255 255 255 / 0.98), 0 10px 20px -12px rgb(20 38 47 / 0.46) !important;
 }
 
 .guest.guest-dark .guest-table-actions > div {
-  border-color: rgb(255 255 255 / 0.3);
-  background: rgb(0 0 0 / 0.4);
-  box-shadow: 0 16px 38px -18px rgb(0 0 0 / 0.95), inset 0 1px 0 rgb(255 255 255 / 0.34), inset 0 -1px 0 rgb(255 255 255 / 0.07);
+  border-color: rgb(255 255 255 / 0.48);
+  background: rgb(31 41 48 / 0.32);
+  box-shadow: 0 14px 34px -20px rgb(0 0 0 / 0.72), inset 0 1px 0 rgb(255 255 255 / 0.52), inset 0 -1px 0 rgb(255 255 255 / 0.12);
 }
 
 .guest.guest-dark .guest-table-actions.fixed {
@@ -1065,15 +1065,16 @@ body {
 }
 
 .guest.guest-dark .guest-table-action {
-  border-color: rgb(255 255 255 / 0.38) !important;
-  background: linear-gradient(145deg, rgb(255 255 255 / 0.22), rgb(255 255 255 / 0.07) 38%, rgb(0 0 0 / 0.5)) !important;
+  border-color: rgb(255 255 255 / 0.58) !important;
+  background: linear-gradient(145deg, rgb(255 255 255 / 0.34), rgb(255 255 255 / 0.2) 48%, rgb(18 26 31 / 0.24)) !important;
   color: #fff !important;
-  box-shadow: inset 0 1.5px 0 rgb(255 255 255 / 0.5), inset 0 -1px 0 rgb(255 255 255 / 0.08), 0 7px 18px -11px rgb(0 0 0 / 0.95) !important;
+  text-shadow: 0 1px 3px rgb(0 0 0 / 0.48);
+  box-shadow: inset 0 1.5px 0 rgb(255 255 255 / 0.68), inset 0 -1px 0 rgb(255 255 255 / 0.14), 0 7px 18px -11px rgb(0 0 0 / 0.68) !important;
 }
 
 .guest.guest-dark .guest-table-action:hover:not(:disabled) {
-  background: linear-gradient(145deg, rgb(255 255 255 / 0.32), rgb(255 255 255 / 0.1) 38%, rgb(0 0 0 / 0.56)) !important;
-  box-shadow: inset 0 1.5px 0 rgb(255 255 255 / 0.66), 0 10px 22px -12px rgb(0 0 0 / 0.98) !important;
+  background: linear-gradient(145deg, rgb(255 255 255 / 0.46), rgb(255 255 255 / 0.28) 48%, rgb(18 26 31 / 0.3)) !important;
+  box-shadow: inset 0 1.5px 0 rgb(255 255 255 / 0.78), 0 10px 22px -12px rgb(0 0 0 / 0.76) !important;
 }
 
 .guest.guest-dark .guest-table-action-icon {

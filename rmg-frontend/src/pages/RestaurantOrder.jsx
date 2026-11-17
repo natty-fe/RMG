@@ -704,7 +704,7 @@ function useNow(on) {
 // The table's running bill on the guest's phone: call the waiter, or pay digitally for the waiter to confirm
 function TableBill({ tableId, restaurant, tableLabel, invoiceFormOpen, setInvoiceFormOpen }) {
   const { t, lang, pick } = useLang()
-  const { billFor, guestPay, guestPayCancel, requestTaxInvoice, settings, tax, tickets } = useStore()
+  const { billFor, guestPay, guestPayCancel, requestTaxInvoice, settings, tax, tickets, menu } = useStore()
   const [paying, setPaying] = useState(false)
   const [paymentHistoryOpen, setPaymentHistoryOpen] = useState(false)
   const [mode, setMode] = useState('full')
@@ -765,6 +765,35 @@ function TableBill({ tableId, restaurant, tableLabel, invoiceFormOpen, setInvoic
     }, Date.now())
   const issuedAt = bill.createdAt ?? bill.created_at ?? firstOrderTime
   const seller = tax?.seller ?? {}
+  const billCategoryDefinitions = [
+    ...defaultCategories,
+    ...additionalCategories.map(([id, name, drink]) => ({ id, name: { en: name }, drink })),
+  ].map((category) => {
+    const configured = settings.categories?.find((entry) => entry.id === category.id)
+    return { ...category, ...configured, name: { ...category.name, ...configured?.name } }
+  })
+  for (const category of settings.categories ?? []) {
+    if (!billCategoryDefinitions.some((entry) => entry.id === category.id)) billCategoryDefinitions.push(category)
+  }
+  const categoryForBillItem = (line) => {
+    const lineName = pick(line.name).trim().toLowerCase()
+    const dish = menu.find((entry) => entry.id === line.itemId)
+      ?? menu.find((entry) => pick(entry.name).trim().toLowerCase() === lineName)
+      ?? menu.find((entry) => lineName.startsWith(`${pick(entry.name).trim().toLowerCase()} (`))
+    const category = billCategoryDefinitions.find((entry) => entry.id === dish?.category)
+    const categoryId = String(dish?.category ?? '').toLowerCase()
+    const categoryName = category?.name ? pick(category.name).toLowerCase() : ''
+    const words = `${categoryId} ${categoryName} ${pick(dish?.name ?? line.name).toLowerCase()}`
+    if (/iced|cold brew|frappe|frappuccino|smoothie/.test(words)) return 'beverages'
+    if (/coffee|espresso|macchiato|latte|cappuccino|americano|mocha|\btea\b|\bchai\b|hot chocolate|hot cocoa|hot[- ]?(drink|beverage)/.test(words)) return 'hot-drinks'
+    if (category?.drink || /drinks?|beverages?|juice|beer|wine|spirits|cocktail/.test(`${categoryId} ${categoryName}`)) return 'beverages'
+    return 'food'
+  }
+  const billItemGroups = [
+    { id: 'food', label: t('menu_foods') },
+    { id: 'beverages', label: t('menu_drinks') },
+    { id: 'hot-drinks', label: t('guest_orders_hot_drinks') },
+  ].map((category) => ({ ...category, items: (bill.items ?? []).map((item, index) => ({ item, index })).filter(({ item }) => categoryForBillItem(item) === category.id) })).filter((category) => category.items.length)
   const taxAmount = Number(breakdown.tax ?? breakdown.vat ?? bill.tax?.tax ?? 0)
   const subtotal = Number(breakdown.net ?? fromCents(due))
   const taxRate = Number(tax?.taxRate ?? tax?.vatRate ?? 15)
@@ -795,19 +824,23 @@ function TableBill({ tableId, restaurant, tableLabel, invoiceFormOpen, setInvoic
           <div className="mb-3 grid grid-cols-[minmax(0,1fr)_3.5rem_auto] gap-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
             <span>{t('menu_dish')}</span><span className="text-center">Qty</span><span className="text-right">{t('c_due')}</span>
           </div>
-          <ul className="divide-y divide-dashed divide-border">
-            {(bill.items ?? []).map((item, index) => {
-              const name = pick(item.name) || t('menu_dish')
-              const qty = Math.max(1, Number(item.qty ?? item.quantity) || 1)
-              const amount = Number(item.price ?? item.total) || 0
-              return (
-              <li key={item.id ?? `${name}-${index}`} className="grid grid-cols-[minmax(0,1fr)_3.5rem_auto] items-start gap-3 py-3 text-sm">
-                <span className="min-w-0"><span className="font-medium">{name}</span>{item.option && <span className="mt-1 block text-xs text-muted-foreground">{pick(item.option)}</span>}{item.extras?.length > 0 && <span className="mt-1 block text-xs text-muted-foreground">{item.extras.map((extra) => `${pick(extra.name)}${Number(extra.price) ? ` (+${formatETB(extra.price, lang)})` : ''}`).join(' · ')}</span>}{Number(item.taxAmount) > 0 && <span className="mt-1 block text-xs text-muted-foreground">{t('vat_line')} {Number(item.taxRate) ? `${item.taxRate}% · ` : ''}{formatETB(item.taxAmount, lang)}</span>}{item.note && <span className="mt-1 block text-xs text-muted-foreground">Note: {item.note}</span>}{item.comped && <span className="mt-1 block text-xs text-muted-foreground">{item.comped}</span>}</span>
-                <span className="text-center text-muted-foreground">{qty}&times;</span>
-                <span className="tabular text-right font-semibold">{formatETB(amount, lang)}</span>
-              </li>
-            )})}
-          </ul>
+          <div className="space-y-4">
+            {billItemGroups.map((group) => <section key={group.id} aria-label={group.label}>
+              <h3 className="mb-1 flex items-center justify-between rounded-lg bg-muted/60 px-3 py-2 text-xs font-bold uppercase tracking-wide text-muted-foreground"><span>{group.label}</span><span className="tabular">{group.items.length}</span></h3>
+              <ul className="divide-y divide-dashed divide-border">
+                {group.items.map(({ item, index }) => {
+                  const name = pick(item.name) || t('menu_dish')
+                  const qty = Math.max(1, Number(item.qty ?? item.quantity) || 1)
+                  const amount = Number(item.price ?? item.total) || 0
+                  return <li key={item.id ?? `${name}-${index}`} className="grid grid-cols-[minmax(0,1fr)_3.5rem_auto] items-start gap-3 py-3 text-sm">
+                    <span className="min-w-0"><span className="font-medium">{name}</span>{item.option && <span className="mt-1 block text-xs text-muted-foreground">{pick(item.option)}</span>}{item.extras?.length > 0 && <span className="mt-1 block text-xs text-muted-foreground">{item.extras.map((extra) => `${pick(extra.name)}${Number(extra.price) ? ` (+${formatETB(extra.price, lang)})` : ''}`).join(' · ')}</span>}{Number(item.taxAmount) > 0 && <span className="mt-1 block text-xs text-muted-foreground">{t('vat_line')} {Number(item.taxRate) ? `${item.taxRate}% · ` : ''}{formatETB(item.taxAmount, lang)}</span>}{item.note && <span className="mt-1 block text-xs text-muted-foreground">Note: {item.note}</span>}{item.comped && <span className="mt-1 block text-xs text-muted-foreground">{item.comped}</span>}</span>
+                    <span className="text-center text-muted-foreground">{qty}&times;</span>
+                    <span className="tabular text-right font-semibold">{formatETB(amount, lang)}</span>
+                  </li>
+                })}
+              </ul>
+            </section>)}
+          </div>
           <dl className="mt-4 space-y-2 border-t border-dashed border-border pt-4 text-sm">
             <div className="flex justify-between gap-3"><dt className="text-muted-foreground">{t('vat_net')}</dt><dd className="tabular">{formatETB(subtotal, lang)}</dd></div>
             {taxAmount > 0 && <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Tax ({taxRate}%){tax?.pricesIncludeVat ? <> &middot; {t('vat_included')}</> : ''}</dt><dd className="tabular">{formatETB(taxAmount, lang)}</dd></div>}
@@ -1388,7 +1421,7 @@ function GuestTableActions({ ordersTo, menuTo, waiterTo, billTo, waiterCalled, c
       <Button as={Link} to={billTo} variant="secondary" className="guest-table-action min-w-0 w-full flex-col gap-1 px-1.5 text-xs sm:text-sm"><span className="guest-table-action-icon guest-icon-bill"><Receipt size={15} /></span><span className="guest-table-action-label">{t('bill_short')}</span></Button>
       <div ref={waiterMenuRef} className="relative min-w-0">
         <Button type="button" aria-haspopup="menu" aria-expanded={waiterMenuOpen} onClick={() => setWaiterMenuOpen((open) => !open)} variant="secondary" className="guest-table-action min-w-0 w-full flex-col gap-1 px-1.5 text-xs sm:text-sm"><span className="guest-table-action-icon guest-icon-waiter"><UserRound size={15} /></span><span className="guest-table-action-label">{t('waiter_menu')}</span></Button>
-        {waiterMenuOpen && <div role="menu" className="guest-waiter-menu glass absolute inset-x-0 bottom-[calc(100%+0.6rem)] z-50 grid min-w-44 gap-1 rounded-2xl p-2 text-foreground">
+        {waiterMenuOpen && <div role="menu" className="guest-waiter-menu glass absolute right-0 bottom-[calc(100%+0.6rem)] z-50 grid w-max min-w-48 max-w-[calc(100vw-2rem)] gap-1 rounded-2xl p-2 text-foreground">
           <Button as={Link} to={waiterTo} role="menuitem" variant="ghost" className="guest-waiter-option min-h-12 w-full justify-start px-3 text-sm"><UserRound size={17} />{t('waiter_profile')}</Button>
           <Button type="button" role="menuitem" disabled={!canCall} onClick={() => { onCallToggle(); setWaiterMenuOpen(false) }} variant="ghost" className="guest-waiter-option min-h-12 w-full justify-start px-3 text-sm"><ConciergeBell size={17} />{waiterCalled ? t('waiter_cancel') : t('welcome_call')}</Button>
         </div>}
