@@ -100,7 +100,7 @@ export function sideItemsFor(session) {
   if (roleSet.has('manager')) {
     return [
       { to: '/staff/apps', label: 'm_dashboard', icon: LayoutDashboard },
-      ...liveAppsFor(session).map((app) => ({
+      ...liveAppsFor(session).filter((app) => app.id !== 'cashier').map((app) => ({
         to: app.id === 'cashier' ? `${app.route}?filter=open` : app.route,
         label: app.label,
         icon: app.icon,

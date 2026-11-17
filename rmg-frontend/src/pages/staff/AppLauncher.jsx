@@ -41,7 +41,7 @@ function AppTile({ app, compact }) {
 export default function AppLauncher() {
   const { t, lang } = useLang()
   const session = getSession()
-  const apps = appsFor(session)
+  const apps = appsFor(session).filter((app) => !(session.roles.includes('manager') && app.id === 'cashier'))
   const location = useLocation()
   // Apps in the bottom bar: straight to the list, every time it is tapped
   useEffect(() => {

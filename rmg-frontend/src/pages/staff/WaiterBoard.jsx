@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { Search, LayoutGrid, Map as MapIcon, ChevronRight, BellRing, PlusCircle, CircleSlash } from 'lucide-react'
+import { Search, ChevronRight, BellRing, PlusCircle, CircleSlash } from 'lucide-react'
 import { useLang, formatETB } from '../../lib/i18n'
 import { formatTime } from '../../lib/dates'
 
@@ -60,8 +60,7 @@ export function BoardToolbar({ query, setQuery, mode, setMode, onNew }) {
       <div className="mb-1 flex flex-wrap items-center gap-2">
         <div role="tablist" aria-label={t('fp_view')} className="flex gap-1 rounded-[0.75rem] border border-border bg-white p-1">
           {[
-            ['cards', t('board_cards'), LayoutGrid],
-            ['floor', t('fp_floor'), MapIcon],
+            ['cards', t('board_cards'), null],
             ['unavailable', t('na_tab'), CircleSlash],
           ].map(([id, label, Icon]) => (
             <button
@@ -71,7 +70,7 @@ export function BoardToolbar({ query, setQuery, mode, setMode, onNew }) {
               onClick={() => setMode(id)}
               className={`board-view inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-[0.5rem] px-2.5 text-sm sm:gap-2 sm:px-3 ${mode === id ? 'font-semibold' : 'text-muted-foreground hover:text-foreground'}`}
             >
-              <Icon size={17} aria-hidden="true" />
+              {Icon && <Icon size={17} aria-hidden="true" />}
               {label}
             </button>
           ))}
