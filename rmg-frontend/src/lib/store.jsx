@@ -295,9 +295,16 @@ export function StoreProvider({ children }) {
     if (!svc || !Array.isArray(svc.tickets)) return
     const latest = load()
     const waiter = svc.waiter ?? null
+    const session = getSession()
     if (waiter) setStaffProfile(waiter)
     const profiles = waiter?.id && Object.hasOwn(waiter, 'photo')
-      ? { ...latest.profiles, [waiter.id]: { ...latest.profiles?.[waiter.id], name: waiter.name, roles: waiter.roles, photo: waiter.photo || null } }
+      ? { ...latest.profiles, [waiter.id]: {
+        ...latest.profiles?.[waiter.id],
+        name: waiter.name,
+        roles: waiter.roles,
+        // Ignore an older service response for the signed-in waiter's own photo.
+        photo: waiter.id === session?.id && Object.hasOwn(session, 'photo') ? session.photo : waiter.photo || null,
+      } }
       : latest.profiles
     const next = { ...latest, tickets: svc.tickets, bills: svc.bills, requests: svc.requests, profiles, guestWaiter: waiter, ...(svc.tax && { tax: svc.tax }) }
     localStorage.setItem(KEY, JSON.stringify(next))
