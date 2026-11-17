@@ -123,7 +123,13 @@ async function startRecovery(body: Record<string, unknown>, req: Request) {
   await recordAttempt(req, email, 'recovery')
   const found = await activeManagerByEmail(email)
   if (!found) return genericRecovery
-  await createChallenge(String(found.person.user_id), email, 'recovery')
+  try {
+    await createChallenge(String(found.person.user_id), email, 'recovery')
+  } catch (error) {
+    // Keep delivery/configuration failures from making valid addresses distinguishable
+    // from addresses without a manager account.
+    console.error('Manager password recovery email could not be sent:', error)
+  }
   return genericRecovery
 }
 async function finishRecovery(body: Record<string, unknown>) {
