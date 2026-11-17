@@ -1443,9 +1443,9 @@ function RatingDialog({ open, onClose }) {
 function PartyCodeBanner({ code, className = '', inHeader = false }) {
   const { t } = useLang()
   if (!code) return null
-  return <section aria-label={t('code_share')} className={`guest-table-code ${inHeader ? 'guest-table-code-in-header mx-auto flex w-full max-w-3xl items-center justify-between gap-3 border-x-0 border-b-0 px-4 py-2 shadow-none sm:px-6' : 'sticky top-14 z-30 mx-auto flex w-[calc(100%-2rem)] max-w-3xl items-center justify-between gap-4 rounded-2xl px-4 py-3 shadow-md sm:px-6'} ${className}`}>
-    <div className="min-w-0"><p className="text-xl font-extrabold sm:text-2xl">{t('code_share')}</p><p className="mt-1 text-sm font-semibold">{t('code_share_d')}</p><p className="mt-1 text-xs leading-5 opacity-80">{t('guest_leave_message')}</p></div>
-    <span className="guest-table-code-value tabular shrink-0 rounded-xl px-4 py-2 text-4xl font-black tracking-[0.2em] sm:text-5xl" aria-label={`${t('code_share')} ${code}`}>{code}</span>
+  return <section aria-label={t('code_share')} className={`guest-table-code ${inHeader ? 'guest-table-code-in-header mx-auto flex w-full max-w-3xl items-center justify-between gap-2 border-x-0 border-b-0 px-3 py-1.5 shadow-none sm:px-6' : 'sticky top-14 z-30 mx-auto flex w-[calc(100%-2rem)] max-w-3xl items-center justify-between gap-3 rounded-2xl px-3 py-2 shadow-md sm:px-5'} ${className}`}>
+    <div className="min-w-0"><p className="text-xs font-extrabold leading-tight sm:text-sm">{t('code_share')}</p><p className="mt-0.5 text-[11px] font-medium leading-tight sm:text-xs">{t('code_share_d')}</p></div>
+    <span className="guest-table-code-value tabular shrink-0 rounded-lg px-2.5 py-1 text-2xl font-black tracking-[0.16em] sm:px-3 sm:text-3xl" aria-label={`${t('code_share')} ${code}`}>{code}</span>
   </section>
 }
 
