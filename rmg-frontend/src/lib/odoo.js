@@ -547,7 +547,10 @@ const visits = () => {
 }
 const saveVisit = (id, value) => localStorage.setItem(VISITS, JSON.stringify({ ...visits(), [id]: value }))
 export const visitFor = (branch, table) => visits()[`${branch}/${table}`] ?? null
-export const rememberVisit = (branch, table, value) => saveVisit(`${branch}/${table}`, { ...visitFor(branch, table), ...value })
+export const rememberVisit = (branch, table, value) => {
+  const visit = { ...visitFor(branch, table), ...value }
+  saveVisit(`${branch}/${table}`, visit)
+}
 export const forgetVisit = (branch, table) => saveVisit(`${branch}/${table}`, { secret: visitFor(branch, table)?.secret, visit: null, code: null })
 export const joinTable = (branch, table, code) => {
   const v = visitFor(branch, table)

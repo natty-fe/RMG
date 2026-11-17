@@ -217,12 +217,12 @@ function TablePanel({ table, startAdding = false, onClose, onPay, onMove }) {
           </h2>
           <p className={`flex flex-wrap items-center gap-x-2 text-sm font-bold ${statusStyle[status].text}`}>
             <span className={`h-2 w-2 rounded-full ${statusStyle[status].dot}`} /> {t(`tstat_${status}`)}
-            {table.code && (
-              <span className="font-semibold text-muted-foreground">
-                · {t('code_share')} <b className="tabular">{table.code}</b>
-              </span>
-            )}
           </p>
+          {table.code && <div className="mt-2 rounded-xl border border-primary/20 bg-primary/5 px-3 py-2">
+            <p className="text-xs font-semibold text-muted-foreground">{t('code_share')}</p>
+            <p className="tabular text-2xl font-black tracking-[0.2em] text-primary">{table.code}</p>
+            <p className="text-xs text-muted-foreground">{t('code_share_d')}</p>
+          </div>}
         </div>
         <button onClick={onClose} aria-label={t('fp_close')} className="grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-full hover:bg-black/5">
           <X size={22} />

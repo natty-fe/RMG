@@ -30,51 +30,18 @@ export function Stage({ back, table = false, children }) {
   )
 }
 
-// Others at this table have ordered, so this phone needs the table's code to join them
-export function TableCode({ tableLabel, onJoin, waiterCalled = false, canCall = true, onCallToggle, expired = false }) {
+export function VisitExpired({ tableLabel, waiterCalled = false, canCall = true, onCallToggle }) {
   const { t } = useLang()
-  const [code, setCode] = useState('')
-  const [wrong, setWrong] = useState(false)
   const [calling, setCalling] = useState(false)
   const [callError, setCallError] = useState('')
   return (
     <Stage table>
       <div className="mt-8 grid h-14 w-14 place-items-center rounded-full bg-muted text-xl font-bold text-foreground"><span aria-hidden="true">#</span></div>
       <p className="mt-3 rounded-full bg-primary/10 px-3 py-1 text-sm font-semibold text-primary">{t('menu_table')} {tableLabel}</p>
-      {expired ? (
-        <div className="mt-7 w-full">
-          <h1 className="font-display text-2xl font-bold">{t('visit_expired_title')}</h1>
-          <p className="mt-2 text-muted-foreground">{t('visit_expired_sub')}</p>
-        </div>
-      ) : <form
-        className="mt-7 w-full"
-        onSubmit={async (e) => {
-          e.preventDefault()
-          setWrong((await onJoin(code)) === 'wrong')
-          setCode('')
-        }}
-      >
-        <h1 className="font-display text-2xl font-bold">{t('code_title')}</h1>
-        <p className="mt-2 text-muted-foreground">{t('code_sub')}</p>
-        <input
-          autoFocus
-          inputMode="numeric"
-          maxLength={4}
-          aria-label={t('code_title')}
-          aria-invalid={wrong}
-          value={code}
-          onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
-          className="tabular mt-5 h-14 w-full rounded-xl border border-border bg-white text-center text-2xl tracking-[0.4em] text-foreground outline-none focus:border-primary"
-        />
-        {wrong && (
-          <p role="alert" className="mt-2 text-sm font-semibold text-primary">
-            {t('code_wrong')}
-          </p>
-        )}
-        <Button type="submit" size="lg" className="mt-4 w-full" disabled={code.length < 4}>
-          {t('code_join')}
-        </Button>
-      </form>}
+      <div className="mt-7 w-full">
+        <h1 className="font-display text-2xl font-bold">{t('visit_expired_title')}</h1>
+        <p className="mt-2 text-muted-foreground">{t('visit_expired_sub')}</p>
+      </div>
       {onCallToggle && (
         <div className="mt-5 w-full border-t border-border pt-4">
           {waiterCalled && <p role="status" className="mb-2 text-sm font-semibold text-success">{t('waiter_called')}</p>}
@@ -99,6 +66,27 @@ export function TableCode({ tableLabel, onJoin, waiterCalled = false, canCall = 
       )}
     </Stage>
   )
+}
+
+export function TableCode({ tableLabel, onJoin }) {
+  const { t } = useLang()
+  const [code, setCode] = useState('')
+  const [wrong, setWrong] = useState(false)
+  return <Stage table>
+    <div className="mt-8 grid h-14 w-14 place-items-center rounded-full bg-primary/10 text-xl font-bold text-primary">{tableLabel}</div>
+    <form className="mt-7 w-full" onSubmit={async (event) => {
+      event.preventDefault()
+      const result = await onJoin(code)
+      setWrong(result === 'wrong')
+      setCode('')
+    }}>
+      <h1 className="font-display text-2xl font-bold">{t('code_title')}</h1>
+      <p className="mt-2 text-muted-foreground">{t('code_sub')}</p>
+      <input autoFocus inputMode="numeric" maxLength={4} aria-label={t('code_title')} aria-invalid={wrong} value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, ''))} className="tabular mt-5 h-16 w-full rounded-xl border border-border bg-white text-center text-3xl font-bold tracking-[0.45em] text-foreground outline-none focus:border-primary" />
+      {wrong && <p role="alert" className="mt-2 text-sm font-semibold text-primary">{t('code_wrong')}</p>}
+      <Button type="submit" size="lg" className="mt-4 w-full" disabled={code.length !== 4}>{t('code_join')}</Button>
+    </form>
+  </Stage>
 }
 
 // A QR scan starts a table visit only after the guest confirms they are seated here.

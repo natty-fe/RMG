@@ -2,9 +2,8 @@
 
 * **Table visits.** The QR code on a table carries a long secret, so table addresses can't be guessed.
   Scanning it joins the table's current visit and gives the phone a visit token, which every guest
-  action needs. Once a table has an order, a new phone also needs the table's 4-digit code (shown to
-  the guests already seated and to staff). Clearing the table ends the visit, so a photo of the QR
-  code taken yesterday can't add to tonight's bill.
+  action needs. The first guest receives a four-digit party code; later guests need it to join.
+  Clearing the table ends the visit and its code.
 * **Rate limits.** Counted in the database so every Odoo worker shares them.
 * **Trusted devices and PINs.** A manager marks a shared tablet as trusted. On it, staff switch
   user with their PIN; a PIN is useless on any other device. A device unused for 180 days has to be
@@ -129,7 +128,7 @@ class RestaurantTable(models.Model):
 
     gebeta_secret = fields.Char('QR secret', copy=False, default=lambda self: secrets.token_urlsafe(16), help='In the table’s QR code')
     gebeta_visit = fields.Char('Current visit', copy=False, index=True)
-    gebeta_visit_code = fields.Char('Table code', copy=False, help='Lets another phone join a table that has already ordered')
+    gebeta_visit_code = fields.Char('Party join code', copy=False)
     gebeta_visit_at = fields.Datetime('Visit started', copy=False)
     gebeta_visit_state = fields.Selection([('active', 'Active'), ('closing', 'Freed')], default='active', copy=False)
     gebeta_freed_at = fields.Datetime('Visit freed at', copy=False)

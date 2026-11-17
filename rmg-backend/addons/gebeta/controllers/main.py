@@ -5,7 +5,7 @@ own site at /odoo/gebeta/..., so Odoo's session cookie is first-party.
 
 Permissions are decided here and in the models, never in the browser:
 * anyone (guests scanning a table QR code) may read a branch's areas and tables;
-* signed-in staff also get the waiter assignments, the staff list and each table's code;
+* signed-in staff also get waiter assignments, the staff list and active table party codes;
 * only managers get each table's QR secret, which they print on the table's card;
 * waiters, kitchen and cashiers may only mark tables for cleaning or clean again;
 * managers may change everything on their own branch's floor.
@@ -90,18 +90,19 @@ def _floor(config, user=None, guest_table=None):
             data['assignments'].setdefault(t.gebeta_waiter_id.gebeta_staff_id, []).append(t.gebeta_key)
         data['staff'] = request.env['res.users'].gebeta_directory(config)
         data['stations'] = config.gebeta_station_map()
-        # Staff read out the table's code; managers print its QR secret
+        # Managers print each table's QR secret
         manager = 'manager' in user.gebeta_roles()
         by_key = {t.gebeta_key: t for t in tables if t.gebeta_key}
         for t in data['tables']:
             record = by_key[t['id']]
-            t['code'] = record.gebeta_visit_code or None
             if manager:
                 # Older Odoo databases may not have passed through the table-secret migration.
                 # Give those tables a stable secret before rendering their QR codes.
                 if not record.gebeta_secret:
                     record.sudo().write({'gebeta_secret': secrets.token_urlsafe(16)})
                 t['secret'] = record.gebeta_secret
+            if record.gebeta_visit and record.gebeta_visit_state == 'active':
+                t['code'] = record.gebeta_visit_code
     elif guest_table and guest_table.gebeta_waiter_id:
         # A guest gets only the profile of the waiter assigned to their own table.
         waiter = guest_table.sudo().gebeta_waiter_id

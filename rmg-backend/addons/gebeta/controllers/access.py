@@ -15,9 +15,8 @@ class GebetaAccess(http.Controller):
     # --- Guests ----------------------------------------------------------------------------------
     @http.route('/gebeta/table/join', type='json', auth='public', methods=['POST'], csrf=False)
     @public_input
-    def join(self, branch, table, secret=None, code=None, visit=None):
-        """A phone scanned the table's QR code. Answers with its visit, or `needCode` if the table
-        already has an order and this phone isn't part of it."""
+    def join(self, branch, table, secret=None, visit=None, code=None):
+        """A phone scanned the table's QR code and joins its current visit."""
         ip = client_ip()
         _hit(f'join:{ip}', 120, 600)
         config = _branch(branch)
@@ -40,22 +39,13 @@ class GebetaAccess(http.Controller):
             }
         if not same(t.gebeta_secret, secret):
             raise AccessError(_('This QR code isn’t valid. Ask your waiter.'))
-        returning_guest = closing and same(t.gebeta_visit, visit) and t.gebeta_visit_visible(visit)
-        if returning_guest:
-            return {
-                'visit': t.gebeta_visit,
-                'code': t.gebeta_visit_code,
-                'closing': True,
-                'service': config.gebeta_service(staff=False, table=t, tickets=[]),
-            }
-        takeover = closing
+        existing_visit = bool(t.gebeta_visit)
         expired = bool(t.gebeta_visit_at and fields.Datetime.now() - t.gebeta_visit_at > VISIT_MAX_AGE and not reserved)
-        mismatched_existing_visit = bool(not expired and t.gebeta_visit and visit and not same(t.gebeta_visit, visit))
         if closing or expired:
             # A new seated party replaces the previous visit immediately. Its open work
             # remains in the staff history, but the new guest gets a separate bill.
             t.gebeta_end_visit()
-            takeover = True
+            existing_visit = False
         same_visit = same(t.gebeta_visit, visit)
         visit_age = fields.Datetime.now() - t.gebeta_visit_at if t.gebeta_visit_at else None
         if same_visit and visit_age and (visit_age <= timedelta(hours=6) or reserved):
@@ -65,11 +55,11 @@ class GebetaAccess(http.Controller):
                 'service': config.gebeta_service(staff=False, table=t, tickets=[]),
             }
         t.gebeta_open_visit()
-        if (reserved or mismatched_existing_visit) and not takeover:
+        if existing_visit:
             if not code:
                 return {'needCode': True}
             _hit(f'code:{t.id}:{ip}', 8, 600)
-            if not same(t.gebeta_visit_code, code):
+            if not same(t.gebeta_visit_code, str(code).strip()):
                 return {'needCode': True, 'wrong': True}
         return {
             'visit': t.gebeta_visit,
