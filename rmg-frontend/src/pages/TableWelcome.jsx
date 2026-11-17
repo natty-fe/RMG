@@ -115,21 +115,34 @@ export function TableConfirm({ tableLabel, onContinue, onBrowse }) {
 }
 
 // Shown after a table QR visit has been verified, so the guest can find the language switch.
-export function GuestLanguageHint() {
+export function GuestLanguageHint({ onLeave }) {
   const { t } = useLang()
+  const [confirmLeave, setConfirmLeave] = useState(false)
   const [visible, setVisible] = useState(() => {
     try { return sessionStorage.getItem('rmg-language-hint-dismissed') !== '1' } catch { return true }
   })
   if (!visible) return null
-  const dismiss = () => {
+  const dismissHint = () => {
     try { sessionStorage.setItem('rmg-language-hint-dismissed', '1') } catch { /* Keep the hint dismissible without storage. */ }
     setVisible(false)
   }
   return (
-    <div className="mx-auto mt-3 flex max-w-[1600px] items-start gap-3 px-4 sm:px-6" role="status">
-      <p lang="am" dir="auto" className="flex-1 rounded-xl border border-primary/20 bg-primary/5 px-3 py-2 text-sm text-foreground">{t('guest_language_hint_am')}</p>
-      <button type="button" onClick={dismiss} aria-label={t('dismiss')} className="inline-flex min-h-10 shrink-0 items-center gap-1 rounded-xl border border-border bg-card px-3 text-sm text-muted-foreground hover:bg-muted"><X size={15} aria-hidden="true" />{t('dismiss')}</button>
-    </div>
+    <>
+      <div className="mx-auto mt-3 flex max-w-[1600px] items-start gap-3 px-4 sm:px-6" role="status">
+        <p lang="am" dir="auto" className="flex-1 rounded-xl border border-primary/20 bg-primary/5 px-3 py-2 text-sm text-foreground">{t('guest_language_hint_am')}</p>
+        <button type="button" onClick={() => setConfirmLeave(true)} aria-label={t('dismiss')} className="inline-flex min-h-10 shrink-0 items-center gap-1 rounded-xl border border-border bg-card px-3 text-sm text-muted-foreground hover:bg-muted"><X size={15} aria-hidden="true" />{t('dismiss')}</button>
+      </div>
+      {confirmLeave && <div className="fixed inset-0 z-[100] grid place-items-center bg-black/50 p-4" onClick={(event) => { if (event.target === event.currentTarget) setConfirmLeave(false) }}>
+        <section role="alertdialog" aria-modal="true" aria-labelledby="guest-leave-title" aria-describedby="guest-leave-message" className="w-full max-w-sm rounded-2xl border border-border bg-card p-5 text-foreground shadow-2xl">
+          <h2 id="guest-leave-title" className="font-display text-xl font-bold">{t('guest_leave_title')}</h2>
+          <p id="guest-leave-message" className="mt-2 text-sm leading-6 text-muted-foreground">{t('guest_leave_message')}</p>
+          <div className="mt-5 grid grid-cols-2 gap-2">
+            <Button variant="secondary" onClick={() => setConfirmLeave(false)}>{t('guest_leave_stay')}</Button>
+            <Button variant="dark" onClick={() => { dismissHint(); onLeave?.() }}>{t('guest_leave_confirm')}</Button>
+          </div>
+        </section>
+      </div>}
+    </>
   )
 }
 

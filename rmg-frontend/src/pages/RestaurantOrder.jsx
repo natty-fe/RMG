@@ -1854,7 +1854,10 @@ function RestaurantPage({ scope }) {
       </header>
       {tableVisitEnded && <p role="status" className="mx-auto mt-4 w-[calc(100%-2rem)] max-w-3xl rounded-xl bg-success-soft p-3 text-sm font-semibold text-success">{t('visit_ended_stay_message')}</p>}
       {isTable && access.partyCode && <PartyCodeBanner code={access.partyCode} className="mt-2" />}
-      {isTable && access.state === 'ok' && <GuestLanguageHint />}
+      {isTable && access.state === 'ok' && <GuestLanguageHint onLeave={() => {
+        forgetVisit(restaurantId, tableId)
+        navigate('/order', { replace: true })
+      }} />}
       <header className="hidden relative overflow-hidden text-white">
         <img src={restaurant.cover ?? photo(photoOf(restaurant.id), 1400)} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" />
         <div className={`absolute inset-0 bg-gradient-to-br opacity-80 ${restaurant.tone}`} aria-hidden="true" />
