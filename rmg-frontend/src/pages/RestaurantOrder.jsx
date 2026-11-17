@@ -2045,8 +2045,7 @@ function RestaurantPage({ scope }) {
   )
 }
 
-// The site's footer links lead off the page, so a guest who scanned a table's QR code doesn't get it
 export default function RestaurantOrder() {
   const { tableId } = useParams()
-  return <><RestaurantOrderPage />{!tableId && <PublicFooter />}</>
+  return <><RestaurantOrderPage /><PublicFooter tableGuest={Boolean(tableId)} /></>
 }

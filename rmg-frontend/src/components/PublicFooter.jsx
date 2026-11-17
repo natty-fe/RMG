@@ -2,7 +2,7 @@ import { ArrowUp, ArrowUpRight, BriefcaseBusiness, Camera, Mail, Music2, Send } 
 import { Logo } from './ui'
 import { useLang } from '../lib/i18n'
 
-export default function PublicFooter({ staff = false, standalone = false }) {
+export default function PublicFooter({ staff = false, standalone = false, tableGuest = false }) {
   const { t } = useLang()
   const infoPath = (slug) => standalone ? `/${slug}` : staff ? `/staff/${slug}` : `/${slug}`
   const marketingUrl = import.meta.env.VITE_MARKETING_URL || (import.meta.env.DEV ? 'http://localhost:5180' : 'https://rmg-wuk3.vercel.app')
@@ -16,7 +16,7 @@ export default function PublicFooter({ staff = false, standalone = false }) {
   ]
 
   return (
-    <footer className={`site-footer mt-auto border-t ${staff ? 'pb-24 lg:pb-0' : ''}`}>
+    <footer className={`site-footer mt-auto border-t ${staff || tableGuest ? 'pb-24 lg:pb-0' : ''}`}>
       <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10">
         <div className="grid gap-6 sm:grid-cols-[1fr_auto] sm:items-center">
           <div>
