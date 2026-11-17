@@ -22,6 +22,8 @@ class GebetaAccess(http.Controller):
         config = _branch(branch)
         config.gebeta_lock_branch()
         t = _table(config, table, staff=False)
+        request.env.cr.execute('SELECT id FROM restaurant_table WHERE id = %s FOR UPDATE', [t.id])
+        t.invalidate_recordset()
         closing = t.gebeta_visit_state == 'closing'
         busy = t.gebeta_busy()
         reserved = t.gebeta_visit_reserved()

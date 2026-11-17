@@ -101,7 +101,7 @@ def _floor(config, user=None, guest_table=None):
                 if not record.gebeta_secret:
                     record.sudo().write({'gebeta_secret': secrets.token_urlsafe(16)})
                 t['secret'] = record.gebeta_secret
-            if record.gebeta_visit and record.gebeta_visit_state == 'active':
+            if record.gebeta_visit_code and record.gebeta_status == 'available':
                 t['code'] = record.gebeta_visit_code
     elif guest_table and guest_table.gebeta_waiter_id:
         # A guest gets only the profile of the waiter assigned to their own table.
@@ -248,7 +248,11 @@ class GebetaController(http.Controller):
                     others_changed = any(before.get(k) != t.get(k) for k in ('name', 'area', 'seats', 'shape', 'x', 'y', 'w', 'h'))
                     if others_changed or t.get('service') not in STAFF_SERVICE or before['service'] not in STAFF_SERVICE:
                         raise AccessError(_('Only a manager can change this table.'))
-                    existing.write({'gebeta_status': t.get('service') or 'available'})
+                    previous_service = existing.gebeta_status
+                    next_service = t.get('service') or 'available'
+                    existing.write({'gebeta_status': next_service})
+                    if previous_service == 'cleaning' and next_service == 'available':
+                        existing.gebeta_prepare_next_visit()
                     return
                 floor = floor_by_key(t.get('area'))
                 if not floor:
@@ -266,7 +270,10 @@ class GebetaController(http.Controller):
                 else:
                     vals['gebeta_placed'] = False
                 if existing:
+                    previous_service = existing.gebeta_status
                     existing.write(vals)
+                    if previous_service == 'cleaning' and vals['gebeta_status'] == 'available':
+                        existing.gebeta_prepare_next_visit()
                 else:
                     Table.create({**vals, 'gebeta_key': t['id'], 'gebeta_secret': secrets.token_urlsafe(16)})
             attempt(save_table, _('Table %s', t.get('name') or t.get('id')))

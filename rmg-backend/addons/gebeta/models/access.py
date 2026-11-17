@@ -157,7 +157,7 @@ class RestaurantTable(models.Model):
         if not self.gebeta_visit or stale:
             self.write({
                 'gebeta_visit': secrets.token_urlsafe(16),
-                'gebeta_visit_code': f'{secrets.randbelow(10000):04d}',
+                'gebeta_visit_code': self.gebeta_visit_code if not self.gebeta_visit else f'{secrets.randbelow(10000):04d}',
                 'gebeta_visit_at': fields.Datetime.now(),
                 'gebeta_visit_state': 'active',
                 'gebeta_freed_at': False,
@@ -165,6 +165,20 @@ class RestaurantTable(models.Model):
 
     def gebeta_end_visit(self):
         self.write({'gebeta_visit': False, 'gebeta_visit_code': False, 'gebeta_visit_at': False, 'gebeta_visit_state': 'active', 'gebeta_freed_at': False})
+
+    def gebeta_prepare_next_visit(self):
+        """End the old visit and give the freshly cleaned table a new party code."""
+        self.ensure_one()
+        code = f'{secrets.randbelow(10000):04d}'
+        while self.gebeta_visit_code and code == self.gebeta_visit_code:
+            code = f'{secrets.randbelow(10000):04d}'
+        self.write({
+            'gebeta_visit': False,
+            'gebeta_visit_code': code,
+            'gebeta_visit_at': False,
+            'gebeta_visit_state': 'active',
+            'gebeta_freed_at': False,
+        })
 
     def gebeta_close_visit(self):
         self.ensure_one()
