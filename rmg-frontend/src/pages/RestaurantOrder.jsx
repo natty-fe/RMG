@@ -1448,7 +1448,7 @@ function PartyCodeBanner({ code, className = '', inHeader = false }) {
   const { t } = useLang()
   if (!code) return null
   return <section aria-label={t('code_share')} className={`guest-table-code ${inHeader ? 'guest-table-code-in-header mx-auto flex w-full max-w-3xl items-center justify-between gap-3 border-x-0 border-b-0 px-4 py-2 shadow-none sm:px-6' : 'sticky top-14 z-30 mx-auto flex w-[calc(100%-2rem)] max-w-3xl items-center justify-between gap-4 rounded-2xl px-4 py-3 shadow-md sm:px-6'} ${className}`}>
-    <div className="min-w-0"><p className="text-xl font-extrabold sm:text-2xl">{t('code_share')}</p><p className="mt-1 text-sm font-semibold">{t('code_share_d')}</p></div>
+    <div className="min-w-0"><p className="text-xl font-extrabold sm:text-2xl">{t('code_share')}</p><p className="mt-1 text-sm font-semibold">{t('code_share_d')}</p><p className="mt-1 text-xs leading-5 opacity-80">{t('guest_leave_message')}</p></div>
     <span className="guest-table-code-value tabular shrink-0 rounded-xl px-4 py-2 text-4xl font-black tracking-[0.2em] sm:text-5xl" aria-label={`${t('code_share')} ${code}`}>{code}</span>
   </section>
 }
@@ -1501,6 +1501,15 @@ function RestaurantPage({ scope }) {
   const isTable = Boolean(tableId)
   const isDemo = backendOn ? Boolean(restaurant) : restaurant?.id === demoRestaurantId
   const access = useTableAccess(restaurantId, tableId)
+  useEffect(() => {
+    if (!isTable || !['ok', 'closing'].includes(access.state)) return undefined
+    const confirmLeave = (event) => {
+      event.preventDefault()
+      event.returnValue = ' '
+    }
+    window.addEventListener('beforeunload', confirmLeave)
+    return () => window.removeEventListener('beforeunload', confirmLeave)
+  }, [isTable, access.state])
   useEffect(() => {
     if (!isTable || visitMoved?.branch !== restaurantId || visitMoved.from !== tableId || !visitMoved.to) return
     const visit = visitFor(restaurantId, tableId)
@@ -1854,10 +1863,7 @@ function RestaurantPage({ scope }) {
       </header>
       {tableVisitEnded && <p role="status" className="mx-auto mt-4 w-[calc(100%-2rem)] max-w-3xl rounded-xl bg-success-soft p-3 text-sm font-semibold text-success">{t('visit_ended_stay_message')}</p>}
       {isTable && access.partyCode && <PartyCodeBanner code={access.partyCode} className="mt-2" />}
-      {isTable && access.state === 'ok' && <GuestLanguageHint onLeave={() => {
-        forgetVisit(restaurantId, tableId)
-        navigate('/order', { replace: true })
-      }} />}
+      {isTable && access.state === 'ok' && <GuestLanguageHint />}
       <header className="hidden relative overflow-hidden text-white">
         <img src={restaurant.cover ?? photo(photoOf(restaurant.id), 1400)} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" />
         <div className={`absolute inset-0 bg-gradient-to-br opacity-80 ${restaurant.tone}`} aria-hidden="true" />
