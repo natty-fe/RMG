@@ -121,6 +121,12 @@ const demoState = () => ({
 })
 
 const initialState = () => (backendOn ? emptyState() : demoState())
+const isRecord = (value) => value != null && typeof value === 'object' && !Array.isArray(value)
+const asRecord = (value, fallback = {}) => isRecord(value) ? value : fallback
+const asArray = (value, fallback = []) => Array.isArray(value) ? value : fallback
+const asAssignments = (value, fallback = {}) => isRecord(value)
+  ? Object.fromEntries(Object.entries(value).map(([id, tables]) => [id, asArray(tables)]))
+  : fallback
 
 function load() {
   try {
@@ -132,7 +138,21 @@ function load() {
       ...dish,
       story: dish.story ?? seedStories.get(dish.id) ?? { en: '', am: '' },
     })) ?? fresh.menu
-    return { ...fresh, ...saved, menu, settings: { ...fresh.settings, ...saved.settings }, stock: { ...fresh.stock, ...saved.stock } }
+    const merged = { ...fresh, ...saved, menu, settings: { ...fresh.settings, ...asRecord(saved.settings) }, stock: { ...fresh.stock, ...asRecord(saved.stock) } }
+    return {
+      ...merged,
+      branches: asArray(merged.branches),
+      tickets: asArray(merged.tickets),
+      bills: asArray(merged.bills),
+      requests: asArray(merged.requests),
+      tables: asArray(merged.tables),
+      areas: asArray(merged.areas),
+      ingredients: asArray(merged.ingredients),
+      assignments: asAssignments(merged.assignments),
+      drafts: asRecord(merged.drafts),
+      stations: asRecord(merged.stations),
+      profiles: asRecord(merged.profiles),
+    }
   } catch {
     return initialState()
   }
@@ -269,22 +289,30 @@ export function StoreProvider({ children }) {
 
   // Puts the server's floor into the store (and the tab's saved copy) without sending it back
   const takeFloor = (floor) => {
+    if (!isRecord(floor)) return
     stamps.current.floor = floor.stamp
-    setDirectory(floor.staff)
     const latest = load()
+    const staff = asArray(floor.staff).filter((person) => person && typeof person.id === 'string' && typeof person.name === 'string' && Array.isArray(person.roles))
+    if (Array.isArray(floor.staff)) setDirectory(staff)
     const session = getSession()
-    const profiles = floor.staff?.length
-      ? floor.staff.reduce((all, person) => person?.id
-        ? { ...all, [person.id]: {
+    const profiles = staff.length
+      ? staff.reduce((all, person) =>
+        ({ ...all, [person.id]: {
           ...all[person.id],
           name: person.name,
           roles: person.roles,
           // Keep this tab's newly saved photo if a directory request started before the save.
           photo: person.id === session?.id && Object.hasOwn(session, 'photo') ? session.photo : person.photo || null,
-        } }
-        : all, latest.profiles ?? {})
+        } }), latest.profiles ?? {})
       : latest.profiles
-    const next = { ...latest, profiles, tables: floor.tables, areas: floor.areas, assignments: floor.assignments, ...(floor.stations && { stations: floor.stations }) }
+    const next = {
+      ...latest,
+      profiles,
+      tables: asArray(floor.tables, latest.tables),
+      areas: asArray(floor.areas, latest.areas),
+      assignments: asAssignments(floor.assignments, latest.assignments),
+      ...(isRecord(floor.stations) && { stations: floor.stations }),
+    }
     localStorage.setItem(KEY, JSON.stringify(next))
     setState(next)
   }
@@ -306,16 +334,35 @@ export function StoreProvider({ children }) {
         photo: waiter.id === session?.id && Object.hasOwn(session, 'photo') ? session.photo : waiter.photo || null,
       } }
       : latest.profiles
-    const next = { ...latest, tickets: svc.tickets, bills: svc.bills, requests: svc.requests, profiles, guestWaiter: waiter, ...(svc.tax && { tax: svc.tax }) }
+    const next = {
+      ...latest,
+      tickets: asArray(svc.tickets, latest.tickets),
+      bills: asArray(svc.bills, latest.bills),
+      requests: asArray(svc.requests, latest.requests),
+      profiles,
+      guestWaiter: waiter,
+      ...(svc.tax && { tax: svc.tax }),
+    }
     localStorage.setItem(KEY, JSON.stringify(next))
     setState(next)
   }
   // The menu, ingredients, stock and the branch's settings from the server (photos are served by Odoo too)
   const takeCatalogue = (cat) => {
-    if (!cat?.menu) return
+    if (!Array.isArray(cat?.menu)) return
     stamps.current.catalogue = cat.stamp
     const latest = load()
-    const next = { ...latest, loaded: true, menu: cat.menu, ingredients: cat.ingredients, stock: cat.stock, settings: { ...latest.settings, ...cat.settings } }
+    const settings = { ...latest.settings, ...asRecord(cat.settings) }
+    settings.categories = asArray(settings.categories, latest.settings.categories)
+    settings.stations = asArray(settings.stations, latest.settings.stations)
+    settings.providers = asArray(settings.providers, latest.settings.providers)
+    const next = {
+      ...latest,
+      loaded: true,
+      menu: cat.menu,
+      ingredients: asArray(cat.ingredients, latest.ingredients),
+      stock: asRecord(cat.stock, latest.stock),
+      settings,
+    }
     localStorage.setItem(KEY, JSON.stringify(next))
     setState(next)
   }

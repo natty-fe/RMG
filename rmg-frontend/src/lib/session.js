@@ -32,13 +32,14 @@ export const staffName = (id) => names.get(id)
 
 // The branch's staff as the backend reports it: [{ id, name, roles }]
 export function setDirectory(list) {
-  if (!list) return
+  if (!Array.isArray(list)) return
+  const staff = list.filter((person) => person && typeof person.id === 'string' && Array.isArray(person.roles))
   const fill = (arr, items) => arr.splice(0, arr.length, ...items)
-  fill(demoStaffIds, list)
-  fill(waiters, list.filter((s) => s.roles.includes('waiter')))
-  fill(kitchenStaff, list.filter(makesOrders))
+  fill(demoStaffIds, staff)
+  fill(waiters, staff.filter((s) => s.roles.includes('waiter')))
+  fill(kitchenStaff, staff.filter(makesOrders))
   names.clear()
-  list.forEach((s) => names.set(s.id, s.name))
+  staff.forEach((s) => names.set(s.id, s.name))
 }
 
 // A guest QR response can disclose just the waiter assigned to that table. Merge that single

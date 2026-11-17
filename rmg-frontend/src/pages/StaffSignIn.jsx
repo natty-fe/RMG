@@ -125,7 +125,7 @@ export default function StaffSignIn() {
           <Button type="submit" size="lg" className="mt-5 w-full" disabled={busy || !(mode === 'email' ? email.trim() : staffId.trim()) || (backendOn && !password)} aria-busy={busy}>
             {busy ? t('staff_signing_in') : t('staff_signin')}
           </Button>
-          {backendOn && <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-sm font-semibold"><button type="button" onClick={() => { setMode(mode === 'staff' ? 'email' : 'staff'); setError('') }} className="text-primary hover:underline">{mode === 'staff' ? 'Manager or owner: use email' : 'Use Staff ID instead'}</button><button type="button" onClick={() => { setRecovery({ stage: 'request' }); setError('') }} className="text-primary hover:underline">Forgot password?</button></div>}
+          {backendOn && <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-sm font-semibold"><button type="button" onClick={() => { setMode(mode === 'staff' ? 'email' : 'staff'); setError('') }} className="text-primary hover:underline">{mode === 'staff' ? 'Manager or owner: use email' : 'Use Staff ID instead'}</button>{mode === 'email' && <button type="button" onClick={() => { setRecovery({ stage: 'request' }); setError('') }} className="text-primary hover:underline">{t('staff_reset_link')}</button>}</div>}
           {backendOn && <p className="mt-4 rounded-xl border border-border bg-muted/70 p-3 text-sm text-muted-foreground">{t('staff_credential_help')}</p>}
 
           {/* Only the in-browser demo has sample accounts. Real sign-ins are never listed. */}
