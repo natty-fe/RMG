@@ -134,7 +134,7 @@ export default function CustomerAccount() {
             }} />
             <div className="mt-3 flex gap-2">
               <Button variant="secondary" onClick={() => photoRef.current?.click()} disabled={busy}><Camera size={16} />{profile.photo ? t('set_photo_change') : t('set_photo_add')}</Button>
-              {profile.photo && <Button variant="ghost" onClick={() => savePhoto(null)} disabled={busy}><Trash2 size={16} />{t('set_photo_remove')}</Button>}
+              <Button variant="ghost" onClick={() => savePhoto(null)} disabled={busy || !profile.photo}><Trash2 size={16} />{t('set_photo_remove')}</Button>
             </div>
             {notice && <p role="status" className="mt-4 rounded-lg border border-green-200 bg-green-50 p-3 text-sm font-semibold text-green-800">{notice}</p>}
             {error && <p role="alert" className="mt-4 rounded-lg bg-danger-soft p-3 text-sm font-semibold text-primary">{error}</p>}

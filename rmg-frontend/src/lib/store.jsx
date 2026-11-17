@@ -272,9 +272,16 @@ export function StoreProvider({ children }) {
     stamps.current.floor = floor.stamp
     setDirectory(floor.staff)
     const latest = load()
+    const session = getSession()
     const profiles = floor.staff?.length
       ? floor.staff.reduce((all, person) => person?.id
-        ? { ...all, [person.id]: { ...all[person.id], name: person.name, roles: person.roles, photo: person.photo || null } }
+        ? { ...all, [person.id]: {
+          ...all[person.id],
+          name: person.name,
+          roles: person.roles,
+          // Keep this tab's newly saved photo if a directory request started before the save.
+          photo: person.id === session?.id && Object.hasOwn(session, 'photo') ? session.photo : person.photo || null,
+        } }
         : all, latest.profiles ?? {})
       : latest.profiles
     const next = { ...latest, profiles, tables: floor.tables, areas: floor.areas, assignments: floor.assignments, ...(floor.stations && { stations: floor.stations }) }

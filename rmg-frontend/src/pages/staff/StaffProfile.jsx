@@ -19,7 +19,9 @@ export default function StaffProfile() {
   const [photoError, setPhotoError] = useState('')
   if (!session) return <Navigate to="/staff" replace />
   const ownProfile = profiles?.[session.id]
-  const currentPhoto = ownProfile && Object.hasOwn(ownProfile, 'photo') ? ownProfile.photo : session.photo
+  // The session is updated as soon as a photo is saved. A floor refresh can briefly
+  // contain an older directory entry, so it must not hide the remove action or revert it.
+  const currentPhoto = Object.hasOwn(session, 'photo') ? session.photo : ownProfile?.photo
   const hasPhoto = Boolean(currentPhoto)
 
   return (
@@ -33,7 +35,7 @@ export default function StaffProfile() {
           <p className="mt-1 flex items-center justify-center gap-1.5 text-sm text-muted-foreground sm:justify-start"><Building2 size={14} aria-hidden="true" /> {session.branch}</p>
         </div>
         <div className="w-full shrink-0 sm:w-52">
-          <input ref={fileRef} type="file" accept="image/*" capture="user" className="hidden" onChange={async (e) => {
+          <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={async (e) => {
             const file = e.target.files?.[0]
             if (file) {
               setPhotoError('')
@@ -43,11 +45,11 @@ export default function StaffProfile() {
             e.target.value = ''
           }} />
           <Button variant="secondary" className="w-full" onClick={() => fileRef.current?.click()}><Camera size={17} aria-hidden="true" /> {hasPhoto ? t('set_photo_change') : t('set_photo_add')}</Button>
-          {hasPhoto && <Button variant="ghost" className="mt-2 w-full" onClick={async () => {
+          <Button variant="ghost" className="mt-2 w-full" disabled={!hasPhoto} onClick={async () => {
             setPhotoError('')
             try { await setPhoto(session.id, null) }
             catch (error) { setPhotoError(error.message || t('acc_failed')) }
-          }}><Trash2 size={17} aria-hidden="true" /> {t('set_photo_remove')}</Button>}
+          }}><Trash2 size={17} aria-hidden="true" /> {t('set_photo_remove')}</Button>
           {photoError && <p role="alert" className="pt-2 text-left text-sm font-semibold">{photoError}</p>}
         </div>
       </section>
