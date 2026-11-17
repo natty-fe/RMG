@@ -1,7 +1,7 @@
 import { memo, useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { motion, AnimatePresence, useMotionValue, useTransform } from 'framer-motion'
-import { MessageSquareWarning, ArrowLeft, ArrowRight, ArrowUp, Plus, Minus, ShoppingBag, ClipboardList, X, CircleCheck, Clock, ChefHat, AlertTriangle, Utensils, Bell, BellRing, Receipt, Smartphone, Check, Trash2, Search, Info, MapPin, ConciergeBell, QrCode, UserRound, SlidersHorizontal, ChevronDown, Printer } from 'lucide-react'
+import { MessageSquareWarning, ArrowLeft, ArrowRight, Plus, Minus, ShoppingBag, ClipboardList, X, CircleCheck, Clock, ChefHat, AlertTriangle, Utensils, Bell, BellRing, Receipt, Smartphone, Check, Trash2, Search, Info, MapPin, ConciergeBell, QrCode, UserRound, SlidersHorizontal, ChevronDown, Printer } from 'lucide-react'
 import GuestUpdates from '../components/GuestUpdates'
 import { UpdatesBell } from '../components/GuestHeaderMenus'
 import { LangToggle, Button, StatusBadge, Logo } from '../components/ui'
@@ -1941,28 +1941,6 @@ function RestaurantPage({ scope }) {
           </section>
           {isTable && <aside className="hidden lg:block"><CartSidebar onReview={() => setCartOpen(true)} /></aside>}
         </main>
-      {isTable && (
-        <footer className="site-footer mt-8 border-t border-white/10">
-          <div className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-x-6 gap-y-3 px-4 py-4 sm:px-6">
-            <div className="min-w-0">
-              <p className="font-semibold text-white">{pick(restaurant.name)}</p>
-              {restaurant.address && <p className="mt-0.5 text-xs text-muted-foreground">{pick(restaurant.address)}</p>}
-            </div>
-            <nav aria-label={t('footer_nav')} className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-              <Link to={`${tablePath}${location.search}`} className="py-2 text-muted-foreground hover:text-white">{t('menu_tab')}</Link>
-              <Link to={tablePage('orders')} className="py-2 text-muted-foreground hover:text-white">{t('my_orders')}</Link>
-              <Link to={tablePage('bill')} className="py-2 text-muted-foreground hover:text-white">{t('bill_short')}</Link>
-              <Link to={tablePage('waiter')} className="py-2 text-muted-foreground hover:text-white">{t('waiter_menu')}</Link>
-              <Link to="/help" className="py-2 text-muted-foreground hover:text-white">{t('footer_help')}</Link>
-              <Link to="/privacy" className="py-2 text-muted-foreground hover:text-white">{t('footer_privacy')}</Link>
-            </nav>
-            <button type="button" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })} className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-white/15 px-3 text-sm font-semibold text-white transition hover:border-white/35" aria-label={t('footer_back_top')}>
-              <ArrowUp size={15} aria-hidden="true" />{t('footer_back_top')}
-            </button>
-          </div>
-          <div className="border-t border-white/10 px-4 py-2 text-center text-xs text-muted-foreground">© {new Date().getFullYear()} RMG · {t('footer_rights')}</div>
-        </footer>
-      )}
       <AnimatePresence>
         {isTable && canOrder && (
           <motion.div
