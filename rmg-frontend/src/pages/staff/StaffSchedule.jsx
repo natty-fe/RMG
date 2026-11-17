@@ -33,7 +33,7 @@ export default function StaffSchedule() {
     setSchedules(result.schedules ?? [])
     setStaffId((current) => current && team.some((person) => String(person.id) === current && person.roles?.includes(role)) ? current : '')
   }, [role])
-  useEffect(() => { load().catch((failure) => setError(failure.message || t('schedule_load_error'))) }, [load, t])
+  useEffect(() => { load().catch(() => setError(t('schedule_load_error'))) }, [load, t])
   useEffect(() => { setReplacesStaffId('') }, [role, staffId])
 
   const save = async (event) => {
@@ -46,14 +46,14 @@ export default function StaffSchedule() {
       setNotice(t('schedule_saved'))
       await load()
       setShowForm(false)
-    } catch (failure) { setError(failure.message || t('schedule_save_error')) }
+    } catch (failure) { setError(failure.message === t('schedule_invalid_time') ? failure.message : t('schedule_save_error')) }
     finally { setBusy(false) }
   }
 
   const cancel = async (id) => {
     setBusy(true); setError(''); setNotice('')
     try { await staffSchedule('cancel', { id }); setNotice(t('schedule_cancelled')); await load() }
-    catch (failure) { setError(failure.message || t('schedule_save_error')) }
+    catch { setError(t('schedule_save_error')) }
     finally { setBusy(false) }
   }
   const visible = schedules.filter((item) => item.state === 'scheduled')
@@ -65,10 +65,10 @@ export default function StaffSchedule() {
       {notice && <p role="status" className="rounded-xl bg-success-soft p-3 text-sm font-semibold text-success">{notice}</p>}
       <section className="clay p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="flex items-center gap-2 font-bold"><Plus size={18} />{t('schedule_add')}</h2>
-          <Button type="button" variant={showForm ? 'secondary' : 'primary'} size="sm" onClick={() => { setShowForm((open) => !open); setError(''); setNotice('') }}>
-            {showForm ? <X size={16} /> : <Plus size={16} />}{showForm ? t('action_cancel') : t('schedule_create')}
-          </Button>
+          {showForm
+            ? <h2 className="font-bold">{t('schedule_add')}</h2>
+            : <Button type="button" variant="primary" size="sm" onClick={() => { setShowForm(true); setError(''); setNotice('') }}><Plus size={16} />{t('schedule_add')}</Button>}
+          {showForm && <Button type="button" variant="secondary" size="sm" onClick={() => { setShowForm(false); setError('') }}><X size={16} />{t('action_cancel')}</Button>}
         </div>
         {showForm && <form onSubmit={save} className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <label className="text-sm font-semibold">{t('schedule_role')}
@@ -100,7 +100,7 @@ export default function StaffSchedule() {
         </form>}
       </section>
       <section className="clay p-4 sm:p-5">
-        <div className="flex items-center justify-between gap-3"><h2 className="font-bold">{t('schedule_upcoming')}</h2><button type="button" aria-label={t('schedule_refresh')} onClick={() => load().catch((failure) => setError(failure.message))} className="grid h-10 w-10 place-items-center rounded-lg border border-border"><RefreshCw size={16} /></button></div>
+        <div className="flex items-center justify-between gap-3"><div><h2 className="font-bold">{t('schedule_upcoming')}</h2><p className="mt-1 text-sm text-muted-foreground">{t('schedule_upcoming_hint')}</p></div><button type="button" aria-label={t('schedule_refresh')} onClick={() => load().catch(() => setError(t('schedule_load_error')))} className="grid h-10 w-10 place-items-center rounded-lg border border-border"><RefreshCw size={16} /></button></div>
         {visible.length ? <ul className="mt-2 divide-y divide-border">{visible.map((item) => <li key={item.id} className="flex flex-wrap items-center gap-3 py-3">
           <Avatar staffId={item.staffId} name={item.staffName} size={36} />
           <div className="min-w-0 flex-1"><p className="font-semibold">{item.staffName} <span className="font-normal text-muted-foreground">· {t(`role_${item.role}`)}</span></p>

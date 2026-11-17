@@ -208,9 +208,12 @@ async function rpc(name, params, retried = false) {
     keepSession(null)
     throw ended()
   }
-  // A function's own refusal: raise exception '<message>' using hint = '<code>'. PostgREST's own
-  // errors put advice in the hint, so only a code-like hint counts.
-  if (answer?.message) throw new BackendError(answer.message, { code: /^[a-z_]{1,40}$/.test(answer.hint ?? '') ? answer.hint : 'server', status: res.status })
+  // Only deliberate application errors use P0001. Other Postgres/PostgREST errors can include
+  // SQL, schema details, identifiers, or submitted values, so never show them to the user.
+  if (answer?.code === 'P0001' && answer?.message) {
+    throw new BackendError(answer.message, { code: /^[a-z_]{1,40}$/.test(answer.hint ?? '') ? answer.hint : 'server', status: res.status })
+  }
+  if (answer?.message) throw new BackendError('We couldn’t complete that request. Please try again.', { code: 'server', status: res.status })
   throw new BackendError(httpErrorMessage(res.status), { code: 'server', status: res.status })
 }
 
