@@ -91,7 +91,7 @@ export function OrderCards({ tables, info, orders, areaLabel, mine, onOpen, canO
   if (!tables.length)
     return <p className="rounded-[1rem] border border-dashed border-border bg-white p-10 text-center text-sm font-medium text-muted-foreground">{t('board_none')}</p>
   return (
-    <ul className="grid gap-3 md:grid-cols-2">
+    <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
       {tables.map((x) => {
         const { order, amount, calling, status } = info(x.id)
         if (!canOpen(x.id)) {
@@ -99,16 +99,16 @@ export function OrderCards({ tables, info, orders, areaLabel, mine, onOpen, canO
           const owner = ownerName(x.id)
           return (
             <li key={x.id}>
-              <article className="flex h-full items-center justify-between gap-3 rounded-[1rem] border border-dashed border-border bg-white/60 px-5 py-4" aria-label={`${t('menu_table')} ${x.name} · ${t(free ? 'fs_available' : 'fs_occupied')}`}>
+              <article className="flex min-h-20 h-full items-center justify-between gap-2 rounded-xl border border-dashed border-border bg-white/60 px-3 py-2.5" aria-label={`${t('menu_table')} ${x.name} · ${t(free ? 'fs_available' : 'fs_occupied')}`}>
                 <p className="min-w-0">
-                  <span className="font-semibold text-foreground">
+                  <span className="font-semibold text-sm text-foreground">
                     {t('menu_table')} {x.name}
                   </span>
-                  <span className="ml-2 text-xs text-muted-foreground">{areaLabel(x.area)}</span>
-                  <span className="block truncate text-xs text-muted-foreground">{owner ? `${t('board_served_by')} ${owner}` : t('unassigned')}</span>
-                  {calling && <span className="mt-2 inline-flex items-center gap-1 font-semibold text-amber-700"><BellRing size={14} aria-hidden="true" />{t('stat_calling')}</span>}
+                  <span className="ml-1.5 text-[11px] text-muted-foreground">{areaLabel(x.area)}</span>
+                  <span className="block truncate text-[11px] text-muted-foreground">{owner ? `${t('board_served_by')} ${owner}` : t('unassigned')}</span>
+                  {calling && <span className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-amber-700"><BellRing size={13} aria-hidden="true" />{t('stat_calling')}</span>}
                 </p>
-                <span className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium ${free ? 'bg-success-soft text-success' : 'bg-muted text-muted-foreground'}`}>{t(free ? 'fs_available' : 'fs_occupied')}</span>
+                <span className={`shrink-0 rounded-full px-2 py-1 text-[11px] font-medium ${free ? 'bg-success-soft text-success' : 'bg-muted text-muted-foreground'}`}>{t(free ? 'fs_available' : 'fs_occupied')}</span>
               </article>
             </li>
           )
@@ -117,23 +117,23 @@ export function OrderCards({ tables, info, orders, areaLabel, mine, onOpen, canO
         const latest = tableOrders.at(-1)
         return (
           <li key={x.id}>
-            <article className="flex h-full flex-col gap-2 rounded-[1rem] bg-white p-5">
+            <article className="flex h-full min-h-32 flex-col gap-1.5 rounded-xl bg-white p-3">
               <div className="flex items-start justify-between gap-3">
                 <p className="min-w-0">
-                  <span className="font-semibold text-foreground">
+                  <span className="font-semibold text-sm text-foreground">
                     {t('menu_table')} {x.name}
                   </span>
-                  <span className="ml-2 text-xs text-muted-foreground">{areaLabel(x.area)}</span>
-                  {mine(x.id) && <span className="ml-2 rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-foreground">{t('board_mine')}</span>}
+                  <span className="ml-1.5 text-[11px] text-muted-foreground">{areaLabel(x.area)}</span>
+                  {mine(x.id) && <span className="ml-1.5 rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-medium text-foreground">{t('board_mine')}</span>}
                 </p>
-                <span className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium ${orderPill[order]}`}>{t(`tstat_${order}`)}</span>
+                <span className={`shrink-0 rounded-full px-2 py-1 text-[11px] font-medium ${orderPill[order]}`}>{t(`tstat_${order}`)}</span>
               </div>
-              <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+              <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
                 {latest ? (
                   <>
-                    <span className="font-mono text-xs">#{latest.id}</span>
+                    <span className="font-mono">#{latest.id}</span>
                     {latest.createdAt && <span className="tabular">{formatTime(latest.createdAt, lang)}</span>}
-                    <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-semibold text-foreground">
+                    <span className="rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-semibold text-foreground">
                       {tableOrders.length === 1 ? t('board_one_active_order') : t('board_many_active_orders').replace('{n}', String(tableOrders.length))}
                     </span>
                   </>
@@ -142,7 +142,7 @@ export function OrderCards({ tables, info, orders, areaLabel, mine, onOpen, canO
                 )}
                 {calling && (
                   <span className="inline-flex items-center gap-1 font-semibold text-amber-700">
-                    <BellRing size={14} aria-hidden="true" /> {t('stat_calling')}
+                    <BellRing size={13} aria-hidden="true" /> {t('stat_calling')}
                   </span>
                 )}
               </p>
