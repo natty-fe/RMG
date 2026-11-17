@@ -1,8 +1,8 @@
 @import 'tailwindcss';
 
 @theme {
-  --font-display: 'Karla', 'Noto Sans Ethiopic', system-ui, sans-serif;
-  --font-sans: 'Karla', 'Noto Sans Ethiopic', system-ui, sans-serif;
+  --font-display: system-ui, 'Noto Sans Ethiopic', sans-serif;
+  --font-sans: system-ui, 'Noto Sans Ethiopic', sans-serif;
 
   --color-primary: #173f35;
   --color-primary-hover: #102f29;

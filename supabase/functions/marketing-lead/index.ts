@@ -10,9 +10,10 @@ const senderName = Deno.env.get('BREVO_SENDER_NAME') || 'RMG'
 const leadsEmail = Deno.env.get('BREVO_LEADS_EMAIL') ?? ''
 const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } })
 
-const allowed = [/^https:\/\/restonus(?:-marketing)?\.pages\.dev$/, /^https:\/\/rms-marketing\.pages\.dev$/, /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/]
+const allowed = [/^https:\/\/restonus(?:-marketing|-ms)?\.pages\.dev$/, /^https:\/\/rms-marketing\.pages\.dev$/, /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/]
+const originAllowed = (origin: string | null) => !origin || allowed.some((rule) => rule.test(origin))
 const cors = (origin: string | null) => ({
-  'Access-Control-Allow-Origin': origin && allowed.some((rule) => rule.test(origin)) ? origin : 'https://restonus.pages.dev',
+  ...(origin && originAllowed(origin) ? { 'Access-Control-Allow-Origin': origin } : {}),
   'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info',
   'Access-Control-Allow-Methods': 'POST, OPTIONS', Vary: 'Origin',
 })
@@ -32,8 +33,10 @@ async function send(to: string, subject: string, htmlContent: string, textConten
 }
 
 Deno.serve(async (req) => {
-  const headers = { ...cors(req.headers.get('origin')), 'Content-Type': 'application/json' }
+  const origin = req.headers.get('origin')
+  const headers = { ...cors(origin), 'Content-Type': 'application/json' }
   const answer = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers })
+  if (!originAllowed(origin)) return answer({ error: 'failed' }, 403)
   if (req.method === 'OPTIONS') return new Response('ok', { headers })
   if (req.method !== 'POST') return answer({ error: 'Use POST.' }, 405)
   try {
@@ -64,12 +67,12 @@ Deno.serve(async (req) => {
           `<p><strong>${restaurant}</strong> registered.</p><p>Owner: ${name}<br>Email: ${ownerEmail}<br>Phone: ${phone}<br>City: ${city || '-'}<br>Branches: ${branches}</p>`,
           `${restaurant} registered. Owner: ${name}; Email: ${ownerEmail}; Phone: ${phone}; City: ${city || '-'}; Branches: ${branches}`)
       }
-    } catch (mailError) {
-      console.error('Lead saved but Brevo email failed', mailError)
+    } catch {
+      console.error('Lead saved but notification delivery failed')
     }
     return answer({ ok: true })
-  } catch (error) {
-    console.error('Marketing lead failed', error)
-    return answer({ error: 'failed' }, 400)
+  } catch {
+    console.error('Marketing lead submission failed')
+    return answer({ error: 'failed' }, 500)
   }
 })

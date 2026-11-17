@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { ArrowLeft, ArrowRight, CircleCheck } from 'lucide-react'
 import { Logo, LangToggle, Button } from './components/ui'
@@ -31,6 +31,13 @@ function Frame({ children }) {
 
 export function Thanks() {
   const { t } = useLang()
+  const location = useLocation()
+  const navigate = useNavigate()
+  const confirmed = location.state?.registrationConfirmed === true
+  useEffect(() => {
+    if (!confirmed) navigate('/register', { replace: true })
+  }, [confirmed, navigate])
+  if (!confirmed) return null
   return (
     <Frame>
       <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }} className="pt-16 text-center">
@@ -90,11 +97,14 @@ export default function Register() {
     e.preventDefault()
     if (!ready || busy) return
     // Opened from disk there is no server to keep the registration
-    if (window.location.protocol === 'file:') return navigate('/register/thanks')
+    if (window.location.protocol === 'file:') {
+      setError(t('reg_failed'))
+      return
+    }
     setBusy(true)
     try {
       const code = await sendLead({ ...form, lang })
-      if (!code) return navigate('/register/thanks')
+      if (!code) return navigate('/register/thanks', { replace: true, state: { registrationConfirmed: true } })
       if (FIELDS.some(([key]) => key === code)) setBad(code)
       else setError(t(code === 'too_many' ? 'reg_too_many' : 'reg_failed'))
     } catch {
@@ -111,7 +121,7 @@ export default function Register() {
       </Link>
       <h1 className="mt-2 font-display text-3xl font-semibold sm:text-4xl">{t('cta_register')}</h1>
       <p className="mt-2 text-lg text-muted-foreground">{t('reg_sub')}</p>
-      <form onSubmit={submit} className="mt-7 space-y-4">
+      <form method="post" onSubmit={submit} className="mt-7 space-y-4">
         {FIELDS.map(([key, autoComplete, type, required]) => (
           <label key={key} className="block">
             <span className="font-semibold">
@@ -154,7 +164,7 @@ export default function Register() {
           </p>
         )}
         <Button type="submit" size="lg" className="w-full" disabled={!ready || busy}>
-          {t('reg_send')} <ArrowRight size={18} aria-hidden="true" />
+          {t('reg_request_call')} <ArrowRight size={18} aria-hidden="true" />
         </Button>
       </form>
     </Frame>

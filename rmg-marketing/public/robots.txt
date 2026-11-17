@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /register/thanks
+
+Sitemap: https://restonus-ms.pages.dev/sitemap.xml

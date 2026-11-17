@@ -1211,6 +1211,7 @@ function Footer() {
   const instagram = import.meta.env.VITE_RMG_INSTAGRAM_URL
   const tiktok = import.meta.env.VITE_RMG_TIKTOK_URL
   const customerUrl = import.meta.env.VITE_CUSTOMER_URL || 'https://rmg-psi.vercel.app/'
+  const hasDirectContact = Boolean(email || telegram)
   return (
     <footer className="site-footer rounded-none border-x-0 border-b-0">
       <Tibeb />
@@ -1231,16 +1232,19 @@ function Footer() {
           </nav>
           <div>
             <h2 className="mb-3 text-sm font-semibold text-accent">{t('footer_contact')}</h2>
-            <p className="mb-4 text-sm leading-6 text-muted-foreground">{t('footer_contact_sub')}</p>
+            <p className="mb-4 text-sm leading-6 text-muted-foreground">{hasDirectContact ? t('footer_contact_sub') : t('footer_help_contact')}</p>
             <div className="flex flex-col gap-2">
-              <a href={email ? `mailto:${email}` : '/help'} className="inline-flex min-h-11 items-center gap-3 rounded-xl border border-white/10 bg-white/[.04] px-3 text-sm hover:border-accent/50 hover:bg-white/[.08]">
+              {email && <a href={`mailto:${email}`} className="inline-flex min-h-11 items-center gap-3 rounded-xl border border-white/10 bg-white/[.04] px-3 text-sm hover:border-accent/50 hover:bg-white/[.08]">
                 <Mail size={17} className="text-accent" aria-hidden="true" />
-                <span className="min-w-0 flex-1 truncate">{email || t('footer_email_support')}</span><ArrowUpRight size={15} aria-hidden="true" />
-              </a>
-              <a href={telegram || '/help'} className="inline-flex min-h-11 items-center gap-3 rounded-xl border border-white/10 bg-white/[.04] px-3 text-sm hover:border-accent/50 hover:bg-white/[.08]">
+                <span className="min-w-0 flex-1 truncate">{email}</span><ArrowUpRight size={15} aria-hidden="true" />
+              </a>}
+              {telegram && <a href={telegram} className="inline-flex min-h-11 items-center gap-3 rounded-xl border border-white/10 bg-white/[.04] px-3 text-sm hover:border-accent/50 hover:bg-white/[.08]">
                 <Send size={17} className="text-accent" aria-hidden="true" />
-                <span className="min-w-0 flex-1 truncate">{telegram ? t('footer_telegram') : t('footer_telegram_support')}</span><ArrowUpRight size={15} aria-hidden="true" />
-              </a>
+                <span className="min-w-0 flex-1 truncate">{t('footer_telegram')}</span><ArrowUpRight size={15} aria-hidden="true" />
+              </a>}
+              {!hasDirectContact && <Link to="/help" className="inline-flex min-h-11 items-center gap-3 rounded-xl border border-white/10 bg-white/[.04] px-3 text-sm hover:border-accent/50 hover:bg-white/[.08]">
+                <Mail size={17} className="text-accent" aria-hidden="true" />{t('footer_help')}<ArrowUpRight size={15} aria-hidden="true" />
+              </Link>}
             </div>
           </div>
           <div>
