@@ -1,10 +1,11 @@
-import { Building2, ChefHat, CircleUserRound, Coffee, Crown, Cctv, LayoutDashboard, LayoutGrid, Landmark, Receipt, Settings, Boxes, Utensils, QrCode, BarChart3, Clock3, Smartphone, Users } from 'lucide-react'
+import { Banknote, ChefHat, CircleUserRound, Coffee, Crown, LayoutDashboard, LayoutGrid, Receipt, Settings, Boxes, Utensils, QrCode, BarChart3, Clock3, Smartphone, Users } from 'lucide-react'
 import { GurshaIcon } from '../components/GurshaLogo'
 import { liveAppsFor, workAppsFor } from './apps'
 
 export const mainRole = (session) => session.roles.includes('owner') ? 'owner' : session.roles[0]
 
 export function appsLauncherAvailable(session) {
+  if (session.roles.includes('owner')) return false
   const hasManagementRole = session.roles.some((role) => ['manager', 'owner'].includes(role))
   if (!hasManagementRole && ['kitchen', 'barista'].includes(mainRole(session))) return false
   return workAppsFor(session).length > 1
@@ -23,16 +24,16 @@ export function dockFor(session) {
   // Cashiers have direct bill filters and their own history destination; don't replace those
   // useful shortcuts with the Apps launcher just because they have more than one work app.
   if (session.roles.includes('cashier') && !session.roles.some((r) => ['manager', 'owner'].includes(r))) return items
-  // Kitchen and barista staff keep their settings shortcut instead of an Apps launcher shortcut.
+  // Kitchen and barista staff keep their personal settings shortcut instead of Apps.
   if (['kitchen', 'barista'].includes(mainRole(session))) return items
-  // Someone who does more than one job also gets Apps, in place of Settings (Settings is one of their apps)
-  if (mainRole(session) !== 'manager' && mainRole(session) !== 'owner' && workAppsFor(session).length > 1) return [...items.filter((i) => i.to !== '/staff/settings'), APPS]
+  // Someone who does more than one job also gets Apps, in place of Personal settings.
+  if (mainRole(session) !== 'manager' && mainRole(session) !== 'owner' && workAppsFor(session).length > 1) return [...items.filter((i) => i.to !== '/staff/profile'), APPS]
   return items
 }
 
 function dockItems(session) {
   const role = mainRole(session)
-  const settings = { to: '/staff/settings', label: 'app_settings', icon: Settings }
+  const settings = { to: '/staff/profile', label: 'set_personal_profile', icon: Settings }
   if (role === 'waiter')
     return [
       { to: '/staff/dine-in', label: 'dine_tables', icon: LayoutGrid, match: (p, q) => p === '/staff/dine-in' && q.get('view') !== 'bills' },
@@ -67,9 +68,9 @@ function dockItems(session) {
   // Keep the owner's phone dock focused on oversight and account administration.
   if (role === 'owner') return [
     { to: '/staff/owner', label: 'role_owner', icon: Crown },
-    { to: '/staff/cameras', label: 'cam_page', icon: Cctv },
     { to: '/staff/manager', label: 'app_reports', icon: BarChart3 },
     STAFF,
+    { to: '/staff/ai', label: 'ai_title', icon: GurshaIcon },
   ]
   return [
     { to: '/staff/dine-in', label: 'app_dinein', icon: Utensils },
@@ -87,12 +88,7 @@ export function sideItemsFor(session) {
   if (roleSet.has('owner')) {
     return [
       { to: '/staff/owner', label: 'role_owner', icon: Crown },
-      { to: '/staff/manager', label: 'app_reports', icon: LayoutDashboard },
-      { to: '/staff/team', label: 'f_staff_t', icon: Users },
-      { to: '/staff/restaurant-profile', label: 'set_restaurant_profile', icon: Building2 },
-      { to: '/staff/ledger', label: 'ledger_title', icon: Landmark },
       { to: '/staff/ai', label: 'ai_title', icon: GurshaIcon },
-      { to: '/staff/apps#apps', label: 'nav_apps', icon: LayoutGrid },
       profile,
     ]
   }
@@ -106,11 +102,10 @@ export function sideItemsFor(session) {
         icon: app.icon,
         utility: app.utility,
       })),
-      profile,
     ]
   }
 
-  // Kitchen and barista staff see their assigned work and settings, not the Apps launcher.
+  // Kitchen and barista staff see their assigned work and personal settings, not the Apps launcher.
   if (['kitchen', 'barista'].includes(mainRole(session))) {
     return liveAppsFor(session).map((app) => ({
       to: app.route,
@@ -125,13 +120,14 @@ export function sideItemsFor(session) {
       { to: '/staff/dine-in', label: 'dine_tables', icon: LayoutGrid, match: (p, q) => p === '/staff/dine-in' && q.get('view') !== 'bills' },
       { to: '/staff/dine-in?view=bills', label: 'c_title', icon: Receipt, match: (p, q) => p === '/staff/dine-in' && q.get('view') === 'bills' },
       { to: '/staff/history', label: 'app_history', icon: Clock3 },
-      { to: '/staff/settings', label: 'app_settings', icon: Settings, utility: true },
+      { to: '/staff/profile', label: 'set_personal_profile', icon: Settings, utility: true },
     ]
   }
 
   const cashierFilters = [
-    { to: '/staff/cashier?filter=open', label: 'c_open_bills', icon: Receipt, match: (p, q) => p === '/staff/cashier' && q.get('filter') !== 'awaiting' },
     { to: '/staff/cashier?filter=awaiting', label: 'c_initiated', icon: Smartphone, multiline: true, match: (p, q) => p === '/staff/cashier' && q.get('filter') === 'awaiting' },
+    { to: '/staff/cashier?filter=open', label: 'c_open_bills', icon: Receipt, match: (p, q) => p === '/staff/cashier' && q.get('filter') !== 'awaiting' && q.get('filter') !== 'drawer' },
+    { to: '/staff/cashier?filter=drawer', label: 'sh_title', icon: Banknote, match: (p, q) => p === '/staff/cashier' && q.get('filter') === 'drawer' },
   ]
   if (roleSet.has('cashier') && !roleSet.has('manager')) {
     return liveAppsFor(session).flatMap((app) => app.id === 'cashier'
@@ -152,9 +148,9 @@ export function sideItemsFor(session) {
   }
   if (roleSet.has('cashier')) return [
     ...cashierFilters,
-    { to: '/staff/settings', label: 'app_settings', icon: Settings, utility: true },
+    { to: '/staff/profile', label: 'set_personal_profile', icon: Settings, utility: true },
   ]
-  return dockFor(session).map((item) => ({ ...item, utility: item.to === '/staff/settings' }))
+  return dockFor(session).map((item) => ({ ...item, utility: item.to === '/staff/profile' }))
 }
 
 // The kinds of work someone in the kitchen or at the bar takes. A barista nobody has set up makes the
