@@ -848,7 +848,7 @@ export default {
   cart_note: 'Yaadannoo kushinaaf',
   cart_note_ph: 'fkn barbaree xiqqaa, qullubbii malee',
   cart_subtotal: 'Waliigala xiqqaa',
-  cart_place: 'Ajaja kushinaatti ergi',
+  cart_place: 'Amma ajaji',
   cart_pay_note: 'Erga nyaanni qophaa’ee booda kaffaltu.',
   cart_name: 'Maqaa keessan',
   cart_phone: 'Lakkoofsa bilbilaa',
