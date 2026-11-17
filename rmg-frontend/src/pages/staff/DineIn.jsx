@@ -617,19 +617,32 @@ export default function DineIn() {
     return open.some((r) => r.kind === 'paid') ? 'paid' : open.some((r) => r.kind === 'move') ? 'move' : open.some((r) => r.kind === 'call') ? 'call' : null
   }
 
-  // Search covers table numbers and service state on every table, plus order details on your own tables.
+  // Search covers table numbers, service states and order states on every table, plus order details on your own tables.
   const found = (x) => {
     if (!q) return true
     const tableNumber = String(x.name).toLowerCase()
     const numberQuery = q.replace(/^(?:table|t)\s*/, '')
     if (numberQuery === tableNumber) return true
-    const status = floorStatus(x.id)
-    const statusAliases = status === 'available'
-      ? ['free', 'available', t('fs_available').toLowerCase()]
-      : status === 'occupied'
-        ? ['occupied', t('fs_occupied').toLowerCase()]
-        : []
-    if (statusAliases.some((word) => word.includes(q))) return true
+    const floor = floorStatus(x.id)
+    const order = tableStatus(x.id)
+    const statusAliases = {
+      available: ['free', 'available', t('fs_available')],
+      occupied: ['occupied', t('fs_occupied')],
+      attention: ['attention', t('fs_attention')],
+      cleaning: ['cleaning', t('fs_cleaning')],
+      out: ['out', 'out of service', t('fs_out')],
+    }
+    const orderAliases = {
+      free: ['free', 'available', t('fs_available')],
+      occupied: ['occupied', t('fs_occupied')],
+      ordering: ['ordering', 'order', t('tstat_ordering')],
+      kitchen: ['kitchen', 'preparing', t('tstat_kitchen')],
+      ready: ['ready', 'serve', t('tstat_ready')],
+      bill: ['bill', 'payment', 'check', t('tstat_bill')],
+      paid: ['paid', 'settled', t('tstat_paid')],
+    }
+    const statusTerms = [...(statusAliases[floor] ?? []), ...(orderAliases[order] ?? [])]
+    if (statusTerms.some((word) => word.toLowerCase().includes(q))) return true
     // Another waiter's table is found by its number, area and service state only, never its orders.
     if (!canOpen(x.id)) return [x.name, `t${x.name}`, areaLabel(x.area)].join(' ').toLowerCase().includes(q)
     const bill = openBillFor(x.id)
