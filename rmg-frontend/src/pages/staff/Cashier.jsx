@@ -1,19 +1,19 @@
 import { useEffect, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Banknote, Smartphone, CircleCheck, Clock, Ban, Undo2, AlertTriangle, Receipt, X, ArrowRight, Printer, Share2 } from 'lucide-react'
+import { Banknote, Smartphone, CircleCheck, Clock, Ban, Undo2, AlertTriangle, Receipt, X, ArrowRight, Printer, Download } from 'lucide-react'
 import { Button } from '../../components/ui'
 import { useLang, formatETB } from '../../lib/i18n'
 import { useSearchParams } from 'react-router-dom'
 import { PageHeader } from '../../components/StaffChrome'
 import { useStore, toCents, fromCents, billDue, confirmedPaid, pendingPaid, paymentKey } from '../../lib/store'
 import { getSession } from '../../lib/session'
-import { BillTaxLines, ReceiptQueue } from './TaxReceipts'
+import { BillTaxLines } from './TaxReceipts'
 import { ShiftPanel } from './Shift'
-import { printHtml } from '../../lib/print'
+import { downloadPaymentReceipt, printPaymentReceipt } from '../../lib/paymentReceipt'
 
 export function BillDetail({ bill, onPay, onConfirm, compact = false }) {
   const { t, pick, lang } = useLang()
-  const { settings, voidPayment, unvoidPayment, reversePayment, discountBill, compItem } = useStore()
+  const { settings, tax, voidPayment, unvoidPayment, reversePayment, discountBill, compItem } = useStore()
   const roles = getSession()?.roles ?? []
   const isManager = roles.includes('manager')
   const canTakePayment = roles.includes('cashier') && !roles.some((role) => ['manager', 'owner'].includes(role))
@@ -66,6 +66,17 @@ export function BillDetail({ bill, onPay, onConfirm, compact = false }) {
         ? 'text-warning'
         : 'text-muted-foreground'
   const payerName = (p) => p === 'guest' ? t('c_guest') : p === 'waiter' ? t('c_waiter_record') : `${t('c_payer')} ${p}`
+  const receiptDetails = (payment) => ({
+    billLabel: bill.label,
+    billId: bill.id,
+    amount: formatETB(fromCents(payment.amount), lang),
+    method: payment.method === 'cash' ? t('set_cash_method') : t('set_digital_method'),
+    reference: payment.ref,
+    seller: tax.seller?.name,
+    branch: tax.seller?.branch,
+    tin: tax.seller?.tin,
+    labels: { receipt: t('rc_receipt'), bill: t('rc_bill'), amount: t('c_paid'), method: t('c_payment_method'), reference: t('pay_ref'), confirmed: t('c_confirmed') },
+  })
 
   const recordPayment = async (event) => {
     event.preventDefault()
@@ -260,6 +271,14 @@ export function BillDetail({ bill, onPay, onConfirm, compact = false }) {
                             <Undo2 size={14} aria-hidden="true" /> {t('c_undo')}
                           </Button>
                         )}
+                        {canTakePayment && <>
+                          <Button size="sm" variant="secondary" onClick={() => printPaymentReceipt(receiptDetails(p))}>
+                            <Printer size={14} aria-hidden="true" /> {t('qr_print')}
+                          </Button>
+                          <Button size="sm" variant="secondary" onClick={() => downloadPaymentReceipt(receiptDetails(p), `${bill.id}-${p.key}`)}>
+                            <Download size={14} aria-hidden="true" /> {t('qr_download')}
+                          </Button>
+                        </>}
                       </>
                     ) : p.status === 'reversed' ? (
                       <span title={p.reason} className="rounded-full bg-muted px-2 py-0.5 text-xs font-bold text-muted-foreground line-through">
@@ -383,84 +402,6 @@ export function BillDetail({ bill, onPay, onConfirm, compact = false }) {
   )
 }
 
-function PaymentConfirmations({ bills }) {
-  const { t, lang } = useLang()
-  const { tax } = useStore()
-  const [shareError, setShareError] = useState('')
-  const [shareMessage, setShareMessage] = useState('')
-  const confirmed = bills.flatMap((bill) => bill.payments
-    .filter((payment) => payment.status === 'confirmed')
-    .map((payment) => ({ bill, payment })))
-    .slice(-12).reverse()
-
-  const receiptText = (bill, payment) => [
-    tax.seller?.name || t('app_cashier'),
-    tax.seller?.branch,
-    t('rc_receipt'),
-    `${bill.label} · ${bill.id}`,
-    `${t('payrec_confirmed')}: ${formatETB(fromCents(payment.amount), lang)}`,
-    `${t('c_payment_method')}: ${payment.method === 'cash' ? t('set_cash_method') : t('set_digital_method')}`,
-    payment.ref ? `${t('pay_ref')}: ${payment.ref}` : '',
-  ].filter(Boolean).join('\n')
-
-  const printReceipt = (bill, payment) => {
-    const escape = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char])
-    const rows = [
-      [t('rc_bill'), `${bill.label} · ${bill.id}`],
-      [t('payrec_confirmed'), formatETB(fromCents(payment.amount), lang)],
-      [t('c_payment_method'), payment.method === 'cash' ? t('set_cash_method') : t('set_digital_method')],
-      ...(payment.ref ? [[t('pay_ref'), payment.ref]] : []),
-    ]
-    const seller = [tax.seller?.name, tax.seller?.branch, tax.seller?.tin].filter(Boolean).map(escape).join('<br>')
-    printHtml(`<main style="padding:3mm;font:12px system-ui,sans-serif;color:#111"><header style="text-align:center;font-weight:700">${seller}</header><h1 style="margin:12px 0;text-align:center;font-size:16px">${escape(t('rc_receipt'))}</h1><hr>${rows.map(([label, value]) => `<p style="display:flex;justify-content:space-between;gap:8px"><span>${escape(label)}</span><strong>${escape(value)}</strong></p>`).join('')}<hr><p style="text-align:center">${escape(t('payrec_confirmed'))}</p></main>`)
-  }
-
-  const shareReceipt = async (bill, payment) => {
-    setShareError('')
-    setShareMessage('')
-    const text = receiptText(bill, payment)
-    try {
-      if (navigator.share) await navigator.share({ title: t('rc_receipt'), text })
-      else if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(text)
-        setShareMessage(t('ai_copied'))
-      }
-      else throw new Error(t('acc_failed'))
-    } catch (error) {
-      if (error.name !== 'AbortError') setShareError(error.message || t('acc_failed'))
-    }
-  }
-
-  return (
-    <section className="clay p-4 sm:p-5" aria-label={t('payrec_title')}>
-      <h2 className="font-bold">{t('payrec_title')}</h2>
-      <p className="mt-1 text-sm text-muted-foreground">{t('payrec_desc')}</p>
-      {shareError && <p role="alert" className="mt-2 text-sm font-semibold text-primary">{shareError}</p>}
-      {shareMessage && <p role="status" className="mt-2 text-sm font-semibold text-success">{shareMessage}</p>}
-      <ul className="mt-3 divide-y divide-border">
-        {confirmed.map(({ bill, payment }) => (
-          <li key={`${bill.id}-${payment.key}`} className="flex min-h-14 items-center gap-3 py-2 text-sm">
-            {payment.method === 'cash' ? <Banknote size={18} className="shrink-0 text-success" aria-hidden="true" /> : <Smartphone size={18} className="shrink-0 text-info" aria-hidden="true" />}
-            <span className="min-w-0 flex-1">
-              <span className="block font-semibold">{bill.label} · {payment.method === 'cash' ? t('set_cash_method') : t('set_digital_method')}</span>
-              <span className="block text-xs text-muted-foreground">{bill.id}{payment.ref ? ` · ${t('pay_ref')}: ${payment.ref}` : ''}</span>
-            </span>
-            <span className="text-right">
-              <span className="block tabular font-bold">{formatETB(fromCents(payment.amount), lang)}</span>
-              <span className="text-xs font-semibold text-success">{t('payrec_confirmed')}</span>
-            </span>
-            <span className="flex shrink-0 gap-1">
-              <Button size="sm" variant="secondary" aria-label={`${t('qr_print')}: ${bill.label}`} onClick={() => printReceipt(bill, payment)}><Printer size={15} aria-hidden="true" /><span className="hidden sm:inline">{t('qr_print')}</span></Button>
-              <Button size="sm" variant="secondary" aria-label={`${t('ai_share')}: ${bill.label}`} onClick={() => shareReceipt(bill, payment)}><Share2 size={15} aria-hidden="true" /><span className="hidden sm:inline">{t('ai_share')}</span></Button>
-            </span>
-          </li>
-        ))}
-        {!confirmed.length && <li className="py-4 text-center text-sm text-muted-foreground">{t('payrec_none')}</li>}
-      </ul>
-    </section>
-  )
-}
-
 // `tableIds` limits the screen to the tables this view should cover; waiters can cover any branch table.
 function BillGroup({ title, bills, selectedId, onSelect, t, lang, empty, waiting = false }) {
   return (
@@ -519,17 +460,13 @@ function TablePaymentPicker({ tables, onClose, onChoose, t, lang }) {
 export default function Cashier({ tableIds = null, embedded = false, onPayForTable }) {
   const { t, lang } = useLang()
   const { bills: allBills, tables, addPayment, confirmPayment } = useStore()
-  const [params, setParams] = useSearchParams()
+  const [params] = useSearchParams()
   const [choosingTable, setChoosingTable] = useState(false)
   const mine = allBills.filter((b) => !tableIds || tableIds.includes(b.tableId))
   const bills = mine.filter((b) => !b.closed)
   const [selectedId, setSelectedId] = useState(() => params.get('bill') ?? null)
   const requestedView = params.get('filter')
   const billFilter = requestedView === 'awaiting' || requestedView === 'drawer' ? requestedView : 'open'
-  const setBillFilter = (next) => setParams((current) => {
-    current.set('filter', next)
-    return current
-  }, { replace: true })
   const awaitingBills = bills.filter((b) => b.payments.some((p) => p.status === 'initiated'))
   const openBills = bills.filter((b) => !b.payments.some((p) => p.status === 'initiated'))
   // Put a bill in one status group only; an invoice with both paid and pending portions
@@ -542,8 +479,9 @@ export default function Cashier({ tableIds = null, embedded = false, onPayForTab
     return table && bill ? { table, bill, remaining: billDue(bill) - confirmedPaid(bill) } : null
   }).filter(Boolean)
   const visibleBills = billFilter === 'awaiting' ? awaitingBills : billFilter === 'open' ? openBills : []
-  const selected = visibleBills.find((b) => b.id === selectedId) ?? null
-  const awaiting = awaitingBills.length
+  const selected = visibleBills.find((b) => b.id === selectedId)
+    ?? (billFilter === 'awaiting' ? mine.find((b) => b.id === selectedId && b.payments.some((p) => p.status === 'confirmed')) : null)
+    ?? null
 
   useEffect(() => {
     const overlayOpen = choosingTable || (embedded ? Boolean(selectedEmbedded) : Boolean(selected))
@@ -602,59 +540,33 @@ export default function Cashier({ tableIds = null, embedded = false, onPayForTab
             {choosingTable && <TablePaymentPicker tables={payableTables} onClose={() => setChoosingTable(false)} onChoose={(tableId) => { setChoosingTable(false); onPayForTable?.(tableId) }} t={t} lang={lang} />}
           </AnimatePresence>
         </section>
-      ) : <div className="mt-6 grid grid-cols-1 items-start gap-5 lg:grid-cols-[260px_minmax(0,1fr)]">
-        <nav aria-label={t('c_title')} className="min-w-0">
-          <ul className="mb-3 grid grid-cols-1 gap-2">
-            {[
-              ['awaiting', 'c_initiated', awaiting],
-              ['open', 'c_open_bills', openBills.length],
-              ['drawer', 'sh_title', null],
-            ].map(([view, label, count]) => (
-              <li key={view}>
-                <button type="button" aria-pressed={billFilter === view} onClick={() => setBillFilter(view)} className={`flex min-h-12 w-full items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-sm font-bold ${billFilter === view ? 'border-[#173f35] bg-[#173f35] text-white' : 'border-border bg-white text-foreground hover:bg-muted'}`}>
-                  <span className="min-w-0">{t(label)}</span>
-                  {count !== null && <span className={`tabular rounded-full px-2 py-0.5 ${billFilter === view ? 'bg-white/15 text-white' : view === 'awaiting' && count > 0 ? 'bg-warning-soft text-warning' : 'bg-muted text-foreground'}`}>{count}</span>}
-                </button>
-              </li>
-            ))}
-          </ul>
-          {billFilter !== 'drawer' && <>
-          <h2 className="mb-2 px-1 text-sm font-bold text-muted-foreground">{billFilter === 'awaiting' ? t('c_initiated') : t('c_open_bills')}</h2>
-          <ul className="flex gap-2 overflow-x-auto lg:flex-col">
+      ) : <div className="mt-6 min-w-0">
+        {billFilter === 'drawer' ? <ShiftPanel /> : (
+          <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {visibleBills.map((b) => {
               const remaining = billDue(b) - confirmedPaid(b)
               const missingPayments = b.payments.filter((payment) => payment.status === 'void' && payment.reason !== 'Taken back by the guest').length
               return (
-                <li key={b.id} className="shrink-0">
-                  <div className="clay-sm w-full min-w-52 rounded-xl p-3.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-bold">{b.label}</span>
-                      <span className="flex items-center gap-2">
-                        {remaining === 0 && <CircleCheck size={16} className="text-success" aria-label={t('c_settled')} />}
-                        {missingPayments > 0 && <AlertTriangle size={16} className="text-red-700" aria-label={t('c_void_waiter_notice')} />}
-                      </span>
-                    </div>
-                    <p className="tabular mt-1 text-sm text-muted-foreground">
-                      {remaining === 0 ? t('c_settled') : `${t('c_remaining')}: ${formatETB(fromCents(remaining), lang)}`}
-                    </p>
-                    <button type="button" onClick={() => setSelectedId(b.id)} aria-haspopup="dialog" className="mt-2 min-h-9 cursor-pointer text-sm font-semibold text-primary underline underline-offset-2 hover:text-primary/80">
-                      {t('waiter_see_details')}
-                    </button>
+                <li key={b.id} className="clay-sm min-w-0 rounded-xl p-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-bold">{b.label}</span>
+                    <span className="flex items-center gap-2">
+                      {remaining === 0 && <CircleCheck size={16} className="text-success" aria-label={t('c_settled')} />}
+                      {missingPayments > 0 && <AlertTriangle size={16} className="text-red-700" aria-label={t('c_void_waiter_notice')} />}
+                    </span>
                   </div>
+                  <p className="tabular mt-1 text-sm text-muted-foreground">
+                    {remaining === 0 ? t('c_settled') : `${t('c_remaining')}: ${formatETB(fromCents(remaining), lang)}`}
+                  </p>
+                  <button type="button" onClick={() => setSelectedId(b.id)} aria-haspopup="dialog" className="mt-2 min-h-9 cursor-pointer text-sm font-semibold text-primary underline underline-offset-2 hover:text-primary/80">
+                    {t('waiter_see_details')}
+                  </button>
                 </li>
               )
             })}
-            {visibleBills.length === 0 && <li className="rounded-xl border border-border bg-card p-3 text-sm text-muted-foreground">{billFilter === 'awaiting' ? t('c_no_awaiting') : t('c_no_open_bills')}</li>}
+            {visibleBills.length === 0 && <li className="rounded-xl border border-border bg-card p-4 text-sm text-muted-foreground">{billFilter === 'awaiting' ? t('c_no_awaiting') : t('c_no_open_bills')}</li>}
           </ul>
-          </>}
-        </nav>
-        <div className="min-w-0 space-y-5">
-          {billFilter === 'drawer' && <ShiftPanel />}
-          {billFilter === 'awaiting' && <>
-            <PaymentConfirmations bills={mine} />
-            <ReceiptQueue canCancel={getSession()?.roles.includes('manager')} />
-          </>}
-        </div>
+        )}
         <AnimatePresence>
           {selected && <motion.div key={selected.id} className="fixed inset-0 z-[80] grid place-items-center overflow-y-auto bg-black/55 p-3 sm:p-6" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onMouseDown={(event) => event.target === event.currentTarget && setSelectedId(null)}>
             <motion.section role="dialog" aria-modal="true" aria-label={`${t('waiter_see_details')}: ${selected.label}`} className="flex max-h-[86vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-border bg-background shadow-2xl" initial={{ y: 16, scale: 0.99 }} animate={{ y: 0, scale: 1 }} exit={{ y: 12, scale: 0.99 }}>

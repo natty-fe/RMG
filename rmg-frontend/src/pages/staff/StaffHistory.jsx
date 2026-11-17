@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react'
-import { Banknote, Smartphone, Clock3, CircleCheck, ChefHat } from 'lucide-react'
+import { Banknote, Smartphone, Clock3, CircleCheck, ChefHat, Printer, Download } from 'lucide-react'
 import { PageHeader } from '../../components/StaffChrome'
 import { useLang, formatETB } from '../../lib/i18n'
 import { backendOn, staffHistory } from '../../lib/odoo'
 import { formatDateTime } from '../../lib/dates'
 import { getSession } from '../../lib/session'
+import { useStore } from '../../lib/store'
+import { downloadPaymentReceipt, printPaymentReceipt } from '../../lib/paymentReceipt'
 
 const ticketStatuses = {
   pending: 'status_pending', accepted: 'k_active', preparing: 'stat_cooking',
@@ -13,6 +15,7 @@ const ticketStatuses = {
 
 export default function StaffHistory() {
   const { t, pick, lang } = useLang()
+  const { tax } = useStore()
   const session = getSession()
   const isWaiter = session?.roles.includes('waiter') && !session?.roles.includes('cashier')
   const isKitchen = !isWaiter && !session?.roles.includes('cashier') && session?.roles.some((role) => ['kitchen', 'barista'].includes(role))
@@ -20,6 +23,7 @@ export default function StaffHistory() {
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
+  const [receiptOpen, setReceiptOpen] = useState(null)
 
   useEffect(() => {
     let active = true
@@ -143,6 +147,22 @@ export default function StaffHistory() {
                   {payment.confirmedAt && <span><CircleCheck size={12} className="mr-1 inline text-success" aria-hidden="true" />{t('hist_payment_confirmed')}: {date(payment.confirmedAt)}</span>}
                   {payment.reversedAt && <span>{t('hist_payment_reversed')}: {date(payment.reversedAt)}</span>}
                 </div>
+                {payment.status === 'confirmed' && <div className="ml-8 mt-2">
+                  <button type="button" className="min-h-9 cursor-pointer text-sm font-semibold text-primary underline underline-offset-2" aria-expanded={receiptOpen === payment.key} onClick={() => setReceiptOpen((current) => current === payment.key ? null : payment.key)}>
+                    {t('hist_view_receipt')}
+                  </button>
+                  {receiptOpen === payment.key && <div className="mt-2 max-w-md rounded-xl border border-border bg-card p-4 text-sm">
+                    <h3 className="font-bold">{t('rc_receipt')}</h3>
+                    <p className="mt-2">{t('rc_bill')}: {payment.bill}{payment.table ? ` · ${payment.table}` : ''}</p>
+                    <p>{t('c_payment_method')}: {payment.method === 'cash' ? t('set_cash_method') : t('set_digital_method')}</p>
+                    <p>{t('c_paid')}: <strong>{formatETB((payment.amount ?? 0) / 100, lang)}</strong></p>
+                    {payment.ref && <p>{t('pay_ref')}: {payment.ref}</p>}
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      <button type="button" className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-border px-3 font-semibold hover:bg-muted" onClick={() => printPaymentReceipt({ billLabel: payment.bill, billId: payment.key, amount: formatETB((payment.amount ?? 0) / 100, lang), method: payment.method === 'cash' ? t('set_cash_method') : t('set_digital_method'), reference: payment.ref, seller: tax.seller?.name, branch: tax.seller?.branch, tin: tax.seller?.tin, labels: { receipt: t('rc_receipt'), bill: t('rc_bill'), amount: t('c_paid'), method: t('c_payment_method'), reference: t('pay_ref'), confirmed: t('c_confirmed') } })}><Printer size={14} aria-hidden="true" />{t('qr_print')}</button>
+                      <button type="button" className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-border px-3 font-semibold hover:bg-muted" onClick={() => downloadPaymentReceipt({ billLabel: payment.bill, billId: payment.key, amount: formatETB((payment.amount ?? 0) / 100, lang), method: payment.method === 'cash' ? t('set_cash_method') : t('set_digital_method'), reference: payment.ref, seller: tax.seller?.name, branch: tax.seller?.branch, tin: tax.seller?.tin, labels: { receipt: t('rc_receipt'), bill: t('rc_bill'), amount: t('c_paid'), method: t('c_payment_method'), reference: t('pay_ref'), confirmed: t('c_confirmed') } }, `${payment.bill}-${payment.key}`)}><Download size={14} aria-hidden="true" />{t('qr_download')}</button>
+                    </div>
+                  </div>}
+                </div>}
               </li>
             ))}
           </ul>

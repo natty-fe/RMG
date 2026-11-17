@@ -1070,6 +1070,7 @@ export const strings = {
     hist_waiter_title: 'Your tables and orders',
     hist_kitchen_title: 'Orders you handled',
     hist_cashier_title: 'Payments you handled',
+    hist_view_receipt: 'View receipt',
     hist_period_desc: 'Choose a recent period. Times are shown in your device’s configured calendar and clock.',
     hist_period: 'Period',
     hist_yesterday: 'Yesterday',

@@ -432,6 +432,7 @@ export default {
   rc_reason_duplicate: 'Lama galfame',
   rc_cancel: 'Yaadannoo kireeditiin haqi',
   rc_title: 'Resiitii gibiraa',
+  hist_view_receipt: 'Resiitii ilaali',
   payrec_title: 'Ragaa kaffaltii mirkanaa’e',
   payrec_desc: 'Kaffaltiin asitti mul’atu kaasheeriin mirkanaa’eera; kaashii fi kaffaltii dijitaalaa dabalatee.',
   payrec_confirmed: 'Kaffaltiin mirkanaa’eera',
