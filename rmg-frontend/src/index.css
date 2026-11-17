@@ -923,12 +923,14 @@ body {
   min-height: 3rem;
   border-radius: 0.9rem;
   color: #183e32;
+  opacity: 0.9;
 }
 
 .guest-order .guest-waiter-option:hover:not(:disabled),
 .guest-order .guest-waiter-option:focus-visible:not(:disabled) {
   border-color: rgb(38 91 72 / 0.2);
   background: rgb(219 237 227 / 0.92);
+  opacity: 1;
 }
 
 .guest-order .guest-table-actions.fixed {
@@ -977,11 +979,13 @@ body {
 
 .guest.guest-dark .guest-waiter-option {
   color: #edf6ef;
+  opacity: 0.9;
 }
 
 .guest.guest-dark .guest-waiter-option:hover:not(:disabled),
 .guest.guest-dark .guest-waiter-option:focus-visible:not(:disabled) {
   background: rgb(143 211 176 / 0.13);
+  opacity: 1;
 }
 
 .guest.guest-dark .guest-table-actions.fixed {
