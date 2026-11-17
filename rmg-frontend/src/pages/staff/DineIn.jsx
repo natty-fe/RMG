@@ -14,7 +14,7 @@ import { getSession, waiters, staffName } from '../../lib/session'
 import Cashier, { BillDetail } from './Cashier'
 import { PageHeader } from '../../components/StaffChrome'
 import Avatar from '../../components/Avatar'
-import { BoardToolbar, OrderCards } from './WaiterBoard'
+import { BoardToolbar, OrderCards, countKitchenAndReadyOrders, orderTone } from './WaiterBoard'
 
 const statusStyle = {
   free: { card: 'bg-card border-white', ring: '', chip: 'bg-white text-muted-foreground', dot: 'bg-stone-300', text: 'text-muted-foreground' },
@@ -709,17 +709,35 @@ export default function DineIn() {
   const ids = visibleTables.map((x) => x.id)
   const calls = requests.filter((r) => !r.done && ids.includes(r.tableId)).length
   const ready = ids.filter((id) => tableStatus(id) === 'ready').length
+  const atStatus = (status) => ids.filter((id) => tableStatus(id) === status).length
   const hasAmountDue = (tableId) => {
     const bill = openBillFor(tableId)
     return Boolean(bill && billDue(bill) > confirmedPaid(bill))
   }
+  const orderCounts = countKitchenAndReadyOrders(ids.flatMap(liveTicketsFor))
+  const boardCounts = {
+    all: ids.length,
+    ordering: atStatus('ordering'),
+    kitchen: orderCounts.kitchen,
+    ready: orderCounts.ready,
+    bill: atStatus('bill'),
+  }
+  boardCounts.bill = ids.filter(hasAmountDue).length
   const summaryStat = (id) => ({
     id,
+    compact: isWaiter,
     onClick: () => setExpandedSummary((current) => current === id ? null : id),
     active: expandedSummary === id,
     activeTone: 'border-success ring-2 ring-success/30',
   })
-  const stats = isWaiter ? [] : [
+  const stats = isWaiter
+    ? [
+        { ...summaryStat('tables'), label: t('board_all'), value: ids.length, icon: LayoutGrid },
+        { ...summaryStat('free'), label: t('stat_free_all'), value: tables.filter((x) => floorStatus(x.id) === 'available').length, icon: CircleCheck, tone: 'text-success' },
+        ...['ordering', 'kitchen', 'ready', 'bill'].map((status) => ({ ...summaryStat(status), label: t(`tstat_${status}`), value: boardCounts[status], tone: orderTone[status], icon: { ordering: ClipboardList, kitchen: ChefHat, ready: BellRing, bill: Receipt }[status] })),
+        { ...summaryStat('calls'), label: t('stat_calling'), value: calls, alert: calls > 0, icon: ConciergeBell },
+      ]
+    : [
         { ...summaryStat('tables'), label: t('dine_tables'), value: ids.length, icon: LayoutGrid },
         { ...summaryStat('occupied'), label: t('stat_occupied'), value: counts.occupied + counts.attention, icon: Users, tone: 'text-warning' },
         { ...summaryStat('calls'), label: t('stat_calling'), value: calls, alert: calls > 0, icon: ConciergeBell },
