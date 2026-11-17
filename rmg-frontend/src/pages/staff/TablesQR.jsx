@@ -304,6 +304,11 @@ export default function TablesQR({ embedded = false }) {
     const fresh = freshTables?.find((x) => x.id === id)
     return tableUrl(settings.siteUrl, table.secret ? table : fresh?.secret ? { ...table, ...fresh } : table)
   }
+  // The preview link is read only; the QR printed for guests stays unchanged.
+  const previewUrlFor = (id) => {
+    const url = urlFor(id)
+    return url ? `${url}${url.includes('?') ? '&' : '?'}staff_preview=1` : ''
+  }
 
   // Render the chosen cards into the print area, then open the print dialog
   useEffect(() => {
@@ -499,7 +504,7 @@ export default function TablesQR({ embedded = false }) {
                 <Button size="sm" variant="secondary" onClick={() => setPrintIds([preview])}>
                   <Printer size={15} aria-hidden="true" /> {t('qr_print')}
                 </Button>
-                <Button size="sm" variant="secondary" as="a" href={urlFor(preview)}>
+                <Button size="sm" variant="secondary" as="a" href={previewUrlFor(preview)} target="_blank" rel="noreferrer">
                   <ExternalLink size={15} aria-hidden="true" /> {t('qr_open')}
                 </Button>
               </div>

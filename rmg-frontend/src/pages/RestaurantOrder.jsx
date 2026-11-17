@@ -1137,8 +1137,9 @@ const movePlaced = (fromScope, toScope, visit) => {
 function useTableAccess(branch, tableId) {
   const [params] = useSearchParams()
   const { visitEnded, visitClosing, visitRestored, applyGuestService } = useStore()
-  const needed = backendOn && Boolean(tableId)
-  const [state, setState] = useState(() => tableId ? (needed && visitFor(branch, tableId)?.visit ? 'joining' : 'confirm') : 'ok')
+  const staffPreview = params.get('staff_preview') === '1'
+  const needed = backendOn && Boolean(tableId) && !staffPreview
+  const [state, setState] = useState(() => tableId ? (staffPreview ? 'ok' : needed && visitFor(branch, tableId)?.visit ? 'joining' : 'confirm') : 'ok')
   const [ratingOpen, setRatingOpen] = useState(false)
   const [visitToken, setVisitToken] = useState(() => tableId ? visitFor(branch, tableId)?.visit ?? null : null)
   const [partyCode, setPartyCode] = useState(() => tableId ? visitFor(branch, tableId)?.code ?? null : null)
@@ -1349,7 +1350,7 @@ function RestaurantBanner({ restaurant, isTable, tableLabel, waiter, report, dar
 }
 
 // One dish on the menu. Memoized, so adding a dish re-renders only that card rather than the whole menu.
-const DishCard = memo(function DishCard({ item, index, out, canOrder, isTable, added, onAdd, onOpen, onAbout, tax }) {
+const DishCard = memo(function DishCard({ item, index, out, canOrder, isTable, staffPreview = false, added, onAdd, onOpen, onAbout, tax }) {
   const { t, pick, lang } = useLang()
   const open = item.available && !out
   const simple = isSimple(item)
@@ -1376,7 +1377,11 @@ const DishCard = memo(function DishCard({ item, index, out, canOrder, isTable, a
         <Info size={17} aria-hidden="true" />
       </button>
       <div className="mt-auto px-3 pb-3 pt-2 sm:px-4 sm:pb-4 sm:pt-3">
-        {open && canOrder ? (
+        {open && staffPreview ? (
+          <button type="button" disabled aria-label={t('qr_staff_preview')} className="dish-add flex min-h-10 w-full cursor-not-allowed items-center justify-center gap-1.5 rounded-xl bg-primary/15 text-[0.8rem] font-semibold text-primary/55 opacity-70 sm:min-h-11 sm:text-sm">
+            <Plus size={16} aria-hidden="true" /> {isTable ? t('item_order') : t('item_add')}
+          </button>
+        ) : open && canOrder ? (
           <motion.button
             type="button"
             whileTap={{ scale: 0.95 }}
@@ -1497,15 +1502,16 @@ function RestaurantPage({ scope }) {
   const isTable = Boolean(tableId)
   const isDemo = backendOn ? Boolean(restaurant) : restaurant?.id === demoRestaurantId
   const access = useTableAccess(restaurantId, tableId)
+  const staffPreview = isTable && new URLSearchParams(location.search).get('staff_preview') === '1'
   useEffect(() => {
-    if (!isTable || !['ok', 'closing'].includes(access.state)) return undefined
+    if (!isTable || staffPreview || !['ok', 'closing'].includes(access.state)) return undefined
     const confirmLeave = (event) => {
       event.preventDefault()
       event.returnValue = ' '
     }
     window.addEventListener('beforeunload', confirmLeave)
     return () => window.removeEventListener('beforeunload', confirmLeave)
-  }, [isTable, access.state])
+  }, [isTable, staffPreview, access.state])
   useEffect(() => {
     if (!isTable || visitMoved?.branch !== restaurantId || visitMoved.from !== tableId || !visitMoved.to) return
     const visit = visitFor(restaurantId, tableId)
@@ -1720,7 +1726,7 @@ function RestaurantPage({ scope }) {
   const online = isDemo
   const tableVisitClosing = isTable && access.state === 'closing'
   const tableVisitEnded = isTable && access.state === 'rate'
-  const canOrder = isTable && online && restaurant.open && settings.open && !tableVisitClosing && !tableVisitEnded
+  const canOrder = isTable && online && restaurant.open && settings.open && !tableVisitClosing && !tableVisitEnded && !staffPreview
   const items = menu.filter((m) => (cat === 'all' || m.category === cat) && (!menuQuery.trim() || `${pick(m.name)} ${m.desc ? pick(m.desc) : ''}`.toLowerCase().includes(menuQuery.trim().toLowerCase())))
   const baseCategories = [...defaultCategories, ...additionalCategories]
   const configuredCategories = new Map(settings.categories.map((category) => [category.id, category]))
@@ -1903,7 +1909,9 @@ function RestaurantPage({ scope }) {
 
         <main inert={tableVisitClosing} className={`mx-auto grid w-full min-w-0 max-w-[1600px] grid-cols-1 gap-6 px-4 pb-6 pt-3 transition-opacity duration-300 sm:px-6 ${isTable ? 'lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_360px]' : ''} ${tableVisitClosing ? 'pointer-events-none opacity-40' : ''}`}>
           <section className="min-w-0">
-            {!isTable ? (
+            {staffPreview ? (
+              <p role="status" className="mb-4 rounded-xl border border-primary/15 bg-primary/5 px-4 py-3 text-sm font-semibold text-primary/75">{t('qr_staff_preview')}</p>
+            ) : !isTable ? (
               <p role="status" className="mb-4 flex items-center gap-2 rounded-xl bg-primary/10 p-3 text-sm font-semibold text-primary"><QrCode size={18} aria-hidden="true" />{t('menu_scan_table_qr')}</p>
             ) : tableVisitClosing ? (
               <p role="status" className="mb-4 rounded-xl bg-muted p-3 text-sm font-semibold text-muted-foreground">{t('visit_freed_message')}</p>
@@ -1939,14 +1947,16 @@ function RestaurantPage({ scope }) {
             <ul className={`mt-5 grid grid-cols-2 gap-3 sm:gap-4 max-[359px]:grid-cols-1 ${isTable ? 'xl:grid-cols-3' : 'lg:grid-cols-4'}`}>
               {items.map((item, index) => {
                 const out = liveStock && dishOut(menu, liveStock, item.id)
-                return <DishCard key={item.id} item={item} index={index} out={Boolean(out)} canOrder={canOrder} isTable={isTable} added={justAdded === item.id} onAdd={quickAdd} onOpen={openItem} onAbout={setAboutItem} tax={tax} />
+                return <DishCard key={item.id} item={item} index={index} out={Boolean(out)} canOrder={canOrder} isTable={isTable} staffPreview={staffPreview} added={justAdded === item.id} onAdd={quickAdd} onOpen={staffPreview ? () => {} : openItem} onAbout={setAboutItem} tax={tax} />
               })}
             </ul>
           </section>
-          {isTable && <aside className="hidden lg:block"><CartSidebar onReview={() => setCartOpen(true)} /></aside>}
+          {isTable && (staffPreview
+            ? <aside className="hidden lg:block"><div inert aria-disabled="true" className="pointer-events-none select-none opacity-45 grayscale"><CartSidebar onReview={() => {}} /></div></aside>
+            : <aside className="hidden lg:block"><CartSidebar onReview={() => setCartOpen(true)} /></aside>)}
         </main>
       <AnimatePresence>
-        {isTable && canOrder && (
+        {isTable && canOrder && !staffPreview && (
           <motion.div
             initial={{ y: 100 }}
             animate={{ y: 0 }}
