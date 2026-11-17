@@ -1425,9 +1425,6 @@ function GuestTableActions({ ordersTo, menuTo, waiterTo, billTo, waiterCalled, c
     }
   }, [waiterMenuOpen])
   return <nav aria-label={t('my_orders')} className={`guest-table-actions ${fixed ? 'fixed inset-x-0 bottom-0 z-40 border-t px-3 pb-[max(env(safe-area-inset-bottom),0.65rem)] pt-2' : ''}`}>
-    {canCall && <Button type="button" aria-pressed={waiterCalled} onClick={onCallToggle} variant={waiterCalled ? 'secondary' : 'primary'} className="mx-auto mb-2 flex min-h-10 w-full max-w-3xl items-center justify-center gap-2 rounded-xl text-sm font-bold">
-      <ConciergeBell size={17} aria-hidden="true" />{waiterCalled ? t('waiter_cancel') : t('welcome_call')}
-    </Button>}
     <div className="mx-auto grid max-w-3xl grid-cols-4 gap-2">
       <Button as={Link} to={menuTo} aria-current={isCurrentPage(menuTo) ? 'page' : undefined} variant="secondary" className={`guest-table-action min-w-0 w-full flex-col gap-1 px-1.5 text-xs sm:text-sm ${isCurrentPage(menuTo) ? 'guest-table-action-current' : ''}`}><span className="guest-table-action-icon guest-icon-menu"><Utensils size={17} /></span><span className="guest-table-action-label">{t('menu_tab')}</span></Button>
       <Button as={Link} to={ordersTo} aria-current={isCurrentPage(ordersTo) ? 'page' : undefined} variant="secondary" className={`guest-table-action min-w-0 w-full flex-col gap-1 px-1.5 text-xs sm:text-sm ${isCurrentPage(ordersTo) ? 'guest-table-action-current' : ''}`}><span className="guest-table-action-icon guest-icon-orders"><ClipboardList size={17} /></span><span className="guest-table-action-label">{t('my_orders')}</span></Button>
@@ -1860,7 +1857,7 @@ function RestaurantPage({ scope }) {
           <span className={isTable ? 'max-sm:hidden' : ''}><Logo to={isTable ? null : '/'} compact /></span>
           <span className="hidden h-9 w-px bg-border sm:block" />
           {/* On a phone at a table the banner below already names the restaurant, so the waiter gets this space */}
-          <div className="min-w-0 flex-1 max-sm:basis-[calc(100%-3.5rem)]"><h1 className="break-words text-base font-bold leading-tight sm:truncate sm:text-xl">{pick(restaurant.name)}</h1><p className="hidden truncate text-sm text-muted-foreground sm:block">{pick(restaurant.cuisine)}</p></div>
+          <div className="min-w-0 flex-1"><h1 className="truncate text-sm font-bold sm:text-xl">{pick(restaurant.name)}</h1><p className="hidden truncate text-sm text-muted-foreground sm:block">{pick(restaurant.cuisine)}</p></div>
           {isTable && <span className="hidden items-center gap-2 rounded-xl bg-primary/10 px-3 py-2 text-sm font-bold text-primary sm:inline-flex"><Utensils size={16} />{t('menu_table')} {tableLabel}</span>}
           {isTable && access.state !== 'ok' && access.state !== 'rate' && <Button size="sm" className="shrink-0" onClick={access.confirmTable}>{t('header_seated')}</Button>}
           <div className="ml-auto flex shrink-0 items-center gap-2 max-sm:gap-1"><UpdatesBell restaurantId={restaurant.id} onOpenDish={isTable ? openItem : setAboutItem} /><GuestThemeToggle dark={darkTheme} onToggle={toggleTheme} /><LangToggle compact /><GuestAccountMenu back={isTable ? `${location.pathname}${location.search}` : null} /></div>
