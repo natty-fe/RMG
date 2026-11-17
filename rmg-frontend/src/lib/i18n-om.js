@@ -959,7 +959,7 @@ export default {
   c_confirm: 'Fudhachuu mirkaneessi',
   c_payments: 'Kaffaltii herrega kanaa',
   c_no_payments: 'Ammaaf kaffaltiin hin galmoofne.',
-  c_initiated: 'Mirkaneessa keessan eegaa',
+  c_initiated: 'Eeggataa',
   c_record_payment: 'Keessumaaf kaffaltii galmeessi',
   c_payment_method: 'Karaa kaffaltii',
   c_waiter_record: 'Tajaajilaan galmeesse',
