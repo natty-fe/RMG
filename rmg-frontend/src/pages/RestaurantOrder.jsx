@@ -1336,7 +1336,7 @@ const DishCard = memo(function DishCard({ item, index, out, canOrder, isTable, a
             <AnimatePresence mode="wait" initial={false}>
               <motion.span key={added ? 'added' : 'add'} initial={{ scale: 0.5, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.5, opacity: 0 }} transition={{ duration: 0.18 }} className="inline-flex items-center gap-1.5">
                 {added ? <Check size={16} aria-hidden="true" /> : <Plus size={16} aria-hidden="true" />}
-                {added ? t('item_added') : simple ? t('item_add') : t('item_order')}
+                {added ? t('item_added') : isTable ? t('item_order') : simple ? t('item_add') : t('item_order')}
               </motion.span>
             </AnimatePresence>
           </motion.button>
@@ -1577,6 +1577,8 @@ function RestaurantPage({ scope }) {
   latest.current = { cartLines, liveStock, menu, add }
   const quickAdd = useCallback((item) => {
     const now = latest.current
+    // Table orders open the dish sheet so guests can customize and choose a quantity.
+    if (isTable) return setSelected({ item })
     const short = now.liveStock ? shortages(now.menu, now.liveStock, [...now.cartLines.map(toPlate), { itemId: item.id, qty: 1 }]) : []
     if (!isSimple(item) || short.length) return setSelected({ item })
     now.add(item, {})
