@@ -1366,7 +1366,7 @@ const DishCard = memo(function DishCard({ item, index, out, canOrder, isTable, a
     >
       <button type="button" onClick={() => (isTable ? onOpen(item) : onAbout(item))} className="block w-full cursor-pointer text-left" aria-label={`${t(isTable ? 'item_choose' : 'item_about')} · ${pick(item.name)}`}>
         <div className={`guest-menu-item-image relative aspect-[4/3] overflow-hidden bg-muted ${!isTable ? 'guest-takeaway-image' : ''}`}>
-          <DishImage item={item} priority={index < 2} loading={index < 4 ? 'eager' : 'lazy'} size="h-full w-full" shape="rounded-none" sizes="(min-width: 1280px) 22vw, (min-width: 1024px) 30vw, (min-width: 360px) 50vw, 100vw" className={`aspect-auto shadow-none ${open ? '' : 'opacity-50 grayscale'}`} />
+          <DishImage item={item} priority={index === 0} loading={index < 2 ? 'eager' : 'lazy'} size="h-full w-full" shape="rounded-none" sizes="(min-width: 1280px) 22vw, (min-width: 1024px) 30vw, (min-width: 360px) 50vw, 100vw" className={`aspect-auto shadow-none ${open ? '' : 'opacity-50 grayscale'}`} />
           <span className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/45 to-transparent" aria-hidden="true" />
           <span className="dish-price tabular absolute bottom-3 left-3 rounded-full bg-white/95 px-3 py-1 text-sm font-bold text-foreground shadow-sm">{formatETB(guestPrice(item.price, tax), lang)}</span>
           {!open && <span className="absolute left-3 top-3 rounded-full bg-white/95 px-2.5 py-1 text-xs font-bold text-muted-foreground">{t('menu_unavailable')}</span>}
@@ -1405,7 +1405,9 @@ const DishCard = memo(function DishCard({ item, index, out, canOrder, isTable, a
 
 function GuestTableActions({ ordersTo, menuTo, waiterTo, billTo, waiterCalled, canCall, onCallToggle, t, fixed = true }) {
   const [waiterMenuOpen, setWaiterMenuOpen] = useState(false)
+  const location = useLocation()
   const waiterMenuRef = useRef(null)
+  const isCurrentPage = (to) => String(to).split('?')[0] === location.pathname
   useEffect(() => {
     if (!waiterMenuOpen) return undefined
     const closeOutside = (event) => {
@@ -1423,11 +1425,11 @@ function GuestTableActions({ ordersTo, menuTo, waiterTo, billTo, waiterCalled, c
   }, [waiterMenuOpen])
   return <nav aria-label={t('my_orders')} className={`guest-table-actions ${fixed ? 'fixed inset-x-0 bottom-0 z-40 border-t px-3 pb-[max(env(safe-area-inset-bottom),0.65rem)] pt-2' : ''}`}>
     <div className="mx-auto grid max-w-3xl grid-cols-4 gap-2">
-      <Button as={Link} to={menuTo} variant="secondary" className="guest-table-action min-w-0 w-full flex-col gap-1 px-1.5 text-xs sm:text-sm"><span className="guest-table-action-icon guest-icon-menu"><Utensils size={15} /></span><span className="guest-table-action-label">{t('menu_tab')}</span></Button>
-      <Button as={Link} to={ordersTo} variant="secondary" className="guest-table-action min-w-0 w-full flex-col gap-1 px-1.5 text-xs sm:text-sm"><span className="guest-table-action-icon guest-icon-orders"><ClipboardList size={15} /></span><span className="guest-table-action-label">{t('my_orders')}</span></Button>
-      <Button as={Link} to={billTo} variant="secondary" className="guest-table-action min-w-0 w-full flex-col gap-1 px-1.5 text-xs sm:text-sm"><span className="guest-table-action-icon guest-icon-bill"><Receipt size={15} /></span><span className="guest-table-action-label">{t('bill_short')}</span></Button>
+      <Button as={Link} to={menuTo} aria-current={isCurrentPage(menuTo) ? 'page' : undefined} variant="secondary" className={`guest-table-action min-w-0 w-full flex-col gap-1 px-1.5 text-xs sm:text-sm ${isCurrentPage(menuTo) ? 'guest-table-action-current' : ''}`}><span className="guest-table-action-icon guest-icon-menu"><Utensils size={17} /></span><span className="guest-table-action-label">{t('menu_tab')}</span></Button>
+      <Button as={Link} to={ordersTo} aria-current={isCurrentPage(ordersTo) ? 'page' : undefined} variant="secondary" className={`guest-table-action min-w-0 w-full flex-col gap-1 px-1.5 text-xs sm:text-sm ${isCurrentPage(ordersTo) ? 'guest-table-action-current' : ''}`}><span className="guest-table-action-icon guest-icon-orders"><ClipboardList size={17} /></span><span className="guest-table-action-label">{t('my_orders')}</span></Button>
+      <Button as={Link} to={billTo} aria-current={isCurrentPage(billTo) ? 'page' : undefined} variant="secondary" className={`guest-table-action min-w-0 w-full flex-col gap-1 px-1.5 text-xs sm:text-sm ${isCurrentPage(billTo) ? 'guest-table-action-current' : ''}`}><span className="guest-table-action-icon guest-icon-bill"><Receipt size={17} /></span><span className="guest-table-action-label">{t('bill_short')}</span></Button>
       <div ref={waiterMenuRef} className="relative min-w-0">
-        <Button type="button" aria-haspopup="menu" aria-expanded={waiterMenuOpen} onClick={() => setWaiterMenuOpen((open) => !open)} variant="secondary" className="guest-table-action min-w-0 w-full flex-col gap-1 px-1.5 text-xs sm:text-sm"><span className="guest-table-action-icon guest-icon-waiter"><UserRound size={15} /></span><span className="guest-table-action-label">{t('waiter_menu')}</span></Button>
+        <Button type="button" aria-haspopup="menu" aria-expanded={waiterMenuOpen} onClick={() => setWaiterMenuOpen((open) => !open)} variant="secondary" className={`guest-table-action min-w-0 w-full flex-col gap-1 px-1.5 text-xs sm:text-sm ${waiterMenuOpen || isCurrentPage(waiterTo) ? 'guest-table-action-current' : ''}`}><span className="guest-table-action-icon guest-icon-waiter"><UserRound size={17} /></span><span className="guest-table-action-label">{t('waiter_menu')}</span></Button>
         {waiterMenuOpen && <div role="menu" className="guest-waiter-menu glass absolute right-0 bottom-[calc(100%+0.6rem)] z-50 grid w-max min-w-48 max-w-[calc(100vw-2rem)] gap-1 rounded-2xl p-2 text-foreground">
           <Button as={Link} to={waiterTo} role="menuitem" variant="ghost" className="guest-waiter-option min-h-12 w-full justify-start px-3 text-sm"><UserRound size={17} />{t('waiter_profile')}</Button>
           <Button type="button" role="menuitem" disabled={!canCall} onClick={() => { onCallToggle(); setWaiterMenuOpen(false) }} variant="ghost" className="guest-waiter-option min-h-12 w-full justify-start px-3 text-sm"><ConciergeBell size={17} />{waiterCalled ? t('waiter_cancel') : t('welcome_call')}</Button>
@@ -1442,10 +1444,10 @@ function RatingDialog({ open, onClose }) {
   return <Sheet open={open} onClose={onClose} label={t('rating_title')}><TableRating onFinish={onClose} /></Sheet>
 }
 
-function PartyCodeBanner({ code, className = '' }) {
+function PartyCodeBanner({ code, className = '', inHeader = false }) {
   const { t } = useLang()
   if (!code) return null
-  return <section aria-label={t('code_share')} className={`guest-table-code sticky top-14 z-30 mx-auto flex w-[calc(100%-2rem)] max-w-3xl items-center justify-between gap-4 rounded-2xl px-4 py-3 shadow-md sm:px-6 ${className}`}>
+  return <section aria-label={t('code_share')} className={`guest-table-code ${inHeader ? 'guest-table-code-in-header mx-auto flex w-full max-w-3xl items-center justify-between gap-3 border-x-0 border-b-0 px-4 py-2 shadow-none sm:px-6' : 'sticky top-14 z-30 mx-auto flex w-[calc(100%-2rem)] max-w-3xl items-center justify-between gap-4 rounded-2xl px-4 py-3 shadow-md sm:px-6'} ${className}`}>
     <div className="min-w-0"><p className="text-xl font-extrabold sm:text-2xl">{t('code_share')}</p><p className="mt-1 text-sm font-semibold">{t('code_share_d')}</p></div>
     <span className="guest-table-code-value tabular shrink-0 rounded-xl px-4 py-2 text-4xl font-black tracking-[0.2em] sm:text-5xl" aria-label={`${t('code_share')} ${code}`}>{code}</span>
   </section>
@@ -1461,8 +1463,8 @@ function GuestTableSubpage({ title, restaurant, tableLabel, backTo, darkTheme, h
         {headerAction}
         <LangToggle compact />
       </div>
+      <PartyCodeBanner code={partyCode} inHeader />
     </header>
-    <PartyCodeBanner code={partyCode} className="mt-2" />
     {visitEnded && <p role="status" className="mx-auto mt-4 w-[calc(100%-2rem)] max-w-3xl rounded-xl bg-success-soft p-3 text-sm font-semibold text-success">{t('visit_ended_stay_message')}</p>}
     <main className="mx-auto w-full max-w-3xl px-4 py-5 pb-28">
       {waiter && staffName(waiter) && <div className="mb-4 flex items-center gap-3 rounded-2xl border border-border bg-white px-4 py-3">
@@ -1750,7 +1752,7 @@ function RestaurantPage({ scope }) {
     const visibleOrderRows = orderCategory === 'all'
       ? [...tableOrderRows].reverse()
       : [...tableOrderRows].reverse().map((order) => ({ ...order, lines: order.lines.filter((line) => categoryForOrderLine(line) === orderCategory) })).filter((order) => order.lines.length)
-    return <GuestTableSubpage title={t('my_orders')} restaurant={restaurant} tableLabel={tableLabel} backTo={`${tablePath}${location.search}`} darkTheme={darkTheme} waiter={tableWaiter} partyCode={access.partyCode} visitEnded={tableVisitEnded} ratingOpen={access.ratingOpen} onFinishRating={access.finishRating}>
+    return <GuestTableSubpage title={t('my_orders')} restaurant={restaurant} tableLabel={tableLabel} backTo={`${tablePath}${location.search}`} darkTheme={darkTheme} partyCode={access.partyCode} visitEnded={tableVisitEnded} ratingOpen={access.ratingOpen} onFinishRating={access.finishRating}>
       <div className="guest-order-categories mb-4 rounded-2xl border border-border bg-white p-3 shadow-sm">
         <p className="mb-2 px-1 text-sm font-bold text-foreground">{t('guest_orders_filter')}</p>
         <div role="group" aria-label={t('guest_orders_filter')} className="flex gap-2 overflow-x-auto pb-1">
@@ -1762,7 +1764,7 @@ function RestaurantPage({ scope }) {
           })}
         </div>
       </div>
-      {visibleOrderRows.length ? <ul className="space-y-3">{visibleOrderRows.map((order) => {
+      {visibleOrderRows.length ? <ul className="space-y-3">{visibleOrderRows.map((order, orderIndex) => {
         const ticket = order.ticket ?? tickets.find((item) => item.id === order.number)
         const canCancel = order.isMine && ticket?.status === 'pending' && settings.cancelMinutes > 0 && now - (ticket.createdAt ?? order.createdAt ?? now) < settings.cancelMinutes * 60000
         return <li key={order.number} className="rounded-2xl border border-border bg-white p-4">
@@ -1771,7 +1773,7 @@ function RestaurantPage({ scope }) {
           <ul className="mt-3 space-y-3">{order.lines.map((line, index) => {
             const dish = menu.find((item) => item.id === line.itemId)
             return <li key={`${line.key ?? line.itemId ?? index}`} className="flex items-start gap-3 border-t border-border pt-3">
-              {dish?.photo ? <img src={dish.photo} alt="" loading="lazy" decoding="async" className="h-16 w-16 shrink-0 rounded-xl object-cover" /> : <span className="grid h-16 w-16 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"><Utensils size={22} aria-hidden="true" /></span>}
+              {dish?.photo ? <img src={dish.photo} alt="" width="64" height="64" loading={orderIndex === 0 && index < 2 ? 'eager' : 'lazy'} fetchPriority={orderIndex === 0 && index === 0 ? 'high' : 'auto'} decoding="async" className="h-16 w-16 shrink-0 rounded-xl object-cover" /> : <span className="grid h-16 w-16 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"><Utensils size={22} aria-hidden="true" /></span>}
               <div className="min-w-0 flex-1">
                 <div className="flex items-start justify-between gap-2"><span className="font-semibold">{line.qty} × {pick(line.name)}</span><span className="shrink-0 font-semibold tabular">{line.unitPrice != null && formatETB(guestPrice(line.unitPrice * line.qty, tax), lang)}</span></div>
                 {line.option && <span className="mt-1 block text-sm text-muted-foreground">{pick(line.option)}</span>}
