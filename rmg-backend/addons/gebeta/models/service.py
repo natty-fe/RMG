@@ -17,7 +17,7 @@ How Gebeta's ideas sit on Odoo:
 """
 
 import secrets
-from datetime import timedelta
+from datetime import timedelta, timezone
 
 from odoo import _, api, fields, models
 from odoo.exceptions import UserError
@@ -35,8 +35,8 @@ KITCHEN_MOVES = {'accepted', 'rejected', 'preparing', 'ready'}
 
 
 def ms(dt):
-    """Odoo datetime -> JavaScript milliseconds"""
-    return int(dt.timestamp() * 1000) if dt else None
+    """Convert Odoo's naive UTC datetime to JavaScript milliseconds without server-TZ drift."""
+    return int(dt.replace(tzinfo=timezone.utc).timestamp() * 1000) if dt else None
 
 
 class ProductProduct(models.Model):
