@@ -33,7 +33,7 @@ export function useGuestTheme() {
   useEffect(() => {
     const root = document.documentElement
     root.classList.toggle('boot-dark', dark)
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#07100c' : '#173F35')
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#202326' : '#ffffff')
     return () => root.classList.remove('boot-dark')
   }, [dark])
 

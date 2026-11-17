@@ -212,6 +212,8 @@ export default {
   set_photo_remove: 'Baasi',
   set_device: 'Meeshaa kana',
   set_language: 'Afaan',
+  set_dark_theme: 'Bifa dukkanaa',
+  set_dark_theme_d: 'Meeshaa kana irratti halluu graphite fi charcoal fayyadami.',
   set_large_text: 'Barreeffama guddaa',
   set_large_text_d: 'Yeroo hojiin baay’atu dubbisuuf salphaa.',
   set_vibrate: 'Akeekkachiisaaf raasi',

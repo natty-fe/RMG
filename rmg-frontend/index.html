@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#173F35" />
+    <meta name="theme-color" content="#ffffff" />
     <title>RMG — Order food from restaurants near you</title>
     <meta name="description" content="Find a restaurant, order from home and pick it up without the wait. In English, Amharic and Afaan Oromo." />
     <meta property="og:title" content="RMG — Order food from restaurants near you" />
@@ -11,7 +11,7 @@
     <meta property="og:type" content="website" />
     <!-- Branded first paint while the application code and route chunks load. -->
     <style>
-      html { background: #f4f6f5; color: #252b29; }
+      html { background: #ffffff; color: #252b29; }
       body { margin: 0; }
       .boot-shell { min-height: 100vh; padding: 0 1.25rem 3rem; box-sizing: border-box; }
       .boot-header { height: 4rem; margin: 0 -1.25rem; border-bottom: 1px solid rgb(23 63 53 / .14); background: rgb(244 246 245 / .92); }
@@ -26,23 +26,24 @@
       .boot-card:before, .boot-card:after { content: ''; display: block; height: .75rem; margin: .4rem 0 1rem; border-radius: 1rem; background: #edf0ef; }
       @media (max-width: 640px) { .boot-hero { grid-template-columns: 1fr; min-height: 0; } .boot-photo { min-height: 11rem; } .boot-cards { grid-template-columns: 1fr; } .boot-card { height: 5rem; } }
       .js .boot-fallback { display: none; }
-      /* Guests who see the dark theme get a dark skeleton too, so the page doesn't flash light then dark */
-      html.boot-dark { background: #07100c; color: #edf3ee; }
-      html.boot-dark .boot-header { border-color: #1f3128; background: rgb(7 16 12 / .92); }
-      html.boot-dark .boot-hero, html.boot-dark .boot-card { border-color: #1f3128; background: #0f1a14; }
-      html.boot-dark .boot-copy > i, html.boot-dark .boot-copy > b, html.boot-dark .boot-photo, html.boot-dark .boot-card:before, html.boot-dark .boot-card:after { background: #16241c; }
+      /* Dark guest and staff themes get matching page shells before React loads. */
+      html.boot-dark { background: #202326; color: #f2f3f5; }
+      html.boot-dark .boot-header { border-color: #4a4f56; background: rgb(32 35 38 / .92); }
+      html.boot-dark .boot-hero, html.boot-dark .boot-card { border-color: #4a4f56; background: #2b2e33; }
+      html.boot-dark .boot-copy > i, html.boot-dark .boot-copy > b, html.boot-dark .boot-photo, html.boot-dark .boot-card:before, html.boot-dark .boot-card:after { background: #34383e; }
     </style>
     <!-- Apply a saved guest theme before first paint. Light is the default across screen sizes and routes. -->
     <script>
       (function () {
         try {
           var path = location.pathname + location.hash
-          if (/\/(staff|admin)(\/|$)/.test(path)) return
-          var saved = localStorage.getItem('rmg-guest-theme')
+          var isStaffWorkspace = /^\/staff\/.+/.test(location.pathname)
+          if (/\/admin(\/|$)/.test(path) || (!isStaffWorkspace && /\/staff(\/|$)/.test(path))) return
+          var saved = localStorage.getItem(isStaffWorkspace ? 'rmg-staff-theme' : 'rmg-guest-theme')
           var dark = saved === 'dark'
           if (dark) {
             document.documentElement.classList.add('boot-dark')
-            document.querySelector('meta[name="theme-color"]').setAttribute('content', '#07100c')
+            document.querySelector('meta[name="theme-color"]').setAttribute('content', '#202326')
           }
         } catch (e) { /* storage or matchMedia unavailable: stay light */ }
       })()

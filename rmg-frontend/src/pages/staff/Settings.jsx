@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { motion } from 'framer-motion'
-import { Lock, Clock, Wallet, Smartphone, HandCoins, Banknote, Type, Vibrate, Languages, Volume2, Printer, CalendarDays, Store, ShoppingBag, ShieldCheck } from 'lucide-react'
+import { Lock, Clock, Wallet, Smartphone, HandCoins, Banknote, Type, Vibrate, Languages, Volume2, Printer, CalendarDays, Store, ShoppingBag, ShieldCheck, Moon } from 'lucide-react'
 import { Navigate, useLocation } from 'react-router-dom'
 import { Button, LangToggle } from '../../components/ui'
 import { useLang } from '../../lib/i18n'
 import { useStore } from '../../lib/store'
 import { usePrefs } from '../../lib/prefs'
+import { useStaffTheme } from '../../lib/staffTheme'
 import { getSession } from '../../lib/session'
 import { TaxSettingsCard, ReceiptQueue } from './TaxReceipts'
 import BranchSetup from './BranchSetup'
@@ -94,6 +95,7 @@ function SettingsSections({ section }) {
   const { t } = useLang()
   const { settings, updateSetting } = useStore()
   const [prefs, setPref] = usePrefs()
+  const [darkTheme, toggleTheme] = useStaffTheme()
   const session = getSession()
 
   return (
@@ -107,6 +109,7 @@ function SettingsSections({ section }) {
           <p className="flex-1 font-semibold">{t('set_language')}</p>
           <LangToggle />
         </div>
+        <Switch icon={Moon} label={t('set_dark_theme')} desc={t('set_dark_theme_d')} checked={darkTheme} onChange={toggleTheme} />
         <Switch icon={Type} label={t('set_large_text')} desc={t('set_large_text_d')} checked={prefs.largeText} onChange={(v) => setPref('largeText', v)} />
         <Switch icon={Vibrate} label={t('set_vibrate')} desc={t('set_vibrate_d')} checked={prefs.vibrate} onChange={(v) => setPref('vibrate', v)} />
         <Switch icon={Volume2} label={t('set_sound')} desc={t('set_sound_d')} checked={prefs.sound} onChange={(v) => setPref('sound', v)} />

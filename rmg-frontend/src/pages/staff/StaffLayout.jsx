@@ -6,6 +6,7 @@ import { LangToggle } from '../../components/ui'
 import { useLang, formatETB } from '../../lib/i18n'
 import { useStore, fromCents } from '../../lib/store'
 import { getSession, signOut, homeFor } from '../../lib/session'
+import { useStaffTheme } from '../../lib/staffTheme'
 import { liveAppsFor } from '../../lib/apps'
 import Avatar from '../../components/Avatar'
 import RoleArt from '../../components/RoleArt'
@@ -629,7 +630,7 @@ function BoardSidebar({ session, onSignOut }) {
   }
   return (
     <div className="relative hidden w-56 shrink-0 lg:block">
-      <aside aria-label={t('nav_apps')} className="sticky top-4 z-40 flex h-[calc(100dvh-6.5rem)] min-h-[34rem] flex-col rounded-[1rem] bg-white p-2">
+      <aside aria-label={t('nav_apps')} className="staff-sidebar sticky top-4 z-40 flex h-[calc(100dvh-6.5rem)] min-h-[34rem] flex-col rounded-[1rem] bg-white p-2">
           <Link to="/staff" aria-label={t('nav_home')} className="flex min-h-11 shrink-0 items-center gap-2.5 whitespace-nowrap px-[0.45rem] pt-1">
             <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#173f35] text-white">
               <UtensilsCrossed size={18} aria-hidden="true" />
@@ -681,6 +682,7 @@ function BoardSidebar({ session, onSignOut }) {
 // carrying the bell, language and settings buttons
 function BoardLayout({ session, onSignOut }) {
   const { t } = useLang()
+  const [darkTheme] = useStaffTheme()
   const actions = (
     <>
       <AlertsBell session={session} />
@@ -694,12 +696,12 @@ function BoardLayout({ session, onSignOut }) {
     </>
   )
   return (
-    <div className="staff staff-board">
+    <div className={`staff staff-board ${darkTheme ? 'staff-dark' : ''}`}>
       <DenseRoot />
       <SessionCheck />
       <SyncBanner />
-      <div className="min-h-dvh bg-[#e7e9ec] lg:p-6">
-        <div className="mx-auto flex min-h-dvh max-w-[96rem] gap-3 bg-[#f4f5f7] p-2.5 sm:p-3 lg:min-h-[calc(100dvh-3rem)] lg:rounded-[1.25rem]">
+      <div className="staff-workspace-outer min-h-dvh bg-[#e7e9ec] lg:p-6">
+        <div className="staff-workspace-inner mx-auto flex min-h-dvh max-w-[96rem] gap-3 bg-[#f4f5f7] p-2.5 sm:p-3 lg:min-h-[calc(100dvh-3rem)] lg:rounded-[1.25rem]">
           <BoardSidebar session={session} onSignOut={onSignOut} />
           <CallAlerts session={session} />
           <main className="min-w-0 flex-1 pb-28 lg:pb-2">
