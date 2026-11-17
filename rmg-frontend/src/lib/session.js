@@ -54,11 +54,19 @@ export function setStaffProfile(person) {
 }
 
 export function setSessionPhoto(photo) {
+  let updated = null
   try {
     const session = JSON.parse(sessionStorage.getItem(KEY))
-    if (session) sessionStorage.setItem(KEY, JSON.stringify({ ...session, photo: photo ?? null }))
+    if (session) {
+      updated = { ...session, photo: photo ?? null }
+      sessionStorage.setItem(KEY, JSON.stringify(updated))
+    }
   } catch {
     // Photo changes still update the app store if session storage is unavailable.
+  }
+  if (updated) {
+    setStaffProfile({ id: updated.id, name: updated.name, roles: updated.roles, photo: updated.photo })
+    window.dispatchEvent(new Event('gebeta-session'))
   }
 }
 
@@ -69,6 +77,8 @@ export function updateSessionProfile(updates) {
   } catch {
     // Profile changes still reach the server if session storage is unavailable.
   }
+  const session = getSession()
+  if (session) setStaffProfile({ id: session.id, name: session.name, roles: session.roles, photo: session.photo })
   window.dispatchEvent(new Event('gebeta-session'))
 }
 

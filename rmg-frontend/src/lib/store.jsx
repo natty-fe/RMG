@@ -414,7 +414,21 @@ export function StoreProvider({ children }) {
     // Someone signed in or out: what is on screen was for someone else
     const onSession = () => {
       stamps.current = {}
-      setState(load())
+      const latest = load()
+      const session = getSession()
+      if (session?.id) {
+        latest.profiles = {
+          ...latest.profiles,
+          [session.id]: {
+            ...latest.profiles?.[session.id],
+            name: session.name,
+            roles: session.roles,
+            photo: session.photo ?? null,
+          },
+        }
+        localStorage.setItem(KEY, JSON.stringify(latest))
+      }
+      setState(latest)
       pull()
     }
     document.addEventListener('visibilitychange', onFocus)
