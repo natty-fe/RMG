@@ -1856,8 +1856,12 @@ function RestaurantPage({ scope }) {
           {isTable && access.state !== 'ok' && access.state !== 'rate' && <Button size="sm" className="shrink-0" onClick={access.confirmTable}>{t('header_seated')}</Button>}
           <div className="ml-auto flex shrink-0 items-center gap-2 max-sm:gap-1"><UpdatesBell restaurantId={restaurant.id} onOpenDish={isTable ? openItem : setAboutItem} /><GuestThemeToggle dark={darkTheme} onToggle={toggleTheme} /><LangToggle compact /><GuestAccountMenu back={isTable ? `${location.pathname}${location.search}` : null} /></div>
         </div>
-        {isTable && <PartyCodeBanner code={access.partyCode} inHeader />}
       </header>
+      {isTable && access.state === 'ok' && access.partyCode && <div className="mx-auto w-full max-w-3xl px-4 pt-1">
+        <Link to={tablePage('orders')} className="inline-flex min-h-8 items-center gap-1.5 rounded-full px-2 text-xs font-semibold text-primary transition hover:bg-primary/5">
+          <Info size={14} aria-hidden="true" />{t('code_menu_hint')}<ArrowRight size={13} aria-hidden="true" />
+        </Link>
+      </div>}
       {tableVisitEnded && <p role="status" className="mx-auto mt-4 w-[calc(100%-2rem)] max-w-3xl rounded-xl bg-success-soft p-3 text-sm font-semibold text-success">{t('visit_ended_stay_message')}</p>}
       {isTable && access.state === 'ok' && <GuestLanguageHint />}
       <header className="hidden relative overflow-hidden text-white">
