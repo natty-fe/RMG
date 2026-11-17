@@ -542,23 +542,21 @@ export default function Cashier({ tableIds = null, embedded = false, onPayForTab
         </section>
       ) : <div className="mt-6 min-w-0">
         {billFilter === 'drawer' ? <ShiftPanel /> : (
-          <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          <ul className="space-y-2">
             {visibleBills.map((b) => {
               const remaining = billDue(b) - confirmedPaid(b)
               const missingPayments = b.payments.filter((payment) => payment.status === 'void' && payment.reason !== 'Taken back by the guest').length
               return (
-                <li key={b.id} className="clay-sm min-w-0 rounded-xl p-4">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-bold">{b.label}</span>
-                    <span className="flex items-center gap-2">
-                      {remaining === 0 && <CircleCheck size={16} className="text-success" aria-label={t('c_settled')} />}
-                      {missingPayments > 0 && <AlertTriangle size={16} className="text-red-700" aria-label={t('c_void_waiter_notice')} />}
-                    </span>
-                  </div>
-                  <p className="tabular mt-1 text-sm text-muted-foreground">
-                    {remaining === 0 ? t('c_settled') : `${t('c_remaining')}: ${formatETB(fromCents(remaining), lang)}`}
-                  </p>
-                  <button type="button" onClick={() => setSelectedId(b.id)} aria-haspopup="dialog" className="mt-2 min-h-9 cursor-pointer text-sm font-semibold text-primary underline underline-offset-2 hover:text-primary/80">
+                <li key={b.id} className="flex min-h-16 flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-xl border border-border bg-card px-4 py-3">
+                  <span className="flex min-w-28 items-center gap-2 font-bold">
+                    {missingPayments > 0 && <AlertTriangle size={16} className="shrink-0 text-red-700" aria-label={t('c_void_waiter_notice')} />}
+                    {b.label}
+                  </span>
+                  <span className="flex flex-1 flex-wrap items-center justify-end gap-x-4 gap-y-1 text-sm">
+                    <span className="tabular text-muted-foreground">{remaining === 0 ? t('c_settled') : `${t('c_remaining')}: ${formatETB(fromCents(remaining), lang)}`}</span>
+                    {billFilter === 'awaiting' && <span className="rounded-full bg-warning-soft px-2.5 py-1 text-xs font-semibold text-warning">{t('c_initiated')}</span>}
+                  </span>
+                  <button type="button" onClick={() => setSelectedId(b.id)} aria-haspopup="dialog" className="min-h-9 shrink-0 cursor-pointer text-sm font-semibold text-primary underline underline-offset-2 hover:text-primary/80">
                     {t('waiter_see_details')}
                   </button>
                 </li>

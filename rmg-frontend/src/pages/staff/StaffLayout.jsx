@@ -667,9 +667,9 @@ function BoardSidebar({ session, onSignOut }) {
               )
             )}
           </nav>
-          <div className="mt-4">
+          {!session.roles.includes('cashier') && <div className="mt-4">
             <RoleArt role={mainRole(session)} />
-          </div>
+          </div>}
           </div>
           <div className="mt-2 shrink-0 border-t border-border pt-2">
             <UserMenu session={session} onSignOut={onSignOut} card />
