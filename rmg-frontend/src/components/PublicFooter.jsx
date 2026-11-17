@@ -23,15 +23,15 @@ export default function PublicFooter({ staff = false, standalone = false, tableG
             <Logo to={staff ? '/staff' : '/'} light />
             <p className="mt-3 max-w-sm text-sm leading-6 text-muted-foreground">{t(staff ? 'footer_staff_tag' : 'footer_tag')}</p>
           </div>
-          {!staff && <a href={marketingUrl} className="group flex min-h-20 items-center justify-between gap-5 rounded-2xl border border-white/15 bg-white/[0.06] px-5 py-4 transition hover:border-accent/60 hover:bg-white/[0.1]">
-            <span><span className="block font-bold text-white">{t('footer_restaurant_signup')}</span><span className="mt-1 block max-w-md text-sm leading-5 text-muted-foreground">{t('footer_restaurant_value')}</span></span>
-            <ArrowUpRight size={20} className="shrink-0 text-accent transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" aria-hidden="true" />
+          {!staff && <a href={marketingUrl} className="group flex min-h-16 items-center justify-between gap-3 rounded-xl border border-white/15 bg-white/[0.06] px-4 py-3 transition hover:border-accent/60 hover:bg-white/[0.1] sm:max-w-lg">
+            <span><span className="block text-sm font-bold text-white">{t('footer_restaurant_signup')}</span><span className="mt-0.5 block max-w-md text-xs leading-4 text-muted-foreground">{t('footer_restaurant_value')}</span></span>
+            <ArrowUpRight size={17} className="shrink-0 text-accent transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" aria-hidden="true" />
           </a>}
         </div>
 
         <div className="mt-6 flex flex-wrap gap-2" aria-label={t('footer_contact')}>
-          {contacts.map(({ label, href, Icon }) => <a key={label} href={href || infoPath('help')} aria-label={label} title={label} target={href?.startsWith('http') ? '_blank' : undefined} rel={href?.startsWith('http') ? 'noopener noreferrer' : undefined} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-white/15 bg-white/[0.05] px-3 text-sm font-semibold text-white transition hover:border-accent/60 hover:bg-white/[0.1]">
-            <Icon size={17} className="text-accent" aria-hidden="true" />{label}{href?.startsWith('http') && <ArrowUpRight size={13} className="text-muted-foreground" aria-hidden="true" />}
+          {contacts.map(({ label, href, Icon }) => <a key={label} href={href || infoPath('help')} aria-label={label} title={label} target={href?.startsWith('http') ? '_blank' : undefined} rel={href?.startsWith('http') ? 'noopener noreferrer' : undefined} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-white/15 bg-white/[0.05] px-2.5 text-xs font-semibold text-white transition hover:border-accent/60 hover:bg-white/[0.1]">
+            <Icon size={15} className="text-accent" aria-hidden="true" />{label}{href?.startsWith('http') && <ArrowUpRight size={11} className="text-muted-foreground" aria-hidden="true" />}
           </a>)}
         </div>
 
