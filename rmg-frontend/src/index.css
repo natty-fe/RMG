@@ -889,8 +889,8 @@ body {
 
 .guest-order .guest-table-action-icon {
   display: grid;
-  width: 1.65rem;
-  height: 1.65rem;
+  width: 1.4rem;
+  height: 1.4rem;
   flex: none;
   place-items: center;
   border-radius: 999px;
@@ -1026,6 +1026,11 @@ body {
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.48), 0 1px 3px rgb(0 0 0 / 0.24);
 }
 
+.guest-order .guest-icon-orders { background: rgb(96 165 250 / 0.22); color: #93c5fd; }
+.guest-order .guest-icon-menu { background: rgb(52 211 153 / 0.2); color: #6ee7b7; }
+.guest-order .guest-icon-waiter { background: rgb(192 132 252 / 0.2); color: #d8b4fe; }
+.guest-order .guest-icon-bill { background: rgb(251 191 36 / 0.2); color: #fcd34d; }
+
 .guest-order .guest-table-action-label {
   display: block;
   max-width: 100%;
@@ -1076,6 +1081,11 @@ body {
   color: #fff;
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.38);
 }
+
+.guest.guest-dark .guest-icon-orders { background: rgb(96 165 250 / 0.24); color: #bfdbfe; }
+.guest.guest-dark .guest-icon-menu { background: rgb(52 211 153 / 0.23); color: #a7f3d0; }
+.guest.guest-dark .guest-icon-waiter { background: rgb(192 132 252 / 0.24); color: #e9d5ff; }
+.guest.guest-dark .guest-icon-bill { background: rgb(251 191 36 / 0.24); color: #fde68a; }
 
 .guest-order .guest-order-categories {
   background: rgb(255 255 255 / 0.72);

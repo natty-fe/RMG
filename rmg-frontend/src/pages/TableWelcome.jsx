@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowLeft, Star, ConciergeBell, X } from 'lucide-react'
+import { ArrowLeft, Star, ConciergeBell, MapPin, X } from 'lucide-react'
 import { Button, LangToggle } from '../components/ui'
 import GuestAccountMenu from '../components/GuestAccountMenu'
 import GuestThemeToggle, { useGuestTheme } from '../components/GuestThemeToggle'
@@ -73,7 +73,7 @@ export function TableCode({ tableLabel, onJoin }) {
   const [code, setCode] = useState('')
   const [wrong, setWrong] = useState(false)
   return <Stage table>
-    <div className="mt-8 grid h-14 w-14 place-items-center rounded-full bg-primary/10 text-xl font-bold text-primary">{tableLabel}</div>
+    <div className="mt-8 inline-flex items-center gap-2 rounded-full bg-primary/10 px-4 py-2 text-primary"><span className="grid h-9 w-9 place-items-center rounded-full bg-white text-lg font-extrabold">{tableLabel}</span><span className="font-bold">{t('menu_table')}</span></div>
     <form className="mt-7 w-full" onSubmit={async (event) => {
       event.preventDefault()
       const result = await onJoin(code)
@@ -82,6 +82,10 @@ export function TableCode({ tableLabel, onJoin }) {
     }}>
       <h1 className="font-display text-2xl font-bold">{t('code_title')}</h1>
       <p className="mt-2 text-muted-foreground">{t('code_sub')}</p>
+      <div role="note" className="mt-4 flex items-start gap-2 rounded-xl border border-primary/20 bg-primary/5 p-3 text-left text-sm font-semibold text-foreground">
+        <MapPin size={18} className="mt-0.5 shrink-0 text-primary" aria-hidden="true" />
+        <p>{t('code_find_location')}</p>
+      </div>
       <input autoFocus inputMode="numeric" maxLength={4} aria-label={t('code_title')} aria-invalid={wrong} value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, ''))} className="tabular mt-5 h-16 w-full rounded-xl border border-border bg-white text-center text-3xl font-bold tracking-[0.45em] text-foreground outline-none focus:border-primary" />
       {wrong && <p role="alert" className="mt-2 text-sm font-semibold text-primary">{t('code_wrong')}</p>}
       <Button type="submit" size="lg" className="mt-4 w-full" disabled={code.length !== 4}>{t('code_join')}</Button>
