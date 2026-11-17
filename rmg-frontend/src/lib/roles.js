@@ -1,4 +1,4 @@
-import { Banknote, ChefHat, CircleUserRound, Coffee, Crown, LayoutDashboard, LayoutGrid, Receipt, Settings, Boxes, Utensils, QrCode, BarChart3, Clock3, Smartphone, Users } from 'lucide-react'
+import { Banknote, ChefHat, CircleUserRound, Crown, LayoutDashboard, LayoutGrid, Receipt, Settings, Boxes, Utensils, QrCode, BarChart3, Clock3, Smartphone, Users } from 'lucide-react'
 import { GurshaIcon } from '../components/GurshaLogo'
 import { liveAppsFor, workAppsFor } from './apps'
 
@@ -49,7 +49,7 @@ function dockItems(session) {
     ]
   if (role === 'barista')
     return [
-      { to: '/staff/kitchen', label: 'b_title', icon: Coffee },
+      { to: '/staff/kitchen', label: 'k_title', icon: ChefHat },
       { to: '/staff/inventory', label: 'inv_stock', icon: Boxes },
       settings,
     ]
@@ -158,11 +158,11 @@ export function sideItemsFor(session) {
 export function stationsFor(worker, assigned, stations, categories = []) {
   const own = assigned[worker.id] ?? []
   if (!worker.roles?.includes('barista')) return own
-  if (!Array.isArray(categories)) return []
-  if (own.length) return own
+  if (!Array.isArray(categories)) return own
   const drinkCategories = new Set([
     'drinks',
-    ...(Array.isArray(categories) ? categories.filter((category) => category.drink).map((category) => category.id) : []),
+    ...categories.filter((category) => category.drink).map((category) => category.id),
   ])
-  return stations.filter((station) => station.categories.some((id) => drinkCategories.has(id))).map((station) => station.id)
+  const drinkStations = stations.filter((station) => station.categories.some((id) => drinkCategories.has(id))).map((station) => station.id)
+  return [...new Set([...own, ...drinkStations])]
 }

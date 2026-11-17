@@ -1,13 +1,11 @@
 import { Link } from 'react-router-dom'
-import { ChefHat, Coffee, Boxes } from 'lucide-react'
+import { ChefHat, Boxes } from 'lucide-react'
 import { useLang } from '../lib/i18n'
-import { getSession } from '../lib/session'
 
 export default function KitchenModeSwitch({ active, pending = 0 }) {
   const { t } = useLang()
-  const barista = getSession()?.roles.includes('barista')
   const options = [
-    { id: 'queue', to: '/staff/kitchen', label: t(barista ? 'b_title' : 'k_title'), icon: barista ? Coffee : ChefHat, count: pending },
+    { id: 'queue', to: '/staff/kitchen', label: t('k_title'), icon: ChefHat, count: pending },
     { id: 'stock', to: '/staff/inventory', label: t('inv_stock'), icon: Boxes },
   ]
 
