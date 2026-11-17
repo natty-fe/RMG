@@ -1140,7 +1140,12 @@ function useTableAccess(branch, tableId) {
     if (needed) setState('joining')
     else setState('ok')
   }
-  const browseFirst = () => setState('browse')
+  // Browsing the menu from a table QR also opens the visit so the party code
+  // is available immediately on the menu, before the guest places an order.
+  const browseFirst = () => {
+    if (needed) setState('joining')
+    else setState('ok')
+  }
   const ensureVisitForOrder = async () => {
     if (!needed) {
       setState('ok')
@@ -1271,6 +1276,9 @@ function RestaurantBanner({ restaurant, isTable, tableLabel, waiter, report, dar
         <motion.img
           src={restaurant.cover ?? photo(photoOf(restaurant.id), 1400)}
           alt=""
+          loading="eager"
+          fetchPriority="high"
+          decoding="async"
           initial={{ scale: 1.08 }}
           animate={{ scale: 1 }}
           transition={{ duration: 1.2, ease: [0.22, 1, 0.36, 1] }}
@@ -1283,7 +1291,7 @@ function RestaurantBanner({ restaurant, isTable, tableLabel, waiter, report, dar
         </span>
         <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15, duration: 0.45 }} className="absolute inset-x-0 bottom-0 flex items-end gap-4 p-4 sm:p-5">
           {restaurant.logo ? (
-            <img src={restaurant.logo} alt="" className="h-14 w-14 shrink-0 rounded-2xl border-[3px] border-white/90 bg-white object-cover shadow-lg sm:h-16 sm:w-16" />
+            <img src={restaurant.logo} alt="" loading="eager" decoding="async" className="h-14 w-14 shrink-0 rounded-2xl border-[3px] border-white/90 bg-white object-cover shadow-lg sm:h-16 sm:w-16" />
           ) : (
             <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl border-[3px] border-white/90 bg-primary font-display text-lg font-bold text-white shadow-lg sm:h-16 sm:w-16 sm:text-xl" aria-hidden="true">
               {initialsOf(restaurant.name.en ?? pick(restaurant.name))}
@@ -1314,7 +1322,7 @@ const DishCard = memo(function DishCard({ item, index, out, canOrder, isTable, a
     >
       <button type="button" onClick={() => (isTable ? onOpen(item) : onAbout(item))} className="block w-full cursor-pointer text-left" aria-label={`${t(isTable ? 'item_choose' : 'item_about')} · ${pick(item.name)}`}>
         <div className={`guest-menu-item-image relative aspect-[4/3] overflow-hidden bg-muted ${!isTable ? 'guest-takeaway-image' : ''}`}>
-          <DishImage item={item} size="h-full w-full" shape="rounded-none" sizes="(min-width: 1280px) 22vw, (min-width: 1024px) 30vw, (min-width: 360px) 50vw, 100vw" className={`aspect-auto shadow-none ${open ? '' : 'opacity-50 grayscale'}`} />
+          <DishImage item={item} priority={index < 2} loading={index < 4 ? 'eager' : 'lazy'} size="h-full w-full" shape="rounded-none" sizes="(min-width: 1280px) 22vw, (min-width: 1024px) 30vw, (min-width: 360px) 50vw, 100vw" className={`aspect-auto shadow-none ${open ? '' : 'opacity-50 grayscale'}`} />
           <span className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/45 to-transparent" aria-hidden="true" />
           <span className="dish-price tabular absolute bottom-3 left-3 rounded-full bg-white/95 px-3 py-1 text-sm font-bold text-foreground shadow-sm">{formatETB(guestPrice(item.price, tax), lang)}</span>
           {!open && <span className="absolute left-3 top-3 rounded-full bg-white/95 px-2.5 py-1 text-xs font-bold text-muted-foreground">{t('menu_unavailable')}</span>}
@@ -1472,6 +1480,7 @@ function RestaurantPage({ scope }) {
   // Orders are only available to guests who arrived through a table QR code.
   const mode = 'dinein'
   const [cat, setCat] = useState('all')
+  const [orderCategory, setOrderCategory] = useState('all')
   const [menuQuery, setMenuQuery] = useState('')
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [returnNotice, setReturnNotice] = useState(false)
@@ -1675,8 +1684,41 @@ function RestaurantPage({ scope }) {
   const tableLabel = tables.find((x) => x.id === tableId)?.name ?? tableId?.replace(/^t/i, '')
 
   if (isTable && view === 'orders') {
+    const categoryForOrderLine = (line) => {
+      const dish = menu.find((item) => item.id === line.itemId)
+      const categoryId = String(dish?.category ?? '').toLowerCase()
+      const category = categoryOptions.find((item) => item.id === dish?.category)
+      const categoryName = category?.name ? pick(category.name) : ''
+      const itemName = pick(dish?.name ?? line.name ?? {})
+      const words = `${categoryId} ${categoryName} ${itemName}`.toLowerCase()
+      if (/iced|cold brew|frappe|frappuccino|smoothie/.test(words)) return 'beverages'
+      if (/coffee|espresso|macchiato|latte|cappuccino|americano|mocha|\btea\b|\bchai\b|hot chocolate|hot cocoa|hot[- ]?(drink|beverage)/.test(words)) return 'hot-drinks'
+      if (category?.drink || /drinks?|beverages?|juice|beer|wine|spirits|cocktail/.test(`${categoryId} ${categoryName.toLowerCase()}`)) return 'beverages'
+      return 'food'
+    }
+    const orderCategories = [
+      { id: 'all', label: t('menu_all') },
+      { id: 'food', label: t('menu_foods') },
+      { id: 'beverages', label: t('menu_drinks') },
+      { id: 'hot-drinks', label: t('guest_orders_hot_drinks') },
+    ]
+    const countCategory = (category) => tableOrderRows.reduce((total, order) => total + order.lines.reduce((count, line) => count + (category === 'all' || categoryForOrderLine(line) === category ? Number(line.qty) || 1 : 0), 0), 0)
+    const visibleOrderRows = orderCategory === 'all'
+      ? [...tableOrderRows].reverse()
+      : [...tableOrderRows].reverse().map((order) => ({ ...order, lines: order.lines.filter((line) => categoryForOrderLine(line) === orderCategory) })).filter((order) => order.lines.length)
     return <GuestTableSubpage title={t('my_orders')} restaurant={restaurant} tableLabel={tableLabel} backTo={`${tablePath}${location.search}`} darkTheme={darkTheme} waiter={tableWaiter} partyCode={access.partyCode} visitEnded={tableVisitEnded} ratingOpen={access.ratingOpen} onFinishRating={access.finishRating}>
-      {tableOrderRows.length ? <ul className="space-y-3">{[...tableOrderRows].reverse().map((order) => {
+      <div className="guest-order-categories mb-4 rounded-2xl border border-border bg-white p-3 shadow-sm">
+        <p className="mb-2 px-1 text-sm font-bold text-foreground">{t('guest_orders_filter')}</p>
+        <div role="group" aria-label={t('guest_orders_filter')} className="flex gap-2 overflow-x-auto pb-1">
+          {orderCategories.map((category) => {
+            const count = countCategory(category.id)
+            return <button key={category.id} type="button" aria-pressed={orderCategory === category.id} onClick={() => setOrderCategory(category.id)} className={`inline-flex min-h-10 shrink-0 items-center gap-2 rounded-full border px-3 text-sm font-semibold transition ${orderCategory === category.id ? 'border-primary bg-primary text-white shadow-sm' : 'border-border bg-muted/60 text-foreground hover:bg-muted'}`}>
+              {category.label}<span className={`tabular rounded-full px-1.5 py-0.5 text-xs ${orderCategory === category.id ? 'bg-white/20 text-white' : 'bg-white text-muted-foreground'}`}>{count}</span>
+            </button>
+          })}
+        </div>
+      </div>
+      {visibleOrderRows.length ? <ul className="space-y-3">{visibleOrderRows.map((order) => {
         const ticket = order.ticket ?? tickets.find((item) => item.id === order.number)
         const canCancel = order.isMine && ticket?.status === 'pending' && settings.cancelMinutes > 0 && now - (ticket.createdAt ?? order.createdAt ?? now) < settings.cancelMinutes * 60000
         return <li key={order.number} className="rounded-2xl border border-border bg-white p-4">
@@ -1705,7 +1747,7 @@ function RestaurantPage({ scope }) {
           </div> : <button className="mt-3 min-h-9 cursor-pointer text-sm font-semibold text-red-700" onClick={() => { setCancelConfirm(order.number); setCancelError('') }}>{t('cancel_order')}</button>)}
           {cancelConfirm === order.number && cancelError && <p role="alert" className="mt-1 text-sm font-semibold text-red-800">{cancelError}</p>}
         </li>
-      })}</ul> : <p className="rounded-xl bg-muted p-4 text-muted-foreground">{t('cart_empty')}</p>}
+      })}</ul> : <p className="rounded-xl bg-muted p-4 text-muted-foreground">{tableOrderRows.length ? t('guest_orders_category_empty') : t('cart_empty')}</p>}
           <GuestTableActions ordersTo={tablePage('orders')} menuTo={`${tablePath}${location.search}`} waiterTo={tablePage('waiter')} billTo={tablePage('bill')} waiterCalled={waiterCalled} canCall={settings.guestCall} onCallToggle={() => (waiterCalled ? cancelCall(tableId) : callWaiter(tableId))} t={t} />
     </GuestTableSubpage>
   }
@@ -1765,8 +1807,8 @@ function RestaurantPage({ scope }) {
         </div>
       </header>
       {tableVisitEnded && <p role="status" className="mx-auto mt-4 w-[calc(100%-2rem)] max-w-3xl rounded-xl bg-success-soft p-3 text-sm font-semibold text-success">{t('visit_ended_stay_message')}</p>}
-      {isTable && access.state === 'ok' && <GuestLanguageHint />}
       {isTable && access.state === 'ok' && <PartyCodeBanner code={access.partyCode} className="mt-2" />}
+      {isTable && access.state === 'ok' && <GuestLanguageHint />}
       <header className="hidden relative overflow-hidden text-white">
         <img src={restaurant.cover ?? photo(photoOf(restaurant.id), 1400)} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" />
         <div className={`absolute inset-0 bg-gradient-to-br opacity-80 ${restaurant.tone}`} aria-hidden="true" />

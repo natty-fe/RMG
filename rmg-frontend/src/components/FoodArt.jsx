@@ -303,9 +303,9 @@ export function DishPlate({ item, dim = false, cycle = false, className = '' }) 
 const STOCK = /^(https:\/\/images\.unsplash\.com\/[^?]+\?(?:.*&)?w=)\d+/
 const widths = (src) => (STOCK.test(src) ? [160, 320, 480, 640].map((w) => `${src.replace(STOCK, `$1${w}`)} ${w}w`).join(', ') : undefined)
 
-export function DishImage({ item, className = '', size = 'w-16', shape = 'rounded-full', sizes = '100vw' }) {
+export function DishImage({ item, className = '', size = 'w-16', shape = 'rounded-full', sizes = '100vw', loading = 'lazy', priority = false }) {
   const [broken, setBroken] = useState(false)
   if (item.photo && !broken)
-    return <img src={item.photo} srcSet={widths(item.photo)} sizes={sizes} alt="" loading="lazy" decoding="async" onError={() => setBroken(true)} className={`${size} aspect-square ${shape} object-cover shadow-md ${className}`} />
+    return <img src={item.photo} srcSet={widths(item.photo)} sizes={sizes} alt="" loading={loading} fetchPriority={priority ? 'high' : 'auto'} decoding="async" onError={() => setBroken(true)} className={`${size} aspect-square ${shape} object-cover shadow-md ${className}`} />
   return <Dish kind={item.art} label="" className={`${size} ${className}`} />
 }
