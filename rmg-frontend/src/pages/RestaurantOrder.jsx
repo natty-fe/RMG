@@ -1425,6 +1425,9 @@ function GuestTableActions({ ordersTo, menuTo, waiterTo, billTo, waiterCalled, c
     }
   }, [waiterMenuOpen])
   return <nav aria-label={t('my_orders')} className={`guest-table-actions ${fixed ? 'fixed inset-x-0 bottom-0 z-40 border-t px-3 pb-[max(env(safe-area-inset-bottom),0.65rem)] pt-2' : ''}`}>
+    {canCall && <Button type="button" aria-pressed={waiterCalled} onClick={onCallToggle} variant={waiterCalled ? 'secondary' : 'primary'} className="mx-auto mb-2 flex min-h-10 w-full max-w-3xl items-center justify-center gap-2 rounded-xl text-sm font-bold">
+      <ConciergeBell size={17} aria-hidden="true" />{waiterCalled ? t('waiter_cancel') : t('welcome_call')}
+    </Button>}
     <div className="mx-auto grid max-w-3xl grid-cols-4 gap-2">
       <Button as={Link} to={menuTo} aria-current={isCurrentPage(menuTo) ? 'page' : undefined} variant="secondary" className={`guest-table-action min-w-0 w-full flex-col gap-1 px-1.5 text-xs sm:text-sm ${isCurrentPage(menuTo) ? 'guest-table-action-current' : ''}`}><span className="guest-table-action-icon guest-icon-menu"><Utensils size={17} /></span><span className="guest-table-action-label">{t('menu_tab')}</span></Button>
       <Button as={Link} to={ordersTo} aria-current={isCurrentPage(ordersTo) ? 'page' : undefined} variant="secondary" className={`guest-table-action min-w-0 w-full flex-col gap-1 px-1.5 text-xs sm:text-sm ${isCurrentPage(ordersTo) ? 'guest-table-action-current' : ''}`}><span className="guest-table-action-icon guest-icon-orders"><ClipboardList size={17} /></span><span className="guest-table-action-label">{t('my_orders')}</span></Button>
