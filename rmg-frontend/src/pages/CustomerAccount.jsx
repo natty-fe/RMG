@@ -28,6 +28,8 @@ export default function CustomerAccount() {
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
+  const [photoBusy, setPhotoBusy] = useState(false)
+  const [photoPreview, setPhotoPreview] = useState(undefined)
   const photoRef = useRef(null)
   const [resetPassword, setResetPassword] = useState('')
   const accept = useCallback((session) => {
@@ -85,7 +87,20 @@ export default function CustomerAccount() {
   }
 
   const save = () => run(async () => { accept(await saveCustomerProfile({ name: profile.name, phone: profile.phone })); setNotice(t('customer_saved')) })
-  const savePhoto = (photo) => run(async () => accept(await saveCustomerPhoto(photo)))
+  const savePhoto = async (photo, preview = photo) => {
+    const previousPhoto = profile.photo
+    setPhotoPreview(preview ?? null)
+    setPhotoBusy(true)
+    try {
+      accept(await saveCustomerPhoto(photo))
+      setPhotoPreview(undefined)
+    } catch (cause) {
+      setPhotoPreview(previousPhoto ?? null)
+      setError(cause.message || t('acc_failed'))
+    } finally {
+      setPhotoBusy(false)
+    }
+  }
   const verify = (e) => { e.preventDefault(); run(async () => { await verifyCustomerEmail(email, code, form.password); setView('login'); setNotice(t('customer_verified')) }) }
   const submitRegister = (e) => {
     e.preventDefault()
@@ -121,20 +136,35 @@ export default function CustomerAccount() {
         {profile?.token ? (
           <section className="mt-5">
             <div className="flex items-center gap-3">
-              {profile.photo ? <img src={profile.photo} alt="" className="h-14 w-14 shrink-0 rounded-full object-cover ring-2 ring-primary/20" /> : <span className="customer-profile-avatar grid h-14 w-14 shrink-0 place-items-center rounded-full border-2 border-white bg-gradient-to-br from-primary/20 via-primary/10 to-accent/20 text-primary shadow-lg ring-2 ring-primary/20"><CircleUserRound size={28} strokeWidth={1.8} aria-hidden="true" /></span>}
+              {(photoPreview === undefined ? profile.photo : photoPreview) ? <img src={photoPreview === undefined ? profile.photo : photoPreview} alt="" className="h-14 w-14 shrink-0 rounded-full object-cover ring-2 ring-primary/20" /> : <span className="customer-profile-avatar grid h-14 w-14 shrink-0 place-items-center rounded-full border-2 border-white bg-gradient-to-br from-primary/20 via-primary/10 to-accent/20 text-primary shadow-lg ring-2 ring-primary/20"><CircleUserRound size={28} strokeWidth={1.8} aria-hidden="true" /></span>}
               <div><h1 className="text-2xl font-bold">{t('profile')}</h1><p className="text-sm text-muted-foreground">{profile.email || (profile.telegramUsername ? `@${profile.telegramUsername}` : '')}</p></div>
             </div>
-            <input ref={photoRef} type="file" accept="image/*" className="sr-only" onChange={async (event) => {
+            <input ref={photoRef} type="file" accept="image/*" className="sr-only" disabled={photoBusy} onChange={async (event) => {
               const file = event.target.files?.[0]
               if (file) {
-                try { await savePhoto(await toSquareWebp(file)) }
-                catch (cause) { setError(cause.message || t('acc_failed')) }
+                const previousPhoto = profile.photo
+                const previewUrl = URL.createObjectURL(file)
+                setPhotoPreview(previewUrl)
+                setPhotoBusy(true)
+                setError('')
+                try {
+                  const photo = await toSquareWebp(file)
+                  setPhotoPreview(photo)
+                  accept(await saveCustomerPhoto(photo))
+                  setPhotoPreview(undefined)
+                } catch (cause) {
+                  setPhotoPreview(previousPhoto ?? null)
+                  setError(cause.message || t('acc_failed'))
+                } finally {
+                  URL.revokeObjectURL(previewUrl)
+                  setPhotoBusy(false)
+                }
               }
               event.target.value = ''
             }} />
-            <div className="mt-3 flex gap-2">
-              <Button variant="secondary" onClick={() => photoRef.current?.click()} disabled={busy}><Camera size={16} />{profile.photo ? t('set_photo_change') : t('set_photo_add')}</Button>
-              <Button variant="ghost" onClick={() => savePhoto(null)} disabled={busy || !profile.photo}><Trash2 size={16} />{t('set_photo_remove')}</Button>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Button variant="secondary" onClick={() => photoRef.current?.click()} disabled={busy || photoBusy}><Camera size={16} />{photoBusy ? t('acc_saving') : profile.photo ? t('set_photo_change') : t('set_photo_add')}</Button>
+              <Button variant="ghost" onClick={() => savePhoto(null)} disabled={busy || photoBusy || !profile.photo}><Trash2 size={16} />{t('set_photo_remove')}</Button>
             </div>
             {notice && <p role="status" className="mt-4 rounded-lg border border-green-200 bg-green-50 p-3 text-sm font-semibold text-green-800">{notice}</p>}
             {error && <p role="alert" className="mt-4 rounded-lg bg-danger-soft p-3 text-sm font-semibold text-primary">{error}</p>}
