@@ -482,6 +482,25 @@ export default function Cashier({ tableIds = null, embedded = false, onPayForTab
   const selected = visibleBills.find((b) => b.id === selectedId)
     ?? (billFilter === 'awaiting' ? mine.find((b) => b.id === selectedId && b.payments.some((p) => p.status === 'confirmed')) : null)
     ?? null
+  const renderBillRow = (b) => {
+    const remaining = billDue(b) - confirmedPaid(b)
+    const missingPayments = b.payments.filter((payment) => payment.status === 'void' && payment.reason !== 'Taken back by the guest').length
+    return (
+      <li key={b.id} className="flex min-h-16 flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-xl border border-border bg-card px-4 py-3">
+        <span className="flex min-w-28 items-center gap-2 font-bold">
+          {missingPayments > 0 && <AlertTriangle size={16} className="shrink-0 text-red-700" aria-label={t('c_void_waiter_notice')} />}
+          {b.label}
+        </span>
+        <span className="flex flex-1 flex-wrap items-center justify-end gap-x-4 gap-y-1 text-sm">
+          <span className="tabular text-muted-foreground">{remaining === 0 ? t('c_settled') : `${t('c_remaining')}: ${formatETB(fromCents(remaining), lang)}`}</span>
+          {billFilter === 'awaiting' && <span className="rounded-full bg-warning-soft px-2.5 py-1 text-xs font-semibold text-warning">{t('c_initiated')}</span>}
+        </span>
+        <button type="button" onClick={() => setSelectedId(b.id)} aria-haspopup="dialog" className="min-h-9 shrink-0 cursor-pointer text-sm font-semibold text-primary underline underline-offset-2 hover:text-primary/80">
+          {t('waiter_see_details')}
+        </button>
+      </li>
+    )
+  }
 
   useEffect(() => {
     const overlayOpen = choosingTable || (embedded ? Boolean(selectedEmbedded) : Boolean(selected))
@@ -542,28 +561,13 @@ export default function Cashier({ tableIds = null, embedded = false, onPayForTab
         </section>
       ) : <div className="mt-6 min-w-0">
         {billFilter === 'drawer' ? <ShiftPanel /> : (
-          <ul className="space-y-2">
-            {visibleBills.map((b) => {
-              const remaining = billDue(b) - confirmedPaid(b)
-              const missingPayments = b.payments.filter((payment) => payment.status === 'void' && payment.reason !== 'Taken back by the guest').length
-              return (
-                <li key={b.id} className="flex min-h-16 flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-xl border border-border bg-card px-4 py-3">
-                  <span className="flex min-w-28 items-center gap-2 font-bold">
-                    {missingPayments > 0 && <AlertTriangle size={16} className="shrink-0 text-red-700" aria-label={t('c_void_waiter_notice')} />}
-                    {b.label}
-                  </span>
-                  <span className="flex flex-1 flex-wrap items-center justify-end gap-x-4 gap-y-1 text-sm">
-                    <span className="tabular text-muted-foreground">{remaining === 0 ? t('c_settled') : `${t('c_remaining')}: ${formatETB(fromCents(remaining), lang)}`}</span>
-                    {billFilter === 'awaiting' && <span className="rounded-full bg-warning-soft px-2.5 py-1 text-xs font-semibold text-warning">{t('c_initiated')}</span>}
-                  </span>
-                  <button type="button" onClick={() => setSelectedId(b.id)} aria-haspopup="dialog" className="min-h-9 shrink-0 cursor-pointer text-sm font-semibold text-primary underline underline-offset-2 hover:text-primary/80">
-                    {t('waiter_see_details')}
-                  </button>
-                </li>
-              )
-            })}
-            {visibleBills.length === 0 && <li className="rounded-xl border border-border bg-card p-4 text-sm text-muted-foreground">{billFilter === 'awaiting' ? t('c_no_awaiting') : t('c_no_open_bills')}</li>}
-          </ul>
+          visibleBills.length === 0 ? <p className="rounded-xl border border-border bg-card p-4 text-sm text-muted-foreground">{billFilter === 'awaiting' ? t('c_no_awaiting') : t('c_no_open_bills')}</p> : (
+            <div className="grid min-w-0 grid-cols-1 items-stretch gap-3 md:grid-cols-[minmax(0,1fr)_2px_minmax(0,1fr)] md:gap-5">
+              <ul className="space-y-3">{visibleBills.filter((_, index) => index % 2 === 0).map(renderBillRow)}</ul>
+              <div aria-hidden="true" className="hidden bg-border md:block" />
+              <ul className="space-y-3">{visibleBills.filter((_, index) => index % 2 === 1).map(renderBillRow)}</ul>
+            </div>
+          )
         )}
         <AnimatePresence>
           {selected && <motion.div key={selected.id} className="fixed inset-0 z-[80] grid place-items-center overflow-y-auto bg-black/55 p-3 sm:p-6" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onMouseDown={(event) => event.target === event.currentTarget && setSelectedId(null)}>
