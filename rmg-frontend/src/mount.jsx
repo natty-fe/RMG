@@ -7,6 +7,7 @@ import { MotionConfig, MotionGlobalConfig } from 'framer-motion'
 import { LangProvider } from './lib/i18n'
 import { StoreProvider } from './lib/store'
 import ErrorBoundary from './components/ErrorBoundary'
+import BackNavigationGuard from './components/BackNavigationGuard'
 import './lib/prefs'
 import './index.css'
 
@@ -117,6 +118,7 @@ export function mount(routes) {
           <ErrorBoundary>
             <StoreProvider>
               <Router>
+                <BackNavigationGuard />
                 <RouteErrorBoundary>
                   <Suspense fallback={shell}>
                     {/* Mounts together with the first page (same Suspense boundary), after its code has loaded */}
