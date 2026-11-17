@@ -276,6 +276,7 @@ export default {
   waiter_unassigned: 'Gabatee kanaaf tajaajilaan hin ramadamne.',
   waiter_call: 'Waami',
   waiter_called: 'Tajaajilaan waamameera',
+  waiter_call_wait: 'Daqiiqaa 1 eegii irra deebi’ii waami',
   waiter_cancel: 'Waamicha haqi',
   waiter_at: 'Tajaajilaa',
   waiter_serves: 'Gabatee tajaajilu',

@@ -186,7 +186,7 @@ export function WaiterButton({ staffId, tableId, tableLabel, restaurantName }) {
       >
         <Avatar staffId={staffId} name={name} size={30} />
         <span className="leading-tight">
-          <span className="block whitespace-nowrap text-xs text-muted-foreground">{called ? t('waiter_called') : t('your_waiter')}</span>
+          <span className="block max-w-44 text-xs text-muted-foreground">{called ? t('waiter_call_wait') : t('your_waiter')}</span>
           <b className="block text-sm">{name}</b>
         </span>
       </button>
@@ -206,7 +206,7 @@ export function WaiterButton({ staffId, tableId, tableLabel, restaurantName }) {
             {canCall && (
               <button type="button" role="menuitem" disabled={called} onClick={call} className="flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-lg px-3 text-left text-sm font-medium hover:bg-muted disabled:cursor-default disabled:opacity-70">
                 {called ? <Check size={17} className="text-success" aria-hidden="true" /> : <BellRing size={17} className="text-muted-foreground" aria-hidden="true" />}
-                {called ? t('waiter_called') : `${t('waiter_call')} ${name}`}
+                {called ? t('waiter_call_wait') : `${t('waiter_call')} ${name}`}
               </button>
             )}
           </motion.div>

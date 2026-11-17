@@ -59,7 +59,7 @@ export function VisitExpired({ tableLabel, waiterCalled = false, canCall = true,
             }}
           >
             <ConciergeBell size={18} aria-hidden="true" />
-            {calling ? t('working') : waiterCalled ? t('waiter_called') : t('welcome_call')}
+            {calling ? t('working') : waiterCalled ? t('waiter_call_wait') : t('welcome_call')}
           </Button>
           {callError && <p role="alert" className="mt-2 text-left text-sm font-semibold text-red-800">{callError}</p>}
         </div>

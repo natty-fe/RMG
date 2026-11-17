@@ -1433,7 +1433,7 @@ function GuestTableActions({ ordersTo, menuTo, waiterTo, billTo, waiterCalled, c
         <Button type="button" aria-haspopup="menu" aria-expanded={waiterMenuOpen} onClick={() => setWaiterMenuOpen((open) => !open)} variant="secondary" className={`guest-table-action min-w-0 w-full flex-col gap-1 px-1.5 text-xs sm:text-sm ${waiterMenuOpen || isCurrentPage(waiterTo) ? 'guest-table-action-current' : ''}`}><span className="guest-table-action-icon guest-icon-waiter"><UserRound size={17} /></span><span className="guest-table-action-label">{t('waiter_menu')}</span></Button>
         {waiterMenuOpen && <div role="menu" className="guest-waiter-menu glass absolute right-0 bottom-[calc(100%+0.6rem)] z-50 grid w-max min-w-48 max-w-[calc(100vw-2rem)] gap-1 rounded-2xl p-2 text-foreground">
           <Button as={Link} to={waiterTo} role="menuitem" variant="ghost" className="guest-waiter-option min-h-12 w-full justify-start px-3 text-sm"><UserRound size={17} />{t('waiter_profile')}</Button>
-          <Button type="button" role="menuitem" disabled={!canCall || waiterCalled} onClick={() => { onCallToggle(); setWaiterMenuOpen(false) }} variant="ghost" className="guest-waiter-option min-h-12 w-full justify-start px-3 text-sm"><ConciergeBell size={17} />{waiterCalled ? t('waiter_called') : t('welcome_call')}</Button>
+          <Button type="button" role="menuitem" disabled={!canCall || waiterCalled} onClick={() => { onCallToggle(); setWaiterMenuOpen(false) }} variant="ghost" className="guest-waiter-option min-h-12 w-full justify-start px-3 text-sm">{waiterCalled ? t('waiter_call_wait') : <><ConciergeBell size={17} />{t('welcome_call')}</>}</Button>
         </div>}
       </div>
     </div>
@@ -1843,7 +1843,7 @@ function RestaurantPage({ scope }) {
         {!settings.guestCall ? <p className="mt-3 text-muted-foreground">{t('welcome_call')}</p> : <>
           <p className="mt-3 text-muted-foreground">{waiterCalled ? t('waiter_called') : t('welcome_call')}</p>
           <Button size="lg" className="mt-5 w-full" disabled={waiterCalled} onClick={() => callWaiter(tableId)}>
-            <ConciergeBell size={18} /> {waiterCalled ? t('waiter_called') : t('welcome_call')}
+            {waiterCalled ? t('waiter_call_wait') : <><ConciergeBell size={18} /> {t('welcome_call')}</>}
           </Button>
         </>}
       </div>
