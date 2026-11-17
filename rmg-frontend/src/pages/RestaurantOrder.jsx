@@ -713,15 +713,21 @@ function TableBill({ tableId, restaurant, tableLabel, invoiceFormOpen, setInvoic
   const [custom, setCustom] = useState('')
   const [tipConfirmed, setTipConfirmed] = useState(false)
   const [chosen, setProvider] = useState(null)
-  const provider = chosen ?? settings.providers[0]?.id
-  const account = settings.providers.find((p) => p.id === provider)?.account
+  const providers = Array.isArray(settings.providers) ? settings.providers : []
+  const provider = chosen ?? providers[0]?.id
+  const account = providers.find((p) => p.id === provider)?.account
   const [txn, setTxn] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [invoiceSaving, setInvoiceSaving] = useState(false)
   const [invoiceError, setInvoiceError] = useState('')
   const [invoiceBuyer, setInvoiceBuyer] = useState({ name: '', address: '', tin: '', vatRegistrationNumber: '' })
-  const bill = billFor(tableId)
-  if (!bill) return null
+  const currentBill = billFor(tableId)
+  if (!currentBill) return null
+  const bill = {
+    ...currentBill,
+    items: Array.isArray(currentBill.items) ? currentBill.items.filter((item) => item && typeof item === 'object') : [],
+    payments: Array.isArray(currentBill.payments) ? currentBill.payments.filter((payment) => payment && typeof payment === 'object') : [],
+  }
 
   const due = billDue(bill)
   const breakdown = billTax(bill, tax)
@@ -776,14 +782,15 @@ function TableBill({ tableId, restaurant, tableLabel, invoiceFormOpen, setInvoic
     if (!billCategoryDefinitions.some((entry) => entry.id === category.id)) billCategoryDefinitions.push(category)
   }
   const categoryForBillItem = (line) => {
-    const lineName = pick(line.name).trim().toLowerCase()
+    const lineName = String(pick(line.name) ?? '').trim().toLowerCase()
     const dish = menu.find((entry) => entry.id === line.itemId)
-      ?? menu.find((entry) => pick(entry.name).trim().toLowerCase() === lineName)
-      ?? menu.find((entry) => lineName.startsWith(`${pick(entry.name).trim().toLowerCase()} (`))
+      ?? menu.find((entry) => String(pick(entry.name) ?? '').trim().toLowerCase() === lineName)
+      ?? menu.find((entry) => lineName.startsWith(`${String(pick(entry.name) ?? '').trim().toLowerCase()} (`))
     const category = billCategoryDefinitions.find((entry) => entry.id === dish?.category)
     const categoryId = String(dish?.category ?? '').toLowerCase()
-    const categoryName = category?.name ? pick(category.name).toLowerCase() : ''
-    const words = `${categoryId} ${categoryName} ${pick(dish?.name ?? line.name).toLowerCase()}`
+    const categoryName = String(pick(category?.name) ?? '').toLowerCase()
+    const dishName = String(pick(dish?.name ?? line.name) ?? '').toLowerCase()
+    const words = `${categoryId} ${categoryName} ${dishName}`
     if (/iced|cold brew|frappe|frappuccino|smoothie/.test(words)) return 'beverages'
     if (/coffee|espresso|macchiato|latte|cappuccino|americano|mocha|\btea\b|\bchai\b|hot chocolate|hot cocoa|hot[- ]?(drink|beverage)/.test(words)) return 'hot-drinks'
     if (category?.drink || /drinks?|beverages?|juice|beer|wine|spirits|cocktail/.test(`${categoryId} ${categoryName}`)) return 'beverages'

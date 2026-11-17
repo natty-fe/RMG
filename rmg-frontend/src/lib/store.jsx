@@ -24,9 +24,9 @@ const demoDataPromise = backendOn ? null : import('./data').then((module) => (de
 // All money is handled in cents (santim) to avoid floating-point drift
 export const toCents = (birr) => Math.round(birr * 100)
 export const fromCents = (c) => c / 100
-export const billDue = (bill) => bill.items.reduce((s, i) => s + toCents(i.price), 0)
-export const confirmedPaid = (bill) => bill.payments.filter((p) => p.status === 'confirmed').reduce((s, p) => s + p.amount - (p.tip ?? 0), 0)
-export const pendingPaid = (bill) => bill.payments.filter((p) => p.status === 'initiated').reduce((s, p) => s + p.amount - (p.tip ?? 0), 0)
+export const billDue = (bill) => (Array.isArray(bill?.items) ? bill.items : []).reduce((s, i) => s + toCents(Number(i?.price) || 0), 0)
+export const confirmedPaid = (bill) => (Array.isArray(bill?.payments) ? bill.payments : []).filter((p) => p?.status === 'confirmed').reduce((s, p) => s + (Number(p.amount) || 0) - (Number(p.tip) || 0), 0)
+export const pendingPaid = (bill) => (Array.isArray(bill?.payments) ? bill.payments : []).filter((p) => p?.status === 'initiated').reduce((s, p) => s + (Number(p.amount) || 0) - (Number(p.tip) || 0), 0)
 
 // Same bill, payer, method and amount with nothing cancelled in between: the same key, so a retry
 // isn't counted twice. A cancelled payment changes the key: paying again after a void or an undo is

@@ -336,9 +336,11 @@ async function customerFinishPasswordRecovery({ password }) {
 }
 
 // Google: Supabase sends the customer to Google and back to /account?google=success#access_token=…
-export function customerGoogleUrl() {
-  const back = `${window.location.origin}/account?google=success`
-  return `${sbUrl}/auth/v1/authorize?provider=google&redirect_to=${encodeURIComponent(back)}`
+export function customerGoogleUrl(returnTo) {
+  const callback = new URL('/account', window.location.origin)
+  if (returnTo && /^\/order\/[\w-]+\/[\w-]+(?:\?[\w=&%.-]*)?$/.test(returnTo)) callback.searchParams.set('back', returnTo)
+  callback.searchParams.set('google', 'success')
+  return `${sbUrl}/auth/v1/authorize?provider=google&redirect_to=${encodeURIComponent(callback.toString())}`
 }
 async function customerGoogleFinish() {
   const hash = new URLSearchParams(window.location.hash.slice(1))
@@ -347,9 +349,9 @@ async function customerGoogleFinish() {
   return customerSignedIn({ access_token: hash.get('access_token'), refresh_token: hash.get('refresh_token'), expires_in: Number(hash.get('expires_in')) || 3600 })
 }
 
-// Telegram: the customer-telegram Edge Function checks Telegram's signature and opens a session
-async function customerTelegram({ identity }) {
-  const { res, answer } = await sbFetch('/functions/v1/customer-telegram', { identity })
+// Telegram: the customer-telegram Edge Function exchanges and verifies Telegram's OIDC code.
+async function customerTelegram({ authorization }) {
+  const { res, answer } = await sbFetch('/functions/v1/customer-telegram', { authorization })
   if (!res.ok || !answer?.session?.access_token) throw new BackendError(answer?.error || httpErrorMessage(res.status), { code: answer?.code || 'server', status: res.status })
   return customerSignedIn(answer.session)
 }

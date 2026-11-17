@@ -1,25 +1,14 @@
-// RMG customer sign-in with Telegram. The app calls this for /gebeta/customer/telegram when
-// VITE_BACKEND=supabase (see rmg-frontend/src/lib/odoo.js).
+// Telegram OIDC sign-in for guest accounts. The browser starts an Authorization Code + PKCE
+// flow, then submits the one-time code here. This function exchanges it with Telegram, validates
+// the signed ID token, and opens the corresponding Supabase customer session.
 //
-// Request (POST, JSON): { identity }  what Telegram's login returned: { id, first_name, last_name,
-//   username, photo_url, auth_date, hash }
-// Answer:
-//   { session: { access_token, refresh_token, expires_in, expires_at } }   signed in
-//   { error, code }                                                         not signed in
-//
-// The identity is checked against Telegram's signature (https://core.telegram.org/widgets/login):
-// HMAC-SHA256 of the sorted fields, keyed with SHA-256 of the bot token, and no older than a day.
-// Each Telegram account gets one RMG customer account (an Auth user with an address made from the
-// Telegram ID, never mailed). A one-time magic-link token for it is exchanged for a session at once.
-//
-// Secret to set: TELEGRAM_BOT_TOKEN (from @BotFather)
-//   npx supabase secrets set TELEGRAM_BOT_TOKEN=<token>
-// Deploy: npx supabase functions deploy customer-telegram
+// Required Edge Function secrets: TELEGRAM_CLIENT_ID, TELEGRAM_CLIENT_SECRET.
 import { createClient } from 'npm:@supabase/supabase-js@2'
+import { createRemoteJWKSet, jwtVerify } from 'npm:jose@5.9.6'
 
 const ALLOWED_ORIGINS = [/^https:\/\/rmg-psi\.vercel\.app$/, /^https:\/\/restonus\.pages\.dev$/, /^http:\/\/localhost(:\d+)?$/, /^http:\/\/127\.0\.0\.1(:\d+)?$/]
 const cors = (origin: string | null) => ({
-  'Access-Control-Allow-Origin': origin && ALLOWED_ORIGINS.some((r) => r.test(origin)) ? origin : 'https://rmg-psi.vercel.app',
+  'Access-Control-Allow-Origin': origin && ALLOWED_ORIGINS.some((rule) => rule.test(origin)) ? origin : 'https://rmg-psi.vercel.app',
   'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
   Vary: 'Origin',
@@ -28,94 +17,130 @@ const cors = (origin: string | null) => ({
 const url = Deno.env.get('SUPABASE_URL') ?? ''
 const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
 const anonKey = Deno.env.get('SUPABASE_ANON_KEY') ?? ''
-const botToken = Deno.env.get('TELEGRAM_BOT_TOKEN') ?? ''
+const telegramClientId = Deno.env.get('TELEGRAM_CLIENT_ID') ?? Deno.env.get('TELEGRAM_BOT_ID') ?? ''
+const telegramClientSecret = Deno.env.get('TELEGRAM_CLIENT_SECRET') ?? ''
 const noSession = { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } }
-const MAX_AGE_S = 86400
+const telegramKeys = createRemoteJWKSet(new URL('https://oauth.telegram.org/.well-known/jwks.json'))
 
-const hex = (buf: ArrayBuffer) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('')
-
-// True when Telegram signed exactly these fields
-async function signedByTelegram(identity: Record<string, unknown>) {
-  const hash = typeof identity.hash === 'string' ? identity.hash : ''
-  if (!/^[0-9a-f]{64}$/.test(hash)) return false
-  const check = Object.keys(identity)
-    .filter((k) => k !== 'hash' && identity[k] !== undefined && identity[k] !== null)
-    .sort()
-    .map((k) => `${k}=${identity[k]}`)
-    .join('\n')
-  const secret = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(botToken))
-  const key = await crypto.subtle.importKey('raw', secret, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
-  const mac = hex(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(check)))
-  // Compare without stopping at the first difference
-  let diff = 0
-  for (let i = 0; i < 64; i++) diff |= mac.charCodeAt(i) ^ hash.charCodeAt(i)
-  return diff === 0
+function answer(headers: Record<string, string>, body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), { status, headers: { ...headers, 'Content-Type': 'application/json' } })
 }
 
-Deno.serve(async (req) => {
-  const headers = { ...cors(req.headers.get('origin')), 'Content-Type': 'application/json' }
-  const answer = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers })
-  if (req.method === 'OPTIONS') return new Response('ok', { headers })
-  if (req.method !== 'POST') return answer({ error: 'Use POST.', code: 'server' }, 405)
-  if (!url || !serviceKey || !anonKey || !botToken) return answer({ error: 'Telegram sign-in isn’t set up on the server.', code: 'server' }, 500)
-
-  let identity: Record<string, unknown>
-  try {
-    const text = await req.text()
-    if (text.length > 2000) throw new Error('too long')
-    identity = JSON.parse(text)?.identity
-    if (!identity || typeof identity !== 'object') throw new Error('no identity')
-  } catch {
-    return answer({ error: 'Check what was sent and try again.', code: 'access_denied' }, 400)
-  }
-  // Only the fields Telegram signs
-  const fields = ['id', 'first_name', 'last_name', 'username', 'photo_url', 'auth_date', 'hash']
-  identity = Object.fromEntries(Object.entries(identity).filter(([k]) => fields.includes(k)))
-  const id = String(identity.id ?? '')
-  const age = Date.now() / 1000 - Number(identity.auth_date ?? 0)
-  if (!/^\d{1,20}$/.test(id) || !(age >= -60 && age < MAX_AGE_S) || !(await signedByTelegram(identity))) {
-    return answer({ error: 'Telegram couldn’t confirm who you are. Try again.', code: 'access_denied' }, 401)
-  }
-
+async function createTelegramSession(id: string, name: string, username: string | null) {
   const admin = createClient(url, serviceKey, noSession)
   const email = `tg-${id}@telegram.rmg.app`
-  const name = [identity.first_name, identity.last_name].filter((x) => typeof x === 'string' && x).join(' ').slice(0, 80)
-  const username = typeof identity.username === 'string' ? identity.username.slice(0, 64) : null
-
-  // First time: the account is made, already confirmed (Telegram vouched for it)
-  // app_metadata can only be set by the server, so it proves this account was made for this Telegram ID
-  const { data: made, error: makeError } = await admin.auth.admin.createUser({ email, email_confirm: true, user_metadata: { name }, app_metadata: { telegram_id: id } })
+  const { data: made, error: makeError } = await admin.auth.admin.createUser({
+    email,
+    email_confirm: true,
+    user_metadata: { name },
+    app_metadata: { telegram_id: id },
+  })
   if (makeError && !/already/i.test(makeError.message)) {
-    console.error('customer-telegram: could not make the account', makeError.message)
-    return answer({ error: 'The server couldn’t sign you in. Try again.', code: 'server' }, 500)
+    console.error('customer-telegram: account creation failed', makeError.message)
+    throw new Error('The server couldn’t create your account. Try again.')
   }
 
   const { data: link, error: linkError } = await admin.auth.admin.generateLink({ type: 'magiclink', email })
   const tokenHash = link?.properties?.hashed_token
   const userId = made?.user?.id ?? link?.user?.id
   if (linkError || !tokenHash || !userId) {
-    console.error('customer-telegram: could not make a sign-in link', linkError?.message)
-    return answer({ error: 'The server couldn’t sign you in. Try again.', code: 'server' }, 500)
+    console.error('customer-telegram: sign-in link creation failed', linkError?.message)
+    throw new Error('The server couldn’t sign you in. Try again.')
   }
-  // An account with this address that this function didn't make for this Telegram ID is never handed over
+  // Never sign in an address that was not created for this exact Telegram identity.
   if (link?.user?.app_metadata?.telegram_id !== id) {
-    console.error('customer-telegram: address taken by an account not made for this Telegram ID', userId)
-    return answer({ error: 'The server couldn’t sign you in. Try again.', code: 'server' }, 500)
+    console.error('customer-telegram: Telegram account identity mismatch', userId)
+    throw new Error('The server couldn’t verify this Telegram account. Try again.')
   }
 
-  // The customer profile carries the Telegram name and username
-  // (a name the customer changed later in their profile is kept)
-  const { error: profileError } = made?.user
+  const profileResult = made?.user
     ? await admin.from('customer_profiles').upsert({ user_id: userId, name: name || (username ?? ''), telegram_user_id: id, telegram_username: username }, { onConflict: 'user_id' })
     : await admin.from('customer_profiles').update({ telegram_username: username, updated_at: new Date().toISOString() }).eq('user_id', userId)
-  if (profileError) console.error('customer-telegram: profile not saved', profileError.message)
+  if (profileResult.error) console.error('customer-telegram: profile update failed', profileResult.error.message)
 
   const client = createClient(url, anonKey, noSession)
   const { data: verified, error: verifyError } = await client.auth.verifyOtp({ type: 'magiclink', token_hash: tokenHash })
   const session = verified?.session
   if (verifyError || !session || session.user?.id !== userId) {
-    console.error('customer-telegram: could not open a session', verifyError?.message)
-    return answer({ error: 'The server couldn’t sign you in. Try again.', code: 'server' }, 500)
+    console.error('customer-telegram: Supabase session creation failed', verifyError?.message)
+    throw new Error('The server couldn’t sign you in. Try again.')
   }
-  return answer({ session: { access_token: session.access_token, refresh_token: session.refresh_token, expires_in: session.expires_in, expires_at: session.expires_at } })
+  return { session: { access_token: session.access_token, refresh_token: session.refresh_token, expires_in: session.expires_in, expires_at: session.expires_at } }
+}
+
+async function exchangeTelegramCode(data: Record<string, unknown>) {
+  const code = typeof data.code === 'string' ? data.code : ''
+  const verifier = typeof data.verifier === 'string' ? data.verifier : ''
+  const nonce = typeof data.nonce === 'string' ? data.nonce : ''
+  const redirectUri = typeof data.redirectUri === 'string' ? data.redirectUri : ''
+  const state = typeof data.state === 'string' ? data.state : ''
+  if (!telegramClientId || !telegramClientSecret) throw new Error('Telegram sign-in isn’t configured on the server yet.')
+  if (!code || code.length > 2048 || !/^[A-Za-z0-9._~-]{43,128}$/.test(verifier) || !/^[A-Za-z0-9_-]{20,128}$/.test(state) || !/^[A-Za-z0-9_-]{20,128}$/.test(nonce)) {
+    throw new Error('Telegram sign-in expired. Please try again.')
+  }
+  let redirect: URL
+  try {
+    redirect = new URL(redirectUri)
+  } catch {
+    throw new Error('Telegram sign-in used an invalid return address.')
+  }
+  if (redirect.pathname !== '/account' || redirect.searchParams.get('telegram') !== 'callback' || [...redirect.searchParams.keys()].length !== 1 || redirect.hash || !ALLOWED_ORIGINS.some((rule) => rule.test(redirect.origin))) {
+    throw new Error('Telegram sign-in used an unapproved return address.')
+  }
+
+  const body = new URLSearchParams({ grant_type: 'authorization_code', code, redirect_uri: redirect.toString(), client_id: telegramClientId, code_verifier: verifier })
+  const tokenResponse = await fetch('https://oauth.telegram.org/token', {
+    method: 'POST',
+    headers: {
+      Authorization: `Basic ${btoa(`${telegramClientId}:${telegramClientSecret}`)}`,
+      'Content-Type': 'application/x-www-form-urlencoded',
+    },
+    body,
+  })
+  const tokens = await tokenResponse.json().catch(() => ({}))
+  if (!tokenResponse.ok || typeof tokens.id_token !== 'string') throw new Error('Telegram could not complete sign-in. Please try again.')
+
+  let claims: Record<string, unknown>
+  try {
+    const verified = await jwtVerify(tokens.id_token, telegramKeys, {
+      issuer: 'https://oauth.telegram.org',
+      audience: telegramClientId,
+      algorithms: ['RS256'],
+      maxTokenAge: '10 minutes',
+    })
+    claims = verified.payload as Record<string, unknown>
+  } catch {
+    throw new Error('Telegram could not verify this sign-in. Please try again.')
+  }
+  if (claims.nonce !== nonce) throw new Error('Telegram could not verify this sign-in. Please try again.')
+  const id = String(claims.id ?? claims.sub ?? '')
+  if (!/^\d{1,20}$/.test(id)) throw new Error('Telegram returned an invalid account. Please try again.')
+  const name = [claims.given_name, claims.family_name].filter((part) => typeof part === 'string' && part).join(' ').slice(0, 80)
+  const username = typeof claims.preferred_username === 'string' ? claims.preferred_username.slice(0, 64) : null
+  return createTelegramSession(id, name, username)
+}
+
+Deno.serve(async (req) => {
+  const headers = cors(req.headers.get('origin'))
+  if (req.method === 'OPTIONS') return new Response('ok', { headers })
+  if (req.method !== 'POST') return answer(headers, { error: 'Use POST.', code: 'server' }, 405)
+  if (!url || !serviceKey || !anonKey) return answer(headers, { error: 'Customer sign-in isn’t set up on the server.', code: 'server' }, 500)
+
+  let authorization: Record<string, unknown>
+  try {
+    const text = await req.text()
+    if (text.length > 6000) throw new Error('too long')
+    authorization = JSON.parse(text)?.authorization
+    if (!authorization || typeof authorization !== 'object') throw new Error('no authorization')
+  } catch {
+    return answer(headers, { error: 'Check what was sent and try again.', code: 'access_denied' }, 400)
+  }
+
+  try {
+    return answer(headers, await exchangeTelegramCode(authorization))
+  } catch (cause) {
+    const message = cause instanceof Error ? cause.message : 'Telegram sign-in failed. Please try again.'
+    const status = /isn’t configured/.test(message) ? 500 : 401
+    return answer(headers, { error: message, code: status === 500 ? 'server' : 'access_denied' }, status)
+  }
 })

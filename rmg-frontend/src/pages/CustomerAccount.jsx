@@ -8,6 +8,7 @@ import PublicFooter from '../components/PublicFooter'
 import { useLang } from '../lib/i18n'
 import { formatDate } from '../lib/dates'
 import { beginCustomerGoogleLogin, beginCustomerTelegramLogin, telegramBotId, telegramResult, customerDemo, customerOrders, customerSession, customerRecoveryLinkPresent, finishCustomerGoogleLogin, finishCustomerPasswordRecovery, loginCustomer, loginCustomerTelegram, registerCustomer, saveCustomerProfile, saveCustomerPhoto, startCustomerPasswordRecovery, verifyCustomerEmail } from '../lib/customer-account'
+import { usesSupabase } from '../lib/odoo'
 import { toSquareWebp } from '../lib/image'
 
 const field = 'mt-1 h-12 w-full rounded-lg border border-border bg-white px-3 outline-none focus:border-primary focus:ring-2 focus:ring-primary/15'
@@ -75,8 +76,11 @@ export default function CustomerAccount() {
     if (identity === null) return
     if (!identity) return setError(t('customer_telegram_failed'))
     setBusy(true)
-    loginCustomerTelegram(identity).then(accept).catch((e) => setError(e.message)).finally(() => setBusy(false))
-  }, [accept, t])
+    loginCustomerTelegram(identity).then((session) => {
+      accept(session)
+      if (identity.back) navigate(identity.back, { replace: true })
+    }).catch((e) => setError(e.message)).finally(() => setBusy(false))
+  }, [accept, navigate, t])
 
   const run = async (fn) => {
     setBusy(true)
@@ -115,7 +119,7 @@ export default function CustomerAccount() {
     })
   }
   const startGoogle = () => (customerDemo ? setNotice(t('customer_demo_social')) : beginCustomerGoogleLogin())
-  const startTelegram = () => (customerDemo ? setNotice(t('customer_demo_social')) : telegramBotId ? beginCustomerTelegramLogin() : setNotice(t('customer_telegram_setup')))
+  const startTelegram = () => (customerDemo ? setNotice(t('customer_demo_social')) : telegramBotId ? beginCustomerTelegramLogin().catch((cause) => setError(cause.message || t('customer_telegram_failed'))) : setNotice(t('customer_telegram_setup')))
   const submitLogin = (e) => { e.preventDefault(); run(async () => accept(await loginCustomer(email, form.password))) }
   const requestReset = (e) => { e.preventDefault(); run(async () => { const answer = await startCustomerPasswordRecovery(email); setNotice(answer.message); setView('login') }) }
   const finishReset = (e) => { e.preventDefault(); run(async () => { await finishCustomerPasswordRecovery(resetPassword); setNotice('Password updated. Sign in with your new password.'); setView('login'); setResetPassword('') }) }
@@ -214,9 +218,9 @@ export default function CustomerAccount() {
                 <button type="button" disabled={busy} onClick={startGoogle} className="flex min-h-12 w-full cursor-pointer items-center justify-center gap-3 rounded-lg border border-border bg-white px-4 text-sm font-semibold text-foreground transition-colors hover:bg-muted disabled:cursor-wait disabled:opacity-60">
                   <GoogleMark />{t('customer_google')}
                 </button>
-                <button type="button" disabled={busy} onClick={startTelegram} className="flex min-h-12 w-full cursor-pointer items-center justify-center gap-3 rounded-lg bg-[#229ED9] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#1c8cc2] disabled:cursor-wait disabled:opacity-60">
+                {usesSupabase && <button type="button" disabled={busy} onClick={startTelegram} className="flex min-h-12 w-full cursor-pointer items-center justify-center gap-3 rounded-lg bg-[#229ED9] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#1c8cc2] disabled:cursor-wait disabled:opacity-60">
                   <TelegramMark />{t('customer_telegram')}
-                </button>
+                </button>}
                 <p className="flex items-center gap-3 pt-2 text-sm text-muted-foreground"><span className="h-px flex-1 bg-border" />{t('customer_or_email')}<span className="h-px flex-1 bg-border" /></p>
               </div>
               <div className="mt-3 grid grid-cols-2 rounded-lg bg-muted p-1">

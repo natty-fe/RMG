@@ -106,30 +106,65 @@ export const loginCustomer = async (email, password) => (backendOn ? remember(aw
 export const startCustomerPasswordRecovery = (email) => call('/gebeta/customer/recovery/start', { email })
 export const finishCustomerPasswordRecovery = (password) => call('/gebeta/customer/recovery/finish', { password })
 export { customerRecoveryLinkPresent }
-export const loginCustomerTelegram = async (identity) => remember(await call('/gebeta/customer/telegram', { identity }))
+export const loginCustomerTelegram = async (authorization) => remember(await call('/gebeta/customer/telegram', { authorization }))
 export const beginCustomerGoogleLogin = () => {
-  if (usesSupabase) return window.location.assign(customerGoogleUrl())
+  const back = new URLSearchParams(window.location.search).get('back')
+  if (usesSupabase) return window.location.assign(customerGoogleUrl(back))
   const base = import.meta.env.VITE_ODOO_PATH ?? '/odoo'
-  window.location.assign(`${base}/gebeta/customer/google/start`)
+  const query = back ? `?back=${encodeURIComponent(back)}` : ''
+  window.location.assign(`${base}/gebeta/customer/google/start${query}`)
 }
-// Telegram: the guest goes to Telegram to confirm, and comes back to /account#tgAuthResult=…
+// Telegram OIDC uses authorization code + PKCE. Keep the verifier and state in this tab only.
 export const telegramBotId = import.meta.env.VITE_TELEGRAM_BOT_ID
-export const beginCustomerTelegramLogin = () => {
-  const back = `${window.location.origin}/account${window.location.search}`
-  const q = new URLSearchParams({ bot_id: telegramBotId, origin: window.location.origin, return_to: back, request_access: 'write' })
+const TELEGRAM_STATE = 'gebeta-telegram-state'
+const TELEGRAM_VERIFIER = 'gebeta-telegram-verifier'
+const TELEGRAM_NONCE = 'gebeta-telegram-nonce'
+const TELEGRAM_RETURN = 'gebeta-telegram-return'
+const randomToken = (size = 32) => {
+  const bytes = crypto.getRandomValues(new Uint8Array(size))
+  return btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+}
+export const beginCustomerTelegramLogin = async () => {
+  const state = randomToken()
+  const nonce = randomToken()
+  const verifier = randomToken(48)
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))
+  const challenge = btoa(String.fromCharCode(...new Uint8Array(digest))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+  const back = new URLSearchParams(window.location.search).get('back')
+  if (back && /^\/order\/[\w-]+\/[\w-]+(?:\?[\w=&%.-]*)?$/.test(back)) sessionStorage.setItem(TELEGRAM_RETURN, back)
+  else sessionStorage.removeItem(TELEGRAM_RETURN)
+  const redirectUri = `${window.location.origin}/account?telegram=callback`
+  sessionStorage.setItem(TELEGRAM_STATE, state)
+  sessionStorage.setItem(TELEGRAM_VERIFIER, verifier)
+  sessionStorage.setItem(TELEGRAM_NONCE, nonce)
+  const q = new URLSearchParams({ client_id: telegramBotId, redirect_uri: redirectUri, response_type: 'code', scope: 'openid profile', state, nonce, code_challenge: challenge, code_challenge_method: 'S256' })
   window.location.assign(`https://oauth.telegram.org/auth?${q}`)
 }
-// What Telegram sent back in the address, or null
+// Read and clear Telegram's OIDC callback. The state and PKCE verifier never leave this tab.
 export function telegramResult() {
-  const m = window.location.hash.match(/tgAuthResult=([A-Za-z0-9_-]+)/)
-  if (!m) return null
-  window.history.replaceState({}, '', window.location.pathname + window.location.search)
-  try {
-    const b64 = m[1].replace(/-/g, '+').replace(/_/g, '/')
-    return JSON.parse(decodeURIComponent(escape(atob(b64 + '='.repeat((4 - (b64.length % 4)) % 4)))))
-  } catch {
-    return false
-  }
+  const current = new URL(window.location.href)
+  if (current.searchParams.get('telegram') !== 'callback') return null
+  const code = current.searchParams.get('code')
+  const state = current.searchParams.get('state')
+  const error = current.searchParams.get('error')
+  const expectedState = sessionStorage.getItem(TELEGRAM_STATE)
+  const verifier = sessionStorage.getItem(TELEGRAM_VERIFIER)
+  const nonce = sessionStorage.getItem(TELEGRAM_NONCE)
+  const back = sessionStorage.getItem(TELEGRAM_RETURN)
+  const redirectUri = `${window.location.origin}/account?telegram=callback`
+  sessionStorage.removeItem(TELEGRAM_STATE)
+  sessionStorage.removeItem(TELEGRAM_VERIFIER)
+  sessionStorage.removeItem(TELEGRAM_NONCE)
+  sessionStorage.removeItem(TELEGRAM_RETURN)
+  current.searchParams.delete('telegram')
+  current.searchParams.delete('code')
+  current.searchParams.delete('state')
+  current.searchParams.delete('error')
+  current.searchParams.delete('error_description')
+  if (back && /^\/order\/[\w-]+\/[\w-]+(?:\?[\w=&%.-]*)?$/.test(back)) current.searchParams.set('back', back)
+  window.history.replaceState({}, '', `${current.pathname}${current.search}${current.hash}`)
+  if (error || !code || !state || !expectedState || state !== expectedState || !verifier || !nonce) return false
+  return { code, state, verifier, nonce, redirectUri, back: back && /^\/order\/[\w-]+\/[\w-]+(?:\?[\w=&%.-]*)?$/.test(back) ? back : null }
 }
 export const finishCustomerGoogleLogin = async () => remember(await call('/gebeta/customer/google/finish'))
 export const saveCustomerProfile = async (values) => {

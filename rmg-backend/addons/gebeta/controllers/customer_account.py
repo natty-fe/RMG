@@ -7,7 +7,7 @@ import os
 import secrets
 import time
 from urllib.error import URLError
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit
 from urllib.request import Request, urlopen
 
 from odoo import _, fields, http
@@ -18,6 +18,13 @@ from ..models.customer_account import token_hash
 from ..models.access import client_ip
 from .main import public_input
 from .service import _hit
+
+
+def _customer_google_redirect(result, back=''):
+    params = {'google': result}
+    if back:
+        params['back'] = back
+    return request.redirect(f"/account?{urlencode(params)}")
 
 
 def _account(token):
@@ -36,8 +43,13 @@ class GebetaCustomerAccountController(http.Controller):
     def google_start(self, **_kwargs):
         client_id = os.environ.get('GEBETA_GOOGLE_CLIENT_ID', '').strip()
         redirect_uri = os.environ.get('GEBETA_GOOGLE_REDIRECT_URI', '').strip()
+        back = str(_kwargs.get('back') or '')
+        parsed_back = urlsplit(back)
+        if parsed_back.scheme or parsed_back.netloc or not parsed_back.path.startswith('/order/') or back.startswith('//'):
+            back = ''
+        request.session['gebeta_google_back'] = back
         if not client_id or not os.environ.get('GEBETA_GOOGLE_CLIENT_SECRET', '').strip() or not redirect_uri:
-            return request.redirect('/account?google=unconfigured')
+            return _customer_google_redirect('unconfigured', back)
         _hit(f'customer-google-start:{client_ip()}', 12, 600)
         state = secrets.token_urlsafe(32)
         request.session['gebeta_google_state'] = state
@@ -55,17 +67,18 @@ class GebetaCustomerAccountController(http.Controller):
     def google_callback(self, **_kwargs):
         query = request.httprequest.args
         expected = request.session.pop('gebeta_google_state', '')
+        back = request.session.pop('gebeta_google_back', '')
         supplied = query.get('state', '')
         if query.get('error') == 'access_denied':
-            return request.redirect('/account?google=cancelled')
+            return _customer_google_redirect('cancelled', back)
         if not expected or not supplied or not hmac.compare_digest(str(expected), str(supplied)):
-            return request.redirect('/account?google=failed')
+            return _customer_google_redirect('failed', back)
         code = query.get('code', '')
         client_id = os.environ.get('GEBETA_GOOGLE_CLIENT_ID', '').strip()
         client_secret = os.environ.get('GEBETA_GOOGLE_CLIENT_SECRET', '').strip()
         redirect_uri = os.environ.get('GEBETA_GOOGLE_REDIRECT_URI', '').strip()
         if not code or not client_id or not client_secret or not redirect_uri:
-            return request.redirect('/account?google=failed')
+            return _customer_google_redirect('failed', back)
         _hit(f'customer-google-callback:{client_ip()}', 12, 600)
         try:
             body = urlencode({
@@ -80,13 +93,13 @@ class GebetaCustomerAccountController(http.Controller):
                 token_data = json.loads(response.read())
             access_token = token_data.get('access_token')
             if not access_token:
-                return request.redirect('/account?google=failed')
+                return _customer_google_redirect('failed', back)
             user_request = Request('https://openidconnect.googleapis.com/v1/userinfo', headers={'Authorization': f'Bearer {access_token}'})
             with urlopen(user_request, timeout=10) as response:
                 identity = json.loads(response.read())
             verified = identity.get('email_verified') is True or str(identity.get('email_verified', '')).lower() == 'true'
             if not verified or not identity.get('sub') or not identity.get('email'):
-                return request.redirect('/account?google=failed')
+                return _customer_google_redirect('failed', back)
             login = request.env['gebeta.customer.account'].gebeta_google_account(
                 identity['sub'], identity['email'], identity.get('name', ''),
             )
@@ -95,9 +108,9 @@ class GebetaCustomerAccountController(http.Controller):
                 'profile': login['profile'],
                 'expires': int(time.time()) + 120,
             }
-            return request.redirect('/account?google=success')
+            return _customer_google_redirect('success', back)
         except (URLError, TimeoutError, ValueError, KeyError, TypeError):
-            return request.redirect('/account?google=failed')
+            return _customer_google_redirect('failed', back)
 
     @http.route('/gebeta/customer/google/finish', type='json', auth='public', methods=['POST'], csrf=False)
     @public_input
