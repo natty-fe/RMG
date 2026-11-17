@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { CalendarDays, Clock3, Plus, RefreshCw, X } from 'lucide-react'
+import { CalendarDays, Plus, RefreshCw, X } from 'lucide-react'
 import Avatar from '../../components/Avatar'
 import { PageHeader } from '../../components/StaffChrome'
 import { Button } from '../../components/ui'
@@ -100,7 +100,7 @@ export default function StaffSchedule() {
         </form>}
       </section>
       <section className="clay p-4 sm:p-5">
-        <div className="flex items-center justify-between gap-3"><div><h2 className="font-bold">{t('schedule_upcoming')}</h2><p className="mt-1 text-sm text-muted-foreground">{t('schedule_upcoming_hint')}</p></div><button type="button" aria-label={t('schedule_refresh')} onClick={() => load().catch(() => setError(t('schedule_load_error')))} className="grid h-10 w-10 place-items-center rounded-lg border border-border"><RefreshCw size={16} /></button></div>
+        <div className="flex items-center justify-between gap-3"><h2 className="font-bold">{t('schedule_upcoming')}</h2><button type="button" aria-label={t('schedule_refresh')} onClick={() => load().catch(() => setError(t('schedule_load_error')))} className="grid h-10 w-10 place-items-center rounded-lg border border-border"><RefreshCw size={16} /></button></div>
         {visible.length ? <ul className="mt-2 divide-y divide-border">{visible.map((item) => <li key={item.id} className="flex flex-wrap items-center gap-3 py-3">
           <Avatar staffId={item.staffId} name={item.staffName} size={36} />
           <div className="min-w-0 flex-1"><p className="font-semibold">{item.staffName} <span className="font-normal text-muted-foreground">· {t(`role_${item.role}`)}</span></p>
@@ -110,7 +110,6 @@ export default function StaffSchedule() {
           <button type="button" disabled={busy} onClick={() => cancel(item.id)} aria-label={t('schedule_cancel')} title={t('schedule_cancel')} className="grid min-h-10 min-w-10 place-items-center rounded-lg border border-border text-muted-foreground disabled:opacity-50"><X size={15} /></button>
         </li>)}</ul> : <p className="mt-3 rounded-lg bg-muted p-3 text-sm text-muted-foreground">{t('schedule_empty')}</p>}
       </section>
-      <p className="flex items-start gap-2 text-xs text-muted-foreground"><Clock3 size={15} className="mt-0.5 shrink-0" />{t('schedule_session_note')}</p>
     </>}
   </div>
 }
