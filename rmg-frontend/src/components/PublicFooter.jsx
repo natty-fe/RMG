@@ -8,10 +8,10 @@ export default function PublicFooter({ staff = false, standalone = false, tableG
   const marketingUrl = import.meta.env.VITE_MARKETING_URL || (import.meta.env.DEV ? 'http://localhost:5180' : 'https://rmg-wuk3.vercel.app')
   const email = import.meta.env.VITE_RMG_CONTACT_EMAIL
   const contacts = [
-    { label: 'Instagram', href: import.meta.env.VITE_RMG_INSTAGRAM_URL || marketingUrl, Icon: Camera },
-    { label: 'Telegram', href: import.meta.env.VITE_RMG_TELEGRAM_URL || marketingUrl, Icon: Send },
-    { label: 'TikTok', href: import.meta.env.VITE_RMG_TIKTOK_URL || marketingUrl, Icon: Music2 },
-    { label: 'LinkedIn', href: import.meta.env.VITE_RMG_LINKEDIN_URL || marketingUrl, Icon: BriefcaseBusiness },
+    { label: 'Instagram', href: import.meta.env.VITE_RMG_INSTAGRAM_URL, Icon: Camera },
+    { label: 'Telegram', href: import.meta.env.VITE_RMG_TELEGRAM_URL, Icon: Send },
+    { label: 'TikTok', href: import.meta.env.VITE_RMG_TIKTOK_URL, Icon: Music2 },
+    { label: 'LinkedIn', href: import.meta.env.VITE_RMG_LINKEDIN_URL, Icon: BriefcaseBusiness },
     { label: t('footer_email_support'), href: email ? `mailto:${email}` : null, Icon: Mail },
   ]
 
@@ -30,7 +30,7 @@ export default function PublicFooter({ staff = false, standalone = false, tableG
         </div>
 
         <div className="mt-3 flex flex-wrap gap-1.5" aria-label={t('footer_contact')}>
-          {contacts.map(({ label, href, Icon }) => <a key={label} href={href || infoPath('help')} aria-label={label} title={label} target={href?.startsWith('http') ? '_blank' : undefined} rel={href?.startsWith('http') ? 'noopener noreferrer' : undefined} className="inline-flex size-9 items-center justify-center rounded-full border border-white/15 bg-white/[0.05] text-white transition hover:border-accent/60 hover:bg-white/[0.1] focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent">
+          {contacts.filter(({ href }) => href).map(({ label, href, Icon }) => <a key={label} href={href} aria-label={label} title={label} target={href.startsWith('http') ? '_blank' : undefined} rel={href.startsWith('http') ? 'noopener noreferrer' : undefined} className="inline-flex size-9 items-center justify-center rounded-full border border-white/15 bg-white/[0.05] text-white transition hover:border-accent/60 hover:bg-white/[0.1] focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent">
             <Icon size={16} className="text-accent" aria-hidden="true" />
           </a>)}
         </div>

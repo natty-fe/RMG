@@ -1015,7 +1015,7 @@ export default {
   m_branches: 'Walbira qabiinsa dameewwanii',
   err_title: 'Gaaffii keessan xumuruun hin danda’amne',
   err_sub: 'Rakkoon hin eegamne uumame. Maaloo irra deebi’ii yaali. Wanti olkaa’ame ni jira.',
-  err_reload: 'Irra deebi’ii fe’i',
+  err_reload: 'Irra deebi’ii fe’i', err_retry: 'Fuula kana irra deebi’ii yaali',
   nf_title: 'Fuulli hin argamne',
   nf_sub: 'Fuula barbaaddan hin arganne. Teessoo mirkaneessaa ykn gara fuula jalqabaatti deebi’aa.',
   nf_home: 'Gara fuula jalqabaatti deemi',

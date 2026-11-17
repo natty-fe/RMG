@@ -100,7 +100,23 @@ function LoadingShell() {
 
 function RouteErrorBoundary({ children }) {
   const { pathname } = useLocation()
-  return <ErrorBoundary key={pathname}>{children}</ErrorBoundary>
+  const [attempt, setAttempt] = useState(0)
+  useEffect(() => setAttempt(0), [pathname])
+  return <ErrorBoundary key={`${pathname}:${attempt}`} onRetry={() => setAttempt((value) => value + 1)}>{children}</ErrorBoundary>
+}
+
+function RouteDocumentTitle() {
+  const { pathname } = useLocation()
+  useEffect(() => {
+    const path = pathname.toLowerCase()
+    const section = path.startsWith('/staff')
+      ? path.includes('/cashier') ? 'Cashier' : path.includes('/kitchen') ? 'Kitchen' : path.includes('/dine-in') ? 'Waiter' : path.includes('/manager') || path.includes('/apps') ? 'Manager' : path.includes('/owner') ? 'Owner' : 'Staff'
+      : path.includes('/order/') ? path.endsWith('/orders') ? 'Your orders' : path.endsWith('/bill') ? 'Bill' : path.endsWith('/waiter') ? 'Waiter' : 'Menu'
+        : path.startsWith('/account') ? 'Account' : path === '/' ? 'Home' : path.slice(1).split('/')[0].replaceAll('-', ' ')
+    document.title = `${section.replace(/\b\w/g, (letter) => letter.toUpperCase())} · RMG`
+    return () => { document.title = 'RMG — Order food from restaurants near you' }
+  }, [pathname])
+  return null
 }
 
 // When a page first replaces the loading skeleton it appears at once, without fading in: a fade
@@ -138,6 +154,7 @@ export function mount(routes) {
           <ErrorBoundary>
             <StoreProvider>
               <Router>
+                <RouteDocumentTitle />
                 <BackNavigationGuard />
                 <RouteErrorBoundary>
                   <Suspense fallback={<LoadingShell />}>
