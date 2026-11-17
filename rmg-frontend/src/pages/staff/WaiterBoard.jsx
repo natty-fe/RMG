@@ -109,7 +109,7 @@ export function OrderCards({ tables, info, orders, areaLabel, mine, onOpen, canO
           const owner = ownerName(x.id)
           return (
             <li key={x.id}>
-              <article className="flex min-h-20 h-full items-center justify-between gap-2 rounded-xl border border-dashed border-border bg-white/60 px-3 py-2.5" aria-label={`${t('menu_table')} ${x.name} · ${t(free ? 'fs_available' : 'fs_occupied')}`}>
+              <article className="flex min-h-20 h-full items-center justify-between gap-2 rounded-xl border border-dashed border-border bg-white/60 px-3 py-2.5" aria-label={`${t('menu_table')} ${x.name} · ${t(status === 'available' ? 'fs_available' : 'fs_occupied')}`}>
                 <p className="min-w-0">
                   <span className="font-semibold text-sm text-foreground">
                     {t('menu_table')} {x.name}
