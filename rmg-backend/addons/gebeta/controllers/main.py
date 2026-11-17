@@ -101,7 +101,7 @@ def _floor(config, user=None, guest_table=None):
                 if not record.gebeta_secret:
                     record.sudo().write({'gebeta_secret': secrets.token_urlsafe(16)})
                 t['secret'] = record.gebeta_secret
-            if record.gebeta_visit_code and record.gebeta_status == 'available':
+            if record.gebeta_visit_code:
                 t['code'] = record.gebeta_visit_code
     elif guest_table and guest_table.gebeta_waiter_id:
         # A guest gets only the profile of the waiter assigned to their own table.
