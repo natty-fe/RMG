@@ -266,7 +266,7 @@ def _settle_calls(order):
 
 
 def _close_if_done(order):
-    """Close fully paid bills after all food is served; a dine-in table then waits to be cleaned."""
+    """Close a fully paid bill after all food is served; waiters clear the table separately."""
     if not order or order.state != 'draft':
         return
     live = request.env['gebeta.ticket'].sudo().search_count([('order_id', '=', order.id), ('status', 'in', LIVE)])
@@ -275,10 +275,6 @@ def _close_if_done(order):
         order.gebeta_refresh_totals()
         order.action_pos_order_paid()
         request.env['gebeta.fiscal.document'].gebeta_issue(order)
-        if order.table_id:
-            table = order.table_id
-            if table.gebeta_status == 'available':
-                table.gebeta_status = 'cleaning'
 
 
 def _retarget(config, src, dst):

@@ -198,7 +198,7 @@ function closeSettledRequests(s) {
   return {
     ...s,
     bills: s.bills.map((bill) => release.has(bill.tableId) ? { ...bill, closed: true } : bill),
-    tables: s.tables.map((table) => release.has(table.id) && !table.service ? { ...table, service: 'cleaning' } : table),
+    tables: s.tables.map((table) => release.has(table.id) ? { ...table, occupied: true } : table),
     requests: s.requests.map((r) => (!r.done && (settled(r.tableId) || release.has(r.tableId)) ? { ...r, done: true } : r)),
   }
 }
@@ -1069,7 +1069,7 @@ export function StoreProvider({ children }) {
       : update((s) => ({
       ...s,
       bills: s.bills.map((b) => (b.tableId === tableId && !b.closed && billDue(b) === confirmedPaid(b) ? { ...b, closed: true } : b)),
-      tables: s.tables.map((t) => (t.id === tableId && !t.service ? { ...t, service: 'cleaning' } : t)),
+      tables: s.tables.map((t) => t.id === tableId ? { ...t, occupied: false, ...(!t.service ? { service: 'cleaning' } : {}) } : t),
     }))
 
   const restoreTable = (tableId) =>
