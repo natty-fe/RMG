@@ -1433,7 +1433,7 @@ function GuestTableActions({ ordersTo, menuTo, waiterTo, billTo, waiterCalled, c
         <Button type="button" aria-haspopup="menu" aria-expanded={waiterMenuOpen} onClick={() => setWaiterMenuOpen((open) => !open)} variant="secondary" className={`guest-table-action min-w-0 w-full flex-col gap-1 px-1.5 text-xs sm:text-sm ${waiterMenuOpen || isCurrentPage(waiterTo) ? 'guest-table-action-current' : ''}`}><span className="guest-table-action-icon guest-icon-waiter"><UserRound size={17} /></span><span className="guest-table-action-label">{t('waiter_menu')}</span></Button>
         {waiterMenuOpen && <div role="menu" className="guest-waiter-menu glass absolute right-0 bottom-[calc(100%+0.6rem)] z-50 grid w-max min-w-48 max-w-[calc(100vw-2rem)] gap-1 rounded-2xl p-2 text-foreground">
           <Button as={Link} to={waiterTo} role="menuitem" variant="ghost" className="guest-waiter-option min-h-12 w-full justify-start px-3 text-sm"><UserRound size={17} />{t('waiter_profile')}</Button>
-          <Button type="button" role="menuitem" disabled={!canCall} onClick={() => { onCallToggle(); setWaiterMenuOpen(false) }} variant="ghost" className="guest-waiter-option min-h-12 w-full justify-start px-3 text-sm"><ConciergeBell size={17} />{waiterCalled ? t('waiter_cancel') : t('welcome_call')}</Button>
+          <Button type="button" role="menuitem" disabled={!canCall || waiterCalled} onClick={() => { onCallToggle(); setWaiterMenuOpen(false) }} variant="ghost" className="guest-waiter-option min-h-12 w-full justify-start px-3 text-sm"><ConciergeBell size={17} />{waiterCalled ? t('waiter_called') : t('welcome_call')}</Button>
         </div>}
       </div>
     </div>
@@ -1496,7 +1496,7 @@ function RestaurantPage({ scope }) {
   const { t, pick, lang } = useLang()
   const { count, subtotal, add, clear, lines: cartLines } = useCart()
   const [justAdded, setJustAdded] = useState(null) // dish id, for a moment, after a quick add
-  const { placeOrder, cancelOrder, waiterFor, openBillFor, billFor, stock, tables, menu, ingredients, settings, tax, branches, branchesAt, loadBranches, loaded, refresh, offline, callWaiter, cancelCall, requests, visitMoved } = useStore()
+  const { placeOrder, cancelOrder, waiterFor, openBillFor, billFor, stock, tables, menu, ingredients, settings, tax, branches, branchesAt, loadBranches, loaded, refresh, offline, callWaiter, requests, visitMoved } = useStore()
   const branch = branches.find((b) => b.id === restaurantId)
   const restaurant = backendOn ? branch && liveRestaurant(branch) : demoDirectory().find((r) => r.id === restaurantId)
   const isTable = Boolean(tableId)
@@ -1602,7 +1602,12 @@ function RestaurantPage({ scope }) {
   const [sentOrder, setSentOrder] = useState(null)
   const [cancelConfirm, setCancelConfirm] = useState(null)
   const [cancelError, setCancelError] = useState('')
-  const now = useNow(tableOrderRows.some((order) => order.status === 'pending'))
+  const pendingWaiterCall = requests
+    .filter((request) => request.tableId === tableId && request.kind === 'call' && !request.done)
+    .sort((a, b) => Number(b.at ?? 0) - Number(a.at ?? 0))[0]
+  const callCooldownActive = pendingWaiterCall && Date.now() - Number(pendingWaiterCall.at ?? 0) < 60_000
+  const now = useNow(tableOrderRows.some((order) => order.status === 'pending') || callCooldownActive)
+  const waiterCalled = Boolean(pendingWaiterCall && now - Number(pendingWaiterCall.at ?? 0) < 60_000)
   const setPlaced = (order) => {
     if (order) {
       const next = [...mine.filter((o) => o.number !== order.number), order]
@@ -1647,7 +1652,6 @@ function RestaurantPage({ scope }) {
     }
   }
   const sendCurrentOrder = () => sendOrderLines(cartLines)
-  const waiterCalled = requests.some((request) => request.tableId === tableId && request.kind === 'call' && !request.done)
   const tablePath = `/order/${encodeURIComponent(restaurantId)}/${encodeURIComponent(tableId)}`
   const tablePage = (page) => `${tablePath}/${page}${location.search}`
   // Quick add reads the latest cart and stock through a ref, so every dish card keeps the same handler
@@ -1677,7 +1681,7 @@ function RestaurantPage({ scope }) {
         tableLabel={label}
         waiterCalled={waiterCalled}
         canCall={settings.guestCall}
-        onCallToggle={() => (waiterCalled ? cancelCall(tableId, restaurantId, { reportError: false }) : callWaiter(tableId, restaurantId, { reportError: false }))}
+        onCallToggle={() => callWaiter(tableId, restaurantId, { reportError: false })}
       />
     }
     if (access.state === 'code') {
@@ -1805,7 +1809,7 @@ function RestaurantPage({ scope }) {
           {cancelConfirm === order.number && cancelError && <p role="alert" className="mt-1 text-sm font-semibold text-red-800">{cancelError}</p>}
         </li>
       })}</ul> : <p className="rounded-xl bg-muted p-4 text-muted-foreground">{tableOrderRows.length ? t('guest_orders_category_empty') : t('cart_empty')}</p>}
-          <GuestTableActions ordersTo={tablePage('orders')} menuTo={`${tablePath}${location.search}`} waiterTo={tablePage('waiter')} billTo={tablePage('bill')} waiterCalled={waiterCalled} canCall={settings.guestCall} onCallToggle={() => (waiterCalled ? cancelCall(tableId) : callWaiter(tableId))} t={t} />
+          <GuestTableActions ordersTo={tablePage('orders')} menuTo={`${tablePath}${location.search}`} waiterTo={tablePage('waiter')} billTo={tablePage('bill')} waiterCalled={waiterCalled} canCall={settings.guestCall} onCallToggle={() => callWaiter(tableId)} t={t} />
     </GuestTableSubpage>
   }
   if (isTable && view === 'bill') {
@@ -1814,7 +1818,7 @@ function RestaurantPage({ scope }) {
     const invoiceHeaderAction = taxInvoiceAvailable ? <Button type="button" size="sm" variant="secondary" aria-label={t('tax_invoice_request')} title={t('tax_invoice_request')} onClick={() => setInvoiceFormOpen((open) => !open)}><Receipt size={17} aria-hidden="true" /><span className="hidden sm:inline">{t('tax_invoice_request')}</span></Button> : null
     return <GuestTableSubpage title={t('bill_title')} restaurant={restaurant} tableLabel={tableLabel} backTo={`${tablePath}${location.search}`} darkTheme={darkTheme} headerAction={invoiceHeaderAction} partyCode={access.partyCode} visitEnded={tableVisitEnded} ratingOpen={access.ratingOpen} onFinishRating={access.finishRating}>
       {bill ? <TableBill tableId={tableId} restaurant={restaurant} tableLabel={tableLabel} invoiceFormOpen={invoiceFormOpen} setInvoiceFormOpen={setInvoiceFormOpen} /> : <p className="rounded-2xl border border-border bg-white p-5 text-muted-foreground">{t('bill_not_open')}</p>}
-      <GuestTableActions ordersTo={tablePage('orders')} menuTo={`${tablePath}${location.search}`} waiterTo={tablePage('waiter')} billTo={tablePage('bill')} waiterCalled={waiterCalled} canCall={settings.guestCall} onCallToggle={() => (waiterCalled ? cancelCall(tableId) : callWaiter(tableId))} t={t} />
+      <GuestTableActions ordersTo={tablePage('orders')} menuTo={`${tablePath}${location.search}`} waiterTo={tablePage('waiter')} billTo={tablePage('bill')} waiterCalled={waiterCalled} canCall={settings.guestCall} onCallToggle={() => callWaiter(tableId)} t={t} />
     </GuestTableSubpage>
   }
   if (isTable && view === 'waiter') {
@@ -1828,7 +1832,7 @@ function RestaurantPage({ scope }) {
           {waiterCalled && <p role="status" className="mt-4 rounded-xl bg-success-soft p-3 text-sm font-semibold text-success">{t('waiter_called')}</p>}
         </> : <p className="text-muted-foreground">{t('waiter_unassigned')}</p>}
       </section>
-      <GuestTableActions ordersTo={tablePage('orders')} menuTo={`${tablePath}${location.search}`} waiterTo={tablePage('waiter')} billTo={tablePage('bill')} waiterCalled={waiterCalled} canCall={settings.guestCall} onCallToggle={() => (waiterCalled ? cancelCall(tableId) : callWaiter(tableId))} t={t} />
+      <GuestTableActions ordersTo={tablePage('orders')} menuTo={`${tablePath}${location.search}`} waiterTo={tablePage('waiter')} billTo={tablePage('bill')} waiterCalled={waiterCalled} canCall={settings.guestCall} onCallToggle={() => callWaiter(tableId)} t={t} />
     </GuestTableSubpage>
   }
   if (isTable && view === 'call-waiter') {
@@ -1838,12 +1842,12 @@ function RestaurantPage({ scope }) {
         {tableWaiter && staffName(tableWaiter) && <p className="mt-3 text-muted-foreground">{t('your_waiter')}: <b className="text-foreground">{staffName(tableWaiter)}</b></p>}
         {!settings.guestCall ? <p className="mt-3 text-muted-foreground">{t('welcome_call')}</p> : <>
           <p className="mt-3 text-muted-foreground">{waiterCalled ? t('waiter_called') : t('welcome_call')}</p>
-          <Button size="lg" className="mt-5 w-full" onClick={() => (waiterCalled ? cancelCall(tableId) : callWaiter(tableId))}>
-            <ConciergeBell size={18} /> {waiterCalled ? t('waiter_cancel') : t('welcome_call')}
+          <Button size="lg" className="mt-5 w-full" disabled={waiterCalled} onClick={() => callWaiter(tableId)}>
+            <ConciergeBell size={18} /> {waiterCalled ? t('waiter_called') : t('welcome_call')}
           </Button>
         </>}
       </div>
-      <GuestTableActions ordersTo={tablePage('orders')} menuTo={`${tablePath}${location.search}`} waiterTo={tablePage('waiter')} billTo={tablePage('bill')} waiterCalled={waiterCalled} canCall={settings.guestCall} onCallToggle={() => (waiterCalled ? cancelCall(tableId) : callWaiter(tableId))} t={t} />
+      <GuestTableActions ordersTo={tablePage('orders')} menuTo={`${tablePath}${location.search}`} waiterTo={tablePage('waiter')} billTo={tablePage('bill')} waiterCalled={waiterCalled} canCall={settings.guestCall} onCallToggle={() => callWaiter(tableId)} t={t} />
     </GuestTableSubpage>
   }
 
@@ -1977,7 +1981,7 @@ function RestaurantPage({ scope }) {
                 </div>
               )}
               {sendError && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm font-semibold text-red-800">{sendError}</p>}
-              <GuestTableActions ordersTo={tablePage('orders')} menuTo={`${tablePath}${location.search}`} waiterTo={tablePage('waiter')} billTo={tablePage('bill')} waiterCalled={waiterCalled} canCall={settings.guestCall} onCallToggle={() => (waiterCalled ? cancelCall(tableId) : callWaiter(tableId))} t={t} fixed={false} />
+              <GuestTableActions ordersTo={tablePage('orders')} menuTo={`${tablePath}${location.search}`} waiterTo={tablePage('waiter')} billTo={tablePage('bill')} waiterCalled={waiterCalled} canCall={settings.guestCall} onCallToggle={() => callWaiter(tableId)} t={t} fixed={false} />
             </div>
           </motion.div>
         )}

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
-import { Bell, BellOff, BellRing, Check, UserRound, Utensils, X } from 'lucide-react'
+import { Bell, BellRing, Check, UserRound, Utensils, X } from 'lucide-react'
 import { useLang } from '../lib/i18n'
 import { useStore } from '../lib/store'
 import { useDialog } from '../lib/useDialog'
@@ -107,7 +107,7 @@ export function UpdatesBell({ restaurantId, onOpenDish }) {
 }
 
 // The waiter's profile: their photo, name and the table they serve, with a way to call them
-function WaiterProfile({ staffId, restaurantName, tableLabel, canCall, called, onCall, onCancel, onClose }) {
+function WaiterProfile({ staffId, restaurantName, tableLabel, canCall, called, onCall, onClose }) {
   const { t } = useLang()
   const ref = useDialog(onClose)
   const name = staffName(staffId)
@@ -142,9 +142,6 @@ function WaiterProfile({ staffId, restaurantName, tableLabel, canCall, called, o
         {canCall && called && (
           <div className="mt-6">
             <p role="status" className="flex items-center justify-center gap-2 text-sm font-medium text-success"><Check size={16} aria-hidden="true" /> {t('waiter_called')}</p>
-            <button type="button" onClick={onCancel} className="mt-3 flex min-h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-border px-4 font-semibold transition-colors hover:bg-muted">
-              <BellOff size={18} aria-hidden="true" /> {t('waiter_cancel')}
-            </button>
           </div>
         )}
       </motion.div>
@@ -155,16 +152,26 @@ function WaiterProfile({ staffId, restaurantName, tableLabel, canCall, called, o
 // The table's waiter in the header. Tapping opens two choices: see their profile, or call them.
 export function WaiterButton({ staffId, tableId, tableLabel, restaurantName }) {
   const { t } = useLang()
-  const { callWaiter, cancelCall, requests, settings } = useStore()
+  const { callWaiter, requests, settings } = useStore()
   const [open, setOpen] = useState(false)
   const [profile, setProfile] = useState(false)
+  const [now, setNow] = useState(Date.now())
   const ref = useOutside(open, setOpen)
   const name = staffName(staffId)
   const canCall = Boolean(settings.guestCall)
-  const called = requests.some((r) => r.tableId === tableId && r.kind === 'call' && !r.done)
+  const pendingCall = requests
+    .filter((r) => r.tableId === tableId && r.kind === 'call' && !r.done)
+    .sort((a, b) => Number(b.at ?? 0) - Number(a.at ?? 0))[0]
+  useEffect(() => {
+    if (!pendingCall) return undefined
+    setNow(Date.now())
+    const timer = window.setInterval(() => setNow(Date.now()), 1000)
+    return () => window.clearInterval(timer)
+  }, [pendingCall?.id])
+  const called = Boolean(pendingCall && now - Number(pendingCall.at ?? 0) < 60_000)
   const call = () => {
-    if (called) cancelCall(tableId)
-    else callWaiter(tableId)
+    if (called) return
+    callWaiter(tableId)
     setOpen(false)
   }
 
@@ -197,9 +204,9 @@ export function WaiterButton({ staffId, tableId, tableLabel, restaurantName }) {
               <UserRound size={17} className="text-muted-foreground" aria-hidden="true" /> {t('waiter_profile')}
             </button>
             {canCall && (
-              <button type="button" role="menuitem" onClick={call} className="flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-lg px-3 text-left text-sm font-medium hover:bg-muted">
-                {called ? <BellOff size={17} className="text-muted-foreground" aria-hidden="true" /> : <BellRing size={17} className="text-muted-foreground" aria-hidden="true" />}
-                {called ? t('waiter_cancel') : `${t('waiter_call')} ${name}`}
+              <button type="button" role="menuitem" disabled={called} onClick={call} className="flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-lg px-3 text-left text-sm font-medium hover:bg-muted disabled:cursor-default disabled:opacity-70">
+                {called ? <Check size={17} className="text-success" aria-hidden="true" /> : <BellRing size={17} className="text-muted-foreground" aria-hidden="true" />}
+                {called ? t('waiter_called') : `${t('waiter_call')} ${name}`}
               </button>
             )}
           </motion.div>
@@ -213,7 +220,6 @@ export function WaiterButton({ staffId, tableId, tableLabel, restaurantName }) {
           canCall={canCall}
           called={called}
           onCall={() => callWaiter(tableId)}
-          onCancel={() => cancelCall(tableId)}
           onClose={() => setProfile(false)}
         />
       )}

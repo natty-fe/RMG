@@ -640,8 +640,15 @@ class GebetaService(http.Controller):
             raise AccessError(_('This table visit is no longer waiting to be restored.'))
         _hit(f'call:{client_ip()}', 60, 600)
         Request = request.env['gebeta.request'].sudo()
-        if not Request.search_count([('table_id', '=', t.id), ('kind', '=', 'call'), ('done', '=', False)]):
-            Request.create({'config_id': config.id, 'table_id': t.id, 'kind': 'call'})
+        pending = Request.search([
+            ('config_id', '=', config.id), ('table_id', '=', t.id), ('kind', '=', 'call'), ('done', '=', False),
+        ], order='create_date desc, id desc', limit=1)
+        if pending and pending.create_date >= fields.Datetime.now() - timedelta(minutes=1):
+            return self._answer(config, table=t)
+        if pending:
+            # A repeat call replaces the stale unanswered notice so staff see one current request.
+            pending.write({'done': True})
+        Request.create({'config_id': config.id, 'table_id': t.id, 'kind': 'call'})
         return self._answer(config, table=t)
 
     @http.route('/gebeta/guest/call/cancel', type='json', auth='public', methods=['POST'], csrf=False)

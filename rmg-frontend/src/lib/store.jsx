@@ -725,11 +725,18 @@ export function StoreProvider({ children }) {
           const branch = branchOverride ?? guestScope()?.branch
           return serve('/gebeta/guest/call', { ...atTable(tableId), branch, secret: visitFor(branch, tableId)?.secret ?? null, returning }, { reportError })
         })()
-      : update((s) =>
-      s.requests.some((r) => r.tableId === tableId && r.kind === 'call' && !r.done)
-        ? s
-        : { ...s, requests: [...s.requests, { id: `R-${Date.now()}`, tableId, kind: 'call', at: Date.now() }] },
-    )
+      : update((s) => {
+          const now = Date.now()
+          const pending = s.requests.filter((r) => r.tableId === tableId && r.kind === 'call' && !r.done)
+          if (pending.some((r) => now - Number(r.at ?? 0) < 60_000)) return s
+          return {
+            ...s,
+            requests: [
+              ...s.requests.map((r) => (r.tableId === tableId && r.kind === 'call' && !r.done ? { ...r, done: true } : r)),
+              { id: `R-${now}`, tableId, kind: 'call', at: now },
+            ],
+          }
+        })
 
   // The guest takes their call back before the waiter answers it
   const cancelCall = (tableId, branchOverride, { reportError = true } = {}) =>

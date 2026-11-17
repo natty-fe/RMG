@@ -49,7 +49,7 @@ export function VisitExpired({ tableLabel, waiterCalled = false, canCall = true,
             type="button"
             variant="secondary"
             className="w-full"
-            disabled={!canCall || calling}
+            disabled={!canCall || calling || waiterCalled}
             onClick={async () => {
               setCalling(true)
               setCallError('')
@@ -59,7 +59,7 @@ export function VisitExpired({ tableLabel, waiterCalled = false, canCall = true,
             }}
           >
             <ConciergeBell size={18} aria-hidden="true" />
-            {calling ? t('working') : waiterCalled ? t('waiter_cancel') : t('welcome_call')}
+            {calling ? t('working') : waiterCalled ? t('waiter_called') : t('welcome_call')}
           </Button>
           {callError && <p role="alert" className="mt-2 text-left text-sm font-semibold text-red-800">{callError}</p>}
         </div>
