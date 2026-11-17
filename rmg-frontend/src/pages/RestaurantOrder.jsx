@@ -1290,15 +1290,11 @@ const initialsOf = (name) =>
     .join('')
 
 // The restaurant's front: its cover, badge and name, whether it is open, and its location.
-function RestaurantBanner({ restaurant, isTable, tableLabel, partyCode, waiter, report, darkTheme }) {
+function RestaurantBanner({ restaurant, isTable, tableLabel, waiter, report, darkTheme }) {
   const { t, pick } = useLang()
   const chips = (
     <div className="flex min-w-0 flex-wrap items-center gap-2 text-sm">
       {isTable && <span className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-muted px-3 font-semibold text-foreground"><Utensils size={15} aria-hidden="true" />{t('menu_table')} {tableLabel}</span>}
-      {isTable && partyCode && <span className="guest-table-menu-code inline-flex min-h-14 items-center gap-3 rounded-xl border-2 border-primary/25 px-3 py-2 text-primary">
-        <span className="min-w-0"><span className="block text-xs font-extrabold">{t('code_share')}</span><span className="block max-w-64 text-xs font-medium text-muted-foreground">{t('code_share_d')}</span></span>
-        <span className="tabular shrink-0 rounded-lg bg-primary px-3 py-1 text-2xl font-black tracking-[0.18em] text-white">{partyCode}</span>
-      </span>}
       {waiter && (
         <span className="inline-flex min-h-9 items-center gap-2 rounded-full bg-muted py-0.5 pl-0.5 pr-3 text-foreground">
           <Avatar staffId={waiter} name={staffName(waiter)} size={32} />
@@ -1860,9 +1856,9 @@ function RestaurantPage({ scope }) {
           {isTable && access.state !== 'ok' && access.state !== 'rate' && <Button size="sm" className="shrink-0" onClick={access.confirmTable}>{t('header_seated')}</Button>}
           <div className="ml-auto flex shrink-0 items-center gap-2 max-sm:gap-1"><UpdatesBell restaurantId={restaurant.id} onOpenDish={isTable ? openItem : setAboutItem} /><GuestThemeToggle dark={darkTheme} onToggle={toggleTheme} /><LangToggle compact /><GuestAccountMenu back={isTable ? `${location.pathname}${location.search}` : null} /></div>
         </div>
+        {isTable && <PartyCodeBanner code={access.partyCode} inHeader />}
       </header>
       {tableVisitEnded && <p role="status" className="mx-auto mt-4 w-[calc(100%-2rem)] max-w-3xl rounded-xl bg-success-soft p-3 text-sm font-semibold text-success">{t('visit_ended_stay_message')}</p>}
-      {isTable && access.partyCode && <PartyCodeBanner code={access.partyCode} className="mt-2" />}
       {isTable && access.state === 'ok' && <GuestLanguageHint />}
       <header className="hidden relative overflow-hidden text-white">
         <img src={restaurant.cover ?? photo(photoOf(restaurant.id), 1400)} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" />
@@ -1910,7 +1906,7 @@ function RestaurantPage({ scope }) {
             ) : !canOrder ? (
               <p role="status" className="mb-4 flex items-center gap-2 rounded-xl bg-warning-soft p-3 text-sm font-semibold text-warning"><Clock size={16} />{t('rest_closed_now')}</p>
             ) : null}
-            <RestaurantBanner restaurant={restaurant} isTable={isTable} tableLabel={tableLabel} partyCode={access.partyCode} report={<GuestReport branch={restaurantId} tableId={tableId} />} darkTheme={darkTheme} />
+            <RestaurantBanner restaurant={restaurant} isTable={isTable} tableLabel={tableLabel} report={<GuestReport branch={restaurantId} tableId={tableId} />} darkTheme={darkTheme} />
             <GuestVatNote tax={tax} className="-mt-2 mb-3 px-1" />
             <div ref={menuToolbarRef} id="guest-menu" className="guest-menu-toolbar relative z-10 mb-5 w-full scroll-mt-20 rounded-2xl border border-border bg-white/95 p-2 shadow-sm backdrop-blur-xl">
               <div className="guest-menu-search-row flex min-w-0 items-center gap-2">
