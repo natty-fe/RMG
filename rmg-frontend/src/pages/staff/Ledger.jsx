@@ -3,10 +3,11 @@ import { BookOpenCheck, Plus, Trash2, RefreshCw, AlertTriangle } from 'lucide-re
 import { PageHeader } from '../../components/StaffChrome'
 import { useLang, formatETB } from '../../lib/i18n'
 import { backendOn, call, usesSupabase } from '../../lib/odoo'
+import CalendarDatePicker from '../../components/CalendarDatePicker'
+import { addDaysToISO, dateToISO } from '../../lib/dates'
 
-const isoDate = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
-const today = () => isoDate(new Date())
-const ago = (days) => { const d = new Date(); d.setDate(d.getDate() - days); return isoDate(d) }
+const today = () => dateToISO(new Date())
+const ago = (days) => addDaysToISO(today(), -days)
 const blankLine = (account) => ({ account, debit: '', credit: '' })
 
 export default function Ledger() {
@@ -99,8 +100,8 @@ export default function Ledger() {
     <section className="mb-5 rounded-2xl border border-border bg-card p-4 sm:p-5">
       <h2 className="mb-3 font-bold">{t('ledger_period')}</h2>
       <div className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
-        <label className="grid gap-1 text-xs font-semibold text-muted-foreground">{t('ledger_from')}<input type="date" value={from} max={to} onChange={(e) => setFrom(e.target.value)} className="min-h-11 rounded-xl border border-border bg-background px-3 text-sm text-foreground" /></label>
-        <label className="grid gap-1 text-xs font-semibold text-muted-foreground">{t('ledger_to')}<input type="date" value={to} min={from} onChange={(e) => setTo(e.target.value)} className="min-h-11 rounded-xl border border-border bg-background px-3 text-sm text-foreground" /></label>
+        <label className="grid gap-1 text-xs font-semibold text-muted-foreground">{t('ledger_from')}<CalendarDatePicker value={from} onChange={setFrom} lang={lang} className="min-h-11 w-full justify-between" /></label>
+        <label className="grid gap-1 text-xs font-semibold text-muted-foreground">{t('ledger_to')}<CalendarDatePicker value={to} onChange={setTo} lang={lang} className="min-h-11 w-full justify-between" /></label>
         <p className="pb-2 text-xs text-muted-foreground">{t('ledger_max_period')}</p>
       </div>
     </section>
@@ -122,7 +123,7 @@ export default function Ledger() {
     <section className="rounded-2xl border border-border bg-card p-4 sm:p-5">
       <div className="mb-4 flex items-center gap-2"><BookOpenCheck size={19} className="text-primary" /><div><h2 className="font-bold">{t('ledger_manual_title')}</h2><p className="mt-0.5 text-xs text-muted-foreground">{t('ledger_manual_desc')}</p></div></div>
       <form onSubmit={save} className="grid gap-4">
-        <div className="grid gap-3 sm:grid-cols-[180px_1fr]"><label className="grid gap-1 text-xs font-semibold text-muted-foreground">{t('ledger_date')}<input type="date" required value={entryDate} onChange={(e) => setEntryDate(e.target.value)} className="min-h-11 rounded-xl border border-border bg-background px-3 text-sm text-foreground" /></label><label className="grid gap-1 text-xs font-semibold text-muted-foreground">{t('ledger_memo')}<input required maxLength={240} value={memo} onChange={(e) => setMemo(e.target.value)} className="min-h-11 rounded-xl border border-border bg-background px-3 text-sm text-foreground" /></label></div>
+        <div className="grid gap-3 sm:grid-cols-[180px_1fr]"><label className="grid gap-1 text-xs font-semibold text-muted-foreground">{t('ledger_date')}<CalendarDatePicker value={entryDate} onChange={setEntryDate} lang={lang} className="min-h-11 w-full justify-between" /></label><label className="grid gap-1 text-xs font-semibold text-muted-foreground">{t('ledger_memo')}<input required maxLength={240} value={memo} onChange={(e) => setMemo(e.target.value)} className="min-h-11 rounded-xl border border-border bg-background px-3 text-sm text-foreground" /></label></div>
         <div className="grid gap-2">{lines.map((line, i) => <div key={i} className="grid grid-cols-[minmax(0,1.4fr)_minmax(75px,1fr)_minmax(75px,1fr)_40px] gap-2">
           <label className="sr-only" htmlFor={`ledger-account-${i}`}>{t('ledger_account')}</label><select id={`ledger-account-${i}`} value={line.account} onChange={(e) => changeLine(i,'account',e.target.value)} className="min-h-11 min-w-0 rounded-xl border border-border bg-background px-2 text-xs sm:text-sm">{accounts.map((a) => <option key={a.code} value={a.code}>{a.code} · {a.name}</option>)}</select>
           <label className="sr-only" htmlFor={`ledger-debit-${i}`}>{t('ledger_debit')}</label><input id={`ledger-debit-${i}`} type="number" min="0" step="0.01" inputMode="decimal" placeholder={t('ledger_debit')} value={line.debit} onChange={(e) => changeLine(i,'debit',e.target.value)} className="min-h-11 min-w-0 rounded-xl border border-border bg-background px-2 text-right text-xs sm:text-sm" />

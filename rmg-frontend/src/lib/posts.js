@@ -4,7 +4,9 @@
 
 export const POST_KINDS = ['offer', 'dish', 'news']
 
-const today = () => new Date().toISOString().slice(0, 10)
+import { dateToISO } from './dates'
+
+const today = () => dateToISO(new Date())
 
 export const isLive = (post, day = today()) => !post.hidden && (!post.until || post.until >= day)
 

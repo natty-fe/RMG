@@ -6,13 +6,15 @@ import { useStore } from '../../lib/store'
 import { shrinkImage } from '../../lib/images'
 import { isLive } from '../../lib/posts'
 import { PostCard } from '../../components/GuestUpdates'
+import CalendarDatePicker from '../../components/CalendarDatePicker'
+import { dateToISO } from '../../lib/dates'
 
 const KIND_ICON = { offer: BadgePercent, dish: UtensilsCrossed, news: Newspaper }
 const FIELD = 'clay-inset mt-1 h-11 w-full rounded-xl border-0 px-3 text-sm outline-none focus:ring-4 focus:ring-primary/15'
 const blank = () => ({ kind: 'offer', title: '', body: '', percent: '', dishId: '', until: '', photo: null })
 
 function Composer({ onPublish }) {
-  const { t, pick } = useLang()
+  const { t, pick, lang } = useLang()
   const { menu } = useStore()
   const [draft, setDraft] = useState(blank)
   const [problem, setProblem] = useState(null)
@@ -99,7 +101,8 @@ function Composer({ onPublish }) {
             </label>
             <label className="block text-sm font-semibold">
               {t('up_until')}
-              <input type="date" value={draft.until} min={new Date().toISOString().slice(0, 10)} onChange={(e) => set({ until: e.target.value })} className={FIELD} />
+              <CalendarDatePicker value={draft.until || dateToISO(new Date())} onChange={(until) => set({ until })} lang={lang} className="mt-1 w-full justify-between" />
+              {draft.until && <button type="button" onClick={() => set({ until: '' })} className="mt-1 text-xs font-semibold text-muted-foreground underline">{t('remove')}</button>}
             </label>
           </div>
           <div className="flex flex-wrap items-center gap-2">

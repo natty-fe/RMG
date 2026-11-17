@@ -4,6 +4,11 @@
 import { read } from './prefs'
 
 const LOCALE = { am: 'am-ET', om: 'om-ET', en: 'en-GB' }
+const TIME_ZONE = 'Africa/Addis_Ababa'
+const addisParts = new Intl.DateTimeFormat('en-CA', {
+  timeZone: TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit',
+  hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+})
 
 // 'auto' was the old default; it now means Ethiopian too
 export function calendarFor(lang, pref = read().calendar) {
@@ -33,8 +38,53 @@ export function dateFromISO(value) {
 
 export function dateToISO(when) {
   return new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Africa/Addis_Ababa', year: 'numeric', month: '2-digit', day: '2-digit',
+    timeZone: TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit',
   }).format(when)
+}
+
+export function addDaysToISO(value, days) {
+  const date = dateFromISO(value)
+  date.setUTCDate(date.getUTCDate() + Number(days || 0))
+  return dateToISO(date)
+}
+
+export function addisDateTimeParts(when) {
+  const parts = Object.fromEntries(addisParts.formatToParts(new Date(when)).map((part) => [part.type, part.value]))
+  return {
+    date: `${parts.year}-${parts.month}-${parts.day}`,
+    hour: Number(parts.hour),
+    minute: Number(parts.minute),
+  }
+}
+
+// Convert a calendar date plus the selected clock into a Gregorian UTC instant for the API/DB.
+export function calendarClockToISO(dateISO, time, period = 'day', clock = read().clock) {
+  const match = String(dateISO ?? '').match(/^(\d{4})-(\d{2})-(\d{2})$/)
+  if (!match) return null
+  const [, year, month, day] = match.map(Number)
+  let hour, minute
+  if (clock === 'ethiopian') {
+    const ethiopianHourValue = Number(time?.hour)
+    minute = Number(time?.minute)
+    if (!Number.isInteger(ethiopianHourValue) || ethiopianHourValue < 1 || ethiopianHourValue > 12 || !Number.isInteger(minute) || minute < 0 || minute > 59) return null
+    hour = (ethiopianHourValue % 12) + (period === 'night' ? 18 : 6)
+    hour %= 24
+  } else {
+    const matchTime = String(time ?? '').match(/^(\d{2}):(\d{2})$/)
+    if (!matchTime) return null
+    hour = Number(matchTime[1])
+    minute = Number(matchTime[2])
+  }
+
+  const targetAsUtc = Date.UTC(year, month - 1, day, hour, minute)
+  let instant = targetAsUtc
+  // Resolve the restaurant-local time to UTC without relying on the device's timezone.
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const parts = Object.fromEntries(addisParts.formatToParts(new Date(instant)).map((part) => [part.type, part.value]))
+    const observedAsUtc = Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day), Number(parts.hour), Number(parts.minute))
+    instant += targetAsUtc - observedAsUtc
+  }
+  return new Date(instant).toISOString()
 }
 
 // Ethiopian new year falls around 11 September. Search nearby days so the Intl calendar
@@ -77,7 +127,7 @@ function formatEthiopian(when, lang, options) {
   const full = names[month - 1]
   // English has short forms; Amharic and Oromo month names are kept whole
   const name = options.month === 'short' && (lang === 'en' || !MONTHS[lang]) ? full.slice(0, 3) : full
-  const weekday = options.weekday ? new Intl.DateTimeFormat(LOCALE[lang] ?? LOCALE.en, { weekday: options.weekday }).format(new Date(when)) : ''
+  const weekday = options.weekday ? new Intl.DateTimeFormat(LOCALE[lang] ?? LOCALE.en, { weekday: options.weekday, timeZone: TIME_ZONE }).format(new Date(when)) : ''
   const dayMonth = !options.month ? String(day) : !options.day ? name : lang === 'en' || !MONTHS[lang] ? `${day} ${name}` : `${name} ${day}`
   const withYear = options.year ? `${dayMonth}${lang === 'en' || !MONTHS[lang] ? ' ' : ', '}${year}` : dayMonth
   return weekday ? `${weekday}, ${withYear}` : withYear
@@ -85,13 +135,13 @@ function formatEthiopian(when, lang, options) {
 
 export function formatDate(when, lang, options = { day: 'numeric', month: 'short', year: 'numeric' }, pref) {
   if (calendarFor(lang, pref) === 'ethiopian' && (options.day || options.month)) return formatEthiopian(when, lang, options)
-  return new Intl.DateTimeFormat(LOCALE[lang] ?? LOCALE.en, options).format(new Date(when))
+  return new Intl.DateTimeFormat(LOCALE[lang] ?? LOCALE.en, { ...options, timeZone: options.timeZone ?? TIME_ZONE }).format(new Date(when))
 }
 
 const PERIODS = {
-  am: ['ሌሊት', 'ጠዋት', 'ከሰዓት', 'ማታ'],
-  om: ['halkan', 'ganama', 'guyyaa', 'galgala'],
-  en: ['night', 'morning', 'afternoon', 'evening'],
+  am: { day: 'ቀን', night: 'ሌሊት' },
+  om: { day: 'guyyaa', night: 'halkan' },
+  en: { day: 'day', night: 'night' },
 }
 
 export function ethiopianHour(hour) {
@@ -99,13 +149,13 @@ export function ethiopianHour(hour) {
 }
 
 export function formatTime(when, lang, clock = read().clock) {
-  const d = new Date(when)
-  const minutes = String(d.getMinutes()).padStart(2, '0')
+  const { hour, minute } = addisDateTimeParts(when)
+  const minutes = String(minute).padStart(2, '0')
   if (clock === 'ethiopian') {
-    const period = (PERIODS[lang] ?? PERIODS.en)[Math.floor(d.getHours() / 6)]
-    return `${ethiopianHour(d.getHours())}:${minutes} ${period}`
+    const period = (PERIODS[lang] ?? PERIODS.en)[hour >= 6 && hour < 18 ? 'day' : 'night']
+    return `${ethiopianHour(hour)}:${minutes} ${period}`
   }
-  return `${String(d.getHours()).padStart(2, '0')}:${minutes}`
+  return `${String(hour).padStart(2, '0')}:${minutes}`
 }
 
 export const formatDateTime = (when, lang, prefs = {}) => `${formatDate(when, lang, undefined, prefs.calendar)} ${formatTime(when, lang, prefs.clock)}`

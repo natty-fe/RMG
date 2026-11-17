@@ -241,7 +241,7 @@ export const strings = {
     minutes: 'min',
     set_saved_note: 'Changes save straight away and apply to every device in this branch.',
     team_sub: 'Who works here, and what each person is assigned to.',
-    schedule_title: 'Staff schedule', schedule_desc: 'Plan upcoming staff shifts.', schedule_add: 'Schedule a shift', schedule_hint: 'Create one shift at a time. The schedule can have any number of shifts each day.', schedule_role: 'Role', schedule_staff: 'Staff member', schedule_choose_staff: 'Choose staff', schedule_replaces: 'Covering for', schedule_optional: 'optional', schedule_no_replacement: 'No replacement assignment', schedule_starts: 'Starts', schedule_ends: 'Ends', schedule_create: 'Add shift', schedule_saving: 'Saving…', schedule_upcoming: 'Upcoming shifts', schedule_upcoming_hint: 'Scheduled shifts from the past day through the next 30 days.', schedule_refresh: 'Refresh schedule', schedule_replaces_person: 'Covering for {{name}}', schedule_cancel: 'Cancel shift', schedule_empty: 'No shifts are scheduled for this period.', schedule_session_note: 'A schedule is a plan only. Staff still start and end their actual work shift from their profile menu.', schedule_backend_required: 'Connect the staff app to its backend to manage saved schedules.', schedule_load_error: 'Could not load the staff schedule.', schedule_save_error: 'Could not save the shift.', schedule_saved: 'Shift added to the schedule.', schedule_cancelled: 'Scheduled shift cancelled.', schedule_invalid_time: 'Choose a staff member and a valid end time after the start.', schedule_no_staff_role: 'No active staff members are available for this role.', schedule_scheduled_successor: 'scheduled replacement', schedule_on_shift_time: 'scheduled now',
+    schedule_title: 'Staff schedule', schedule_desc: 'Plan upcoming staff shifts.', schedule_add: 'Schedule a shift', schedule_hint: 'Create one shift at a time. The schedule can have any number of shifts each day.', schedule_role: 'Role', schedule_staff: 'Staff member', schedule_choose_staff: 'Choose staff', schedule_replaces: 'Covering for', schedule_handover: 'Handover details', schedule_receiver: 'Shift receiver', schedule_no_receiver: 'No receiver selected', schedule_shift_receiver: 'Shift receiver: {{name}}', schedule_optional: 'optional', schedule_no_replacement: 'No replacement assignment', schedule_starts: 'Starts', schedule_ends: 'Ends', schedule_date: 'Date', schedule_time: 'Time', schedule_hour: 'Hour', schedule_minute: 'Minute', schedule_daytime: 'Day', schedule_nighttime: 'Night', schedule_create: 'Add shift', schedule_saving: 'Saving…', schedule_upcoming: 'Upcoming shifts', schedule_upcoming_hint: 'Scheduled shifts from the past day through the next 30 days.', schedule_refresh: 'Refresh schedule', schedule_replaces_person: 'Covering for {{name}}', schedule_cancel: 'Cancel shift', schedule_empty: 'No shifts are scheduled for this period.', schedule_session_note: 'A schedule is a plan only. Staff still start and end their actual work shift from their profile menu.', schedule_backend_required: 'Connect the staff app to its backend to manage saved schedules.', schedule_load_error: 'Could not load the staff schedule.', schedule_save_error: 'Could not save the shift.', schedule_saved: 'Shift added to the schedule.', schedule_cancelled: 'Scheduled shift cancelled.', schedule_invalid_time: 'Choose a staff member and a valid end time after the start.', schedule_no_staff_role: 'No active staff members are available for this role.', schedule_scheduled_successor: 'scheduled replacement', schedule_on_shift_time: 'scheduled now',
     owner_manager_access: 'Owner · manager access',
     owner_manager_access_desc: 'Only you can create or deactivate manager accounts for this branch.',
     owner_live_required: 'Manager account controls are available when connected to the restaurant server.',
@@ -1809,7 +1809,7 @@ export const strings = {
     minutes: 'ደቂቃ',
     set_saved_note: 'ለውጦች ወዲያውኑ ይቀመጣሉ፤ በዚህ ቅርንጫፍ ላሉ ሁሉም መሳሪያዎች ይሰራሉ።',
     team_sub: 'እዚህ የሚሰሩ ሰዎች እና እያንዳንዱ የተመደበበት ስራ።',
-    schedule_title: 'የሰራተኞች የፈረቃ መርሃ ግብር', schedule_desc: 'የሰራተኞችን መጪ ፈረቃ ያቅዱ።', schedule_add: 'ፈረቃ ያቅዱ', schedule_hint: 'በአንድ ጊዜ አንድ ፈረቃ ይፍጠሩ። በየቀኑ ማንኛውንም የፈረቃ ብዛት ማቀድ ይችላሉ።', schedule_role: 'ሚና', schedule_staff: 'ሰራተኛ', schedule_choose_staff: 'ሰራተኛ ይምረጡ', schedule_replaces: 'የሚተካው', schedule_optional: 'አማራጭ', schedule_no_replacement: 'ተተኪ አልተመደበም', schedule_starts: 'የሚጀምርበት ሰዓት', schedule_ends: 'የሚያበቃበት ሰዓት', schedule_create: 'ፈረቃ ጨምር', schedule_saving: 'በማስቀመጥ ላይ…', schedule_upcoming: 'የሚመጡ ፈረቃዎች', schedule_upcoming_hint: 'ካለፈው ቀን እስከሚቀጥሉት 30 ቀናት ያሉ ፈረቃዎች።', schedule_refresh: 'መርሃ ግብሩን አድስ', schedule_replaces_person: '{{name}}ን ይተካል', schedule_cancel: 'ፈረቃውን ሰርዝ', schedule_empty: 'ለዚህ ጊዜ የታቀደ ፈረቃ የለም።', schedule_session_note: 'የፈረቃ መርሃ ግብር እቅድ ብቻ ነው። ሰራተኞች ከመገለጫቸው ትክክለኛውን የስራ ፈረቃ መጀመርና ማቆም አለባቸው።', schedule_backend_required: 'የተቀመጠ የሰራተኞች መርሃ ግብር ለማስተዳደር የሰራተኛ መተግበሪያውን ከጀርባ ስርዓቱ ጋር ያገናኙ።', schedule_load_error: 'የሰራተኞች መርሃ ግብር መጫን አልተቻለም።', schedule_save_error: 'ፈረቃውን ማስቀመጥ አልተቻለም።', schedule_saved: 'ፈረቃው በመርሃ ግብሩ ላይ ተጨምሯል።', schedule_cancelled: 'የታቀደው ፈረቃ ተሰርዟል።', schedule_invalid_time: 'ሰራተኛ እና ከመጀመሪያው በኋላ የሚያበቃ ትክክለኛ ሰዓት ይምረጡ።', schedule_no_staff_role: 'ለዚህ ሚና ንቁ ሰራተኛ አልተገኘም።', schedule_scheduled_successor: 'ተተኪ ተመድቧል', schedule_on_shift_time: 'አሁን በፈረቃ መርሃ ግብር ላይ ነው',
+    schedule_title: 'የሰራተኞች የፈረቃ መርሃ ግብር', schedule_desc: 'የሰራተኞችን መጪ ፈረቃ ያቅዱ።', schedule_add: 'ፈረቃ ያቅዱ', schedule_hint: 'በአንድ ጊዜ አንድ ፈረቃ ይፍጠሩ። በየቀኑ ማንኛውንም የፈረቃ ብዛት ማቀድ ይችላሉ።', schedule_role: 'ሚና', schedule_staff: 'ሰራተኛ', schedule_choose_staff: 'ሰራተኛ ይምረጡ', schedule_replaces: 'የሚተካው', schedule_handover: 'የፈረቃ ርክክብ', schedule_receiver: 'ፈረቃውን የሚረከብ', schedule_no_receiver: 'ተቀባይ አልተመረጠም', schedule_shift_receiver: 'ፈረቃውን የሚረከብ፦ {{name}}', schedule_optional: 'አማራጭ', schedule_no_replacement: 'ተተኪ አልተመደበም', schedule_starts: 'የሚጀምርበት ሰዓት', schedule_ends: 'የሚያበቃበት ሰዓት', schedule_date: 'ቀን', schedule_time: 'ሰዓት', schedule_hour: 'ሰዓት', schedule_minute: 'ደቂቃ', schedule_daytime: 'ቀን', schedule_nighttime: 'ሌሊት', schedule_create: 'ፈረቃ ጨምር', schedule_saving: 'በማስቀመጥ ላይ…', schedule_upcoming: 'የሚመጡ ፈረቃዎች', schedule_upcoming_hint: 'ካለፈው ቀን እስከሚቀጥሉት 30 ቀናት ያሉ ፈረቃዎች።', schedule_refresh: 'መርሃ ግብሩን አድስ', schedule_replaces_person: '{{name}}ን ይተካል', schedule_cancel: 'ፈረቃውን ሰርዝ', schedule_empty: 'ለዚህ ጊዜ የታቀደ ፈረቃ የለም።', schedule_session_note: 'የፈረቃ መርሃ ግብር እቅድ ብቻ ነው። ሰራተኞች ከመገለጫቸው ትክክለኛውን የስራ ፈረቃ መጀመርና ማቆም አለባቸው።', schedule_backend_required: 'የተቀመጠ የሰራተኞች መርሃ ግብር ለማስተዳደር የሰራተኛ መተግበሪያውን ከጀርባ ስርዓቱ ጋር ያገናኙ።', schedule_load_error: 'የሰራተኞች መርሃ ግብር መጫን አልተቻለም።', schedule_save_error: 'ፈረቃውን ማስቀመጥ አልተቻለም።', schedule_saved: 'ፈረቃው በመርሃ ግብሩ ላይ ተጨምሯል።', schedule_cancelled: 'የታቀደው ፈረቃ ተሰርዟል።', schedule_invalid_time: 'ሰራተኛ እና ከመጀመሪያው በኋላ የሚያበቃ ትክክለኛ ሰዓት ይምረጡ።', schedule_no_staff_role: 'ለዚህ ሚና ንቁ ሰራተኛ አልተገኘም።', schedule_scheduled_successor: 'ተተኪ ተመድቧል', schedule_on_shift_time: 'አሁን በፈረቃ መርሃ ግብር ላይ ነው',
     owner_manager_access: 'ባለቤት · የሥራ አስኪያጅ መዳረሻ',
     owner_manager_access_desc: 'ለዚህ ቅርንጫፍ የሥራ አስኪያጅ መለያ መፍጠር ወይም ማቦዘን የሚችሉት እርስዎ ብቻ ነዎት።',
     owner_live_required: 'የሥራ አስኪያጅ መለያ ቁጥጥሮች ከሬስቶራንቱ ሰርቨር ጋር ሲገናኙ ይገኛሉ።',
@@ -3106,11 +3106,22 @@ const LangContext = createContext(null)
 
 export function LangProvider({ children }) {
   const [lang, setLang] = useState(() => localStorage.getItem('lang') || 'en')
+  const [, setPrefsVersion] = useState(0)
 
   useEffect(() => {
     document.documentElement.lang = lang
     localStorage.setItem('lang', lang)
   }, [lang])
+
+  useEffect(() => {
+    const refreshPrefs = () => setPrefsVersion((version) => version + 1)
+    window.addEventListener('gebeta-prefs', refreshPrefs)
+    window.addEventListener('storage', refreshPrefs)
+    return () => {
+      window.removeEventListener('gebeta-prefs', refreshPrefs)
+      window.removeEventListener('storage', refreshPrefs)
+    }
+  }, [])
 
   const t = (key) => strings[lang][key] ?? strings.en[key] ?? key
   // Pick the right language from a { en, am } pair on data records

@@ -2,7 +2,7 @@
 // with the manager's question, to the manager-ai Edge Function on Supabase (which calls Claude).
 // Business figures are assembled by the authenticated server from the manager's assigned branch.
 import { stockLevel, fullAt, kindOf } from './stock'
-import { toEthiopian } from './dates'
+import { dateToISO, formatTime, toEthiopian } from './dates'
 import { supabaseAccessToken, usesSupabase } from './odoo'
 
 const URL_BASE = import.meta.env.VITE_SUPABASE_URL
@@ -25,7 +25,7 @@ export function buildSnapshot(store, report, { branch, days = 1 } = {}) {
   const floor = store.tables.map((x) => store.floorStatus?.(x.id) ?? 'available')
   return {
     restaurant: branch ?? 'Restaurant',
-    today: { ethiopian: `${eth.day}/${eth.month}/${eth.year} E.C.`, gregorian: now.toISOString().slice(0, 10), time: now.toTimeString().slice(0, 5) },
+    today: { ethiopian: `${eth.day}/${eth.month}/${eth.year} E.C.`, gregorian: dateToISO(now), time: formatTime(now, 'en', '24h') },
     period_days: days,
     totals: report?.kpis ?? null, // sales, bills, average, tax, open bills, rejected (birr)
     sales_over_time: (report?.series ?? []).map((s) => ({ when: s.label ?? s.key, sales: s.sales, bills: s.bills })),

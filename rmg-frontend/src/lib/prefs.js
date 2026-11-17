@@ -26,6 +26,7 @@ export function usePrefs() {
     localStorage.setItem(KEY, JSON.stringify(next))
     apply(next)
     setPrefs(next)
+    window.dispatchEvent(new Event('gebeta-prefs'))
   }
   return [prefs, set]
 }

@@ -4,6 +4,7 @@
 import { acceptPlatformSession, backendOn, call, clearPlatformAuthSession, supabaseAccessToken, usesSupabase } from './odoo'
 import { getSession } from './session'
 import { restaurants as demoRestaurants } from './data'
+import { dateToISO } from './dates'
 
 // --- Signing in to the console ------------------------------------------------------------------
 const SESSION = 'gebeta-platform'
@@ -183,7 +184,7 @@ export async function saveMyPlace(values) {
 
 export const showingAds = async () => {
   if (backendOn) return call('/gebeta/ads')
-  const today = new Date().toISOString().slice(0, 10)
+  const today = dateToISO(new Date())
   return demo().ads.filter((a) => a.live && (!a.start || a.start <= today) && (!a.stop || a.stop >= today))
 }
 

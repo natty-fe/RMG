@@ -5,12 +5,13 @@ import { formatETB, useLang } from '../lib/i18n'
 import { useStore } from '../lib/store'
 import { photo, photoOf } from '../lib/data'
 import { livePosts, markSeen, unseenPosts } from '../lib/posts'
+import { dateFromISO, formatDate } from '../lib/dates'
 
 const KIND_ICON = { offer: BadgePercent, dish: UtensilsCrossed, news: Newspaper }
 
 const dayLabel = (until, lang) => {
   try {
-    return new Date(`${until}T12:00:00`).toLocaleDateString(lang === 'am' ? 'am-ET' : 'en-GB', { day: 'numeric', month: 'short' })
+    return formatDate(dateFromISO(until), lang, { day: 'numeric', month: 'short' })
   } catch {
     return until
   }
