@@ -155,6 +155,7 @@ function TablePanel({ table, startAdding = false, onClose, onPay, onMove }) {
   const nameOf = (id) => tables.find((x) => x.id === id)?.name ?? id
   // Managers and owners can inspect bills; only cashier staff can handle payment actions.
   const canTakePayment = session.roles.includes('cashier') && !session.roles.some((r) => ['manager', 'owner'].includes(r))
+  const canRecordPayment = session.roles.includes('waiter') && !session.roles.some((r) => ['manager', 'owner'].includes(r))
   const canClearTable = session.roles.includes('waiter') && !session.roles.some((r) => ['manager', 'owner'].includes(r))
   const calls = requests.filter((r) => r.tableId === table.id && !r.done)
   const status = tableStatus(table.id)
@@ -295,11 +296,11 @@ function TablePanel({ table, startAdding = false, onClose, onPay, onMove }) {
                         {t('t_split_pay')}
                       </Button>
                     )}
-                    {r.kind !== 'paid' || canTakePayment ? (
+                    {r.kind !== 'paid' ? (
                       <Button size="sm" variant="secondary" onClick={() => resolveRequest(r.id)}>
-                        <Check size={15} aria-hidden="true" /> {r.kind === 'call' ? t('req_answered') : r.kind === 'move' ? t('req_move_ack') : t('assign_done')}
+                        <Check size={15} aria-hidden="true" /> {r.kind === 'call' ? t('req_answered') : t('req_move_ack')}
                       </Button>
-                    ) : (
+                    ) : !canTakePayment && (
                       <span className="self-center text-xs font-semibold text-muted-foreground">{t('t_bill_cashier')}</span>
                     )}
                   </div>
@@ -481,10 +482,8 @@ function TablePanel({ table, startAdding = false, onClose, onPay, onMove }) {
                 <p className="mt-3 flex items-center justify-center gap-2 rounded-xl bg-success-soft py-2.5 text-sm font-bold text-success">
                   <CircleCheck size={16} aria-hidden="true" /> {t('t_paid_full')}
                 </p>
-              ) : canTakePayment ? (
-                <Button variant="secondary" className="mt-3 w-full" onClick={onPay}>
-                  {t('t_split_pay')}
-                </Button>
+              ) : canTakePayment || canRecordPayment ? (
+                null
               ) : (
                 <p className="mt-3 text-sm text-muted-foreground">{t('t_bill_cashier')}</p>
               )}
@@ -493,6 +492,18 @@ function TablePanel({ table, startAdding = false, onClose, onPay, onMove }) {
           <p className="text-sm text-muted-foreground">{t('t_empty')}</p>
         ))}
       </div>
+
+      {tab === 'bill' && bill && due > paid && (canTakePayment || canRecordPayment) && (
+        <div className="shrink-0 border-t border-border bg-card p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:p-4">
+          {canRecordPayment && bill.payments.some((payment) => payment.status === 'initiated') ? (
+            <p className="rounded-xl bg-warning-soft px-3 py-3 text-center text-sm font-semibold text-warning">{t('waiter_payment_waiting')}</p>
+          ) : (
+            <Button size="lg" className="w-full" onClick={onPay}>
+              {canRecordPayment ? t('c_record_payment') : t('t_split_pay')}
+            </Button>
+          )}
+        </div>
+      )}
 
       <AnimatePresence>
         {takesOrders && adding && tab === 'order' && draft.length > 0 && (

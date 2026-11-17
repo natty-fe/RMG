@@ -347,7 +347,7 @@ export function BillDetail({ bill, onPay, onConfirm, compact = false }) {
         )}
       </section>
 
-      {canRecordPayment && !settled && !bill.closed ? <section className="clay p-5">
+      {canRecordPayment && !settled && !bill.closed && pending === 0 ? <section className="clay p-5">
         <h3 className="font-bold">{t('c_record_payment')}</h3>
         <p className="mt-2 text-sm text-muted-foreground">{t('dine_payment_wait')}</p>
         <p className="mt-3 text-sm font-semibold">{t('c_remaining')}: {formatETB(fromCents(availableToRecord), lang)}</p>
@@ -391,6 +391,9 @@ export function BillDetail({ bill, onPay, onConfirm, compact = false }) {
             {recordSaving ? t('cart_placing') : t('c_record_payment')}
           </Button>
         </form>
+      </section> : canRecordPayment && pending > 0 ? <section className="clay p-5">
+        <h3 className="font-bold">{t('c_record_payment')}</h3>
+        <p className="mt-2 text-sm text-warning">{t('waiter_payment_waiting')}</p>
       </section> : canRecordPayment && settled ? null : canTakePayment ? <section className="clay p-5">
         <h3 className="font-bold">{t('c_title')}</h3>
         <p className="mt-2 text-sm text-muted-foreground">{t('c_verify_hint')}</p>
