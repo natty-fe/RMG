@@ -19,9 +19,14 @@ export default function PublicFooter({ staff = false, standalone = false, tableG
     <footer className={`site-footer mt-auto border-t ${staff ? 'pb-24 lg:pb-0' : tableGuest ? 'pb-16 lg:pb-0' : ''}`}>
       <div className="mx-auto max-w-6xl px-4 py-5 sm:px-6 sm:py-8">
         <div className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-center sm:gap-5">
-          <div>
-            <Logo to={staff ? '/staff' : '/'} light />
-            <p className="mt-1.5 max-w-sm text-xs leading-5 text-muted-foreground">{t(staff ? 'footer_staff_tag' : 'footer_tag')}</p>
+          <div className="flex items-start justify-between gap-3 sm:contents">
+            <div>
+              <Logo to={staff ? '/staff' : '/'} light />
+              <p className="mt-1.5 max-w-sm text-xs leading-5 text-muted-foreground">{t(staff ? 'footer_staff_tag' : 'footer_tag')}</p>
+            </div>
+            <button type="button" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })} aria-label={t('footer_back_top')} title={t('footer_back_top')} className="inline-flex min-h-9 shrink-0 items-center gap-1.5 self-center rounded-full border border-white/15 px-3 text-xs font-semibold text-white transition hover:border-accent/60 hover:bg-white/[0.08] sm:col-start-2 sm:row-start-1">
+              <ArrowUp size={14} aria-hidden="true" />{t('footer_back_top')}
+            </button>
           </div>
           {!staff && <a href={marketingUrl} className="group flex min-h-12 items-center justify-between gap-2 rounded-lg border border-white/15 bg-white/[0.06] px-3 py-2 transition hover:border-accent/60 hover:bg-white/[0.1] sm:max-w-md">
             <span><span className="block text-xs font-bold text-white">{t('footer_restaurant_signup')}</span><span className="mt-0.5 block max-w-md text-[11px] leading-4 text-muted-foreground">{t('footer_restaurant_value')}</span></span>
@@ -35,16 +40,13 @@ export default function PublicFooter({ staff = false, standalone = false, tableG
           </a>)}
         </div>
 
-        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-white/10 pt-3 text-xs">
+        <div className="mt-3 flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 border-t border-white/10 pt-3 text-xs">
           <a href={infoPath('help')} className="text-muted-foreground hover:text-white">{t('footer_help')}</a>
           <a href={infoPath('terms')} className="text-muted-foreground hover:text-white">{t('footer_terms')}</a>
           <a href={infoPath('privacy')} className="text-muted-foreground hover:text-white">{t('footer_privacy')}</a>
           {staff && <a href="/staff" className="text-muted-foreground hover:text-white">{t('footer_staff')}</a>}
-          <span className="ml-auto text-xs text-muted-foreground">© {new Date().getFullYear()} {t('footer_rights')}</span>
-          <button type="button" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })} aria-label={t('footer_back_top')} title={t('footer_back_top')} className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-white/15 px-2.5 text-xs font-semibold text-white transition hover:border-accent/60 hover:bg-white/[0.08]">
-            <ArrowUp size={14} aria-hidden="true" />{t('footer_back_top')}
-          </button>
         </div>
+        <p className="mt-3 border-t border-white/10 pt-3 text-center text-xs text-muted-foreground">© {new Date().getFullYear()} {t('footer_rights')}</p>
       </div>
     </footer>
   )
