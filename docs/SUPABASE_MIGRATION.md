@@ -35,7 +35,7 @@ Everyone gets a Supabase Auth account; what they may do comes from RMG's own tab
 |---|---|---|
 | **Staff** | Staff ID + password, as today | Each staff member's Auth account uses an internal address made from their ID (`w-4001@staff.<your-domain>`). The app turns the typed ID into that address. Nobody ever emails it. Only managers and owners create staff, through an Edge Function. |
 | **Platform admins and moderators** | Staff ID + password | Same as staff, with a row in `platform_team` instead of a restaurant. |
-| **Guests at a table** | Nothing to type | Supabase anonymous sign-in. Scanning the table's QR code adds them to the table's current visit, and the second phone still needs the 4-digit code. Row-level security then shows them only their visit's orders and bill. |
+| **Guests at a table** | Nothing to type | Supabase anonymous sign-in. Scanning the table's QR code adds them to the table's current visit. Row-level security then shows them only their visit's orders and bill. Anyone with a copy of the QR can join, so printed QR codes should be kept at the table. |
 | **Customer accounts** | Email + password with a 6-digit code, Google, or Telegram | Email and Google are built into Supabase Auth. Telegram uses a small Edge Function that checks Telegram's signature, the same check as today. A guest who signs up keeps their orders, because the anonymous account is upgraded rather than replaced. |
 
 ---
@@ -52,7 +52,7 @@ which is where rounding bugs hide. Every restaurant-owned row carries `branch_id
 
 **Floor**
 - `areas`, `tables` (name, seats, shape, position, status, waiter, QR secret)
-- `visits` (table, token, 4-digit code, started, ended), `visit_members` (visit, guest user)
+- `visits` (table, token, started, ended), `visit_members` (visit, guest user)
 
 **Menu and stock**
 - `categories`, `stations`, `station_members`, `station_categories`, `payment_providers`

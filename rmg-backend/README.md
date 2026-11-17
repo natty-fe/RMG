@@ -13,10 +13,10 @@ What is in Odoo so far (stages 1 and 2):
   service status (available, cleaning, out of service), rectangular and booth shapes, and the
   waiter serving each table.
 * **Guests join a table.** The QR code carries a long secret, so table addresses can't be guessed.
-  Scanning joins the table's current visit; once the table has ordered, a new phone also needs the
-  table's 4-digit code, shown to the guests already seated and to staff. Clearing the table ends the
-  visit, so an old photo of the QR code can't add to the next party's bill. Someone with such a photo
-  can still order at a table nobody is using: the kitchen and waiter see that order and reject it.
+  Scanning joins the table's current visit. Clearing the table ends the visit, but anyone with a copy
+  of the QR can join the current visit, so printed QR codes should be kept at the table. Someone with
+  a QR photo can also order at a table nobody is using; the kitchen and waiter see that order and can
+  reject it.
 * **Who may change what is decided by Odoo.** Guests may only read a branch's floor. Staff may
   mark tables for cleaning or clean again. Only managers may add, move, resize, remove or assign.
 
@@ -125,7 +125,7 @@ branch starts from another's menu with `env['product.product'].gebeta_copy_menu(
 and switch user there by tapping their name; a PIN does nothing on any other device.
 
 **Rate limits** are counted in the database, so all workers share them: joining, guest orders,
-takeaway, phone payments, table codes and PINs. nginx limits requests in front of that.
+takeaway, phone payments and PINs. nginx limits requests in front of that.
 
 The advertising site for restaurant owners is a separate project with its own database: see
 [rmg-marketing](../rmg-marketing/README.md). Nothing here connects to it.

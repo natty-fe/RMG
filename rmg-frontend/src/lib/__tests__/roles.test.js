@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { appsLauncherAvailable, dockFor, sideItemsFor } from '../roles'
+import { appsFor } from '../apps'
 import { homeFor } from '../session'
 
 const routes = (items) => items.map(({ to }) => to)
@@ -24,8 +25,10 @@ describe('role navigation', () => {
       '/staff/issues',
       '/staff/menu',
       '/staff/inventory',
-      '/staff/settings',
+      '/staff/profile',
     ]))
+    expect(sidebarRoutes.filter((route) => route === '/staff/profile')).toHaveLength(1)
+    expect(sidebarRoutes).not.toContain('/staff/settings')
     expect(mobileRoutes).toEqual([
       '/staff/dine-in',
       '/staff/kitchen',
@@ -35,32 +38,33 @@ describe('role navigation', () => {
     ])
   })
 
-  it('adds Gursha AI to the owner sidebar without removing existing links', () => {
+  it('keeps owner navigation focused on the owner hub and Gursha AI', () => {
     const sidebarRoutes = routes(sideItemsFor({ roles: ['owner'] }))
+    const mobileRoutes = routes(dockFor({ roles: ['owner'] }))
 
-    expect(sidebarRoutes).toEqual(expect.arrayContaining([
+    expect(sidebarRoutes).toEqual([
       '/staff/owner',
-      '/staff/manager',
-      '/staff/team',
-      '/staff/restaurant-profile',
-      '/staff/ledger',
       '/staff/ai',
-      '/staff/apps#apps',
       '/staff/profile',
-    ]))
+    ])
+    expect(mobileRoutes).toEqual(['/staff/owner', '/staff/manager', '/staff/team', '/staff/ai'])
+    expect(appsFor({ roles: ['owner'] }).map((app) => app.id)).toEqual(['owner', 'ai'])
+    expect(appsFor({ roles: ['manager', 'owner'] }).map((app) => app.id)).toEqual(['owner', 'ai'])
+    expect(appsLauncherAvailable({ roles: ['owner'] })).toBe(false)
   })
 
-  it.each(['kitchen', 'barista'])('removes the Apps shortcut for %s but keeps its work links and settings', (role) => {
+  it.each(['kitchen', 'barista'])('removes Apps for %s but keeps work links and personal settings', (role) => {
     const session = { roles: [role] }
     const sidebarRoutes = routes(sideItemsFor(session))
     const mobileRoutes = routes(dockFor(session))
 
     expect(sidebarRoutes).toContain('/staff/kitchen')
     expect(sidebarRoutes).toContain('/staff/history')
-    expect(sidebarRoutes).toContain('/staff/settings')
+    expect(sidebarRoutes).toContain('/staff/profile')
+    expect(sidebarRoutes).not.toContain('/staff/settings')
     expect(sidebarRoutes).not.toContain('/staff/apps')
     expect(sidebarRoutes).not.toContain('/staff/apps#apps')
-    expect(mobileRoutes).toContain('/staff/settings')
+    expect(mobileRoutes).toContain('/staff/profile')
     expect(mobileRoutes).not.toContain('/staff/apps#apps')
     expect(appsLauncherAvailable(session)).toBe(false)
   })

@@ -61,7 +61,7 @@ buna = {'key': 'buna|', 'itemId': 'buna', 'qty': 1}
 
 # --- Reading ---------------------------------------------------------------------------------
 check('the public floor has no QR secrets', all('secret' not in t for t in stranger.call('/gebeta/floor', branch=BRANCH)['tables']))
-check('a waiter gets the table code but not the QR secret', all('secret' not in t for t in waiter.call('/gebeta/floor')['tables']))
+check('staff floor tables expose no visit code or QR secret', all('secret' not in t and 'code' not in t for t in waiter.call('/gebeta/floor')['tables']))
 
 # --- Joining ---------------------------------------------------------------------------------
 check('a guessed QR secret is refused', 'error' in stranger.call('/gebeta/table/join', branch=BRANCH, table='t5', secret='guess'))
@@ -69,15 +69,12 @@ check('ordering without joining is refused', 'error' in stranger.call('/gebeta/o
 check('ordering with a made-up visit is refused', 'error' in stranger.call('/gebeta/order/place', branch=BRANCH, table='t5', visit='nope', lines=[buna]))
 secret = table('t5')['secret']
 first = guest.call('/gebeta/table/join', branch=BRANCH, table='t5', secret=secret)
-check('scanning a free table joins it at once', first.get('visit') and first.get('code'), first)
+check('scanning a free table joins it at once without an access code', first.get('visit') and 'code' not in first, first)
 r = guest.call('/gebeta/order/place', branch=BRANCH, table='t5', visit=first['visit'], lines=[buna], customer={'name': 'Liya', 'phone': '0911111111'})
 check('the guest orders', r.get('ticket'), r)
 ticket, token = r['ticket'], r['token']
-check('another phone needs the code once the table has ordered', friend.call('/gebeta/table/join', branch=BRANCH, table='t5', secret=secret).get('needCode') is True)
-wrong = '0000' if first['code'] != '0000' else '1111'
-check('a wrong code is refused', 'visit' not in friend.call('/gebeta/table/join', branch=BRANCH, table='t5', secret=secret, code=wrong))
-joined = friend.call('/gebeta/table/join', branch=BRANCH, table='t5', secret=secret, code=first['code'])
-check('the right code joins', joined.get('visit') == first['visit'], joined)
+joined = friend.call('/gebeta/table/join', branch=BRANCH, table='t5', secret=secret)
+check('a second phone scanning the same QR joins the current visit without an access code', joined.get('visit') == first['visit'] and 'code' not in joined, joined)
 
 # --- Other people's data ------------------------------------------------------------------------
 r = stranger.call('/gebeta/service', branch=BRANCH, table='t5')

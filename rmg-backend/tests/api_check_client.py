@@ -39,13 +39,10 @@ class Client:
         self.opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
 
     def visit(self, table):
-        """Scans the table's QR code as a guest's phone does, giving the table's code if asked."""
-        for _ in range(2):  # the first scan of a busy table opens its visit and asks for the code
-            t = next(x for x in boss().call('/gebeta/floor')['tables'] if x['id'] == table)
-            r = self.call('/gebeta/table/join', branch=BRANCH, table=table, secret=t['secret'], code=t.get('code'))
-            if r.get('visit'):
-                return r['visit']
-        return None
+        """Scans the table's QR code as a guest's phone does."""
+        t = next(x for x in boss().call('/gebeta/floor')['tables'] if x['id'] == table)
+        r = self.call('/gebeta/table/join', branch=BRANCH, table=table, secret=t['secret'])
+        return r.get('visit')
 
     def call(self, path, **params):
         if path in AT_TABLE and params.get('table') and 'visit' not in params:

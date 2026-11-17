@@ -147,6 +147,10 @@ export default function Kitchen() {
     if (myStations) return st.some((s) => myStations.includes(s))
     return filter === 'all' || st.includes(filter)
   })
+  const hasRejected = visible.some((ticket) => ticket.status === 'rejected')
+  useEffect(() => {
+    if (!hasRejected && tab === 'rejected') setTab('pending')
+  }, [hasRejected, tab])
 
   // New tickets ring on kitchen devices, not on the manager's read-only kitchen view.
   // Only orders that arrive after the screen opened, and only this cook's.
@@ -173,15 +177,16 @@ export default function Kitchen() {
     ['active', t('k_active'), ['accepted', 'preparing'], Flame],
     ['ready', t('k_ready'), ['ready'], CircleCheck],
     ['rejected', t('k_rejected'), ['rejected'], CircleX],
-  ]
+  ].filter(([key]) => key !== 'rejected' || hasRejected)
+  const activeTab = columns.some(([key]) => key === tab) ? tab : columns[0][0]
 
   const count = (statuses) => visible.filter((tk) => statuses.includes(tk.status)).length
 
   return (
     <>
       <PageHeader
-        title={t(isBarista ? 'b_title' : 'k_title')}
-        desc={isBarista ? t('b_desc') : isCook ? t('k_desc_cook') : t('k_desc_mgr')}
+        title={t('k_title')}
+        desc={isCook ? t('k_desc_cook') : t('k_desc_mgr')}
       />
       <KitchenModeSwitch active="queue" pending={count(['pending'])} />
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -259,16 +264,16 @@ export default function Kitchen() {
       </AnimatePresence>
 
       {/* Phones: one status column at a time behind tabs. Larger screens show every status column. */}
-      <div role="tablist" className="glass sticky top-16 z-20 -mx-4 mt-4 grid grid-cols-4 gap-1 rounded-none border-x-0 px-4 py-2 md:hidden">
+      <div role="tablist" className={`glass sticky top-16 z-20 -mx-4 mt-4 grid ${columns.length === 3 ? 'grid-cols-3' : 'grid-cols-4'} gap-1 rounded-none border-x-0 px-4 py-2 md:hidden`}>
         {columns.map(([key, title, statuses, Icon]) => {
           const n = visible.filter((tk) => statuses.includes(tk.status)).length
           return (
             <button
               key={key}
               role="tab"
-              aria-selected={tab === key}
+              aria-selected={activeTab === key}
               onClick={() => setTab(key)}
-              className={`flex min-h-12 cursor-pointer flex-col items-center justify-center rounded-xl px-1 text-xs font-bold leading-tight ${tab === key ? 'bg-foreground text-white' : 'bg-card text-muted-foreground'}`}
+              className={`flex min-h-12 cursor-pointer flex-col items-center justify-center rounded-xl px-1 text-xs font-bold leading-tight ${activeTab === key ? 'bg-foreground text-white' : 'bg-card text-muted-foreground'}`}
             >
               <span className="flex items-center justify-center gap-1 text-center"><Icon size={14} aria-hidden="true" />{title}</span>
               <span className="tabular text-base">{n}</span>
@@ -277,11 +282,11 @@ export default function Kitchen() {
         })}
       </div>
 
-      <div className="mt-4 grid gap-4 md:mt-6 md:grid-cols-2 xl:grid-cols-4 lg:gap-5">
+      <div className={`mt-4 grid gap-4 md:mt-6 md:grid-cols-2 ${columns.length === 3 ? 'xl:grid-cols-3' : 'xl:grid-cols-4'} lg:gap-5`}>
         {columns.map(([key, title, statuses, Icon]) => {
           const list = visible.filter((tk) => statuses.includes(tk.status))
           return (
-            <section key={key} aria-labelledby={`col-${key}`} className={`glass min-w-0 rounded-[1.75rem] p-2 sm:p-3 ${tab === key ? '' : 'hidden md:block'}`}>
+            <section key={key} aria-labelledby={`col-${key}`} className={`glass min-w-0 rounded-[1.75rem] p-2 sm:p-3 ${activeTab === key ? '' : 'hidden md:block'}`}>
               <h2 id={`col-${key}`} className="hidden items-center justify-between px-1 pb-3 font-bold md:flex">
                 <span className="flex items-center gap-2"><Icon size={17} className="text-muted-foreground" aria-hidden="true" />{title}</span>
                 <span className="tabular grid h-7 min-w-7 place-items-center rounded-full bg-card px-2 text-sm">{list.length}</span>

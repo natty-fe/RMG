@@ -156,11 +156,10 @@ export function OrderCards({ tables, info, orders, areaLabel, mine, onOpen, canO
                   </span>
                 )}
               </p>
-              {x.code && <p className="text-xs text-muted-foreground">{t('code_share')}: <b className="tabular text-foreground">{x.code}</b></p>}
-              <div className="mt-auto flex items-end justify-between gap-3 pt-1">
-                <span className="tabular text-xl font-semibold text-foreground">{formatETB(amount, lang)}</span>
-                <button onClick={() => onOpen(x.id)} className="inline-flex min-h-10 cursor-pointer items-center gap-1 rounded-lg px-1 text-sm font-medium text-foreground hover:text-[#173f35]">
-                  {t('board_details')} <ChevronRight size={16} aria-hidden="true" />
+              <div className="mt-auto flex items-end justify-between gap-2 pt-1">
+                <span className="tabular text-base font-semibold text-foreground">{formatETB(amount, lang)}</span>
+                <button onClick={() => onOpen(x.id)} className="inline-flex min-h-9 cursor-pointer items-center gap-0.5 rounded-lg px-1 text-xs font-medium text-foreground hover:text-[#173f35]">
+                  {t('board_details')} <ChevronRight size={14} aria-hidden="true" />
                 </button>
               </div>
             </article>

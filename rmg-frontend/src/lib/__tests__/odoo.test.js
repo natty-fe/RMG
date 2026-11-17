@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { clearRequestKey, flushOutbox, outbox, queueAction, requestKey } from '../odoo'
+import { clearRequestKey, flushOutbox, outbox, queueAction, rememberVisit, requestKey, visitFor } from '../odoo'
 
 const lines = [{ key: 'a', itemId: 'a', qty: 1 }]
 
@@ -18,6 +18,16 @@ describe('requestKey', () => {
     const first = requestKey('t1', lines)
     clearRequestKey('t1')
     expect(requestKey('t1', lines)).not.toBe(first)
+  })
+})
+
+describe('table visits', () => {
+  it('removes an obsolete access code when saving a visit', () => {
+    localStorage.setItem('gebeta-visits', JSON.stringify({ 'branch/table': { secret: 'qr-secret', visit: 'visit-token', code: '1234' } }))
+
+    rememberVisit('branch', 'table', { visit: 'visit-token' })
+
+    expect(visitFor('branch', 'table')).toEqual({ secret: 'qr-secret', visit: 'visit-token' })
   })
 })
 

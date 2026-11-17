@@ -101,7 +101,7 @@ export function RoleDock({ session }) {
   const { pathname } = useLocation()
   const [params] = useSearchParams()
   const dockItems = dockFor(session)
-  const items = [...dockItems.filter((item) => item.to !== '/staff/settings'), ...dockItems.filter((item) => item.to === '/staff/settings')]
+  const items = [...dockItems.filter((item) => item.to !== '/staff/profile'), ...dockItems.filter((item) => item.to === '/staff/profile')]
 
   return (
     <nav aria-label={t('nav_apps')} className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-white px-2 pb-[max(0.4rem,env(safe-area-inset-bottom))] pt-1.5 lg:hidden">

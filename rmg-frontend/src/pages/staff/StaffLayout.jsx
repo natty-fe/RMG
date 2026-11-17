@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { NavLink, Outlet, Navigate, Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import { LogOut, CircleUserRound, Building2, Bell, BellRing, ConciergeBell, MoveRight, X, RotateCcw, Smartphone, Receipt, Settings as SettingsIcon, CloudOff, MessageSquareWarning, AlertTriangle, Boxes, MoreVertical, UtensilsCrossed, Clock3, ClipboardCheck } from 'lucide-react'
@@ -21,8 +21,6 @@ import { stockLevel } from '../../lib/stock'
 import { prefetch } from '../../routes/prefetch'
 import { staffScreens } from '../../routes/staff'
 import { formatDateTime } from '../../lib/dates'
-
-const AiFab = lazy(() => import('../../components/AiFab'))
 
 // With the backend, the server decides whether this person is still signed in (the session may have
 // expired, or a manager may have switched their account off). If not, back to the sign-in page.
@@ -687,7 +685,7 @@ function BoardLayout({ session, onSignOut }) {
     <>
       <AlertsBell session={session} />
       <LangToggle />
-      <Link to="/staff/settings" aria-label={t('app_settings')} className="hidden h-11 w-11 place-items-center rounded-xl text-foreground hover:bg-muted lg:grid">
+      <Link to="/staff/profile" aria-label={t('set_personal_profile')} className="hidden h-11 w-11 place-items-center rounded-xl text-foreground hover:bg-muted lg:grid">
         <SettingsIcon size={20} strokeWidth={1.8} aria-hidden="true" />
       </Link>
       <span className="lg:hidden">
@@ -712,12 +710,6 @@ function BoardLayout({ session, onSignOut }) {
         </div>
       </div>
       <RoleDock session={session} />
-      {/* Managers get the AI assistant as a floating button on every screen */}
-      {session.roles.includes('manager') && (
-        <Suspense fallback={null}>
-          <AiFab />
-        </Suspense>
-      )}
     </div>
   )
 }
@@ -739,13 +731,15 @@ export default function StaffLayout() {
   // Screen guard for the browser. With the backend, the server also refuses data the person may not see.
   if (!session) return <Navigate to="/staff" replace />
   const live = liveAppsFor(session)
-  // Settings is always available but isn't a job, so it doesn't make someone "multi-app"
+  // Personal settings are always available but aren't a job, so they don't make someone "multi-app".
   const multi = appsLauncherAvailable(session)
   const ownerAccess = session.roles.includes('owner')
+  const ownerHubRoutes = new Set(['/staff/manager', '/staff/team', '/staff/restaurant-profile', '/staff/ledger'])
   const allowed = live.some((a) => pathname.startsWith(a.route))
     || (multi && pathname === '/staff/apps')
     || pathname === '/staff/profile'
-    || (pathname === '/staff/restaurant-profile' && ownerAccess)
+    || pathname === '/staff/settings'
+    || (ownerAccess && ownerHubRoutes.has(pathname))
     || /^\/staff\/(help|terms|privacy)$/.test(pathname)
   if (!allowed) return <Navigate to={homeFor(session)} replace />
 

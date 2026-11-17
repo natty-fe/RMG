@@ -19,6 +19,8 @@ The customer build contains restaurant discovery plus QR/table ordering. The sta
 staff routes. The admin build opens the admin console at `/`. `_redirects` keeps client-side routes
 working on refresh, and `_headers` provides baseline browser security headers. The marketing registration
 form submits to Supabase directly using its public anon key; Supabase remains the backend.
+Requests to `/staff` or `/staff/*` on the customer host redirect to the matching path on
+`https://stafs.pages.dev`, preserving the query string and fragment.
 
 The production Vite environment files contain the public Supabase URL and anon key used by the existing
 live deployment. Never add a Supabase `service_role` key to a Pages build variable.

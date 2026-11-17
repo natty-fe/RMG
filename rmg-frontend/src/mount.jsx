@@ -38,7 +38,14 @@ if (import.meta.env.PROD && !fileBuild && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker
       .register('/sw.js', { updateViaCache: 'none' })
-      .then((registration) => registration.update())
+      .then((registration) => {
+        const checkForUpdate = () => {
+          if (!document.hidden) registration.update().catch(() => null)
+        }
+        checkForUpdate()
+        window.setInterval(checkForUpdate, 60_000)
+        document.addEventListener('visibilitychange', checkForUpdate)
+      })
       .catch(() => null)
   })
 }

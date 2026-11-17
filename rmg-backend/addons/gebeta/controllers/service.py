@@ -289,7 +289,6 @@ def _retarget(config, src, dst):
     if not dst.gebeta_visit:
         dst.write({
             'gebeta_visit': src.gebeta_visit,
-            'gebeta_visit_code': src.gebeta_visit_code,
             'gebeta_visit_at': src.gebeta_visit_at,
             'gebeta_visit_state': 'active',
             'gebeta_freed_at': False,

@@ -1393,9 +1393,9 @@ function RatingDialog({ open, onClose }) {
 function PartyCodeBanner({ code, className = '' }) {
   const { t } = useLang()
   if (!code) return null
-  return <section aria-label={t('code_share')} className={`sticky top-14 z-30 mx-auto flex w-[calc(100%-2rem)] max-w-3xl items-center justify-between gap-4 rounded-2xl border-2 border-primary/25 bg-white px-4 py-3 shadow-md sm:px-6 ${className}`}>
-    <div className="min-w-0"><p className="text-xl font-extrabold text-primary sm:text-2xl">{t('code_share')}</p><p className="text-sm font-semibold text-muted-foreground">{t('code_share_d')}</p></div>
-    <span className="tabular shrink-0 rounded-xl bg-primary/10 px-4 py-2 text-3xl font-black tracking-[0.2em] text-primary" aria-label={`${t('code_share')} ${code}`}>{code}</span>
+  return <section aria-label={t('code_share')} className={`guest-table-code sticky top-14 z-30 mx-auto flex w-[calc(100%-2rem)] max-w-3xl items-center justify-between gap-4 rounded-2xl px-4 py-3 shadow-md sm:px-6 ${className}`}>
+    <div className="min-w-0"><p className="text-xl font-extrabold sm:text-2xl">{t('code_share')}</p><p className="mt-1 text-sm font-semibold">{t('code_share_d')}</p></div>
+    <span className="guest-table-code-value tabular shrink-0 rounded-xl px-4 py-2 text-4xl font-black tracking-[0.2em] sm:text-5xl" aria-label={`${t('code_share')} ${code}`}>{code}</span>
   </section>
 }
 
@@ -1589,7 +1589,8 @@ function RestaurantPage({ scope }) {
   latest.current = { cartLines, liveStock, menu, add }
   const quickAdd = useCallback((item) => {
     const now = latest.current
-    // Table orders open the dish sheet so guests can customize and choose a quantity.
+    // Table orders always open the dish sheet, where guests can review choices
+    // and send the order straight to the kitchen.
     if (isTable) return setSelected({ item })
     const short = now.liveStock ? shortages(now.menu, now.liveStock, [...now.cartLines.map(toPlate), { itemId: item.id, qty: 1 }]) : []
     if (!isSimple(item) || short.length) return setSelected({ item })

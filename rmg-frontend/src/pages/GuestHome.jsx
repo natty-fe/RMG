@@ -15,10 +15,6 @@ import { backendOn } from '../lib/odoo'
 import { demoRestaurantId, liveRestaurant, seedMenu, photo, photoOf, restaurants } from '../lib/data'
 import { prefetch } from '../routes/prefetch'
 import platter from '../assets/guest/platter.webp'
-import burgerPizza from '../assets/guest/burger-pizza.webp'
-import coffee from '../assets/guest/coffee.webp'
-import mojito from '../assets/guest/mojito.webp'
-import caramel from '../assets/guest/caramel.webp'
 
 const SHOWN = 6
 // What the "how it works" pictures show: the demo restaurant and two of its dishes
@@ -32,85 +28,6 @@ const STEPS = [
   [UtensilsCrossed, 'home_step2'],
   [ShoppingBag, 'home_step3'],
 ]
-
-const FOOD_STORIES = [
-  [burgerPizza, 'home_crave_fast', 'home_story_fast'],
-  [coffee, 'home_crave_coffee', 'home_story_coffee'],
-  [mojito, 'home_crave_fresh', 'home_story_fresh'],
-  [caramel, 'home_crave_iced', 'home_story_iced'],
-  ...seedMenu()
-    .filter((item) => ['doro-wat', 'special-tibs', 'beyaynetu', 'shiro', 'spris'].includes(item.id) && item.photo)
-    .map((item) => [item.photo, item.name, item.desc]),
-]
-
-// One thing to eat or drink: its photo, its name and a line about it. Cut-out product shots sit on a
-// soft tint; dish photos fill the card.
-function FoodTile({ item, index, big }) {
-  const { t, pick } = useLang()
-  const reduce = useReducedMotion()
-  const [src, titleContent, descriptionContent] = item
-  const product = typeof titleContent === 'string'
-  const title = product ? t(titleContent) : pick(titleContent)
-  const description = typeof descriptionContent === 'string' ? t(descriptionContent) : pick(descriptionContent)
-  return (
-    <motion.li
-      initial={reduce ? false : { opacity: 0, y: 18 }}
-      whileInView={reduce ? undefined : { opacity: 1, y: 0 }}
-      viewport={{ once: true, amount: 0.2 }}
-      transition={{ duration: reduce ? 0 : 0.45, delay: reduce ? 0 : (index % 4) * 0.07, ease: [0.22, 1, 0.36, 1] }}
-      className={`min-w-0 ${big ? 'sm:col-span-2 lg:row-span-2' : ''}`}
-    >
-      <Link
-        to="/restaurants"
-        className="food-tile group flex h-full flex-col overflow-hidden rounded-2xl border border-border bg-card transition-colors duration-150 hover:border-foreground/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-      >
-        <span className={`relative block min-h-0 flex-1 overflow-hidden ${big ? 'min-h-64 lg:min-h-0' : 'min-h-40 lg:min-h-0'} ${product ? 'food-tile-tint bg-[#eaf1ec]' : 'bg-muted'}`}>
-          <img
-            src={src}
-            alt=""
-            loading="lazy"
-            decoding="async"
-            className={`absolute inset-0 h-full w-full ${product ? 'object-contain p-5' : 'object-cover'}`}
-          />
-        </span>
-        <span className="flex items-end justify-between gap-3 p-4 sm:p-5">
-          <span className="min-w-0">
-            <span className={`block font-display font-semibold leading-tight text-foreground ${big ? 'text-2xl sm:text-3xl' : 'text-lg'}`}>{title}</span>
-            <span className={`mt-1 text-sm leading-snug text-muted-foreground ${big ? 'line-clamp-2 max-w-md' : 'line-clamp-1'}`}>{description}</span>
-          </span>
-          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-muted text-foreground transition-colors group-hover:bg-primary group-hover:text-white">
-            <ArrowRight size={16} aria-hidden="true" />
-          </span>
-        </span>
-      </Link>
-    </motion.li>
-  )
-}
-
-// What guests can order, at a glance: one big favourite and the rest around it
-function FoodExperience() {
-  const { t } = useLang()
-  return (
-    <section id="food-experience" aria-labelledby="food-heading" className="bg-background py-14 sm:py-18 lg:py-20">
-      <div className="mx-auto max-w-6xl px-4 sm:px-6">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div className="max-w-2xl">
-            <h2 id="food-heading" className="font-display text-3xl font-semibold sm:text-4xl">{t('home_food_title')}</h2>
-            <p className="mt-3 text-lg text-muted-foreground">{t('home_food_sub')}</p>
-          </div>
-          <Link to="/restaurants" className="featured-accent inline-flex min-h-11 items-center gap-2 rounded-xl px-1 font-semibold text-primary hover:underline">
-            {t('home_see_all')} <ArrowRight size={18} aria-hidden="true" />
-          </Link>
-        </div>
-        <ul className="mt-8 grid gap-4 sm:grid-cols-2 lg:auto-rows-[16.5rem] lg:grid-cols-4 lg:gap-5">
-          {FOOD_STORIES.map((item, index) => (
-            <FoodTile key={index} item={item} index={index} big={index === 0} />
-          ))}
-        </ul>
-      </div>
-    </section>
-  )
-}
 
 // Small moving pictures of each step, drawn from the app itself: a restaurant being picked, dishes
 // going into the basket, an order getting ready. They loop while on screen and stay still for anyone
@@ -264,7 +181,6 @@ export default function GuestHome() {
           <span className="guest-home-logo"><Logo /></span>
           <nav aria-label={t('home_main_nav')} className="absolute left-1/2 hidden -translate-x-1/2 items-center justify-center gap-1 lg:flex">
             <a href="#restaurants-nearby" className="rounded-lg px-3 py-2 text-sm font-semibold text-foreground transition-colors hover:bg-white/70 hover:text-primary">{t('nav_restaurants')}</a>
-            <a href="#food-experience" className="rounded-lg px-3 py-2 text-sm font-semibold text-foreground transition-colors hover:bg-white/70 hover:text-primary">{t('nav_menus')}</a>
           </nav>
           <div className="guest-home-controls flex items-center gap-2">
             <button
@@ -284,27 +200,43 @@ export default function GuestHome() {
               </summary>
               <nav aria-label={t('home_main_nav')} className="guest-mobile-nav absolute right-0 top-full z-[60] mt-2 flex min-w-48 flex-col rounded-xl border border-border bg-white p-1.5 text-foreground shadow-lg">
                 <a href="#restaurants-nearby" className="flex min-h-11 items-center rounded-lg px-3 text-sm font-semibold hover:bg-muted">{t('nav_restaurants')}</a>
-                <a href="#food-experience" className="flex min-h-11 items-center rounded-lg px-3 text-sm font-semibold hover:bg-muted">{t('nav_menus')}</a>
               </nav>
             </details>
             <GuestThemeToggle dark={darkTheme} onToggle={toggleTheme} />
             <LangToggle className="guest-home-language" />
             <GuestAccountMenu />
-            <Button as={Link} to="/restaurants" size="sm" className="guest-home-start max-[430px]:h-10 max-[430px]:w-10 max-[430px]:px-0">
-              <span className="max-[430px]:sr-only">{t('home_get_started')}</span>
-              <ArrowRight size={17} aria-hidden="true" className="hidden max-[430px]:block" />
-            </Button>
           </div>
         </div>
       </header>
 
       <main>
+        <section id="restaurants-nearby" aria-labelledby="restaurants-heading" className="border-y border-border bg-background py-12 sm:py-14">
+          <div className="mx-auto max-w-6xl px-4 sm:px-6">
+            <div className="mb-7 flex flex-wrap items-end justify-between gap-4 sm:mb-9">
+              <div className="max-w-2xl">
+                <h1 id="restaurants-heading" className="font-display text-3xl font-semibold leading-tight sm:text-4xl">{t('home_open')}</h1>
+                <p className="mt-3 text-base leading-relaxed text-muted-foreground sm:text-lg">{t('home_restaurants_sub')}</p>
+              </div>
+              <Link to="/restaurants" className="featured-accent inline-flex min-h-11 items-center gap-2 rounded-xl px-1 font-semibold text-primary hover:underline">
+                {t('home_see_all')} <ArrowRight size={18} aria-hidden="true" />
+              </Link>
+            </div>
+            {backendOn && !branchesAt ? (
+              <p role="status" className="rounded-xl border border-border bg-white p-5 text-muted-foreground">{t('loading')}</p>
+            ) : list.length === 0 ? (
+              <p className="rounded-xl border border-border bg-white p-5 text-muted-foreground">{t('home_empty')}</p>
+            ) : (
+              <RestaurantMenu list={list} dishesFor={(r) => (r.id === demoRestaurantId ? dishes : [])} />
+            )}
+          </div>
+        </section>
+
         {/* The hero: what RMG does and the search on a calm background, the food as a whole plate beside it */}
         <section className="guest-hero relative isolate overflow-hidden bg-background">
           <div aria-hidden="true" className="absolute inset-0 -z-10 bg-[radial-gradient(rgb(23_63_53/0.08)_1px,transparent_1.5px)] [background-size:22px_22px]" />
           <div className="mx-auto grid max-w-6xl items-center gap-12 px-4 pb-14 pt-10 sm:px-6 sm:pt-14 lg:min-h-[min(44rem,calc(100svh-4rem))] lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:gap-14 lg:py-16">
             <motion.div initial={reduce ? false : { opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: reduce ? 0 : 0.4 }} className="min-w-0">
-              <h1 className="max-w-[15ch] text-balance font-display text-[clamp(2.4rem,4.6vw,4.25rem)] font-semibold leading-[1.05] tracking-[-0.03em] text-foreground">{t('home_title')}</h1>
+              <h2 className="max-w-[15ch] text-balance font-display text-[clamp(2.4rem,4.6vw,4.25rem)] font-semibold leading-[1.05] tracking-[-0.03em] text-foreground">{t('home_title')}</h2>
               <p className="mt-5 max-w-[34rem] text-lg leading-relaxed text-muted-foreground">{t('home_sub')}</p>
               <form onSubmit={search} role="search" className="mt-8 flex w-full min-w-0 max-w-[36rem] flex-col gap-3 sm:flex-row sm:items-stretch">
                 <label className="relative min-w-0 flex-1">
@@ -358,27 +290,6 @@ export default function GuestHome() {
           </div>
         </section>
 
-        <section id="restaurants-nearby" className="border-y border-border bg-background py-12 sm:py-14">
-          <div className="mx-auto max-w-6xl px-4 sm:px-6">
-            <div className="mb-7 flex flex-wrap items-end justify-between gap-4 sm:mb-9">
-              <div className="max-w-2xl">
-                <h2 className="font-display text-3xl font-semibold leading-tight sm:text-4xl">{t('home_open')}</h2>
-                <p className="mt-3 text-base leading-relaxed text-muted-foreground sm:text-lg">{t('home_restaurants_sub')}</p>
-              </div>
-              <Link to="/restaurants" className="featured-accent inline-flex min-h-11 items-center gap-2 rounded-xl px-1 font-semibold text-primary hover:underline">
-                {t('home_see_all')} <ArrowRight size={18} aria-hidden="true" />
-              </Link>
-            </div>
-            {backendOn && !branchesAt ? (
-              <p role="status" className="rounded-xl border border-border bg-white p-5 text-muted-foreground">{t('loading')}</p>
-            ) : list.length === 0 ? (
-              <p className="rounded-xl border border-border bg-white p-5 text-muted-foreground">{t('home_empty')}</p>
-            ) : (
-              <RestaurantMenu list={list} dishesFor={(r) => (r.id === demoRestaurantId ? dishes : [])} />
-            )}
-          </div>
-        </section>
-
         <AdBanner />
 
         <section className="border-y border-border bg-background py-14 text-foreground sm:py-16">
@@ -412,9 +323,6 @@ export default function GuestHome() {
             </ul>
           </div>
         </section>
-
-        <FoodExperience />
-
 
       </main>
 

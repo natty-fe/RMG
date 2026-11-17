@@ -45,7 +45,7 @@ check('another branch can’t change its staff', 'error' in two.call('/gebeta/te
 check('or switch them off', 'error' in two.call('/gebeta/team/active', id='W-4001', active=False))
 check('its team list is its own', all(p['id'] != 'W-4001' for p in two.call('/gebeta/team/list')))
 asked = two.call('/gebeta/floor', branch='habesha-bole')
-check('naming another branch shows only its public floor: no QR secrets, codes or staff', asked['staff'] is None and not any('secret' in t or 'code' in t for t in asked['tables']))
+check('naming another branch shows only its public floor: no QR secrets, visit codes or staff', asked['staff'] is None and not any('secret' in t or 'code' in t for t in asked['tables']))
 text = f'Branch check {int(time.time())}: the soup was cold'
 guest.call('/gebeta/report/guest', branch='habesha-bole', text=text)
 report = next(r for r in one.call('/gebeta/report/inbox') if r['text'] == text)
