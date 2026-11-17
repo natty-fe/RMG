@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, CircleUserRound, LogIn, Save, ShieldCheck } from 'lucide-react'
+import { ArrowLeft, Camera, CircleUserRound, LogIn, Save, ShieldCheck, Trash2 } from 'lucide-react'
 import { Button, LangToggle, Logo, StatusBadge } from '../components/ui'
 import GuestAccountMenu from '../components/GuestAccountMenu'
 import GuestThemeToggle, { useGuestTheme } from '../components/GuestThemeToggle'
 import PublicFooter from '../components/PublicFooter'
 import { useLang } from '../lib/i18n'
 import { formatDate } from '../lib/dates'
-import { beginCustomerGoogleLogin, beginCustomerTelegramLogin, telegramBotId, telegramResult, customerDemo, customerOrders, customerSession, customerRecoveryLinkPresent, finishCustomerGoogleLogin, finishCustomerPasswordRecovery, loginCustomer, loginCustomerTelegram, registerCustomer, saveCustomerProfile, startCustomerPasswordRecovery, verifyCustomerEmail } from '../lib/customer-account'
+import { beginCustomerGoogleLogin, beginCustomerTelegramLogin, telegramBotId, telegramResult, customerDemo, customerOrders, customerSession, customerRecoveryLinkPresent, finishCustomerGoogleLogin, finishCustomerPasswordRecovery, loginCustomer, loginCustomerTelegram, registerCustomer, saveCustomerProfile, saveCustomerPhoto, startCustomerPasswordRecovery, verifyCustomerEmail } from '../lib/customer-account'
+import { toSquareWebp } from '../lib/image'
 
 const field = 'mt-1 h-12 w-full rounded-lg border border-border bg-white px-3 outline-none focus:border-primary focus:ring-2 focus:ring-primary/15'
 
@@ -27,6 +28,7 @@ export default function CustomerAccount() {
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
+  const photoRef = useRef(null)
   const [resetPassword, setResetPassword] = useState('')
   const accept = useCallback((session) => {
     setProfile(session)
@@ -83,6 +85,7 @@ export default function CustomerAccount() {
   }
 
   const save = () => run(async () => { accept(await saveCustomerProfile({ name: profile.name, phone: profile.phone })); setNotice(t('customer_saved')) })
+  const savePhoto = (photo) => run(async () => accept(await saveCustomerPhoto(photo)))
   const verify = (e) => { e.preventDefault(); run(async () => { await verifyCustomerEmail(email, code, form.password); setView('login'); setNotice(t('customer_verified')) }) }
   const submitRegister = (e) => {
     e.preventDefault()
@@ -118,10 +121,20 @@ export default function CustomerAccount() {
         {profile?.token ? (
           <section className="mt-5">
             <div className="flex items-center gap-3">
-              <span className="customer-profile-avatar grid h-14 w-14 shrink-0 place-items-center rounded-full border-2 border-white bg-gradient-to-br from-primary/20 via-primary/10 to-accent/20 text-primary shadow-lg ring-2 ring-primary/20">
-                <CircleUserRound size={28} strokeWidth={1.8} aria-hidden="true" />
-              </span>
+              {profile.photo ? <img src={profile.photo} alt="" className="h-14 w-14 shrink-0 rounded-full object-cover ring-2 ring-primary/20" /> : <span className="customer-profile-avatar grid h-14 w-14 shrink-0 place-items-center rounded-full border-2 border-white bg-gradient-to-br from-primary/20 via-primary/10 to-accent/20 text-primary shadow-lg ring-2 ring-primary/20"><CircleUserRound size={28} strokeWidth={1.8} aria-hidden="true" /></span>}
               <div><h1 className="text-2xl font-bold">{t('profile')}</h1><p className="text-sm text-muted-foreground">{profile.email || (profile.telegramUsername ? `@${profile.telegramUsername}` : '')}</p></div>
+            </div>
+            <input ref={photoRef} type="file" accept="image/*" className="sr-only" onChange={async (event) => {
+              const file = event.target.files?.[0]
+              if (file) {
+                try { await savePhoto(await toSquareWebp(file)) }
+                catch (cause) { setError(cause.message || t('acc_failed')) }
+              }
+              event.target.value = ''
+            }} />
+            <div className="mt-3 flex gap-2">
+              <Button variant="secondary" onClick={() => photoRef.current?.click()} disabled={busy}><Camera size={16} />{profile.photo ? t('set_photo_change') : t('set_photo_add')}</Button>
+              {profile.photo && <Button variant="ghost" onClick={() => savePhoto(null)} disabled={busy}><Trash2 size={16} />{t('set_photo_remove')}</Button>}
             </div>
             {notice && <p role="status" className="mt-4 rounded-lg border border-green-200 bg-green-50 p-3 text-sm font-semibold text-green-800">{notice}</p>}
             {error && <p role="alert" className="mt-4 rounded-lg bg-danger-soft p-3 text-sm font-semibold text-primary">{error}</p>}

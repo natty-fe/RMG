@@ -1453,7 +1453,7 @@ function RestaurantPage({ scope }) {
     return () => setGuestScope(null)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- when the guest's place changes
   }, [restaurantId, tableId, access.state])
-  const tableWaiter = isTable && isDemo ? waiterFor(tableId) : null
+  const tableWaiter = isTable ? waiterFor(tableId) : null
   // Only the demo branch has live stock; other restaurants skip stock checks
   const liveStock = isDemo ? stock : null
   // Orders are only available to guests who arrived through a table QR code.

@@ -505,7 +505,25 @@ export default function Manager({ home = false, extra = null }) {
     if (!backendOn) return
     let live = true
     setError('')
-    const load = () => call('/gebeta/report', { days }).then((r) => live && setReport(r), (e) => live && setError(e.message))
+    const load = () => call('/gebeta/report', { days }).then((r) => {
+      if (!live) return
+      setReport(r)
+      setError('')
+    }, async (firstError) => {
+      // A brief backend/database wake-up can fail the first request after a cold reload.
+      if (firstError.status >= 500 || firstError.code === 'server') {
+        await new Promise((resolve) => window.setTimeout(resolve, 700))
+        try {
+          const next = await call('/gebeta/report', { days })
+          if (live) { setReport(next); setError('') }
+          return
+        } catch (retryError) {
+          if (live) setError(retryError.message)
+          return
+        }
+      }
+      if (live) setError(firstError.message)
+    })
     load()
     const id = setInterval(load, 30000)
     return () => {

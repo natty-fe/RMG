@@ -168,6 +168,12 @@ class GebetaCustomerAccountController(http.Controller):
         account.write({'name': name, 'phone': phone or False})
         return account.gebeta_profile()
 
+    @http.route('/gebeta/customer/photo/save', type='json', auth='public', methods=['POST'], csrf=False)
+    @public_input
+    def save_photo(self, token='', photo=None):
+        account, _session = _account(token)
+        return account.gebeta_save_photo(photo)
+
     @http.route('/gebeta/customer/orders', type='json', auth='public', methods=['POST'], csrf=False)
     @public_input
     def orders(self, token=''):

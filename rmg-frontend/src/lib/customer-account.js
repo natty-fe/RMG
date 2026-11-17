@@ -52,14 +52,14 @@ async function demoRegister({ name, email, phone, password }) {
   accounts[key] = { name: String(name).trim(), email: key, phone: String(phone ?? '').trim(), hash: await demoHash(key, password) }
   localStorage.setItem(DEMO_ACCOUNTS, JSON.stringify(accounts))
   // The demo has no email to send a code to, so the account is ready at once
-  return remember({ token: `demo:${key}`, profile: { name: accounts[key].name, email: key, phone: accounts[key].phone } })
+  return remember({ token: `demo:${key}`, profile: { name: accounts[key].name, email: key, phone: accounts[key].phone, photo: accounts[key].photo ?? null } })
 }
 
 async function demoLogin(email, password) {
   const key = String(email).trim().toLowerCase()
   const account = demoAccounts()[key]
   if (!account || account.hash !== (await demoHash(key, password))) throw demoError('customer_demo_wrong')
-  return remember({ token: `demo:${key}`, profile: { name: account.name, email: key, phone: account.phone } })
+  return remember({ token: `demo:${key}`, profile: { name: account.name, email: key, phone: account.phone, photo: account.photo ?? null } })
 }
 
 function demoSaveProfile(values) {
@@ -71,6 +71,17 @@ function demoSaveProfile(values) {
     localStorage.setItem(DEMO_ACCOUNTS, JSON.stringify(accounts))
   }
   return { name: values.name, phone: values.phone }
+}
+
+function demoSavePhoto(photo) {
+  const session = customerSession()
+  const accounts = demoAccounts()
+  const key = session?.email
+  if (key && accounts[key]) {
+    accounts[key] = { ...accounts[key], photo: photo ?? null }
+    localStorage.setItem(DEMO_ACCOUNTS, JSON.stringify(accounts))
+  }
+  return { photo: photo ?? null }
 }
 
 // Orders placed by a guest on this device (the demo keeps them all here), newest first
@@ -124,6 +135,16 @@ export const finishCustomerGoogleLogin = async () => remember(await call('/gebet
 export const saveCustomerProfile = async (values) => {
   const session = customerSession()
   const profile = backendOn ? await call('/gebeta/customer/profile/save', { ...values, token: session?.token }) : demoSaveProfile(values)
+  const next = { ...session, ...profile }
+  sessionStorage.setItem(KEY, JSON.stringify(next))
+  window.dispatchEvent(new Event(EVENT))
+  return next
+}
+export const saveCustomerPhoto = async (photo) => {
+  const session = customerSession()
+  const profile = backendOn
+    ? await call('/gebeta/customer/photo/save', { token: session?.token, photo: photo ?? null })
+    : demoSavePhoto(photo)
   const next = { ...session, ...profile }
   sessionStorage.setItem(KEY, JSON.stringify(next))
   window.dispatchEvent(new Event(EVENT))

@@ -11,7 +11,7 @@ import { BillTaxLines } from './TaxReceipts'
 import { ShiftPanel } from './Shift'
 import { downloadPaymentReceipt, printPaymentReceipt } from '../../lib/paymentReceipt'
 
-export function BillDetail({ bill, onPay, onConfirm, compact = false }) {
+export function BillDetail({ bill, onPay, onConfirm, compact = false, denseMobile = true }) {
   const { t, pick, lang } = useLang()
   const { settings, tax, voidPayment, unvoidPayment, reversePayment, discountBill, compItem } = useStore()
   const roles = getSession()?.roles ?? []
@@ -100,9 +100,9 @@ export function BillDetail({ bill, onPay, onConfirm, compact = false }) {
   }
 
   return (
-    <div className={compact ? 'grid min-w-0 grid-cols-1 gap-4' : 'grid min-w-0 grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]'}>
+    <div className={compact ? 'grid min-w-0 grid-cols-1 gap-4' : `grid min-w-0 grid-cols-1 ${denseMobile ? 'gap-3 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]' : 'gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]'}`}>
       {/* Bill summary */}
-      <section className="clay p-5">
+      <section className={`clay ${denseMobile ? 'p-3 sm:p-5' : 'p-5'}`}>
         <div className="flex items-start justify-between">
           <div>
             <p className="text-sm font-semibold text-muted-foreground">{bill.id}</p>
@@ -114,7 +114,13 @@ export function BillDetail({ bill, onPay, onConfirm, compact = false }) {
             </span>
           )}
         </div>
-        <ul className="mt-4 divide-y divide-border">
+        {denseMobile && <details className="mt-3 sm:hidden">
+          <summary className="min-h-10 cursor-pointer py-2 text-sm font-semibold text-primary">{t('waiter_see_details')} · {bill.items.length}</summary>
+          <ul className="divide-y divide-border">
+            {bill.items.map((i) => <li key={i.id} className="flex justify-between gap-2 py-2 text-sm"><span>{pick(i.name)}</span><span className="tabular shrink-0 font-semibold">{formatETB(i.price, lang)}</span></li>)}
+          </ul>
+        </details>}
+        <ul className={`${denseMobile ? 'hidden sm:block' : ''} mt-4 divide-y divide-border`}>
           {bill.items.map((i) => (
             <li key={i.id} className="py-2.5">
               <div className="flex items-center justify-between gap-2">
@@ -213,7 +219,7 @@ export function BillDetail({ bill, onPay, onConfirm, compact = false }) {
             )}
           </div>
         )}
-        <dl className="clay-inset mt-4 space-y-2 rounded-2xl p-4">
+        <dl className={`clay-inset mt-3 space-y-1.5 rounded-2xl ${denseMobile ? 'p-3 sm:mt-4 sm:space-y-2 sm:p-4' : 'mt-4 space-y-2 p-4'}`}>
           <div className="flex justify-between">
             <dt>{t('c_due')}</dt>
             <dd className="tabular font-bold">{formatETB(fromCents(due), lang)}</dd>
@@ -347,12 +353,12 @@ export function BillDetail({ bill, onPay, onConfirm, compact = false }) {
         )}
       </section>
 
-      {canRecordPayment && !settled && !bill.closed && pending === 0 ? <section className="clay p-5">
+      {canRecordPayment && !settled && !bill.closed && pending === 0 ? <section className={`clay ${denseMobile ? 'p-3 sm:p-5' : 'p-5'}`}>
         <h3 className="font-bold">{t('c_record_payment')}</h3>
-        <p className="mt-2 text-sm text-muted-foreground">{t('dine_payment_wait')}</p>
-        <p className="mt-3 text-sm font-semibold">{t('c_remaining')}: {formatETB(fromCents(availableToRecord), lang)}</p>
-        <form className="mt-3 space-y-3" onSubmit={recordPayment}>
-          <fieldset className="rounded-xl bg-muted p-3">
+        <p className={`mt-2 text-sm text-muted-foreground ${denseMobile ? 'hidden sm:block' : ''}`}>{t('dine_payment_wait')}</p>
+        <p className="mt-2 text-sm font-semibold">{t('c_remaining')}: {formatETB(fromCents(availableToRecord), lang)}</p>
+        <form className={`mt-2 ${denseMobile ? 'space-y-2 sm:mt-3 sm:space-y-3' : 'space-y-3'}`} onSubmit={recordPayment}>
+          <fieldset className={`rounded-xl bg-muted ${denseMobile ? 'p-2 sm:p-3' : 'p-3'}`}>
             <legend className="px-1 text-sm font-bold">{t('pay_amount_mode')}</legend>
             <label className="flex min-h-10 cursor-pointer items-center justify-between gap-3 text-sm">
               <span className="flex items-center gap-2"><input type="radio" name={`record-amount-${bill.id}`} checked={recordAmountMode === 'full'} onChange={() => { setTipConfirmed(false); setRecordAmountMode('full'); setRecordAmount(fromCents(Math.max(availableToRecord, 0)).toFixed(2)) }} className="h-4 w-4 accent-[var(--color-primary)]" />{t('pay_full')}</span>

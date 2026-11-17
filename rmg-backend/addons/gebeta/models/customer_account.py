@@ -1,6 +1,7 @@
 """Customer accounts and revocable browser sessions."""
 
 import hashlib
+import base64
 import re
 import secrets
 from datetime import timedelta
@@ -37,6 +38,7 @@ class GebetaCustomerAccount(models.Model):
     telegram_username = fields.Char(copy=False)
     google_sub = fields.Char(index=True, copy=False)
     phone = fields.Char()
+    photo = fields.Text(copy=False)
     session_ids = fields.One2many('gebeta.customer.session', 'account_id')
     ticket_ids = fields.One2many('gebeta.ticket', 'account_id', string='Orders')
 
@@ -162,7 +164,25 @@ class GebetaCustomerAccount(models.Model):
     def gebeta_profile(self):
         self.ensure_one()
         return {'id': self.id, 'name': self.name, 'email': self.email or '', 'emailVerified': self.email_verified,
-                'phone': self.phone or '', 'telegramUsername': self.telegram_username or ''}
+                'phone': self.phone or '', 'telegramUsername': self.telegram_username or '',
+                'photo': self.photo or None}
+
+    def gebeta_save_photo(self, photo):
+        self.ensure_one()
+        encoded = None
+        if photo is not None:
+            match = re.fullmatch(r'data:image/webp;base64,([A-Za-z0-9+/=]+)', str(photo))
+            if not match or len(photo) > 220000:
+                raise UserError(_('Profile photos must be small WebP images.'))
+            try:
+                raw = base64.b64decode(match.group(1), validate=True)
+            except (ValueError, TypeError):
+                raise UserError(_('Choose a valid profile photo.')) from None
+            if len(raw) > 160000 or not raw.startswith(b'RIFF') or raw[8:12] != b'WEBP':
+                raise UserError(_('Choose a valid profile photo.'))
+            encoded = match.group(1)
+        self.write({'photo': f'data:image/webp;base64,{encoded}' if encoded else False})
+        return self.gebeta_profile()
 
 
 class GebetaCustomerSession(models.Model):
