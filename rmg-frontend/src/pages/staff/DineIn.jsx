@@ -732,7 +732,7 @@ export default function DineIn() {
   })
   const stats = isWaiter
     ? [
-        { ...summaryStat('tables'), label: t('board_all'), value: ids.length, icon: LayoutGrid },
+        { ...summaryStat('tables'), label: t('my_tables'), value: ids.length, icon: LayoutGrid },
         { ...summaryStat('free'), label: t('stat_free_all'), value: tables.filter((x) => floorStatus(x.id) === 'available').length, icon: CircleCheck, tone: 'text-success' },
         ...['ordering', 'kitchen', 'ready', 'bill'].map((status) => ({ ...summaryStat(status), label: t(`tstat_${status}`), value: boardCounts[status], tone: orderTone[status], icon: { ordering: ClipboardList, kitchen: ChefHat, ready: BellRing, bill: Receipt }[status] })),
         { ...summaryStat('calls'), label: t('stat_calling'), value: calls, alert: calls > 0, icon: ConciergeBell },
