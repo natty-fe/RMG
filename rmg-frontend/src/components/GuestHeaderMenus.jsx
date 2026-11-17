@@ -127,7 +127,7 @@ function WaiterProfile({ staffId, restaurantName, tableLabel, canCall, called, o
         <button type="button" onClick={onClose} aria-label={t('fp_close')} className="absolute right-3 top-3 grid h-9 w-9 cursor-pointer place-items-center rounded-lg text-muted-foreground hover:bg-muted">
           <X size={18} aria-hidden="true" />
         </button>
-        <Avatar staffId={staffId} name={name} size={96} className="mx-auto block" />
+        <Avatar staffId={staffId} name={name} size={160} shape="square" className="mx-auto block shadow-md" />
         <p className="mt-4 text-sm text-muted-foreground">{t('your_waiter')}</p>
         <h2 className="font-display text-2xl font-semibold">{name}</h2>
         <p className="mt-1 text-sm text-muted-foreground">{t('waiter_at')} {restaurantName}</p>

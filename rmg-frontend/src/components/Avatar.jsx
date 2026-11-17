@@ -60,7 +60,7 @@ function Outfit({ role, skin }) {
 }
 
 // A staff member's uploaded photo, or an illustrated portrait in their role's colours and clothes
-export default function Avatar({ staffId, name, size = 40, className = '', profile: profileOverride }) {
+export default function Avatar({ staffId, name, size = 40, className = '', shape = 'circle', profile: profileOverride }) {
   const { profiles } = useStore()
   const gid = useId().replace(/:/g, '')
   const session = getSession()
@@ -71,8 +71,9 @@ export default function Avatar({ staffId, name, size = 40, className = '', profi
     ? profile.photo
     : (session?.id === staffId ? session.photo : null)
   const style = { width: size, height: size }
+  const shapeClass = shape === 'square' ? 'rounded-2xl' : 'rounded-full'
 
-  if (photo) return <img loading="lazy" decoding="async" src={photo} alt={name} style={style} className={`shrink-0 rounded-full object-cover ring-2 ring-white ${className}`} />
+  if (photo) return <img loading="lazy" decoding="async" src={photo} alt={name} style={style} className={`shrink-0 ${shapeClass} object-cover ring-2 ring-white ${className}`} />
 
   const role = profile?.roles?.[0] ?? demoStaffIds.find((s) => s.id === staffId)?.roles[0] ?? 'manager'
   const [c1, c2] = roleBg[role] ?? roleBg.manager
@@ -81,14 +82,14 @@ export default function Avatar({ staffId, name, size = 40, className = '', profi
   const hairStyle = h % 3
 
   return (
-    <svg viewBox="0 0 96 96" style={style} role="img" aria-label={name} className={`shrink-0 rounded-full ring-2 ring-white ${className}`}>
+    <svg viewBox="0 0 96 96" style={style} role="img" aria-label={name} className={`shrink-0 ${shapeClass} ring-2 ring-white ${className}`}>
       <defs>
         <linearGradient id={`${gid}-bg`} x1="0" y1="0" x2="1" y2="1">
           <stop offset="0" stopColor={c1} />
           <stop offset="1" stopColor={c2} />
         </linearGradient>
       </defs>
-      <circle cx="48" cy="48" r="48" fill={`url(#${gid}-bg)`} />
+      {shape === 'square' ? <rect width="96" height="96" fill={`url(#${gid}-bg)`} /> : <circle cx="48" cy="48" r="48" fill={`url(#${gid}-bg)`} />}
       <circle cx="30" cy="22" r="26" fill="#fff" opacity="0.12" />
 
       <Outfit role={role} skin={skin} />
