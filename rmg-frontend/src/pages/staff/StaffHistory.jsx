@@ -63,6 +63,7 @@ export default function StaffHistory() {
           <label className="flex items-center gap-2 text-sm font-semibold">
             {t('hist_period')}
             <select value={days} onChange={(event) => setDays(Number(event.target.value))} className="clay-sm min-h-10 rounded-lg px-3">
+              <option value={1}>{t('rp_today')}</option>
               <option value={0}>{t('hist_yesterday')}</option>
               <option value={3}>{t('hist_3_days')}</option>
               {[7, 30, 90].map((period) => <option key={period} value={period}>{t('hist_days').replace('{n}', String(period))}</option>)}
