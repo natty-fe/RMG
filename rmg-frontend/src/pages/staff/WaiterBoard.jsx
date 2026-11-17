@@ -13,6 +13,14 @@ export const orderPill = {
   bill: 'bg-rose-50 text-rose-700',
   paid: 'bg-emerald-50 text-emerald-800',
 }
+const servicePill = {
+  available: orderPill.free,
+  occupied: orderPill.occupied,
+  attention: 'bg-amber-50 text-amber-700',
+  cleaning: 'bg-stone-100 text-stone-600',
+  out: 'bg-rose-50 text-rose-700',
+}
+const serviceLabel = (status, t) => status === 'available' ? t('tstat_free') : t(`fs_${status}`)
 export const orderTone = { ordering: 'text-sky-600', kitchen: 'text-amber-600', ready: 'text-emerald-600', bill: 'text-rose-600', paid: 'text-emerald-700' }
 export function countKitchenAndReadyOrders(tickets) {
   let kitchen = 0
@@ -94,8 +102,10 @@ export function OrderCards({ tables, info, orders, areaLabel, mine, onOpen, canO
     <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
       {tables.map((x) => {
         const { order, amount, calling, status } = info(x.id)
+        const orderIsFree = order === 'free'
+        const pillLabel = orderIsFree ? serviceLabel(status, t) : t(`tstat_${order}`)
+        const pillTone = orderIsFree ? servicePill[status] : orderPill[order]
         if (!canOpen(x.id)) {
-          const free = status === 'available'
           const owner = ownerName(x.id)
           return (
             <li key={x.id}>
@@ -108,7 +118,7 @@ export function OrderCards({ tables, info, orders, areaLabel, mine, onOpen, canO
                   <span className="block truncate text-[11px] text-muted-foreground">{owner ? `${t('board_served_by')} ${owner}` : t('unassigned')}</span>
                   {calling && <span className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-amber-700"><BellRing size={13} aria-hidden="true" />{t('stat_calling')}</span>}
                 </p>
-                <span className={`shrink-0 rounded-full px-2 py-1 text-[11px] font-medium ${free ? 'bg-success-soft text-success' : 'bg-muted text-muted-foreground'}`}>{t(free ? 'fs_available' : 'fs_occupied')}</span>
+                <span className={`shrink-0 rounded-full px-2 py-1 text-[11px] font-medium ${servicePill[status] ?? servicePill.occupied}`}>{serviceLabel(status, t)}</span>
               </article>
             </li>
           )
@@ -126,7 +136,7 @@ export function OrderCards({ tables, info, orders, areaLabel, mine, onOpen, canO
                   <span className="ml-1.5 text-[11px] text-muted-foreground">{areaLabel(x.area)}</span>
                   {mine(x.id) && <span className="ml-1.5 rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-medium text-foreground">{t('board_mine')}</span>}
                 </p>
-                <span className={`shrink-0 rounded-full px-2 py-1 text-[11px] font-medium ${orderPill[order]}`}>{t(`tstat_${order}`)}</span>
+                <span className={`shrink-0 rounded-full px-2 py-1 text-[11px] font-medium ${pillTone}`}>{pillLabel}</span>
               </div>
               <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
                 {latest ? (
