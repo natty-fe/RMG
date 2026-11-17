@@ -396,6 +396,7 @@ export default {
   staff_wrong: 'ID hojjetaa ykn jechi icciitii dogoggora.',
   staff_credential_help: 'ID hojjetaa ykn jecha icciitii yeroo gabaabaa barbaaddaa? Bulchaa kee gaafadhu. Kuni karaa seensaa hojjetaa jecha icciitii hin haaromsu.',
   manager_email_help: 'Bulchitootaa fi abbootii qabeenyaa qofaf. Imeelii herrega keessaniin seenaa. Hojjettoonni ID hojjetaa fayyadamanii gargaarsaaf bulchaa gaafatu.',
+  manager_slow_load: 'Daashboordiin kun banuuf yeroo barame caalaa fudhataa jira. Walqunnamtii interneetii keessan ilaalaa; fe’amuun itti fufa.',
   staff_manager_signin: 'Bulchaan ykn abbaan qabeenyaa imeeliidhaan seenuu',
   staff_id_signin: 'Hojjetaan IDn seenuu',
   staff_reset_link: 'Jecha icciitii bulchaa/abbaa qabeenyaa irraanfattanii?',

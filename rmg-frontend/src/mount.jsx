@@ -1,10 +1,10 @@
 // First, before anything reads saved data: storage that works on every phone
 import './lib/safe-storage'
-import { lazy, StrictMode, Suspense, useEffect } from 'react'
+import { lazy, StrictMode, Suspense, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, HashRouter, useLocation, useRoutes } from 'react-router-dom'
 import { MotionConfig, MotionGlobalConfig } from 'framer-motion'
-import { LangProvider } from './lib/i18n'
+import { LangProvider, useLang } from './lib/i18n'
 import { StoreProvider } from './lib/store'
 import ErrorBoundary from './components/ErrorBoundary'
 import BackNavigationGuard from './components/BackNavigationGuard'
@@ -55,35 +55,48 @@ if (import.meta.env.PROD && !fileBuild && 'serviceWorker' in navigator) {
 const PRELOAD_RETRY_KEY = 'rmg-preload-retry'
 window.addEventListener('vite:preloadError', (e) => {
   e.preventDefault()
-  let retried = false
   try {
-    retried = sessionStorage.getItem(PRELOAD_RETRY_KEY) === '1'
-    if (!retried) sessionStorage.setItem(PRELOAD_RETRY_KEY, '1')
+    if (sessionStorage.getItem(PRELOAD_RETRY_KEY) === '1') {
+      console.error('RMG: A page module failed to load after one retry.', e.payload)
+      return
+    }
+    sessionStorage.setItem(PRELOAD_RETRY_KEY, '1')
   } catch {
     // If storage is blocked, show the error instead of risking an automatic reload loop.
-    retried = true
-  }
-  if (!retried) {
-    window.location.reload()
+    console.error('RMG: A page module failed to load and retry storage is unavailable.', e.payload)
     return
   }
-  console.error('RMG: A page module failed to load after one retry.', e.payload)
+  window.location.reload()
 })
 
-// While a page's code loads: the same background and header bar as index.html, so nothing flashes
-const shell = (
-  <div className="min-h-dvh bg-background px-5 pb-12" role="status" aria-label="Loading page">
-    <span className="sr-only">Loading page…</span>
-    <div className="-mx-5 h-16 border-b border-primary/15 bg-background/90" />
-    <div className="mx-auto mt-10 max-w-6xl">
-      <div className="grid min-h-[42vh] gap-8 rounded-3xl border border-border bg-card p-6 sm:grid-cols-2 sm:items-center sm:p-12">
-        <div className="space-y-5"><div className="h-4 w-28 rounded bg-muted" /><div className="h-10 max-w-lg rounded bg-muted" /><div className="h-10 max-w-sm rounded bg-muted" /><div className="h-4 max-w-md rounded bg-muted" /><div className="h-12 max-w-sm rounded-xl bg-muted" /></div>
-        <div className="min-h-56 rounded-2xl bg-muted" />
+// Keep the skeleton while a lazy route loads, and explain longer waits on manager dashboards.
+function LoadingShell() {
+  const { pathname } = useLocation()
+  const { t } = useLang()
+  const managerDashboard = /^\/staff\/(apps|manager|owner)$/.test(pathname)
+  const [slow, setSlow] = useState(false)
+  useEffect(() => {
+    setSlow(false)
+    if (!managerDashboard) return undefined
+    const timer = window.setTimeout(() => setSlow(true), 4000)
+    return () => window.clearTimeout(timer)
+  }, [managerDashboard, pathname])
+
+  return (
+    <div className="min-h-dvh bg-background px-5 pb-12" role="status" aria-label="Loading page">
+      <span className="sr-only">Loading page…</span>
+      <div className="-mx-5 h-16 border-b border-primary/15 bg-background/90" />
+      <div className="mx-auto mt-10 max-w-6xl">
+        <div className="grid min-h-[42vh] gap-8 rounded-3xl border border-border bg-card p-6 sm:grid-cols-2 sm:items-center sm:p-12">
+          <div className="space-y-5"><div className="h-4 w-28 rounded bg-muted" /><div className="h-10 max-w-lg rounded bg-muted" /><div className="h-10 max-w-sm rounded bg-muted" /><div className="h-4 max-w-md rounded bg-muted" /><div className="h-12 max-w-sm rounded-xl bg-muted" /></div>
+          <div className="min-h-56 rounded-2xl bg-muted" />
+        </div>
+        <div className="mt-8 grid gap-4 sm:grid-cols-3">{[0, 1, 2].map((item) => <div key={item} className="h-36 rounded-2xl border border-border bg-card p-5"><div className="h-4 w-2/3 rounded bg-muted" /><div className="mt-5 h-3 w-full rounded bg-muted" /><div className="mt-2 h-3 w-4/5 rounded bg-muted" /></div>)}</div>
+        {slow && managerDashboard && <p className="mt-5 rounded-xl border border-border bg-card p-4 text-sm font-medium text-foreground/80" aria-live="polite">{t('manager_slow_load')}</p>}
       </div>
-      <div className="mt-8 grid gap-4 sm:grid-cols-3">{[0, 1, 2].map((item) => <div key={item} className="h-36 rounded-2xl border border-border bg-card p-5"><div className="h-4 w-2/3 rounded bg-muted" /><div className="mt-5 h-3 w-full rounded bg-muted" /><div className="mt-2 h-3 w-4/5 rounded bg-muted" /></div>)}</div>
     </div>
-  </div>
-)
+  )
+}
 
 function RouteErrorBoundary({ children }) {
   const { pathname } = useLocation()
@@ -127,7 +140,7 @@ export function mount(routes) {
               <Router>
                 <BackNavigationGuard />
                 <RouteErrorBoundary>
-                  <Suspense fallback={shell}>
+                  <Suspense fallback={<LoadingShell />}>
                     {/* Mounts together with the first page (same Suspense boundary), after its code has loaded */}
                     <AnimationsOn />
                     {routeContent}
