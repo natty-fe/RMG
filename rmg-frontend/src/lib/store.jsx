@@ -609,7 +609,7 @@ export function StoreProvider({ children }) {
       // The server makes the ticket and bill and takes the ingredients out of stock
       const where = `send:${table.id}:${party ?? 'table'}`
       return serve('/gebeta/order/send', { table: table.id, lines: lines.map(wireLine), key: requestKey(where, lines), party }, { floor: true, stock: true, queue: true }).then((a) => {
-        if (a.error) return { error: a.error }
+        if (a.error) return { error: a.error, diagnostic: a.diagnostic ?? null }
         if (a.missing) return { missing: a.missing }
         clearRequestKey(where)
         update((s) => ({ ...s, drafts: { ...s.drafts, [table.id]: [] } }))
@@ -632,7 +632,7 @@ export function StoreProvider({ children }) {
       const where = `place:${restaurantId}:${table?.id ?? 'takeaway'}`
       const to = table ? atTable(table.id) : { branch: guestScope()?.branch, table: null, visit: null }
       return serve('/gebeta/order/place', { ...to, type, lines: lines.map(wireLine), note: note ?? null, customer: customer ?? null, restaurant: restaurantId, key: requestKey(where, lines), account_token: accountToken ?? null }, { stock: true }).then((a) => {
-        if (a.error) return { error: a.error }
+        if (a.error) return { error: a.error, diagnostic: a.diagnostic ?? null }
         if (a.missing) return { missing: a.missing }
         clearRequestKey(where)
         rememberTicket(a.ticket, a.token)
