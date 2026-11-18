@@ -26,11 +26,12 @@ export const setGuestScope = (next) => (scope = next)
 export const guestScope = () => scope
 
 export class BackendError extends Error {
-  constructor(message, { code, status } = {}) {
+  constructor(message, { code, status, diagnostic } = {}) {
     const normalized = status && (status === 402 || status === 404 || status >= 500) ? httpErrorMessage(status) : message
     super(normalized)
     this.code = code // e.g. 'session_expired', 'access_denied', 'not_found'
     this.status = status
+    this.diagnostic = diagnostic
   }
 }
 
@@ -210,11 +211,21 @@ async function rpc(name, params, retried = false) {
   }
   // Only deliberate application errors use P0001. Other Postgres/PostgREST errors can include
   // SQL, schema details, identifiers, or submitted values, so never show them to the user.
-  if (answer?.code === 'P0001' && answer?.message) {
-    throw new BackendError(answer.message, { code: /^[a-z_]{1,40}$/.test(answer.hint ?? '') ? answer.hint : 'server', status: res.status })
+  const diagnostic = {
+    path: `/rest/v1/rpc/${name}`,
+    status: res.status,
+    code: typeof answer?.code === 'string' ? answer.code.slice(0, 40) : null,
+    message: typeof answer?.message === 'string'
+      ? answer.message.replace(/Bearer\s+[^\s"']+/gi, 'Bearer [redacted]')
+          .replace(/eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/g, '[redacted token]')
+          .replace(/https?:\/\/[^\s"']+/gi, '[redacted URL]').slice(0, 500)
+      : null,
   }
-  if (answer?.message) throw new BackendError('We couldn’t complete that request. Please try again.', { code: 'server', status: res.status })
-  throw new BackendError(httpErrorMessage(res.status), { code: 'server', status: res.status })
+  if (answer?.code === 'P0001' && answer?.message) {
+    throw new BackendError(answer.message, { code: /^[a-z_]{1,40}$/.test(answer.hint ?? '') ? answer.hint : 'server', status: res.status, diagnostic })
+  }
+  if (answer?.message) throw new BackendError('We couldn’t complete that request. Please try again.', { code: 'server', status: res.status, diagnostic })
+  throw new BackendError(httpErrorMessage(res.status), { code: 'server', status: res.status, diagnostic })
 }
 
 // Staff ID + password. Answers the profile, or null for a wrong ID or password (as Odoo did).

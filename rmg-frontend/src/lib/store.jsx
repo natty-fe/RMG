@@ -398,7 +398,7 @@ export function StoreProvider({ children }) {
         return { queued: true }
       }
       if (reportError) setSyncError(e.message)
-      return { error: e.message }
+      return { error: e.message, diagnostic: e.diagnostic ?? null }
     } finally {
       pending.current--
     }

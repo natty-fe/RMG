@@ -1,7 +1,7 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { motion, AnimatePresence, useMotionValue, useTransform } from 'framer-motion'
-import { MessageSquareWarning, ArrowLeft, ArrowRight, Plus, Minus, ShoppingBag, ClipboardList, X, CircleCheck, Clock, ChefHat, AlertTriangle, Utensils, Bell, BellRing, Receipt, Smartphone, Check, Trash2, Search, Info, KeyRound, MapPin, ConciergeBell, QrCode, UserRound, UsersRound, SlidersHorizontal, ChevronDown, Printer } from 'lucide-react'
+import { MessageSquareWarning, ArrowLeft, ArrowRight, Plus, Minus, ShoppingBag, ClipboardList, X, CircleCheck, Clock, ChefHat, AlertTriangle, Utensils, Bell, BellRing, Receipt, Smartphone, Check, Copy, Trash2, Search, Info, KeyRound, MapPin, ConciergeBell, QrCode, UserRound, UsersRound, SlidersHorizontal, ChevronDown, Printer } from 'lucide-react'
 import GuestUpdates from '../components/GuestUpdates'
 import { UpdatesBell } from '../components/GuestHeaderMenus'
 import { LangToggle, Button, StatusBadge, Logo } from '../components/ui'
@@ -220,7 +220,7 @@ const isSimple = (m) => !m.options && !m.upgrades?.length && !(m.recipe ?? []).s
 // One portion as the stock rules need it
 const toPlate = (l) => ({ itemId: l.itemId, optionId: l.optionId, removed: l.removed ?? [], upgradeIds: l.upgradeIds ?? [], qty: l.qty })
 
-function ItemSheet({ item: picked, editing, stock, onClose, canOrder = true, onSubmitDish, submitting = false }) {
+function ItemSheet({ item: picked, editing, stock, onClose, canOrder = true, onSubmitDish, submitting = false, diagnostic = null }) {
   const { t, pick, lang } = useLang()
   const { add, remove, lines } = useCart()
   const { menu, ingredients, tax } = useStore()
@@ -233,6 +233,7 @@ function ItemSheet({ item: picked, editing, stock, onClose, canOrder = true, onS
   const [qty, setQty] = useState(1)
   const [note, setNote] = useState('')
   const [submitError, setSubmitError] = useState('')
+  const [diagnosticCopied, setDiagnosticCopied] = useState(false)
 
   const choiceOut = (c) => Boolean(stock && c.dish && dishOut(menu, stock, c.dish))
   const upgradeOut = (u) => Boolean(stock && u.ing && !inStock(stock, u.ing))
@@ -318,7 +319,34 @@ function ItemSheet({ item: picked, editing, stock, onClose, canOrder = true, onS
               {!submitting && <> · <span className="tabular whitespace-nowrap">{formatETB(guestPrice(unit * qty, tax), lang)}</span></>}
             </Button>
           </div>
-          {submitError && <p role="alert" className="mt-2 text-sm font-semibold text-red-800">{submitError}</p>}
+          {submitError && <div className="mt-2">
+            <p role="alert" className="text-sm font-semibold text-red-800">{submitError}</p>
+            {diagnostic && <button type="button" className="mt-1 inline-flex min-h-10 items-center gap-1.5 text-sm font-semibold text-red-900 underline underline-offset-2" onClick={async () => {
+              const text = JSON.stringify(diagnostic, null, 2)
+              try {
+                if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(text)
+                else {
+                  const field = document.createElement('textarea')
+                  field.value = text
+                  field.setAttribute('readonly', '')
+                  field.style.position = 'fixed'
+                  field.style.opacity = '0'
+                  document.body.appendChild(field)
+                  field.select()
+                  const copied = document.execCommand('copy')
+                  field.remove()
+                  if (!copied) throw new Error('Clipboard unavailable')
+                }
+                setDiagnosticCopied(true)
+                window.setTimeout(() => setDiagnosticCopied(false), 2500)
+              } catch {
+                setDiagnosticCopied(false)
+              }
+            }}>
+              {diagnosticCopied ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}
+              {diagnosticCopied ? 'Copied error details' : 'Copy error details'}
+            </button>}
+          </div>}
         </>
         )}
     >
@@ -1518,6 +1546,7 @@ function RestaurantPage({ scope, onTableAccessState }) {
   const [cartOpen, setCartOpen] = useState(false)
   const [sendingOrder, setSendingOrder] = useState(false)
   const [sendError, setSendError] = useState('')
+  const [sendDiagnostic, setSendDiagnostic] = useState(null)
   const sendingOrderRef = useRef(false)
   const { tickets } = useStore()
   // Orders from this phone that the kitchen hasn't finished with, newest first
@@ -1567,6 +1596,7 @@ function RestaurantPage({ scope, onTableAccessState }) {
     sendingOrderRef.current = true
     setSendingOrder(true)
     setSendError('')
+    setSendDiagnostic(null)
     try {
       const live = lines.filter((line) => !line.gone)
       if (live.length !== lines.length) { setSendError(t('cart_gone_fix')); return t('cart_gone_fix') }
@@ -1580,7 +1610,7 @@ function RestaurantPage({ scope, onTableAccessState }) {
         lines: live.map((line) => toOrderLine(line, ingredients)),
       })
       if (result?.missing) { setSendError(t('order_some_unavailable')); return t('order_some_unavailable') }
-      else if (result?.error) { setSendError(result.error); return result.error }
+      else if (result?.error) { setSendError(result.error); setSendDiagnostic(result.diagnostic ?? null); return result.error }
       else {
         const orderSubtotal = live.reduce((sum, line) => sum + line.unitPrice * line.qty, 0)
         setPlaced({ lines: live, subtotal: orderSubtotal, number: result.ticketId, mode, tableId, createdAt: Date.now() })
@@ -1591,6 +1621,7 @@ function RestaurantPage({ scope, onTableAccessState }) {
     } catch (error) {
       const message = error?.message || t('cart_place_error')
       setSendError(message)
+      setSendDiagnostic(error?.diagnostic ?? null)
       return message
     } finally {
       sendingOrderRef.current = false
@@ -1953,7 +1984,7 @@ function RestaurantPage({ scope, onTableAccessState }) {
         </section>
       </div>}
 
-      <ItemSheet item={selected?.item ?? null} editing={selected?.editing} stock={liveStock} canOrder={canOrder} submitting={sendingOrder} onSubmitDish={isTable ? (draft) => sendOrderLines([...cartLines, draft]) : undefined} onClose={() => setSelected(null)} />
+      <ItemSheet item={selected?.item ?? null} editing={selected?.editing} stock={liveStock} canOrder={canOrder} submitting={sendingOrder} diagnostic={sendDiagnostic} onSubmitDish={isTable ? (draft) => sendOrderLines([...cartLines, draft]) : undefined} onClose={() => setSelected(null)} />
       <AboutDishSheet item={aboutItem} onClose={() => setAboutItem(null)} />
       <RatingDialog open={access.ratingOpen} onClose={access.finishRating} />
       <CartSheet
