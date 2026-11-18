@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowLeft, ArrowRight, Check, Star, ConciergeBell, MapPin, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Star, ConciergeBell, MapPin, X } from 'lucide-react'
 import { Button, LangToggle } from '../components/ui'
 import GuestAccountMenu from '../components/GuestAccountMenu'
 import GuestThemeToggle, { useGuestTheme } from '../components/GuestThemeToggle'
@@ -102,7 +102,6 @@ export function TableConfirm({ tableLabel, restaurantTo, onContinue }) {
       <div className="mt-7 w-full">
         <h1 className="font-display text-xl font-bold sm:text-2xl">{t('table_confirm_title').replace('{table}', tableLabel)}</h1>
         <Button className="table-confirm-action mt-5 w-full" onClick={onContinue}>
-          <Check size={19} strokeWidth={3} aria-hidden="true" />
           <span>{t('table_confirm_action')}</span>
           <ArrowRight size={18} aria-hidden="true" />
         </Button>

@@ -1610,17 +1610,19 @@ html.boot-dark {
 
 .guest-stage .table-confirm-action {
   min-height: 3.75rem;
-  border: 1px solid rgb(255 255 255 / 0.22) !important;
-  box-shadow: 0 4px 0 #102f29, 0 8px 18px rgb(16 47 41 / 0.2) !important;
+  border: 1px solid rgb(16 47 41 / 0.18) !important;
+  border-radius: 0.9rem;
+  background-image: linear-gradient(180deg, rgb(255 255 255 / 0.1), transparent 65%);
+  box-shadow: 0 5px 14px rgb(16 47 41 / 0.16) !important;
   letter-spacing: 0.01em;
 }
 
 .guest-stage .table-confirm-action:hover:not(:disabled) {
-  box-shadow: 0 4px 0 #102f29, 0 10px 22px rgb(16 47 41 / 0.26) !important;
-  filter: brightness(1.06);
+  box-shadow: 0 7px 18px rgb(16 47 41 / 0.2) !important;
+  filter: brightness(1.04);
 }
 
 .guest-stage .table-confirm-action:active:not(:disabled) {
-  transform: translateY(2px) scale(0.99);
-  box-shadow: 0 1px 0 #102f29, 0 3px 8px rgb(16 47 41 / 0.2) !important;
+  transform: translateY(1px) scale(0.99);
+  box-shadow: 0 2px 6px rgb(16 47 41 / 0.18) !important;
 }
