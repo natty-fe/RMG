@@ -89,7 +89,8 @@ function DenseRoot() {
 // Waiters hear about their own tables and active guest work on unassigned tables; managers hear all.
 function useAlerts(session) {
   const { tickets, requests, ingredients, stock, assignments } = useStore()
-  const canServe = session.roles.some((r) => ['waiter', 'manager'].includes(r))
+  const isCashier = session.roles.includes('cashier')
+  const canServe = session.roles.some((r) => ['waiter', 'manager', 'cashier'].includes(r))
   if (!canServe) return { enabled: false, calls: [], ready: [], lowStock: [] }
   const mine = assignments[session.id] ?? []
   const isManager = session.roles.includes('manager')
@@ -97,8 +98,8 @@ function useAlerts(session) {
   const inScope = (tableId) => isManager || mine.includes(tableId) || !assigned.has(tableId)
   return {
     enabled: true,
-    calls: requests.filter((r) => !r.done && inScope(r.tableId)),
-    ready: tickets.filter((x) => x.status === 'ready' && x.tableId && inScope(x.tableId)),
+    calls: requests.filter((r) => !r.done && (isCashier ? r.kind === 'paid' : inScope(r.tableId))),
+    ready: isCashier ? [] : tickets.filter((x) => x.status === 'ready' && x.tableId && inScope(x.tableId)),
     lowStock: isManager
       ? ingredients.filter((i) => ['out', 'low'].includes(stockLevel(stock, i))).map((ingredient) => ({ ingredient, level: stockLevel(stock, ingredient) }))
       : [],
@@ -218,7 +219,7 @@ function AlertsBell({ session }) {
                 <ul className="max-h-80 overflow-auto">
                   {calls.map((c) => (
                     <li key={c.id} className="border-b border-border last:border-0">
-                      <Link to={`/staff/dine-in?table=${c.tableId}`} onClick={() => setOpen(false)} className="flex min-h-14 items-center gap-3 px-4 py-3 text-sm hover:bg-muted">
+                      <Link to={session.roles.includes('cashier') ? '/staff/cashier?filter=awaiting' : `/staff/dine-in?table=${c.tableId}`} onClick={() => setOpen(false)} className="flex min-h-14 items-center gap-3 px-4 py-3 text-sm hover:bg-muted">
                         <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-primary text-white">
                           {c.kind === 'paid' ? <Smartphone size={16} aria-hidden="true" /> : c.kind === 'move' ? <MoveRight size={16} aria-hidden="true" /> : <ConciergeBell size={16} aria-hidden="true" />}
                         </span>
@@ -318,7 +319,7 @@ function CallAlerts({ session }) {
     setShown(fresh)
     // A manager can see waiter calls in the console, but only the assigned waiters
     // should hear the waiter-call alert. A dedicated manager-call event can ring managers.
-    if (session.roles.includes('manager') ? managerCall(fresh) : session.roles.includes('waiter')) {
+    if (session.roles.includes('manager') ? managerCall(fresh) : session.roles.includes('waiter') || session.roles.includes('cashier')) {
       buzz([200, 100, 200])
       ding()
     }
@@ -354,7 +355,7 @@ function CallAlerts({ session }) {
                 <CallText call={shown} />
               </p>
               <Link
-                to={`/staff/dine-in?table=${shown.tableId}`}
+                to={session.roles.includes('cashier') && shown.kind === 'paid' ? '/staff/cashier?filter=awaiting' : `/staff/dine-in?table=${shown.tableId}`}
                 onClick={() => setShown(null)}
                 className="mt-2 inline-flex min-h-11 items-center rounded-xl bg-white px-4 text-sm font-bold text-primary"
               >

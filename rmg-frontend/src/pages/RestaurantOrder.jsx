@@ -1,7 +1,7 @@
 import { memo, useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { motion, AnimatePresence, useMotionValue, useTransform } from 'framer-motion'
-import { MessageSquareWarning, ArrowLeft, ArrowRight, Plus, Minus, ShoppingBag, ClipboardList, X, CircleCheck, Clock, ChefHat, AlertTriangle, Utensils, Bell, BellRing, Receipt, Smartphone, Check, Trash2, Search, Info, KeyRound, MapPin, ConciergeBell, QrCode, UserRound, SlidersHorizontal, ChevronDown, Printer } from 'lucide-react'
+import { MessageSquareWarning, ArrowLeft, ArrowRight, Plus, Minus, ShoppingBag, ClipboardList, X, CircleCheck, Clock, ChefHat, AlertTriangle, Utensils, Bell, BellRing, Receipt, Smartphone, Check, Trash2, Search, Info, KeyRound, MapPin, ConciergeBell, QrCode, UserRound, UsersRound, SlidersHorizontal, ChevronDown, Printer } from 'lucide-react'
 import GuestUpdates from '../components/GuestUpdates'
 import { UpdatesBell } from '../components/GuestHeaderMenus'
 import { LangToggle, Button, StatusBadge, Logo } from '../components/ui'
@@ -709,11 +709,7 @@ function TableBill({ tableId, restaurant, tableLabel, invoiceFormOpen, setInvoic
   const [paymentHistoryOpen, setPaymentHistoryOpen] = useState(false)
   const [mode, setMode] = useState(ownTicketIds.length ? 'items' : 'full')
   const [showAllOrders, setShowAllOrders] = useState(false)
-  const [otherPaymentOptions, setOtherPaymentOptions] = useState(false)
-  const [people, setPeople] = useState(2)
   const [selectedItems, setSelectedItems] = useState([])
-  const [custom, setCustom] = useState('')
-  const [tipConfirmed, setTipConfirmed] = useState(false)
   const [chosen, setProvider] = useState(null)
   const providers = Array.isArray(settings.providers) ? settings.providers.filter((entry) => entry && typeof entry === 'object') : []
   const provider = chosen ?? providers[0]?.id
@@ -766,10 +762,6 @@ function TableBill({ tableId, restaurant, tableLabel, invoiceFormOpen, setInvoic
   // A ticket marked ready is not served yet. Wait until every table ticket is completed.
   const waitingForService = (tickets ?? []).some((ticket) => ticket.tableId === tableId && ['pending', 'accepted', 'preparing', 'ready'].includes(ticket.status))
   const canPay = !waitingForService
-  const typed = Number(custom)
-  const customBad = mode === 'custom' && custom !== '' && (!Number.isFinite(typed) || typed <= 0)
-  const customTipCents = mode === 'custom' && Number.isFinite(typed) ? Math.max(0, toCents(typed) - open) : 0
-  const equalShare = Math.max(0, Math.ceil(due / people) - ownPaymentTotal)
   const splitItems = (bill.items ?? []).filter((item) => !item.fixed)
   const itemTotal = splitItems.reduce((sum, item) => sum + toCents(item.price), 0)
   const selectedItemTotal = splitItems.filter((item) => selectedItems.includes(item.id)).reduce((sum, item) => sum + toCents(item.price), 0)
@@ -777,8 +769,7 @@ function TableBill({ tableId, restaurant, tableLabel, invoiceFormOpen, setInvoic
     ? selectedItemTotal + Math.round((due - itemTotal) * selectedItemTotal / itemTotal)
     : 0
   const itemShare = Math.max(0, itemShareTarget - ownPaymentTotal)
-  const amount = mode === 'full' ? open : mode === 'equal' ? Math.min(open, equalShare) : mode === 'items' ? Math.min(open, itemShare) : toCents(Number.isFinite(typed) ? typed : 0)
-  const partialPayment = amount > 0 && amount < open
+  const amount = mode === 'full' ? open : Math.min(open, itemShare)
   const goodTxn = /^[A-Za-z0-9_-]{4,40}$/.test(txn.trim())
   const firstOrderTime = (tickets ?? [])
     .filter((ticket) => ticket.tableId === tableId && ticket.createdAt)
@@ -976,13 +967,12 @@ function TableBill({ tableId, restaurant, tableLabel, invoiceFormOpen, setInvoic
       ) : (
         <div className="mt-4 space-y-2">
           {settings.guestPay && settings.digital && open > 0 && (
-            <div className="space-y-2">
-              <Button className="w-full" onClick={() => { setMode(ownOrderItems.length ? 'items' : 'full'); setSelectedItems(ownItemIds); setPaying(true) }} aria-expanded={paying}>
-                <Smartphone size={18} aria-hidden="true" /> {t('pay_now')}
-                <span className="ml-auto tabular">{formatETB(fromCents(ownOrderItems.length ? Math.min(open, itemShare) : open), lang)}</span>
-              </Button>
-              <button type="button" className="min-h-10 w-full text-sm font-semibold text-primary underline underline-offset-2" onClick={() => { setOtherPaymentOptions(true); setMode('full'); setPaying(true) }} aria-expanded={paying && otherPaymentOptions}>
-                {t('bill_other_payment_options')}
+            <div className="grid gap-2 sm:grid-cols-2">
+              {ownOrderItems.length > 0 && <button type="button" className="flex min-h-14 items-center justify-between gap-3 rounded-xl border border-primary bg-primary px-4 py-3 text-left font-semibold text-white shadow-sm transition hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2" onClick={() => { setMode('items'); setSelectedItems(ownItemIds); setPaying(true) }} aria-expanded={paying && mode === 'items'}>
+                <span>{t('bill_pay_my_order')}</span><span className="shrink-0 tabular">{formatETB(fromCents(Math.min(open, itemShare)), lang)}</span>
+              </button>}
+              <button type="button" className="flex min-h-14 items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3 text-left font-semibold text-foreground transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2" onClick={() => { setMode('full'); setPaying(true) }} aria-expanded={paying && mode === 'full'}>
+                <span>{t('bill_pay_table')}</span><span className="shrink-0 tabular">{formatETB(fromCents(open), lang)}</span>
               </button>
             </div>
           )}
@@ -991,133 +981,25 @@ function TableBill({ tableId, restaurant, tableLabel, invoiceFormOpen, setInvoic
               className="space-y-3"
               onSubmit={async (e) => {
                 e.preventDefault()
-                if (amount <= 0 || !goodTxn || submitting || (customTipCents > 0 && !tipConfirmed)) return
+                if (amount <= 0 || !goodTxn || submitting) return
                 setSubmitting(true)
-                const answer = await guestPay(tableId, amount, txn.trim(), provider, tipConfirmed)
+                const answer = await guestPay(tableId, amount, txn.trim(), provider, false)
                 setSubmitting(false)
                 // If it was refused the form stays open; the notice at the top says why
                 if (answer?.error) return
                 setPaying(false)
-                setCustom('')
-                setTipConfirmed(false)
                 setTxn('')
               }}
             >
-              <h2 className="font-display text-xl font-bold">{t('bill_payment_title')}</h2>
-              <p className="text-sm leading-5 text-muted-foreground">{t('guest_split_hint')}</p>
-              <button type="button" className="min-h-10 text-sm font-semibold text-primary underline underline-offset-2" onClick={() => setOtherPaymentOptions((value) => { const next = !value; if (!next) setMode(ownOrderItems.length ? 'items' : 'full'); return next })} aria-expanded={otherPaymentOptions}>
-                {otherPaymentOptions ? t('bill_hide_other_payments') : t('bill_other_payment_options')}
-              </button>
-              <fieldset className={`rounded-xl bg-muted p-3 ${otherPaymentOptions ? '' : 'hidden'}`}>
-                <legend className="w-full pb-2 text-sm font-bold">{t('guest_pay_split_title')}</legend>
-                  <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3">
-                    <span className="flex items-center gap-2">
-                      <input type="radio" name="pay-mode" checked={mode === 'full'} onChange={() => { setMode('full'); setTipConfirmed(false) }} className="h-4 w-4 accent-[var(--color-primary)]" />
-                      {t('pay_full')}
-                    </span>
-                    <span className="tabular font-semibold">{formatETB(fromCents(open), lang)}</span>
-                  </label>
-                  <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3">
-                    <span className="flex items-center gap-2">
-                      <input type="radio" name="pay-mode" checked={mode === 'equal'} onChange={() => { setMode('equal'); setTipConfirmed(false) }} className="h-4 w-4 accent-[var(--color-primary)]" />
-                      {t('guest_pay_split_equal')}
-                    </span>
-                    <span className="tabular font-semibold">{formatETB(fromCents(Math.min(open, equalShare)), lang)}</span>
-                  </label>
-                  {mode === 'equal' && (
-                    <div className="ml-6 mt-1">
-                      <div className="flex min-h-11 items-center justify-between gap-3">
-                        <span className="text-sm">{t('guest_split_people')}</span>
-                        <div className="inline-flex items-center rounded-xl bg-card">
-                          <button type="button" aria-label={t('fp_less')} onClick={() => setPeople((n) => Math.max(2, n - 1))} className="grid h-10 w-10 place-items-center"><Minus size={15} /></button>
-                          <span className="tabular w-8 text-center font-bold">{people}</span>
-                          <button type="button" aria-label={t('fp_more')} onClick={() => setPeople((n) => Math.min(20, n + 1))} className="grid h-10 w-10 place-items-center"><Plus size={15} /></button>
-                        </div>
-                      </div>
-                      <p className="text-xs text-muted-foreground">{t('pay_equal_desc')}</p>
-                    </div>
-                  )}
-                  {splitItems.length > 0 && <>
-                    <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3">
-                      <span className="flex items-center gap-2">
-                        <input type="radio" name="pay-mode" checked={mode === 'items'} onChange={() => { setMode('items'); setTipConfirmed(false) }} className="h-4 w-4 accent-[var(--color-primary)]" />
-                        {t('guest_pay_split_items')}
-                      </span>
-                      <span className="tabular font-semibold">{formatETB(fromCents(Math.min(open, itemShare)), lang)}</span>
-                    </label>
-                    {mode === 'items' && (
-                      <div className="ml-6 mt-1 space-y-2">
-                        <p className="text-xs text-muted-foreground">{t('pay_items_desc')}</p>
-                        {splitItems.map((item) => (
-                          <label key={item.id} className="flex min-h-10 cursor-pointer items-center justify-between gap-3 text-sm">
-                            <span className="flex items-center gap-2"><input type="checkbox" checked={selectedItems.includes(item.id)} onChange={() => setSelectedItems((items) => items.includes(item.id) ? items.filter((id) => id !== item.id) : [...items, item.id])} className="h-4 w-4 accent-[var(--color-primary)]" />{pick(item.name)}</span>
-                            <span className="tabular">{formatETB(item.price, lang)}</span>
-                          </label>
-                        ))}
-                      </div>
-                    )}
-                  </>}
-                  <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3">
-                    <span className="flex items-center gap-2">
-                      <input type="radio" name="pay-mode" checked={mode === 'custom'} onChange={() => { setMode('custom'); setTipConfirmed(false) }} className="h-4 w-4 accent-[var(--color-primary)]" />
-                      {t('guest_pay_split_custom')}
-                    </span>
-                    <input
-                      inputMode="decimal"
-                      aria-label={t('pay_amount')}
-                      value={custom}
-                      onFocus={() => { setMode('custom'); setTipConfirmed(false) }}
-                      onChange={(e) => { setCustom(e.target.value.replace(/[^\d.]/g, '')); setTipConfirmed(false) }}
-                      placeholder="0.00"
-                      className="tabular h-11 w-28 clay-sm rounded-lg px-2 text-right font-semibold outline-none focus:border-primary"
-                    />
-                  </label>
-                  {customBad && <p className="mt-1 text-sm font-semibold text-primary">{t('pay_amount_bad')}</p>}
-                  {mode === 'custom' && <p className="mt-1 text-xs text-muted-foreground">{t('guest_tip_note')}</p>}
-                  {customTipCents > 0 && !customBad && <div className="mt-2 rounded-xl border border-success/30 bg-success-soft p-3 text-sm text-success">
-                    <p className="font-bold">{t('tip_for_waiter')}: {formatETB(fromCents(customTipCents), lang)}</p>
-                    <label className="mt-2 flex cursor-pointer items-start gap-2 text-foreground"><input type="checkbox" checked={tipConfirmed} onChange={(e) => setTipConfirmed(e.target.checked)} className="mt-1 h-4 w-4 accent-[var(--color-primary)]" />{t('tip_confirm')}</label>
-                  </div>}
-                  {partialPayment && <p role="status" className="mt-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-900">{t('pay_partial_warning').replace('{amount}', formatETB(fromCents(open - amount), lang))}</p>}
-                  <label className="mt-2 flex min-h-11 items-center justify-between gap-3">
-                    <span>{t('pay_provider')}</span>
-                    <select value={provider} onChange={(e) => setProvider(e.target.value)} className="h-11 clay-sm rounded-lg px-2 font-semibold">
-                      {providers.map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {p.name}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  {account && (
-                    <p className="mt-1 rounded-lg bg-card px-2 py-1.5 text-sm">
-                      {t('pay_to')}: <b className="tabular">{account}</b>
-                    </p>
-                  )}
-                  <label className="mt-1 block">
-                    <span className="block">{t('pay_ref')}</span>
-                    <input
-                      value={txn}
-                      onChange={(e) => setTxn(e.target.value)}
-                      autoComplete="off"
-                      autoCapitalize="characters"
-                      className="tabular mt-1 h-11 w-full clay-sm rounded-lg px-2 font-semibold outline-none focus:border-primary"
-                    />
-                    <span className="mt-1 block text-xs text-muted-foreground">{t('pay_ref_d')}</span>
-                  </label>
-                  <Button type="submit" className="mt-2 w-full" disabled={amount <= 0 || !goodTxn || submitting || (customTipCents > 0 && !tipConfirmed)}>
-                    {t('pay_submit')} · <span className="tabular">{formatETB(fromCents(Math.max(amount, 0)), lang)}</span>
-                  </Button>
-                  <p className="mt-2 text-xs text-muted-foreground">{t('pay_demo_note')}</p>
-              </fieldset>
-              {!otherPaymentOptions && <div className="space-y-3 rounded-xl bg-muted p-3 text-sm">
-                <p className="font-semibold">{ownOrderItems.length ? t('bill_pay_my_order') : t('bill_pay_table')}</p>
-                <p className="text-muted-foreground">{t('bill_payment_cashier_note')}</p>
+              <h2 className="font-display text-xl font-bold">{mode === 'items' ? t('bill_pay_my_order') : t('bill_pay_table')}</h2>
+              <p className="text-sm leading-5 text-muted-foreground">{t('bill_payment_cashier_note')}</p>
+              <div className="flex items-center justify-between rounded-xl bg-muted px-4 py-3 font-semibold"><span>{t('pay_amount')}</span><span className="tabular">{formatETB(fromCents(Math.max(amount, 0)), lang)}</span></div>
+              <div className="space-y-3 rounded-xl bg-muted p-3 text-sm">
                 <label className="block font-semibold">{t('pay_provider')}<select value={provider} onChange={(e) => setProvider(e.target.value)} className="mt-1 h-11 w-full rounded-lg bg-card px-3">{providers.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
                 {account && <p className="rounded-lg bg-card px-3 py-2">{t('pay_to')}: <b className="tabular">{account}</b></p>}
                 <label className="block font-semibold">{t('pay_ref')}<input value={txn} onChange={(e) => setTxn(e.target.value)} autoComplete="off" autoCapitalize="characters" className="mt-1 h-11 w-full rounded-lg bg-card px-3" /><span className="mt-1 block text-xs font-normal text-muted-foreground">{t('pay_ref_d')}</span></label>
-                <Button type="submit" className="w-full" disabled={amount <= 0 || !goodTxn || submitting || (customTipCents > 0 && !tipConfirmed)}>{t('pay_submit')} · <span className="tabular">{formatETB(fromCents(Math.max(amount, 0)), lang)}</span></Button>
-              </div>}
+                <Button type="submit" className="w-full" disabled={amount <= 0 || !goodTxn || submitting}>{submitting ? t('cart_placing') : t('pay_now')} &middot; <span className="tabular">{formatETB(fromCents(Math.max(amount, 0)), lang)}</span></Button>
+              </div>
               <Button type="button" variant="secondary" className="w-full" onClick={() => setPaying(false)}>{t('qr_cancel')}</Button>
             </form>
           </Sheet>
@@ -1841,12 +1723,14 @@ function RestaurantPage({ scope, onTableAccessState }) {
       })).filter((order) => order.lines.length),
     })).filter((category) => category.orders.length)
     return <GuestTableSubpage title={t('my_orders')} restaurant={restaurant} tableLabel={tableLabel} backTo={`${tablePath}${location.search}`} darkTheme={darkTheme} partyCode={access.partyCode} visitEnded={tableVisitEnded} ratingOpen={access.ratingOpen} onFinishRating={access.finishRating}>
-      <div className="guest-order-scope mb-4 inline-flex rounded-2xl border border-border bg-white p-1 shadow-sm" role="group" aria-label={t('guest_orders_scope')}>
+      <div className="guest-order-scope mb-4 grid grid-cols-2 gap-2" role="group" aria-label={t('guest_orders_scope')}>
         {[
-          { id: 'mine', label: t('guest_my_orders') },
-          { id: 'all', label: t('guest_all_table_orders') },
-        ].map((option) => <button key={option.id} type="button" aria-pressed={orderScope === option.id} onClick={() => setOrderScope(option.id)} className={`min-h-10 rounded-xl px-4 text-sm font-semibold transition ${orderScope === option.id ? 'bg-primary text-white shadow-sm' : 'text-muted-foreground hover:bg-muted'}`}>
-          {option.label}
+          { id: 'mine', label: t('guest_my_orders'), desc: t('guest_my_orders_desc'), Icon: UserRound },
+          { id: 'all', label: t('guest_all_table_orders'), desc: t('guest_all_orders_desc'), Icon: UsersRound },
+        ].map(({ id, label, desc, Icon }) => <button key={id} type="button" aria-pressed={orderScope === id} onClick={() => setOrderScope(id)} className={`flex min-h-[4.5rem] items-center gap-3 rounded-2xl border px-3 py-3 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 ${orderScope === id ? 'border-primary bg-primary/10 text-foreground shadow-sm' : 'border-border bg-white text-muted-foreground hover:bg-muted/60'}`}>
+          <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${orderScope === id ? 'bg-primary text-white' : 'bg-muted text-primary'}`}><Icon size={19} aria-hidden="true" /></span>
+          <span className="min-w-0 flex-1"><span className="block text-sm font-bold">{label}</span><span className="mt-0.5 block text-xs leading-4 text-muted-foreground">{desc}</span></span>
+          {orderScope === id && <Check size={17} className="shrink-0 text-primary" aria-hidden="true" />}
         </button>)}
       </div>
       {groupedOrders.length ? <div className="space-y-4">{groupedOrders.map((category) => <section key={category.id} className="rounded-2xl border border-border bg-white p-4" aria-label={category.label}>
