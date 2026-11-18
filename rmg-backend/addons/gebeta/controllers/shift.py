@@ -214,6 +214,10 @@ class GebetaShift(http.Controller):
             'createdAt': int(payment.create_date.timestamp() * 1000) if payment.create_date else None,
             'bill': payment.order_id.gebeta_ref,
             'table': payment.order_id.table_id.name or '',
+            'items': [{
+                **line.gebeta_item(),
+                'qty': line.qty,
+            } for line in payment.order_id.lines.sorted('id')],
             'at': int((payment.confirmed_at or payment.create_date).timestamp() * 1000) if (payment.confirmed_at or payment.create_date) else None,
         } for payment in payments]}
 

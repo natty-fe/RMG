@@ -25,6 +25,7 @@ export default function StaffHistory() {
   const [loading, setLoading] = useState(true)
   const [receiptOpen, setReceiptOpen] = useState(null)
   const [expandedTickets, setExpandedTickets] = useState(() => new Set())
+  const [expandedPayments, setExpandedPayments] = useState(() => new Set())
 
   useEffect(() => {
     let active = true
@@ -162,7 +163,9 @@ export default function StaffHistory() {
           </>
         ) : (
           <ul className="mt-4 divide-y divide-border">
-            {entries.map((payment, index) => (
+            {entries.map((payment, index) => {
+              const expanded = expandedPayments.has(payment.key)
+              return (
               <li key={`${payment.key}-${index}`} className="py-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <span className="flex min-w-0 items-center gap-3">
@@ -180,6 +183,22 @@ export default function StaffHistory() {
                     </span>
                   </span>
                 </div>
+                {(payment.items ?? []).length > 0 && <div className="ml-8 mt-2">
+                  <button type="button" aria-expanded={expanded} onClick={() => setExpandedPayments((current) => {
+                    const next = new Set(current)
+                    if (next.has(payment.key)) next.delete(payment.key)
+                    else next.add(payment.key)
+                    return next
+                  })} className="min-h-9 cursor-pointer rounded-lg px-2 text-xs font-semibold text-primary hover:bg-muted">
+                    {t(expanded ? 'hist_see_less' : 'hist_see_more')}
+                  </button>
+                  {expanded && <ul className="mt-1 divide-y divide-border rounded-lg bg-muted/60 px-3">
+                    {payment.items.map((item, itemIndex) => <li key={`${payment.key}-item-${itemIndex}`} className="flex flex-wrap items-baseline justify-between gap-2 py-2 text-sm">
+                      <span className="text-muted-foreground">{Number(item.qty) || 1}× {pick(item.name)}</span>
+                      <span className="tabular font-semibold">{formatETB(Number(item.price) || 0, lang)}</span>
+                    </li>)}
+                  </ul>}
+                </div>}
                 <div className="ml-8 mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
                   {payment.createdAt && <span><Clock3 size={12} className="mr-1 inline" aria-hidden="true" />{t('hist_payment_recorded')}: {date(payment.createdAt)}</span>}
                   {payment.confirmedAt && <span><CircleCheck size={12} className="mr-1 inline text-success" aria-hidden="true" />{t('hist_payment_confirmed')}: {date(payment.confirmedAt)}</span>}
@@ -202,7 +221,8 @@ export default function StaffHistory() {
                   </div>}
                 </div>}
               </li>
-            ))}
+              )
+            })}
           </ul>
         )}
       </section>
