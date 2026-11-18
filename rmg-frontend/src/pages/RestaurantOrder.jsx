@@ -961,16 +961,25 @@ function TableBill({ tableId, restaurant, tableLabel, invoiceFormOpen, setInvoic
       ) : (
         <div className="mt-4 space-y-2">
           {settings.guestPay && settings.digital && open > 0 && (
-            <div className="grid gap-2 sm:grid-cols-2">
-              <button type="button" disabled={ownOrderItems.length === 0 || itemShare <= 0} className="flex min-h-14 items-center justify-between gap-3 rounded-xl border border-primary bg-primary px-4 py-3 text-left font-semibold text-white shadow-sm transition hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50" onClick={() => { setMode('items'); setSelectedItems(ownItemIds); setPaying(true) }} aria-expanded={paying && mode === 'items'}>
-                <span>{t('bill_pay_my_order')}</span><span className="shrink-0 tabular">{formatETB(fromCents(Math.min(open, itemShare)), lang)}</span>
+            <div className="mx-auto grid w-full max-w-xl grid-cols-2 gap-3">
+              <button type="button" className="flex min-h-20 flex-col items-center justify-center gap-1 rounded-xl border border-primary bg-primary px-3 py-3 text-center text-sm font-bold text-white shadow-sm transition hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2" onClick={() => { setMode('items'); setSelectedItems(ownItemIds); setPaying(true) }} aria-expanded={paying && mode === 'items'}>
+                <span>{t('bill_pay_my_order')}</span><span className="tabular">{formatETB(fromCents(Math.min(open, itemShare)), lang)}</span>
               </button>
-              <button type="button" className="flex min-h-14 items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3 text-left font-semibold text-foreground transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2" onClick={() => { setMode('full'); setPaying(true) }} aria-expanded={paying && mode === 'full'}>
-                <span>{t('bill_pay_table')}</span><span className="shrink-0 tabular">{formatETB(fromCents(open), lang)}</span>
+              <button type="button" className="flex min-h-20 flex-col items-center justify-center gap-1 rounded-xl border border-border bg-card px-3 py-3 text-center text-sm font-bold text-foreground transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2" onClick={() => { setMode('full'); setPaying(true) }} aria-expanded={paying && mode === 'full'}>
+                <span>{t('bill_pay_table')}</span><span className="tabular">{formatETB(fromCents(open), lang)}</span>
               </button>
             </div>
           )}
-          <Sheet open={paying && open > 0} onClose={() => setPaying(false)} label={t('pay_phone')}>
+          <Sheet open={paying && (mode === 'items' || open > 0)} onClose={() => setPaying(false)} label={t('pay_phone')}>
+            {mode === 'items' && (ownOrderItems.length === 0 || itemShare <= 0) ? (
+              <div className="space-y-4">
+                <h2 className="font-display text-xl font-bold">{t('bill_pay_my_order')}</h2>
+                <p className="rounded-xl bg-muted p-4 text-sm text-muted-foreground">
+                  {ownOrderItems.length === 0 ? t('bill_no_personal_orders') : t('bill_personal_no_balance')}
+                </p>
+                <Button type="button" variant="secondary" className="w-full" onClick={() => setPaying(false)}>{t('qr_cancel')}</Button>
+              </div>
+            ) : (
             <form
               className="space-y-3"
               onSubmit={async (e) => {
@@ -996,6 +1005,7 @@ function TableBill({ tableId, restaurant, tableLabel, invoiceFormOpen, setInvoic
               </div>
               <Button type="button" variant="secondary" className="w-full" onClick={() => setPaying(false)}>{t('qr_cancel')}</Button>
             </form>
+            )}
           </Sheet>
         </div>
       )}
