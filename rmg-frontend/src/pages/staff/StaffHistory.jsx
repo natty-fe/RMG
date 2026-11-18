@@ -24,6 +24,7 @@ export default function StaffHistory() {
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
   const [receiptOpen, setReceiptOpen] = useState(null)
+  const [expandedTickets, setExpandedTickets] = useState(() => new Set())
 
   useEffect(() => {
     let active = true
@@ -95,7 +96,7 @@ export default function StaffHistory() {
             </section>}
             {entries.length > 0 && <ul className="mt-4 divide-y divide-border">
               {entries.map((ticket) => {
-              const itemSummary = (ticket.items ?? []).map((item) => `${item.qty ?? 1}× ${pick(item.name)}`).join(', ')
+              const expanded = expandedTickets.has(ticket.id)
               const milestones = [
                 [t('hist_order_sent'), ticket.createdAt],
                 [t('hist_kitchen_accepted'), ticket.acceptedAt],
@@ -110,14 +111,50 @@ export default function StaffHistory() {
                       <ChefHat size={18} className="mt-0.5 shrink-0 text-primary" aria-hidden="true" />
                       <span className="min-w-0">
                         <span className="block font-semibold">{ticket.id}{ticket.table ? ` · ${ticket.table}` : ''}</span>
-                        <span className="block text-sm text-muted-foreground">{itemSummary || ticket.note || t('hist_no_items')}</span>
+                        {(ticket.items ?? []).length > 0 ? (
+                          <span className="mt-1 grid gap-1.5">
+                            {ticket.items.map((item, itemIndex) => {
+                              const quantity = Number(item.qty) || 1
+                              const unitPrice = Number(item.unitPrice ?? item.price)
+                              const itemName = pick(item.name) || t('hist_no_items')
+                              const options = [item.option && pick(item.option), ...(item.extras ?? []).map((extra) => pick(extra.name))].filter(Boolean)
+                              return (
+                                <span key={`${ticket.id}-item-${itemIndex}`} className="flex flex-wrap items-baseline justify-between gap-x-3 text-sm">
+                                  <span className="min-w-0 text-muted-foreground">{quantity}× {itemName}{options.length > 0 ? ` · ${options.join(', ')}` : ''}</span>
+                                  <span className="shrink-0 tabular font-semibold text-foreground">{Number.isFinite(unitPrice) ? formatETB(unitPrice * quantity, lang) : '—'}</span>
+                                </span>
+                              )
+                            })}
+                          </span>
+                        ) : <span className="block text-sm text-muted-foreground">{ticket.note || t('hist_no_items')}</span>}
                       </span>
                     </div>
-                    <span className="rounded-full bg-muted px-2.5 py-1 text-xs font-semibold">{statusLabel(ticket.status)}</span>
+                    <div className="flex shrink-0 items-center gap-2">
+                      <span className="rounded-full bg-muted px-2.5 py-1 text-xs font-semibold">{statusLabel(ticket.status)}</span>
+                      <button
+                        type="button"
+                        aria-expanded={expanded}
+                        onClick={() => setExpandedTickets((current) => {
+                          const next = new Set(current)
+                          if (next.has(ticket.id)) next.delete(ticket.id)
+                          else next.add(ticket.id)
+                          return next
+                        })}
+                        className="min-h-9 cursor-pointer rounded-lg px-2 text-xs font-semibold text-primary hover:bg-muted"
+                      >
+                        {t(expanded ? 'hist_see_less' : 'hist_see_more')}
+                      </button>
+                    </div>
                   </div>
-                  <ol className="ml-8 mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-                    {milestones.map(([label, value]) => <li key={label}><span className="font-semibold text-foreground">{label}:</span> {date(value)}</li>)}
-                  </ol>
+                  {expanded && <div className="ml-8 mt-2 space-y-2">
+                    {ticket.note && <p className="text-sm text-muted-foreground">{ticket.note}</p>}
+                    {(ticket.items ?? []).some((item) => item.note) && <ul className="space-y-1 text-xs text-muted-foreground">
+                      {ticket.items.filter((item) => item.note).map((item, itemIndex) => <li key={`${ticket.id}-note-${itemIndex}`}>{pick(item.name)}: {item.note}</li>)}
+                    </ul>}
+                    <ol className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                      {milestones.map(([label, value]) => <li key={label}><span className="font-semibold text-foreground">{label}:</span> {date(value)}</li>)}
+                    </ol>
+                  </div>}
                 </li>
               )
               })}
