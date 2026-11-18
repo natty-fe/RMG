@@ -80,7 +80,7 @@ function BoardHeader({ title, stats, actions, children, sticky }) {
           <h1 className="text-xl font-semibold tracking-tight text-foreground">{title}</h1>
         </div>
         {/* The page's own buttons: beside the title, or on their own row on phones */}
-        {children && <div className="order-last flex w-full flex-wrap gap-2 sm:order-none sm:w-auto">{children}</div>}
+        {children && <div className="order-last flex w-full flex-wrap justify-end gap-2 sm:order-none sm:w-auto">{children}</div>}
         <div className="flex shrink-0 items-center gap-1">{actions}</div>
       </div>
       {stats.length > 0 && (
