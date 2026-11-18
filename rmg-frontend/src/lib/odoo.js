@@ -41,7 +41,7 @@ function httpErrorMessage(status) {
     401: 'Sign-in required (401). Please sign in again to continue.',
     402: 'Payment required (402). Complete the payment or contact support.',
     403: 'Access denied (403). Your account can’t perform this action.',
-    404: 'Not found (404). The requested page or item may have moved or been removed.',
+    404: 'Ordering is temporarily unavailable. Please try again or ask your waiter for help.',
     408: 'Request timed out (408). Check your connection and try again.',
     409: 'Conflict (409). Refresh the page and try again.',
     429: 'Too many requests (429). Wait a moment, then try again.',
