@@ -131,7 +131,7 @@ declare
   b public.bills;
   v_scope bigint := coalesce(
     nullif(current_setting('gebeta.visit_id', true), '')::bigint,
-    (select v.id from public.visits v where v.table_id = p_table and v.ended_at is null and v.party_label is null order by v.id limit 1)
+    (select v.id from public.visits v where v.table_id = p_table.id and v.ended_at is null and v.party_label is null order by v.id limit 1)
   );
 begin
   insert into public.bills (branch_id, number, type, table_id, visit_id, waiter_id)
