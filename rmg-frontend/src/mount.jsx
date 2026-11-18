@@ -8,6 +8,8 @@ import { LangProvider, useLang } from './lib/i18n'
 import { StoreProvider } from './lib/store'
 import ErrorBoundary from './components/ErrorBoundary'
 import BackNavigationGuard from './components/BackNavigationGuard'
+import { dockFor } from './lib/roles'
+import { getSession } from './lib/session'
 import './lib/prefs'
 import './index.css'
 
@@ -119,6 +121,82 @@ function RouteDocumentTitle() {
   return null
 }
 
+// Let mobile guests and staff move between the same everyday pages shown in their bottom dock.
+// Horizontal controls, form fields, and photo/category scrollers keep their own gestures.
+function SwipePageNavigation() {
+  const location = useLocation()
+  const navigate = useNavigate()
+
+  useEffect(() => {
+    let start = null
+    const onTouchStart = (event) => {
+      const target = event.target
+      if (target.closest?.('button, a, input, textarea, select, [contenteditable="true"], [data-swipe-ignore]')) {
+        start = null
+        return
+      }
+      let node = target
+      while (node && node !== document.body) {
+        const style = window.getComputedStyle(node)
+        if (node.scrollWidth > node.clientWidth + 8 && /(auto|scroll)/.test(style.overflowX)) {
+          start = null
+          return
+        }
+        node = node.parentElement
+      }
+      const touch = event.touches[0]
+      start = { x: touch.clientX, y: touch.clientY, at: Date.now() }
+    }
+
+    const onTouchEnd = (event) => {
+      if (!start) return
+      const origin = start
+      start = null
+      const touch = event.changedTouches[0]
+      const dx = touch.clientX - origin.x
+      const dy = touch.clientY - origin.y
+      if (Math.abs(dx) < 75 || Math.abs(dy) > 55 || Date.now() - origin.at > 700) return
+
+      const session = location.pathname.startsWith('/staff/') ? getSession() : null
+      let items = []
+      let index = -1
+      if (session) {
+        items = dockFor(session)
+        const params = new URLSearchParams(location.search)
+        index = items.findIndex((item) => item.match
+          ? item.match(location.pathname, params)
+          : location.pathname === item.to.split('?')[0])
+      } else {
+        const match = location.pathname.match(/^(\/order\/[^/]+\/[^/]+)(?:\/(orders|bill|waiter))?$/)
+        if (!match) return
+        const [, base, page] = match
+        items = [
+          { to: base },
+          { to: `${base}/orders` },
+          { to: `${base}/bill` },
+          { to: `${base}/waiter` },
+        ]
+        index = page === 'orders' ? 1 : page === 'bill' ? 2 : page === 'waiter' ? 3 : 0
+      }
+      if (index < 0 || items.length < 2) return
+      const next = Math.max(0, Math.min(items.length - 1, index + (dx < 0 ? 1 : -1)))
+      if (next !== index) {
+        const destination = items[next].to
+        navigate(`${destination}${destination.includes('?') ? '' : location.search}`)
+      }
+    }
+
+    window.addEventListener('touchstart', onTouchStart, { passive: true })
+    window.addEventListener('touchend', onTouchEnd, { passive: true })
+    return () => {
+      window.removeEventListener('touchstart', onTouchStart)
+      window.removeEventListener('touchend', onTouchEnd)
+    }
+  }, [location.pathname, location.search, navigate])
+
+  return null
+}
+
 // When a page first replaces the loading skeleton it appears at once, without fading in: a fade
 // right after the skeleton reads as a blink. Entrance animations come back once the first page is
 // on screen, so scrolling and later navigation still animate.
@@ -156,6 +234,7 @@ export function mount(routes) {
               <Router>
                 <RouteDocumentTitle />
                 <BackNavigationGuard />
+                <SwipePageNavigation />
                 <RouteErrorBoundary>
                   <Suspense fallback={<LoadingShell />}>
                     {/* Mounts together with the first page (same Suspense boundary), after its code has loaded */}
