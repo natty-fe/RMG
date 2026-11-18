@@ -702,12 +702,14 @@ function useNow(on) {
 }
 
 // The table's running bill on the guest's phone: call the waiter, or pay digitally for the waiter to confirm
-function TableBill({ tableId, restaurant, tableLabel, invoiceFormOpen, setInvoiceFormOpen }) {
+function TableBill({ tableId, restaurant, tableLabel, invoiceFormOpen, setInvoiceFormOpen, ownTicketIds = [] }) {
   const { t, lang, pick } = useLang()
   const { billFor, guestPay, guestPayCancel, requestTaxInvoice, settings, tax, tickets, menu } = useStore()
   const [paying, setPaying] = useState(false)
   const [paymentHistoryOpen, setPaymentHistoryOpen] = useState(false)
-  const [mode, setMode] = useState('full')
+  const [mode, setMode] = useState(ownTicketIds.length ? 'items' : 'full')
+  const [showAllOrders, setShowAllOrders] = useState(false)
+  const [otherPaymentOptions, setOtherPaymentOptions] = useState(false)
   const [people, setPeople] = useState(2)
   const [selectedItems, setSelectedItems] = useState([])
   const [custom, setCustom] = useState('')
@@ -722,15 +724,25 @@ function TableBill({ tableId, restaurant, tableLabel, invoiceFormOpen, setInvoic
   const [invoiceError, setInvoiceError] = useState('')
   const [invoiceBuyer, setInvoiceBuyer] = useState({ name: '', address: '', tin: '', vatRegistrationNumber: '' })
   const currentBill = billFor(tableId)
+  const currentItems = Array.isArray(currentBill?.items) ? currentBill.items.filter((item) => item && typeof item === 'object') : []
+  const ownOrderItems = currentItems.filter((item) => ownTicketIds.some((ticketId) => String(item.id ?? '').startsWith(`${ticketId}-`)))
+  const ownItemIds = ownOrderItems.map((item) => item.id).filter(Boolean)
+  useEffect(() => {
+    setSelectedItems(ownItemIds)
+    if (ownItemIds.length) setMode('items')
+  }, [currentBill?.id, ownItemIds.join('|')])
   if (!currentBill) return null
   const bill = {
     ...currentBill,
-    items: Array.isArray(currentBill.items) ? currentBill.items.filter((item) => item && typeof item === 'object') : [],
+    items: currentItems,
     payments: Array.isArray(currentBill.payments) ? currentBill.payments.filter((payment) => payment && typeof payment === 'object') : [],
   }
 
+  const visibleBillItems = showAllOrders ? bill.items : ownOrderItems
+  const visibleBill = showAllOrders ? bill : { ...bill, items: visibleBillItems, tax: null }
+
   const due = billDue(bill)
-  const breakdown = billTax(bill, tax)
+  const breakdown = billTax(visibleBill, tax)
   const paid = confirmedPaid(bill)
   const pending = pendingPaid(bill)
   const paymentHistory = bill.payments ?? []
@@ -742,10 +754,15 @@ function TableBill({ tableId, restaurant, tableLabel, invoiceFormOpen, setInvoic
     ),
   )
   const open = due - paid - pending
+  const visibleDue = showAllOrders ? due : billDue(visibleBill)
   const ownPaymentRefs = myPayments()
   const ownPaymentTotal = (bill.payments ?? [])
     .filter((p) => p.payer === 'guest' && ownPaymentRefs.includes(p.ref) && ['initiated', 'confirmed'].includes(p.status))
     .reduce((sum, p) => sum + p.amount - (p.tip ?? 0), 0)
+  const ownConfirmedPaymentTotal = (bill.payments ?? [])
+    .filter((p) => p.payer === 'guest' && ownPaymentRefs.includes(p.ref) && p.status === 'confirmed')
+    .reduce((sum, p) => sum + p.amount - (p.tip ?? 0), 0)
+  const visiblePaid = showAllOrders ? paid : Math.min(visibleDue, ownConfirmedPaymentTotal)
   // A ticket marked ready is not served yet. Wait until every table ticket is completed.
   const waitingForService = (tickets ?? []).some((ticket) => ticket.tableId === tableId && ['pending', 'accepted', 'preparing', 'ready'].includes(ticket.status))
   const canPay = !waitingForService
@@ -809,9 +826,9 @@ function TableBill({ tableId, restaurant, tableLabel, invoiceFormOpen, setInvoic
     { id: 'food', label: t('menu_foods') },
     { id: 'beverages', label: t('menu_drinks') },
     { id: 'hot-drinks', label: t('guest_orders_hot_drinks') },
-  ].map((category) => ({ ...category, items: (bill.items ?? []).map((item, index) => ({ item, index })).filter(({ item }) => categoryForBillItem(item) === category.id) })).filter((category) => category.items.length)
+  ].map((category) => ({ ...category, items: visibleBillItems.map((item, index) => ({ item, index })).filter(({ item }) => categoryForBillItem(item) === category.id) })).filter((category) => category.items.length)
   const taxAmount = Number(breakdown.tax ?? breakdown.vat ?? bill.tax?.tax ?? 0)
-  const subtotal = Number(breakdown.net ?? fromCents(due))
+  const subtotal = Number(breakdown.net ?? fromCents(visibleDue))
   const taxRate = Number(tax?.taxRate ?? tax?.vatRate ?? 15)
   const settled = due - paid === 0
   const buyer = bill.invoiceBuyer ?? bill.receipt?.data?.buyer
@@ -837,10 +854,19 @@ function TableBill({ tableId, restaurant, tableLabel, invoiceFormOpen, setInvoic
         </div>
 
         <div className="px-5 py-4">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2" role="group" aria-label={t('bill_order_scope')}>
+            <div>
+              <h3 className="font-bold">{showAllOrders ? t('bill_all_orders') : t('bill_my_orders')}</h3>
+              {!showAllOrders && ownOrderItems.length === 0 && <p className="mt-1 text-sm text-muted-foreground">{t('bill_no_personal_orders')}</p>}
+            </div>
+            <button type="button" aria-pressed={showAllOrders} onClick={() => setShowAllOrders((value) => !value)} className="min-h-10 rounded-xl border border-border px-3 text-sm font-semibold text-primary hover:bg-muted">
+              {showAllOrders ? t('bill_show_my_orders') : t('bill_show_all_orders')}
+            </button>
+          </div>
           <div className="mb-3 grid grid-cols-[minmax(0,1fr)_3.5rem_auto] gap-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
             <span>{t('menu_dish')}</span><span className="text-center">Qty</span><span className="text-right">{t('c_due')}</span>
           </div>
-          <div className="space-y-4">
+          {visibleBillItems.length ? <div className="space-y-4">
             {billItemGroups.map((group) => <section key={group.id} aria-label={group.label}>
               <h3 className="mb-1 flex items-center justify-between rounded-lg bg-muted/60 px-3 py-2 text-xs font-bold uppercase tracking-wide text-muted-foreground"><span>{group.label}</span><span className="tabular">{group.items.length}</span></h3>
               <ul className="divide-y divide-dashed divide-border">
@@ -856,14 +882,14 @@ function TableBill({ tableId, restaurant, tableLabel, invoiceFormOpen, setInvoic
                 })}
               </ul>
             </section>)}
-          </div>
+          </div> : <p className="rounded-xl bg-muted p-4 text-sm text-muted-foreground">{t('bill_no_personal_orders')}</p>}
           <dl className="mt-4 space-y-2 border-t border-dashed border-border pt-4 text-sm">
             <div className="flex justify-between gap-3"><dt className="text-muted-foreground">{t('vat_net')}</dt><dd className="tabular">{formatETB(subtotal, lang)}</dd></div>
             {taxAmount > 0 && <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Tax ({taxRate}%){tax?.pricesIncludeVat ? <> &middot; {t('vat_included')}</> : ''}</dt><dd className="tabular">{formatETB(taxAmount, lang)}</dd></div>}
             {Number(breakdown.service) > 0 && <div className="flex justify-between gap-3"><dt className="text-muted-foreground">{t('vat_service')} ({tax?.serviceCharge}%)</dt><dd className="tabular">{formatETB(breakdown.service, lang)}</dd></div>}
-            <div className="flex justify-between gap-3 border-t border-border pt-3 text-base font-bold"><dt>{t('vat_after')}</dt><dd className="tabular">{formatETB(fromCents(due), lang)}</dd></div>
-            {paid > 0 && <div className="flex justify-between gap-3 text-success"><dt>{t('c_paid')}</dt><dd className="tabular">− {formatETB(fromCents(paid), lang)}</dd></div>}
-            <div className="flex justify-between gap-3 rounded-xl bg-muted px-3 py-3 text-base font-bold"><dt>{t('c_remaining')}</dt><dd className="tabular text-primary">{formatETB(fromCents(due - paid), lang)}</dd></div>
+            <div className="flex justify-between gap-3 border-t border-border pt-3 text-base font-bold"><dt>{t('vat_after')}</dt><dd className="tabular">{formatETB(fromCents(visibleDue), lang)}</dd></div>
+            {visiblePaid > 0 && <div className="flex justify-between gap-3 text-success"><dt>{t('c_paid')}</dt><dd className="tabular">− {formatETB(fromCents(visiblePaid), lang)}</dd></div>}
+            <div className="flex justify-between gap-3 rounded-xl bg-muted px-3 py-3 text-base font-bold"><dt>{t('c_remaining')}</dt><dd className="tabular text-primary">{formatETB(fromCents(visibleDue - visiblePaid), lang)}</dd></div>
           </dl>
         </div>
       </article>
@@ -951,12 +977,13 @@ function TableBill({ tableId, restaurant, tableLabel, invoiceFormOpen, setInvoic
         <div className="mt-4 space-y-2">
           {settings.guestPay && settings.digital && open > 0 && (
             <div className="space-y-2">
-              <Button variant="secondary" className="w-full" onClick={() => { setMode('full'); setPaying(true) }} aria-expanded={paying}>
-                <Smartphone size={18} aria-hidden="true" /> {t('pay_phone')}
+              <Button className="w-full" onClick={() => { setMode(ownOrderItems.length ? 'items' : 'full'); setSelectedItems(ownItemIds); setPaying(true) }} aria-expanded={paying}>
+                <Smartphone size={18} aria-hidden="true" /> {t('pay_now')}
+                <span className="ml-auto tabular">{formatETB(fromCents(ownOrderItems.length ? Math.min(open, itemShare) : open), lang)}</span>
               </Button>
-              <Button variant="ghost" className="w-full border border-border" onClick={() => { setMode('equal'); setPaying(true) }} aria-expanded={paying}>
-                <UserRound size={18} aria-hidden="true" /> {t('guest_pay_split_equal')}
-              </Button>
+              <button type="button" className="min-h-10 w-full text-sm font-semibold text-primary underline underline-offset-2" onClick={() => { setOtherPaymentOptions(true); setMode('full'); setPaying(true) }} aria-expanded={paying && otherPaymentOptions}>
+                {t('bill_other_payment_options')}
+              </button>
             </div>
           )}
           <Sheet open={paying && open > 0} onClose={() => setPaying(false)} label={t('pay_phone')}>
@@ -976,9 +1003,12 @@ function TableBill({ tableId, restaurant, tableLabel, invoiceFormOpen, setInvoic
                 setTxn('')
               }}
             >
-              <h2 className="font-display text-xl font-bold">{t('pay_phone')}</h2>
+              <h2 className="font-display text-xl font-bold">{t('bill_payment_title')}</h2>
               <p className="text-sm leading-5 text-muted-foreground">{t('guest_split_hint')}</p>
-              <fieldset className="rounded-xl bg-muted p-3">
+              <button type="button" className="min-h-10 text-sm font-semibold text-primary underline underline-offset-2" onClick={() => setOtherPaymentOptions((value) => { const next = !value; if (!next) setMode(ownOrderItems.length ? 'items' : 'full'); return next })} aria-expanded={otherPaymentOptions}>
+                {otherPaymentOptions ? t('bill_hide_other_payments') : t('bill_other_payment_options')}
+              </button>
+              <fieldset className={`rounded-xl bg-muted p-3 ${otherPaymentOptions ? '' : 'hidden'}`}>
                 <legend className="w-full pb-2 text-sm font-bold">{t('guest_pay_split_title')}</legend>
                   <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3">
                     <span className="flex items-center gap-2">
@@ -1080,6 +1110,14 @@ function TableBill({ tableId, restaurant, tableLabel, invoiceFormOpen, setInvoic
                   </Button>
                   <p className="mt-2 text-xs text-muted-foreground">{t('pay_demo_note')}</p>
               </fieldset>
+              {!otherPaymentOptions && <div className="space-y-3 rounded-xl bg-muted p-3 text-sm">
+                <p className="font-semibold">{ownOrderItems.length ? t('bill_pay_my_order') : t('bill_pay_table')}</p>
+                <p className="text-muted-foreground">{t('bill_payment_cashier_note')}</p>
+                <label className="block font-semibold">{t('pay_provider')}<select value={provider} onChange={(e) => setProvider(e.target.value)} className="mt-1 h-11 w-full rounded-lg bg-card px-3">{providers.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+                {account && <p className="rounded-lg bg-card px-3 py-2">{t('pay_to')}: <b className="tabular">{account}</b></p>}
+                <label className="block font-semibold">{t('pay_ref')}<input value={txn} onChange={(e) => setTxn(e.target.value)} autoComplete="off" autoCapitalize="characters" className="mt-1 h-11 w-full rounded-lg bg-card px-3" /><span className="mt-1 block text-xs font-normal text-muted-foreground">{t('pay_ref_d')}</span></label>
+                <Button type="submit" className="w-full" disabled={amount <= 0 || !goodTxn || submitting || (customTipCents > 0 && !tipConfirmed)}>{t('pay_submit')} · <span className="tabular">{formatETB(fromCents(Math.max(amount, 0)), lang)}</span></Button>
+              </div>}
               <Button type="button" variant="secondary" className="w-full" onClick={() => setPaying(false)}>{t('qr_cancel')}</Button>
             </form>
           </Sheet>
@@ -1567,7 +1605,7 @@ function RestaurantPage({ scope, onTableAccessState }) {
   // Orders are only available to guests who arrived through a table QR code.
   const mode = 'dinein'
   const [cat, setCat] = useState('all')
-  const [orderCategory, setOrderCategory] = useState('all')
+  const [orderScope, setOrderScope] = useState('mine')
   const [menuQuery, setMenuQuery] = useState('')
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [returnNotice, setReturnNotice] = useState(false)
@@ -1788,31 +1826,36 @@ function RestaurantPage({ scope, onTableAccessState }) {
       return 'food'
     }
     const orderCategories = [
-      { id: 'all', label: t('menu_all') },
       { id: 'food', label: t('menu_foods') },
       { id: 'beverages', label: t('menu_drinks') },
       { id: 'hot-drinks', label: t('guest_orders_hot_drinks') },
     ]
-    const countCategory = (category) => tableOrderRows.reduce((total, order) => total + order.lines.reduce((count, line) => count + (category === 'all' || categoryForOrderLine(line) === category ? Number(line.qty) || 1 : 0), 0), 0)
-    const visibleOrderRows = orderCategory === 'all'
-      ? [...tableOrderRows].reverse()
-      : [...tableOrderRows].reverse().map((order) => ({ ...order, lines: order.lines.filter((line) => categoryForOrderLine(line) === orderCategory) })).filter((order) => order.lines.length)
+    const scopedOrders = [...tableOrderRows]
+      .filter((order) => orderScope === 'all' || order.isMine)
+      .reverse()
+    const groupedOrders = orderCategories.map((category) => ({
+      ...category,
+      orders: scopedOrders.map((order) => ({
+        ...order,
+        lines: order.lines.filter((line) => categoryForOrderLine(line) === category.id),
+      })).filter((order) => order.lines.length),
+    })).filter((category) => category.orders.length)
     return <GuestTableSubpage title={t('my_orders')} restaurant={restaurant} tableLabel={tableLabel} backTo={`${tablePath}${location.search}`} darkTheme={darkTheme} partyCode={access.partyCode} visitEnded={tableVisitEnded} ratingOpen={access.ratingOpen} onFinishRating={access.finishRating}>
-      <div className="guest-order-categories mb-4 rounded-2xl border border-border bg-white p-3 shadow-sm">
-        <p className="mb-2 px-1 text-sm font-bold text-foreground">{t('guest_orders_filter')}</p>
-        <div role="group" aria-label={t('guest_orders_filter')} className="flex gap-2 overflow-x-auto pb-1">
-          {orderCategories.map((category) => {
-            const count = countCategory(category.id)
-            return <button key={category.id} type="button" aria-pressed={orderCategory === category.id} onClick={() => setOrderCategory(category.id)} className={`inline-flex min-h-10 shrink-0 items-center gap-2 rounded-full border px-3 text-sm font-semibold transition ${orderCategory === category.id ? 'border-primary bg-primary text-white shadow-sm' : 'border-border bg-muted/60 text-foreground hover:bg-muted'}`}>
-              {category.label}<span className={`tabular rounded-full px-1.5 py-0.5 text-xs ${orderCategory === category.id ? 'bg-white/20 text-white' : 'bg-white text-muted-foreground'}`}>{count}</span>
-            </button>
-          })}
-        </div>
+      <div className="guest-order-scope mb-4 inline-flex rounded-2xl border border-border bg-white p-1 shadow-sm" role="group" aria-label={t('guest_orders_scope')}>
+        {[
+          { id: 'mine', label: t('guest_my_orders') },
+          { id: 'all', label: t('guest_all_table_orders') },
+        ].map((option) => <button key={option.id} type="button" aria-pressed={orderScope === option.id} onClick={() => setOrderScope(option.id)} className={`min-h-10 rounded-xl px-4 text-sm font-semibold transition ${orderScope === option.id ? 'bg-primary text-white shadow-sm' : 'text-muted-foreground hover:bg-muted'}`}>
+          {option.label}
+        </button>)}
       </div>
-      {visibleOrderRows.length ? <ul className="space-y-3">{visibleOrderRows.map((order, orderIndex) => {
+      {groupedOrders.length ? <div className="space-y-4">{groupedOrders.map((category) => <section key={category.id} className="rounded-2xl border border-border bg-white p-4" aria-label={category.label}>
+        <h2 className="mb-2 flex items-center justify-between border-b border-border pb-3 font-bold"><span>{category.label}</span><span className="rounded-full bg-muted px-2 py-0.5 text-xs tabular text-muted-foreground">{category.orders.reduce((count, order) => count + order.lines.reduce((sum, line) => sum + (Number(line.qty) || 1), 0), 0)}</span></h2>
+        <ul className="divide-y divide-border">{category.orders.map((order, orderIndex) => {
         const ticket = order.ticket ?? tickets.find((item) => item.id === order.number)
+        const orderSubtotal = order.lines.reduce((sum, line) => sum + (Number(line.unitPrice) || 0) * (Number(line.qty) || 1), 0)
         const canCancel = order.isMine && ticket?.status === 'pending' && settings.cancelMinutes > 0 && now - (ticket.createdAt ?? order.createdAt ?? now) < settings.cancelMinutes * 60000
-        return <li key={order.number} className="rounded-2xl border border-border bg-white p-4">
+        return <li key={`${order.number}-${category.id}`} className="py-4 first:pt-1 last:pb-1">
           <div className="flex items-center justify-between gap-3"><h2 className="font-bold">{order.isMine ? t('my_order') : t('menu_table')} {order.number}</h2><StatusBadge status={ticket?.status ?? order.status ?? 'pending'} /></div>
           {ticket?.acceptedBy?.name ? <div className="mt-3 flex items-center gap-2 rounded-xl bg-muted/60 px-3 py-2"><Avatar staffId={ticket.acceptedBy.id} name={ticket.acceptedBy.name} profile={ticket.acceptedBy} size={34} /><span className="min-w-0 text-sm text-muted-foreground"><span className="mr-1">{t('k_assigned_to')}</span><span className="font-semibold text-foreground">{ticket.acceptedBy.name}</span></span></div> : ticket?.status === 'pending' && <p className="mt-3 rounded-xl bg-muted/60 px-3 py-2 text-sm text-muted-foreground">{t('k_waiting_assignment')}</p>}
           <ul className="mt-3 space-y-3">{order.lines.map((line, index) => {
@@ -1827,7 +1870,7 @@ function RestaurantPage({ scope, onTableAccessState }) {
               </div>
             </li>
           })}</ul>
-          {order.isMine && order.subtotal != null && <p className="mt-3 border-t border-border pt-3 text-right font-bold">{formatETB(guestPrice(order.subtotal, tax), lang)}</p>}
+          {orderSubtotal > 0 && <p className="mt-3 border-t border-border pt-3 text-right font-bold">{formatETB(guestPrice(orderSubtotal, tax), lang)}</p>}
           {canCancel && (cancelConfirm === order.number ? <div className="mt-3 flex items-center justify-end gap-2">
             <Button size="sm" variant="secondary" onClick={() => { setCancelConfirm(null); setCancelError('') }}>{t('action_cancel')}</Button>
             <Button size="sm" variant="danger-solid" onClick={async () => {
@@ -1838,7 +1881,8 @@ function RestaurantPage({ scope, onTableAccessState }) {
           </div> : <button className="mt-3 min-h-9 cursor-pointer text-sm font-semibold text-red-700" onClick={() => { setCancelConfirm(order.number); setCancelError('') }}>{t('cancel_order')}</button>)}
           {cancelConfirm === order.number && cancelError && <p role="alert" className="mt-1 text-sm font-semibold text-red-800">{cancelError}</p>}
         </li>
-      })}</ul> : <p className="rounded-xl bg-muted p-4 text-muted-foreground">{tableOrderRows.length ? t('guest_orders_category_empty') : t('cart_empty')}</p>}
+      })}</ul>
+      </section>)}</div> : <p className="rounded-xl bg-muted p-4 text-muted-foreground">{orderScope === 'mine' && tableOrderRows.some((order) => !order.isMine) ? t('guest_no_my_orders') : t('cart_empty')}</p>}
           <GuestTableActions ordersTo={tablePage('orders')} menuTo={`${tablePath}${location.search}`} waiterTo={tablePage('waiter')} billTo={tablePage('bill')} waiterCalled={waiterCalled} canCall={settings.guestCall} onCallToggle={() => callWaiter(tableId)} t={t} />
     </GuestTableSubpage>
   }
@@ -1847,7 +1891,7 @@ function RestaurantPage({ scope, onTableAccessState }) {
     const taxInvoiceAvailable = bill && !bill.closed && !bill.invoiceBuyer && tax?.vatRegistered
     const invoiceHeaderAction = taxInvoiceAvailable ? <Button type="button" size="sm" variant="secondary" aria-label={t('tax_invoice_request')} title={t('tax_invoice_request')} onClick={() => setInvoiceFormOpen((open) => !open)}><Receipt size={17} aria-hidden="true" /><span className="hidden sm:inline">{t('tax_invoice_request')}</span></Button> : null
     return <GuestTableSubpage title={t('bill_title')} restaurant={restaurant} tableLabel={tableLabel} backTo={`${tablePath}${location.search}`} darkTheme={darkTheme} headerAction={invoiceHeaderAction} partyCode={access.partyCode} visitEnded={tableVisitEnded} ratingOpen={access.ratingOpen} onFinishRating={access.finishRating}>
-      {bill ? <TableBill tableId={tableId} restaurant={restaurant} tableLabel={tableLabel} invoiceFormOpen={invoiceFormOpen} setInvoiceFormOpen={setInvoiceFormOpen} /> : <p className="rounded-2xl border border-border bg-white p-5 text-muted-foreground">{t('bill_not_open')}</p>}
+      {bill ? <TableBill tableId={tableId} restaurant={restaurant} tableLabel={tableLabel} ownTicketIds={tableOrderRows.filter((order) => order.isMine).map((order) => order.number)} invoiceFormOpen={invoiceFormOpen} setInvoiceFormOpen={setInvoiceFormOpen} /> : <p className="rounded-2xl border border-border bg-white p-5 text-muted-foreground">{t('bill_not_open')}</p>}
       <GuestTableActions ordersTo={tablePage('orders')} menuTo={`${tablePath}${location.search}`} waiterTo={tablePage('waiter')} billTo={tablePage('bill')} waiterCalled={waiterCalled} canCall={settings.guestCall} onCallToggle={() => callWaiter(tableId)} t={t} />
     </GuestTableSubpage>
   }
