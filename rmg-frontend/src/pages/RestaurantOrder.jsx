@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { motion, AnimatePresence, useMotionValue, useTransform } from 'framer-motion'
 import { MessageSquareWarning, ArrowLeft, ArrowRight, Plus, Minus, ShoppingBag, ClipboardList, X, CircleCheck, Clock, ChefHat, AlertTriangle, Utensils, Bell, BellRing, Receipt, Smartphone, Check, Trash2, Search, Info, KeyRound, MapPin, ConciergeBell, QrCode, UserRound, UsersRound, SlidersHorizontal, ChevronDown, Printer } from 'lucide-react'
@@ -130,11 +130,13 @@ function SheetPanel({ onClose, label, children, footer, hero, expandOnScroll }) 
 }
 
 function Sheet({ open, onClose, label, children, footer, hero, expandOnScroll = false }) {
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!open || !window.matchMedia('(max-width: 639px)').matches) return undefined
 
     const scrollY = window.scrollY
+    const scrollX = window.scrollX
     const body = document.body
+    const root = document.documentElement
     const previousStyles = {
       position: body.style.position,
       top: body.style.top,
@@ -142,6 +144,7 @@ function Sheet({ open, onClose, label, children, footer, hero, expandOnScroll = 
       right: body.style.right,
       width: body.style.width,
     }
+    const previousScrollBehavior = root.style.scrollBehavior
 
     body.style.position = 'fixed'
     body.style.top = `-${scrollY}px`
@@ -151,7 +154,11 @@ function Sheet({ open, onClose, label, children, footer, hero, expandOnScroll = 
 
     return () => {
       Object.assign(body.style, previousStyles)
-      window.scrollTo(0, scrollY)
+      // The site enables smooth scrolling globally. Temporarily disable it so
+      // restoring the page after the sheet closes is immediate, not animated.
+      root.style.scrollBehavior = 'auto'
+      window.scrollTo(scrollX, scrollY)
+      root.style.scrollBehavior = previousScrollBehavior
     }
   }, [open])
 
@@ -944,7 +951,7 @@ function TableBill({ tableId, restaurant, tableLabel, invoiceFormOpen, setInvoic
           {settings.guestPay && settings.digital && open > 0 && (
             <div className="mx-auto w-full max-w-md space-y-2">
               <Button variant="secondary" className="min-h-14 w-full justify-center" onClick={() => { setMode('full'); setPaying(true) }} aria-expanded={paying && mode === 'full'}>
-                <Smartphone size={18} aria-hidden="true" /> {t('pay_phone')}
+                {t('pay_now')} <ArrowRight size={18} aria-hidden="true" />
               </Button>
               <button type="button" className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold text-foreground transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2" onClick={() => { setMode('equal'); setPaying(true) }} aria-expanded={paying && mode === 'equal'}>
                 <UserRound size={17} aria-hidden="true" /> {t('guest_pay_split_equal')}
@@ -1760,7 +1767,7 @@ function RestaurantPage({ scope, onTableAccessState }) {
     const bill = billFor(tableId)
     const taxInvoiceAvailable = bill && !bill.closed && !bill.invoiceBuyer && tax?.vatRegistered
     const invoiceHeaderAction = taxInvoiceAvailable ? <Button type="button" size="sm" variant="secondary" aria-label={t('tax_invoice_request')} title={t('tax_invoice_request')} onClick={() => setInvoiceFormOpen((open) => !open)}><Receipt size={17} aria-hidden="true" /><span className="hidden sm:inline">{t('tax_invoice_request')}</span></Button> : null
-    return <GuestTableSubpage title={t('bill_title')} restaurant={restaurant} tableLabel={tableLabel} backTo={`${tablePath}${location.search}`} darkTheme={darkTheme} headerAction={invoiceHeaderAction} partyCode={access.partyCode} visitEnded={tableVisitEnded} ratingOpen={access.ratingOpen} onFinishRating={access.finishRating}>
+    return <GuestTableSubpage title={t('bill_title')} restaurant={restaurant} tableLabel={tableLabel} backTo={`${tablePath}${location.search}`} darkTheme={darkTheme} headerAction={invoiceHeaderAction} visitEnded={tableVisitEnded} ratingOpen={access.ratingOpen} onFinishRating={access.finishRating}>
       {bill ? <TableBill tableId={tableId} restaurant={restaurant} tableLabel={tableLabel} invoiceFormOpen={invoiceFormOpen} setInvoiceFormOpen={setInvoiceFormOpen} /> : <p className="rounded-2xl border border-border bg-white p-5 text-muted-foreground">{t('bill_not_open')}</p>}
       <GuestTableActions ordersTo={tablePage('orders')} menuTo={`${tablePath}${location.search}`} waiterTo={tablePage('waiter')} billTo={tablePage('bill')} waiterCalled={waiterCalled} canCall={settings.guestCall} onCallToggle={() => callWaiter(tableId)} t={t} />
     </GuestTableSubpage>
