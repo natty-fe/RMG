@@ -769,7 +769,8 @@ function TableBill({ tableId, restaurant, tableLabel, invoiceFormOpen, setInvoic
       const timestamp = new Date(ticket.createdAt).getTime()
       return Number.isFinite(timestamp) ? Math.min(first, timestamp) : first
     }, Date.now())
-  const issuedAt = bill.createdAt ?? bill.created_at ?? firstOrderTime
+  const issuedAt = [bill.createdAt, bill.created_at, firstOrderTime]
+    .find((value) => value != null && Number.isFinite(new Date(value).getTime())) ?? Date.now()
   const seller = tax?.seller ?? {}
   const configuredBillCategories = Array.isArray(settings.categories) ? settings.categories.filter((entry) => entry && typeof entry === 'object') : []
   const menuItems = Array.isArray(menu) ? menu.filter((entry) => entry && typeof entry === 'object') : []

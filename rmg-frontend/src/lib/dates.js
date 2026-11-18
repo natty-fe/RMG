@@ -134,8 +134,11 @@ function formatEthiopian(when, lang, options) {
 }
 
 export function formatDate(when, lang, options = { day: 'numeric', month: 'short', year: 'numeric' }, pref) {
+  const date = when instanceof Date ? when : new Date(when)
+  if (!Number.isFinite(date.getTime())) return '—'
+  when = date
   if (calendarFor(lang, pref) === 'ethiopian' && (options.day || options.month)) return formatEthiopian(when, lang, options)
-  return new Intl.DateTimeFormat(LOCALE[lang] ?? LOCALE.en, { ...options, timeZone: options.timeZone ?? TIME_ZONE }).format(new Date(when))
+  return new Intl.DateTimeFormat(LOCALE[lang] ?? LOCALE.en, { ...options, timeZone: options.timeZone ?? TIME_ZONE }).format(when)
 }
 
 const PERIODS = {
@@ -149,6 +152,9 @@ export function ethiopianHour(hour) {
 }
 
 export function formatTime(when, lang, clock = read().clock) {
+  const date = when instanceof Date ? when : new Date(when)
+  if (!Number.isFinite(date.getTime())) return '—'
+  when = date
   const { hour, minute } = addisDateTimeParts(when)
   const minutes = String(minute).padStart(2, '0')
   if (clock === 'ethiopian') {
@@ -158,4 +164,8 @@ export function formatTime(when, lang, clock = read().clock) {
   return `${String(hour).padStart(2, '0')}:${minutes}`
 }
 
-export const formatDateTime = (when, lang, prefs = {}) => `${formatDate(when, lang, undefined, prefs.calendar)} ${formatTime(when, lang, prefs.clock)}`
+export const formatDateTime = (when, lang, prefs = {}) => {
+  const date = when instanceof Date ? when : new Date(when)
+  if (!Number.isFinite(date.getTime())) return '—'
+  return `${formatDate(date, lang, undefined, prefs.calendar)} ${formatTime(date, lang, prefs.clock)}`
+}
