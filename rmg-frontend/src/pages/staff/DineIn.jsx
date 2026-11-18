@@ -154,6 +154,7 @@ function TablePanel({ table, startAdding = false, onClose, onPay, onMove }) {
   const [partyMergeError, setPartyMergeError] = useState(null)
   const [partyMergeBusy, setPartyMergeBusy] = useState(false)
   const [sharedError, setSharedError] = useState(null)
+  const [sharedBusy, setSharedBusy] = useState(false)
   const [orderParty, setOrderParty] = useState('')
   const partyLabels = [...new Set([
     ...parties.filter((party) => party.tableId === table.id).map((party) => party.label),
@@ -252,10 +253,20 @@ function TablePanel({ table, startAdding = false, onClose, onPay, onMove }) {
             <p className="text-sm font-bold">Shared table</p>
             <p className="text-xs text-muted-foreground">Separate guest groups get private orders and bills.</p>
           </div>
-          <Button size="sm" variant={table.shared ? 'dark' : 'secondary'} onClick={async () => {
+          <Button size="sm" variant={table.shared ? 'dark' : 'secondary'} disabled={sharedBusy} onClick={async () => {
+            const nextShared = !table.shared
+            const warning = nextShared
+              ? `Mark Table ${table.name} as shared? New guests can start a private seat with separate orders and a separate bill. Existing guests and orders stay as they are.`
+              : `Turn off shared mode for Table ${table.name}? Existing seat orders remain separate, but new scans will use the normal table join flow.`
+            if (!window.confirm(warning)) return
             setSharedError(null)
-            const result = await setTableShared(table.id, !table.shared)
-            if (result?.error) setSharedError(result.error)
+            setSharedBusy(true)
+            try {
+              const result = await setTableShared(table.id, nextShared)
+              if (result?.error) setSharedError(result.error)
+            } finally {
+              setSharedBusy(false)
+            }
           }}>
             {table.shared ? 'Shared · on' : 'Mark shared'}
           </Button>
