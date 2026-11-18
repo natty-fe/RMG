@@ -295,6 +295,23 @@ class GebetaTicket(models.Model):
     def gebeta_ticket(self, guest=False):
         self.ensure_one()
         table = self.table_id
+        ticket_items = [dict(item) for item in (self.items or [])]
+        # Older tickets may not have stored the validated menu price in their JSON payload.
+        # Recover it from the bill lines linked to this ticket so staff history can still show it.
+        fallback_lines = self.order_id.lines.filtered(lambda line: line.gebeta_ticket_id == self).sorted('id') if self.order_id else self.env['pos.order.line']
+        remaining_lines = {}
+        for line in fallback_lines:
+            key = line.product_id.gebeta_key
+            remaining_lines.setdefault(key, []).append(line)
+        for item in ticket_items:
+            if item.get('unitPrice') is not None or item.get('price') is not None:
+                continue
+            matches = remaining_lines.get(item.get('itemId'), [])
+            quantity = max(1, int(item.get('qty') or 1))
+            if matches:
+                matched = matches[:quantity]
+                del matches[:quantity]
+                item['unitPrice'] = round(sum(line.price_subtotal_incl / (line.qty or 1) for line in matched) / len(matched), 2)
         data = {
             'id': self.name,
             'type': self.type,
@@ -307,7 +324,7 @@ class GebetaTicket(models.Model):
             **({'acceptedAt': ms(self.accepted_at)} if self.accepted_at else {}),
             **({'readyAt': ms(self.ready_at)} if self.ready_at else {}),
             **({'completedAt': ms(self.completed_at)} if self.completed_at else {}),
-            'items': self.items or [],
+            'items': ticket_items,
             'used': self.used or {},
         }
         if self.note:

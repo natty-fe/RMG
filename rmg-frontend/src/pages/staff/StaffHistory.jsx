@@ -107,7 +107,7 @@ export default function StaffHistory() {
               ].filter(([, value]) => value)
               return (
                 <li key={ticket.id} className="py-4">
-                  <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
                     <div className="flex min-w-0 items-start gap-3">
                       <ChefHat size={18} className="mt-0.5 shrink-0 text-primary" aria-hidden="true" />
                       <span className="min-w-0">
@@ -120,9 +120,9 @@ export default function StaffHistory() {
                               const itemName = pick(item.name) || t('hist_no_items')
                               const options = [item.option && pick(item.option), ...(item.extras ?? []).map((extra) => pick(extra.name))].filter(Boolean)
                               return (
-                                <span key={`${ticket.id}-item-${itemIndex}`} className="flex flex-wrap items-baseline justify-between gap-x-3 text-sm">
+                                <span key={`${ticket.id}-item-${itemIndex}`} className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-2 text-sm">
                                   <span className="min-w-0 text-muted-foreground">{quantity}× {itemName}{options.length > 0 ? ` · ${options.join(', ')}` : ''}</span>
-                                  <span className="shrink-0 tabular font-semibold text-foreground">{Number.isFinite(unitPrice) ? formatETB(unitPrice * quantity, lang) : '—'}</span>
+                                  {Number.isFinite(unitPrice) && <span className="shrink-0 tabular text-right font-semibold text-foreground">{formatETB(unitPrice * quantity, lang)}</span>}
                                 </span>
                               )
                             })}
@@ -130,7 +130,7 @@ export default function StaffHistory() {
                         ) : <span className="block text-sm text-muted-foreground">{ticket.note || t('hist_no_items')}</span>}
                       </span>
                     </div>
-                    <div className="flex shrink-0 items-center gap-2">
+                    <div className="flex min-w-0 flex-col items-end gap-1">
                       <span className="rounded-full bg-muted px-2.5 py-1 text-xs font-semibold">{statusLabel(ticket.status)}</span>
                       <button
                         type="button"
@@ -141,7 +141,7 @@ export default function StaffHistory() {
                           else next.add(ticket.id)
                           return next
                         })}
-                        className="min-h-9 cursor-pointer rounded-lg px-2 text-xs font-semibold text-primary hover:bg-muted"
+                        className="min-h-9 cursor-pointer whitespace-nowrap rounded-lg px-2 text-xs font-semibold text-primary hover:bg-muted"
                       >
                         {t(expanded ? 'hist_see_less' : 'hist_see_more')}
                       </button>
