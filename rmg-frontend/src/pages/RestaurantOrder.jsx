@@ -1891,13 +1891,13 @@ function RestaurantPage({ scope, onTableAccessState }) {
           <div className="ml-auto flex shrink-0 items-center gap-2 max-sm:gap-1"><UpdatesBell restaurantId={restaurant.id} onOpenDish={isTable ? openItem : setAboutItem} /><GuestThemeToggle dark={darkTheme} onToggle={toggleTheme} /><LangToggle compact /><GuestAccountMenu back={isTable ? `${location.pathname}${location.search}` : null} /></div>
         </div>
       </header>
+      {isTable && access.state === 'ok' && <GuestLanguageHint />}
       {isTable && access.state === 'ok' && access.partyCode && <div className="mx-auto w-full max-w-3xl px-4 pt-1">
         <Link to={tablePage('orders')} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-sm font-bold leading-snug text-emerald-950 shadow-sm transition hover:bg-amber-100 sm:text-base">
           <KeyRound size={19} className="shrink-0 text-amber-700" aria-hidden="true" /><span>{t('code_menu_hint')}</span><ArrowRight size={17} className="shrink-0 text-emerald-800" aria-hidden="true" />
         </Link>
       </div>}
       {tableVisitEnded && <p role="status" className="mx-auto mt-4 w-[calc(100%-2rem)] max-w-3xl rounded-xl bg-success-soft p-3 text-sm font-semibold text-success">{t('visit_ended_stay_message')}</p>}
-      {isTable && access.state === 'ok' && <GuestLanguageHint />}
       <header className="hidden relative overflow-hidden text-white">
         <img src={restaurant.cover ?? photo(photoOf(restaurant.id), 1400)} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" />
         <div className={`absolute inset-0 bg-gradient-to-br opacity-80 ${restaurant.tone}`} aria-hidden="true" />
