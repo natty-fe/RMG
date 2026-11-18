@@ -52,7 +52,8 @@ export function billTax(bill, tax = demoTax) {
 const MY_PAYMENTS = 'gebeta-my-payments'
 export const myPayments = () => {
   try {
-    return JSON.parse(localStorage.getItem(MY_PAYMENTS)) ?? []
+    const saved = JSON.parse(localStorage.getItem(MY_PAYMENTS))
+    return Array.isArray(saved) ? saved : []
   } catch {
     return []
   }

@@ -713,7 +713,7 @@ function TableBill({ tableId, restaurant, tableLabel, invoiceFormOpen, setInvoic
   const [custom, setCustom] = useState('')
   const [tipConfirmed, setTipConfirmed] = useState(false)
   const [chosen, setProvider] = useState(null)
-  const providers = Array.isArray(settings.providers) ? settings.providers : []
+  const providers = Array.isArray(settings.providers) ? settings.providers.filter((entry) => entry && typeof entry === 'object') : []
   const provider = chosen ?? providers[0]?.id
   const account = providers.find((p) => p.id === provider)?.account
   const [txn, setTxn] = useState('')
@@ -771,21 +771,23 @@ function TableBill({ tableId, restaurant, tableLabel, invoiceFormOpen, setInvoic
     }, Date.now())
   const issuedAt = bill.createdAt ?? bill.created_at ?? firstOrderTime
   const seller = tax?.seller ?? {}
+  const configuredBillCategories = Array.isArray(settings.categories) ? settings.categories.filter((entry) => entry && typeof entry === 'object') : []
+  const menuItems = Array.isArray(menu) ? menu.filter((entry) => entry && typeof entry === 'object') : []
   const billCategoryDefinitions = [
     ...defaultCategories,
     ...additionalCategories.map(([id, name, drink]) => ({ id, name: { en: name }, drink })),
   ].map((category) => {
-    const configured = settings.categories?.find((entry) => entry.id === category.id)
+    const configured = configuredBillCategories.find((entry) => entry?.id === category.id)
     return { ...category, ...configured, name: { ...category.name, ...configured?.name } }
   })
-  for (const category of settings.categories ?? []) {
+  for (const category of configuredBillCategories) {
     if (!billCategoryDefinitions.some((entry) => entry.id === category.id)) billCategoryDefinitions.push(category)
   }
   const categoryForBillItem = (line) => {
     const lineName = String(pick(line.name) ?? '').trim().toLowerCase()
-    const dish = menu.find((entry) => entry.id === line.itemId)
-      ?? menu.find((entry) => String(pick(entry.name) ?? '').trim().toLowerCase() === lineName)
-      ?? menu.find((entry) => lineName.startsWith(`${String(pick(entry.name) ?? '').trim().toLowerCase()} (`))
+    const dish = menuItems.find((entry) => entry.id === line.itemId)
+      ?? menuItems.find((entry) => String(pick(entry.name) ?? '').trim().toLowerCase() === lineName)
+      ?? menuItems.find((entry) => lineName.startsWith(`${String(pick(entry.name) ?? '').trim().toLowerCase()} (`))
     const category = billCategoryDefinitions.find((entry) => entry.id === dish?.category)
     const categoryId = String(dish?.category ?? '').toLowerCase()
     const categoryName = String(pick(category?.name) ?? '').toLowerCase()
@@ -840,7 +842,7 @@ function TableBill({ tableId, restaurant, tableLabel, invoiceFormOpen, setInvoic
                   const qty = Math.max(1, Number(item.qty ?? item.quantity) || 1)
                   const amount = Number(item.price ?? item.total) || 0
                   return <li key={item.id ?? `${name}-${index}`} className="grid grid-cols-[minmax(0,1fr)_3.5rem_auto] items-start gap-3 py-3 text-sm">
-                    <span className="min-w-0"><span className="font-medium">{name}</span>{item.option && <span className="mt-1 block text-xs text-muted-foreground">{pick(item.option)}</span>}{item.extras?.length > 0 && <span className="mt-1 block text-xs text-muted-foreground">{item.extras.map((extra) => `${pick(extra.name)}${Number(extra.price) ? ` (+${formatETB(extra.price, lang)})` : ''}`).join(' · ')}</span>}{Number(item.taxAmount) > 0 && <span className="mt-1 block text-xs text-muted-foreground">{t('vat_line')} {Number(item.taxRate) ? `${item.taxRate}% · ` : ''}{formatETB(item.taxAmount, lang)}</span>}{item.note && <span className="mt-1 block text-xs text-muted-foreground">Note: {item.note}</span>}{item.comped && <span className="mt-1 block text-xs text-muted-foreground">{item.comped}</span>}</span>
+                <span className="min-w-0"><span className="font-medium">{name}</span>{item.option && <span className="mt-1 block text-xs text-muted-foreground">{pick(item.option)}</span>}{Array.isArray(item.extras) && item.extras.length > 0 && <span className="mt-1 block text-xs text-muted-foreground">{item.extras.map((extra) => `${pick(extra?.name)}${Number(extra?.price) ? ` (+${formatETB(extra.price, lang)})` : ''}`).join(' · ')}</span>}{Number(item.taxAmount) > 0 && <span className="mt-1 block text-xs text-muted-foreground">{t('vat_line')} {Number(item.taxRate) ? `${item.taxRate}% · ` : ''}{formatETB(item.taxAmount, lang)}</span>}{item.note && <span className="mt-1 block text-xs text-muted-foreground">Note: {item.note}</span>}{item.comped && <span className="mt-1 block text-xs text-muted-foreground">{item.comped}</span>}</span>
                     <span className="text-center text-muted-foreground">{qty}&times;</span>
                     <span className="tabular text-right font-semibold">{formatETB(amount, lang)}</span>
                   </li>
@@ -1043,7 +1045,7 @@ function TableBill({ tableId, restaurant, tableLabel, invoiceFormOpen, setInvoic
                   <label className="mt-2 flex min-h-11 items-center justify-between gap-3">
                     <span>{t('pay_provider')}</span>
                     <select value={provider} onChange={(e) => setProvider(e.target.value)} className="h-11 clay-sm rounded-lg px-2 font-semibold">
-                      {settings.providers.map((p) => (
+                      {providers.map((p) => (
                         <option key={p.id} value={p.id}>
                           {p.name}
                         </option>
@@ -1139,10 +1141,13 @@ function useTableAccess(branch, tableId) {
   const { visitEnded, visitClosing, visitRestored, applyGuestService } = useStore()
   const staffPreview = params.get('staff_preview') === '1'
   const needed = backendOn && Boolean(tableId) && !staffPreview
-  // Every QR entry must ask the guest to confirm they're at this table, even when this browser
-  // has a saved visit. The saved visit is still available after confirmation, so a return won't
-  // ask the guest for the shared table code again.
-  const [state, setState] = useState(() => tableId ? (staffPreview ? 'ok' : 'confirm') : 'ok')
+  // A guest confirms on the first QR visit. Reuse that visit across route changes, refreshes,
+  // and accidental tab closes; a browser without a saved visit gets the confirmation screen.
+  const [state, setState] = useState(() => tableId
+    ? staffPreview
+      ? 'ok'
+      : visitFor(branch, tableId)?.visit ? 'ok' : 'confirm'
+    : 'ok')
   const [ratingOpen, setRatingOpen] = useState(false)
   const [visitToken, setVisitToken] = useState(() => tableId ? visitFor(branch, tableId)?.visit ?? null : null)
   const [partyCode, setPartyCode] = useState(() => tableId ? visitFor(branch, tableId)?.code ?? null : null)
