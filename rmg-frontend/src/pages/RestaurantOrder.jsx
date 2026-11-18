@@ -774,9 +774,15 @@ function TableBill({ tableId, restaurant, tableLabel, invoiceFormOpen, setInvoic
   const seller = tax?.seller ?? {}
   const configuredBillCategories = Array.isArray(settings.categories) ? settings.categories.filter((entry) => entry && typeof entry === 'object') : []
   const menuItems = Array.isArray(menu) ? menu.filter((entry) => entry && typeof entry === 'object') : []
+  const additionalBillCategories = Array.isArray(additionalCategories)
+    ? additionalCategories.flatMap((entry) => {
+      if (Array.isArray(entry) && entry.length >= 2) return [{ id: entry[0], name: { en: entry[1] }, drink: Boolean(entry[2]) }]
+      return entry && typeof entry === 'object' && entry.id ? [entry] : []
+    })
+    : []
   const billCategoryDefinitions = [
     ...defaultCategories,
-    ...additionalCategories.map(([id, name, drink]) => ({ id, name: { en: name }, drink })),
+    ...additionalBillCategories,
   ].map((category) => {
     const configured = configuredBillCategories.find((entry) => entry?.id === category.id)
     return { ...category, ...configured, name: { ...category.name, ...configured?.name } }
