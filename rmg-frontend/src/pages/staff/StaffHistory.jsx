@@ -122,7 +122,7 @@ export default function StaffHistory() {
                               return (
                                 <span key={`${ticket.id}-item-${itemIndex}`} className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-2 text-sm">
                                   <span className="min-w-0 text-muted-foreground">{quantity}× {itemName}{options.length > 0 ? ` · ${options.join(', ')}` : ''}</span>
-                                  {Number.isFinite(unitPrice) && <span className="shrink-0 tabular text-right font-semibold text-foreground">{formatETB(unitPrice * quantity, lang)}</span>}
+                                  <span className="shrink-0 tabular text-right font-semibold text-foreground">{Number.isFinite(unitPrice) ? formatETB(unitPrice * quantity, lang) : '—'}</span>
                                 </span>
                               )
                             })}

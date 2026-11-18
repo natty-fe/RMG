@@ -298,7 +298,14 @@ class GebetaTicket(models.Model):
         ticket_items = [dict(item) for item in (self.items or [])]
         # Older tickets may not have stored the validated menu price in their JSON payload.
         # Recover it from the bill lines linked to this ticket so staff history can still show it.
-        fallback_lines = self.order_id.lines.filtered(lambda line: line.gebeta_ticket_id == self).sorted('id') if self.order_id else self.env['pos.order.line']
+        fallback_lines = self.env['pos.order.line']
+        if self.order_id:
+            order_lines = self.order_id.lines
+            fallback_lines = order_lines.filtered(lambda line: line.gebeta_ticket_id == self)
+            if not fallback_lines:
+                prefix = f'{self.name}-'
+                fallback_lines = order_lines.filtered(lambda line: (line.name or '').startswith(prefix) or (line.gebeta_key or '').startswith(prefix))
+            fallback_lines = fallback_lines.sorted('id')
         remaining_lines = {}
         for line in fallback_lines:
             key = line.product_id.gebeta_key
@@ -306,11 +313,26 @@ class GebetaTicket(models.Model):
         for item in ticket_items:
             if item.get('unitPrice') is not None or item.get('price') is not None:
                 continue
-            matches = remaining_lines.get(item.get('itemId'), [])
+            product_key = item.get('itemId')
+            matches = remaining_lines.get(product_key, [])
+            if not matches:
+                item_names = item.get('name') or {}
+                if isinstance(item_names, str):
+                    item_names = {'en': item_names}
+                names = [str(value).strip().casefold() for value in item_names.values() if value]
+                matches = [line for line in fallback_lines if line not in sum(remaining_lines.values(), []) and any(
+                    (line.full_product_name or '').strip().casefold().startswith(name) for name in names
+                )]
             quantity = max(1, int(item.get('qty') or 1))
             if matches:
                 matched = matches[:quantity]
-                del matches[:quantity]
+                if product_key in remaining_lines and remaining_lines[product_key] is matches:
+                    del matches[:quantity]
+                else:
+                    for line in matched:
+                        for lines in remaining_lines.values():
+                            if line in lines:
+                                lines.remove(line)
                 item['unitPrice'] = round(sum(line.price_subtotal_incl / (line.qty or 1) for line in matched) / len(matched), 2)
         data = {
             'id': self.name,
