@@ -17,7 +17,7 @@ class GebetaAccess(http.Controller):
     # --- Guests ----------------------------------------------------------------------------------
     @http.route('/gebeta/table/join', type='json', auth='public', methods=['POST'], csrf=False)
     @public_input
-    def join(self, branch, table, secret=None, visit=None, code=None, device_key=None):
+    def join(self, branch, table, secret=None, visit=None, code=None, device_key=None, separate=False):
         """A phone scanned the table's QR code and joins its current visit."""
         ip = client_ip()
         _hit(f'join:{ip}', 120, 600)
@@ -58,7 +58,7 @@ class GebetaAccess(http.Controller):
                         'closing': target_party.state == 'closing',
                         'service': config.gebeta_service(staff=False, table=t, tickets=[], visit=target_party.token),
                     }
-        if same(t.gebeta_visit, visit) and t.gebeta_visit_visible(visit):
+        if not separate and same(t.gebeta_visit, visit) and t.gebeta_visit_visible(visit):
             return {
                 'visit': t.gebeta_visit,
                 'code': t.gebeta_visit_code,
@@ -67,23 +67,6 @@ class GebetaAccess(http.Controller):
             }
         if t.gebeta_status == 'cleaning':
             raise UserError(_('This table is being prepared. Please ask the waiter.'))
-        if t.gebeta_shared:
-            raw_device_key = str(device_key or '').strip()
-            if not raw_device_key or len(raw_device_key) < 20 or len(raw_device_key) > 100:
-                raise UserError(_('Reload the page and scan the table QR code again.'))
-            device_hash = hashlib.sha256(raw_device_key.encode('utf-8')).hexdigest()
-            party = Party.search([('table_id', '=', t.id), ('device_hash', '=', device_hash), ('state', '=', 'active')], limit=1)
-            if not party:
-                used_labels = set(Party.search([('table_id', '=', t.id)]).mapped('label'))
-                index = 0
-                while True:
-                    label = chr(ord('A') + index) if index < 26 else f'P{index + 1}'
-                    if label not in used_labels:
-                        break
-                    index += 1
-                party = Party.create({'config_id': config.id, 'table_id': t.id, 'token': secrets.token_urlsafe(24), 'label': label, 'device_hash': device_hash})
-            return {'visit': party.token, 'partyLabel': party.label, 'shared': True,
-                    'service': config.gebeta_service(staff=False, table=t, tickets=[], visit=party.token)}
         existing_visit = bool(t.gebeta_visit)
         expired = bool(t.gebeta_visit_at and fields.Datetime.now() - t.gebeta_visit_at > VISIT_MAX_AGE and not reserved)
         if closing or expired:
@@ -91,6 +74,23 @@ class GebetaAccess(http.Controller):
             # remains in the staff history, but the new guest gets a separate bill.
             t.gebeta_end_visit()
             existing_visit = False
+        if t.gebeta_shared:
+            if separate:
+                t.gebeta_open_visit()
+                return self._create_separate_party(Party, config, t, device_key)
+            if code:
+                if not same(t.gebeta_visit_code, str(code).strip()):
+                    return {'needCode': True, 'wrong': True}
+                _hit(f'code:{t.id}:{ip}', 8, 600)
+                if not t.gebeta_visit:
+                    t.gebeta_open_visit()
+                return {'visit': t.gebeta_visit, 'code': t.gebeta_visit_code,
+                        'service': config.gebeta_service(staff=False, table=t, tickets=[], visit=t.gebeta_visit)}
+            if not t.gebeta_visit:
+                t.gebeta_open_visit()
+                return {'visit': t.gebeta_visit, 'code': t.gebeta_visit_code,
+                        'service': config.gebeta_service(staff=False, table=t, tickets=[], visit=t.gebeta_visit)}
+            return {'needCode': True}
         same_visit = same(t.gebeta_visit, visit)
         visit_age = fields.Datetime.now() - t.gebeta_visit_at if t.gebeta_visit_at else None
         if same_visit and visit_age and (visit_age <= timedelta(hours=6) or reserved):
@@ -100,6 +100,9 @@ class GebetaAccess(http.Controller):
                 'service': config.gebeta_service(staff=False, table=t, tickets=[], visit=t.gebeta_visit),
             }
         t.gebeta_open_visit()
+        if separate:
+            t.write({'gebeta_shared': True})
+            return self._create_separate_party(Party, config, t, device_key)
         if existing_visit:
             if not code:
                 return {'needCode': True}
@@ -110,6 +113,34 @@ class GebetaAccess(http.Controller):
             'visit': t.gebeta_visit,
             'code': t.gebeta_visit_code,
             'service': config.gebeta_service(staff=False, table=t, tickets=[], visit=t.gebeta_visit),
+        }
+
+    @staticmethod
+    def _create_separate_party(Party, config, table, device_key):
+        """Create a private numbered seat only for a guest who chooses separate ordering."""
+        raw_device_key = str(device_key or '').strip()
+        if not raw_device_key or len(raw_device_key) < 20 or len(raw_device_key) > 100:
+            raise UserError(_('Reload the page and scan the table QR code again.'))
+        device_hash = hashlib.sha256(raw_device_key.encode('utf-8')).hexdigest()
+        party = Party.search([('table_id', '=', table.id), ('device_hash', '=', device_hash), ('state', '=', 'active')], limit=1)
+        if not party:
+            active_parties = Party.search([('table_id', '=', table.id), ('state', 'in', ('active', 'closing'))])
+            used = {int(item.label[5:]) for item in active_parties if item.label.startswith('Seat ') and item.label[5:].isdigit()}
+            index = 1
+            while index in used:
+                index += 1
+            party = Party.create({
+                'config_id': config.id,
+                'table_id': table.id,
+                'token': secrets.token_urlsafe(24),
+                'label': f'Seat {index}',
+                'device_hash': device_hash,
+            })
+        return {
+            'visit': party.token,
+            'partyLabel': party.label,
+            'shared': True,
+            'service': config.gebeta_service(staff=False, table=table, tickets=[], visit=party.token),
         }
 
     @http.route('/gebeta/table/shared', type='json', auth='user', methods=['POST'], csrf=False)

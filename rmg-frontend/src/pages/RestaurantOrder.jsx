@@ -1071,12 +1071,12 @@ function useTableAccess(branch, tableId) {
   const [partyLabel, setPartyLabel] = useState(() => tableId ? visitFor(branch, tableId)?.partyLabel ?? null : null)
   const [pendingJoin, setPendingJoin] = useState(null)
 
-  const join = async (typedCode = null) => {
+  const join = async (typedCode = null, separate = false) => {
     const secret = params.get('k')
     if (secret) rememberVisit(branch, tableId, { secret })
     const previousVisit = visitFor(branch, tableId)?.visit ?? null
     try {
-      const answer = await joinTable(branch, tableId, typedCode)
+      const answer = await joinTable(branch, tableId, typedCode, separate)
       if (answer.needCode) {
         setState('code')
         return answer.wrong ? 'wrong' : 'code'
@@ -1686,7 +1686,7 @@ function RestaurantPage({ scope, onTableAccessState }) {
     ...settings.categories.filter((category) => !baseCategories.some((base) => base.id === category.id)),
   ]
   const physicalTableLabel = tables.find((x) => x.id === tableId)?.name ?? tableId?.replace(/^t/i, '')
-  const tableLabel = access.partyLabel ? `${physicalTableLabel}-${access.partyLabel}` : physicalTableLabel
+  const tableLabel = access.partyLabel ? `${physicalTableLabel} · ${access.partyLabel}` : physicalTableLabel
 
   if (isTable && view === 'orders') {
     const categoryForOrderLine = (line) => {

@@ -74,6 +74,11 @@ export function TableCode({ tableLabel, onJoin }) {
   const [wrong, setWrong] = useState(false)
   return <Stage table>
     <div className="mt-8 inline-flex items-center gap-2 rounded-full bg-primary/10 px-4 py-2 text-primary"><span className="grid h-9 w-9 place-items-center rounded-full bg-white text-lg font-extrabold">{tableLabel}</span><span className="font-bold">{t('menu_table')}</span></div>
+    <section className="mt-6 w-full rounded-2xl border border-primary/20 bg-primary/5 p-4 text-left">
+      <h1 className="font-display text-xl font-bold">{t('code_separate')}</h1>
+      <p className="mt-1 text-sm text-muted-foreground">{t('code_separate_help')}</p>
+      <Button type="button" size="lg" className="mt-4 w-full" onClick={() => onJoin(null, true)}>{t('code_separate')}</Button>
+    </section>
     <form className="mt-7 w-full" onSubmit={async (event) => {
       event.preventDefault()
       const result = await onJoin(code)

@@ -120,7 +120,7 @@ function TicketHead({ ticket }) {
       <div className="flex items-center justify-between gap-2">
         <span className="min-w-0">
           <span className="font-bold">{ticket.id}</span>
-          {ticket.partyLabel && <span className="ml-2 rounded-md bg-info-soft px-1.5 py-0.5 text-[11px] font-bold text-info">{ticket.table}–{ticket.partyLabel}</span>}
+          {ticket.partyLabel && <span className="ml-2 rounded-md bg-info-soft px-1.5 py-0.5 text-[11px] font-bold text-info">{ticket.table} · {ticket.partyLabel}</span>}
           {who && (
             <span className={`ml-2 inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-semibold ${ticket.by === null ? 'bg-info-soft text-info' : 'bg-muted text-muted-foreground'}`}>
               {ticket.by === null ? <Smartphone size={11} aria-hidden="true" /> : <UserCog size={11} aria-hidden="true" />} {who}
@@ -268,10 +268,10 @@ function TablePanel({ table, startAdding = false, onClose, onPay, onMove }) {
           <p className="text-sm font-bold">Merge guest parties</p>
           <div className="grid grid-cols-2 gap-2">
             <select aria-label="Party to merge" className="min-h-10 rounded-lg border border-border bg-background px-2" value={partySource} onChange={(event) => setPartySource(event.target.value)}>
-              <option value="">From party</option>{partyLabels.map((label) => <option key={label} value={label}>Table {table.name}-{label}</option>)}
+              <option value="">From party</option>{partyLabels.map((label) => <option key={label} value={label}>Table {table.name} · {label}</option>)}
             </select>
             <select aria-label="Merge into party" className="min-h-10 rounded-lg border border-border bg-background px-2" value={partyTarget} onChange={(event) => setPartyTarget(event.target.value)}>
-              <option value="">Into party</option>{partyLabels.filter((label) => label !== partySource).map((label) => <option key={label} value={label}>Table {table.name}-{label}</option>)}
+              <option value="">Into party</option>{partyLabels.filter((label) => label !== partySource).map((label) => <option key={label} value={label}>Table {table.name} · {label}</option>)}
             </select>
           </div>
           <Button size="sm" variant="secondary" disabled={!partySource || !partyTarget || partyMergeBusy} onClick={async () => {
@@ -345,7 +345,7 @@ function TablePanel({ table, startAdding = false, onClose, onPay, onMove }) {
                         ? t('req_table_moved').replace('{table}', nameOf(r.sourceTableId))
                         : t('req_call')}
                   </p>
-                  {r.partyLabel && <p className="mt-1 text-xs font-bold text-primary">Table {table.name}-{r.partyLabel}</p>}
+                  {r.partyLabel && <p className="mt-1 text-xs font-bold text-primary">Table {table.name} · {r.partyLabel}</p>}
                   <div className="mt-2 flex flex-wrap gap-2">
                     {r.kind === 'paid' && canTakePayment && billForParty(r.partyLabel) && (
                       <Button size="sm" onClick={() => onPay(billForParty(r.partyLabel).id)}>
@@ -480,14 +480,14 @@ function TablePanel({ table, startAdding = false, onClose, onPay, onMove }) {
               <label className="block text-sm font-semibold">
                 Party bill
                 <select className="mt-1 min-h-11 w-full rounded-xl border border-border bg-background px-3" value={bill.id} onChange={(event) => setSelectedBillId(event.target.value)}>
-                  {tableBills.map((item) => <option key={item.id} value={item.id}>Table {table.name}-{item.partyLabel ?? item.id} · {item.id}</option>)}
+                  {tableBills.map((item) => <option key={item.id} value={item.id}>Table {table.name} · {item.partyLabel ?? item.id}</option>)}
                 </select>
               </label>
             )}
             <section className="clay-inset rounded-2xl p-4">
               <h3 className="flex flex-wrap items-center gap-2 font-bold">
                 <Receipt size={16} aria-hidden="true" /> {bill.id}
-                {bill.partyLabel && <span className="rounded-md bg-primary/10 px-2 py-0.5 text-xs font-bold text-primary">Table {table.name}-{bill.partyLabel}</span>}
+                {bill.partyLabel && <span className="rounded-md bg-primary/10 px-2 py-0.5 text-xs font-bold text-primary">Table {table.name} · {bill.partyLabel}</span>}
               </h3>
               {/* Tables joined into this one can be split off again, taking their own dishes and payments */}
               {bill.merged?.length > 0 && (
@@ -585,7 +585,7 @@ function TablePanel({ table, startAdding = false, onClose, onPay, onMove }) {
                 Guest party
                 <select className="mt-1 min-h-11 w-full rounded-xl border border-border bg-background px-3" value={orderParty} onChange={(event) => setOrderParty(event.target.value)}>
                   <option value="">Choose the guest who ordered</option>
-                  {partyLabels.map((label) => <option key={label} value={label}>Table {table.name}-{label}</option>)}
+                  {partyLabels.map((label) => <option key={label} value={label}>Table {table.name} · {label}</option>)}
                 </select>
               </label>
             )}

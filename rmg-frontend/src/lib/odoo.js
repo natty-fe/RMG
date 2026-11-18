@@ -592,9 +592,9 @@ export const rememberVisit = (branch, table, value) => {
   saveVisit(`${branch}/${table}`, visit)
 }
 export const forgetVisit = (branch, table) => saveVisit(`${branch}/${table}`, { secret: visitFor(branch, table)?.secret, visit: null, code: null })
-export const joinTable = (branch, table, code) => {
+export const joinTable = (branch, table, code, separate = false) => {
   const v = visitFor(branch, table)
-  return call('/gebeta/table/join', { branch, table, secret: v?.secret ?? '', visit: v?.visit ?? null, code: code ?? null, device_key: partyDeviceKey() })
+  return call('/gebeta/table/join', { branch, table, secret: v?.secret ?? '', visit: v?.visit ?? null, code: code ?? null, device_key: partyDeviceKey(), separate })
 }
 
 export const setTableShared = (table, shared) => call('/gebeta/table/shared', { table, shared })
