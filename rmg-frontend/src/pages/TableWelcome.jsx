@@ -109,6 +109,10 @@ export function TableConfirm({ tableLabel, onContinue, onBrowse }) {
         <p lang="am" className="mt-1 text-lg font-semibold text-foreground" dir="auto">{t('table_confirm_title_am').replace('{table}', tableLabel)}</p>
         <Button className="mt-5 w-full" onClick={onContinue}>{bilingualButton('table_confirm_action_en', 'table_confirm_action_am')}</Button>
         <Button variant="secondary" className="mt-2 w-full" onClick={onBrowse}>{bilingualButton('table_confirm_browse_en', 'table_confirm_browse_am')}</Button>
+        <div className="mt-5 flex items-center justify-center gap-3 border-t border-border pt-4">
+          <span lang="am" dir="auto" className="text-sm font-semibold text-muted-foreground">ቋንቋ ለመቀየር</span>
+          <LangToggle />
+        </div>
       </div>
     </Stage>
   )
