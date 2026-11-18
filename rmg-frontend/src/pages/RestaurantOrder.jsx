@@ -1,7 +1,7 @@
 import { memo, useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { motion, AnimatePresence, useMotionValue, useTransform } from 'framer-motion'
-import { MessageSquareWarning, ArrowLeft, ArrowRight, Plus, Minus, ShoppingBag, ClipboardList, X, CircleCheck, Clock, ChefHat, AlertTriangle, Utensils, Bell, BellRing, Receipt, Smartphone, Check, Trash2, Search, Info, MapPin, ConciergeBell, QrCode, UserRound, SlidersHorizontal, ChevronDown, Printer } from 'lucide-react'
+import { MessageSquareWarning, ArrowLeft, ArrowRight, Plus, Minus, ShoppingBag, ClipboardList, X, CircleCheck, Clock, ChefHat, AlertTriangle, Utensils, Bell, BellRing, Receipt, Smartphone, Check, Trash2, Search, Info, KeyRound, MapPin, ConciergeBell, QrCode, UserRound, SlidersHorizontal, ChevronDown, Printer } from 'lucide-react'
 import GuestUpdates from '../components/GuestUpdates'
 import { UpdatesBell } from '../components/GuestHeaderMenus'
 import { LangToggle, Button, StatusBadge, Logo } from '../components/ui'
@@ -1147,15 +1147,17 @@ function useTableAccess(branch, tableId) {
   const [state, setState] = useState(() => tableId
     ? staffPreview
       ? 'ok'
-      : visitFor(branch, tableId)?.visit ? 'ok' : 'confirm'
+      : !needed ? 'ok' : visitFor(branch, tableId)?.visit ? 'joining' : 'confirm'
     : 'ok')
   const [ratingOpen, setRatingOpen] = useState(false)
   const [visitToken, setVisitToken] = useState(() => tableId ? visitFor(branch, tableId)?.visit ?? null : null)
   const [partyCode, setPartyCode] = useState(() => tableId ? visitFor(branch, tableId)?.code ?? null : null)
+  const [pendingJoin, setPendingJoin] = useState(null)
 
   const join = async (typedCode = null) => {
     const secret = params.get('k')
     if (secret) rememberVisit(branch, tableId, { secret })
+    const previousVisit = visitFor(branch, tableId)?.visit ?? null
     try {
       const answer = await joinTable(branch, tableId, typedCode)
       if (answer.needCode) {
@@ -1165,12 +1167,23 @@ function useTableAccess(branch, tableId) {
       if (answer.sessionExpired) {
         forgetVisit(branch, tableId)
         setVisitToken(null)
-        setState('expired')
-        return 'expired'
+        setPartyCode(null)
+        setState('confirm')
+        return 'confirm'
       }
       if (typeof answer.visit !== 'string' || !answer.visit) {
         setState('bad')
         return false
+      }
+      // A QR scan with an old saved visit can silently create/join the next visit after staff
+      // cleared the table. Require the normal seated confirmation before enabling orders.
+      if (previousVisit && answer.visit !== previousVisit) {
+        forgetVisit(branch, tableId)
+        setVisitToken(null)
+        setPartyCode(null)
+        setPendingJoin(answer)
+        setState('confirm')
+        return 'confirm'
       }
       if (answer.service) applyGuestService(answer.service)
       rememberVisit(branch, tableId, { visit: answer.visit, code: answer.code ?? null })
@@ -1187,7 +1200,14 @@ function useTableAccess(branch, tableId) {
   }
 
   const confirmTable = () => {
-    if (needed) setState('joining')
+    if (pendingJoin) {
+      if (pendingJoin.service) applyGuestService(pendingJoin.service)
+      rememberVisit(branch, tableId, { visit: pendingJoin.visit, code: pendingJoin.code ?? null })
+      setPartyCode(pendingJoin.code ?? null)
+      setVisitToken(pendingJoin.visit)
+      setState(pendingJoin.closing ? 'closing' : 'ok')
+      setPendingJoin(null)
+    } else if (needed) setState('joining')
     else setState('ok')
   }
   const ensureVisitForOrder = async () => {
@@ -1872,8 +1892,8 @@ function RestaurantPage({ scope, onTableAccessState }) {
         </div>
       </header>
       {isTable && access.state === 'ok' && access.partyCode && <div className="mx-auto w-full max-w-3xl px-4 pt-1">
-        <Link to={tablePage('orders')} className="inline-flex min-h-8 items-center gap-1.5 rounded-full px-2 text-xs font-semibold text-primary transition hover:bg-primary/5">
-          <Info size={14} aria-hidden="true" />{t('code_menu_hint')}<ArrowRight size={13} aria-hidden="true" />
+        <Link to={tablePage('orders')} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-sm font-bold leading-snug text-emerald-950 shadow-sm transition hover:bg-amber-100 sm:text-base">
+          <KeyRound size={19} className="shrink-0 text-amber-700" aria-hidden="true" /><span>{t('code_menu_hint')}</span><ArrowRight size={17} className="shrink-0 text-emerald-800" aria-hidden="true" />
         </Link>
       </div>}
       {tableVisitEnded && <p role="status" className="mx-auto mt-4 w-[calc(100%-2rem)] max-w-3xl rounded-xl bg-success-soft p-3 text-sm font-semibold text-success">{t('visit_ended_stay_message')}</p>}
