@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowLeft, Star, ConciergeBell, MapPin, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, Star, ConciergeBell, MapPin, X } from 'lucide-react'
 import { Button, LangToggle } from '../components/ui'
 import GuestAccountMenu from '../components/GuestAccountMenu'
 import GuestThemeToggle, { useGuestTheme } from '../components/GuestThemeToggle'
@@ -101,7 +101,11 @@ export function TableConfirm({ tableLabel, restaurantTo, onContinue }) {
       <div className="mt-10 grid h-14 w-14 place-items-center rounded-full bg-primary/10 text-primary"><span className="text-xl font-bold">{tableLabel}</span></div>
       <div className="mt-7 w-full">
         <h1 className="font-display text-xl font-bold sm:text-2xl">{t('table_confirm_title').replace('{table}', tableLabel)}</h1>
-        <Button className="mt-5 w-full" onClick={onContinue}>{t('table_confirm_action')}</Button>
+        <Button className="table-confirm-action mt-5 w-full" onClick={onContinue}>
+          <Check size={19} strokeWidth={3} aria-hidden="true" />
+          <span>{t('table_confirm_action')}</span>
+          <ArrowRight size={18} aria-hidden="true" />
+        </Button>
         <p className="mt-3 text-sm text-muted-foreground">{t('table_confirm_order_later')}</p>
         <Link to={restaurantTo} className="mt-4 inline-flex min-h-10 items-center text-sm font-semibold text-muted-foreground underline underline-offset-4 hover:text-foreground">{t('table_confirm_wrong')}</Link>
         <div className="mt-5 flex items-center justify-center gap-3 border-t border-border pt-4">
