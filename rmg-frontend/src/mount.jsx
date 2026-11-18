@@ -2,7 +2,7 @@
 import './lib/safe-storage'
 import { lazy, StrictMode, Suspense, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { BrowserRouter, HashRouter, useLocation, useRoutes } from 'react-router-dom'
+import { BrowserRouter, HashRouter, useLocation, useNavigate, useRoutes } from 'react-router-dom'
 import { MotionConfig, MotionGlobalConfig } from 'framer-motion'
 import { LangProvider, useLang } from './lib/i18n'
 import { StoreProvider } from './lib/store'
