@@ -574,7 +574,7 @@ export default function Manager({ home = false, extra = null }) {
 
   return (
     <div className="manager-dashboard">
-      <PageHeader sticky title={home ? t('m_dashboard') : t('app_reports')} desc={`${t('apps_hello')}${firstName ? `, ${firstName}` : ''}. ${home ? t('m_today_note') : t('rp_page_desc')}`}>
+      <PageHeader sticky title={home ? t('m_dashboard') : t('app_reports')} desc={`${t('apps_hello')}${firstName ? `, ${firstName}` : ''}. ${home ? t('m_today_note') : t('rp_page_desc')}`} childrenAlign="start">
         <span className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-border bg-card px-3 text-sm font-semibold">
           {formatDate(new Date(), lang, { day: 'numeric', month: 'long', year: 'numeric' })}
           <CalendarDays size={16} className="text-muted-foreground" aria-hidden="true" />
