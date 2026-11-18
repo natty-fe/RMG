@@ -30,11 +30,11 @@ describe('role navigation', () => {
     expect(sidebarRoutes.filter((route) => route === '/staff/profile')).toHaveLength(1)
     expect(sidebarRoutes).not.toContain('/staff/settings')
     expect(mobileRoutes).toEqual([
-      '/staff/dine-in',
+      '/staff/dashboard',
       '/staff/kitchen',
       '/staff/team',
       '/staff/manager',
-      '/staff/apps#apps',
+      '/staff/apps',
     ])
   })
 
@@ -63,9 +63,9 @@ describe('role navigation', () => {
     expect(sidebarRoutes).toContain('/staff/profile')
     expect(sidebarRoutes).not.toContain('/staff/settings')
     expect(sidebarRoutes).not.toContain('/staff/apps')
-    expect(sidebarRoutes).not.toContain('/staff/apps#apps')
+    expect(sidebarRoutes).not.toContain('/staff/apps')
     expect(mobileRoutes).toContain('/staff/profile')
-    expect(mobileRoutes).not.toContain('/staff/apps#apps')
+    expect(mobileRoutes).not.toContain('/staff/apps')
     expect(appsLauncherAvailable(session)).toBe(false)
   })
 

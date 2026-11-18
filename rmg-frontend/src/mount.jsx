@@ -75,7 +75,7 @@ window.addEventListener('vite:preloadError', (e) => {
 function LoadingShell() {
   const { pathname } = useLocation()
   const { t } = useLang()
-  const managerDashboard = /^\/staff\/(apps|manager|owner)$/.test(pathname)
+  const managerDashboard = /^\/staff\/(dashboard|manager|owner)$/.test(pathname)
   const [slow, setSlow] = useState(false)
   useEffect(() => {
     setSlow(false)

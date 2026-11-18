@@ -13,7 +13,7 @@ export function appsLauncherAvailable(session) {
 
 // The bottom dock: each role's everyday tools in one place (phones and tablets)
 // Apps: straight to the list of the person's apps (the #apps section of the launcher)
-const APPS = { to: '/staff/apps#apps', label: 'nav_apps', icon: LayoutGrid, match: (p) => p === '/staff/apps' }
+const APPS = { to: '/staff/apps', label: 'nav_apps', icon: LayoutGrid, match: (p) => p === '/staff/apps' }
 const STAFF = { to: '/staff/team', label: 'f_staff_t', icon: Users }
 
 export function dockFor(session) {
@@ -59,7 +59,7 @@ function dockItems(session) {
     settings,
   ]
   if (role === 'manager') return [
-    { to: '/staff/apps', label: 'm_dashboard', icon: LayoutDashboard },
+    { to: '/staff/dashboard', label: 'm_dashboard', icon: LayoutDashboard },
     { to: '/staff/kitchen', label: 'role_kitchen', icon: ChefHat },
     STAFF,
     { to: '/staff/manager', label: 'app_reports', icon: BarChart3 },
@@ -95,7 +95,7 @@ export function sideItemsFor(session) {
 
   if (roleSet.has('manager')) {
     return [
-      { to: '/staff/apps', label: 'm_dashboard', icon: LayoutDashboard },
+      { to: '/staff/dashboard', label: 'm_dashboard', icon: LayoutDashboard },
       ...liveAppsFor(session).filter((app) => app.id !== 'cashier').map((app) => ({
         to: app.id === 'cashier' ? `${app.route}?filter=open` : app.route,
         label: app.label,
@@ -142,7 +142,7 @@ export function sideItemsFor(session) {
     const home = roleSet.has('owner')
       ? { label: 'role_owner', icon: LayoutDashboard, to: '/staff/owner' }
       : roleSet.has('manager')
-        ? { label: 'm_dashboard', icon: LayoutDashboard, to: '/staff/apps' }
+        ? { label: 'm_dashboard', icon: LayoutDashboard, to: '/staff/dashboard' }
         : { label: 'nav_apps', icon: LayoutGrid, to: '/staff/apps' }
     return [home, ...apps]
   }

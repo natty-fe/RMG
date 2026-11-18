@@ -739,6 +739,7 @@ export default function StaffLayout() {
   const ownerHubRoutes = new Set(['/staff/manager', '/staff/team', '/staff/restaurant-profile', '/staff/ledger'])
   const allowed = live.some((a) => pathname.startsWith(a.route))
     || (multi && pathname === '/staff/apps')
+    || (session.roles.includes('manager') && pathname === '/staff/dashboard')
     || pathname === '/staff/profile'
     || pathname === '/staff/settings'
     || (ownerAccess && ownerHubRoutes.has(pathname))

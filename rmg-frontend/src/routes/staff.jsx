@@ -54,6 +54,7 @@ export default [
     element: <StaffLayout />,
     children: [
       { path: '/staff/apps', element: <AppLauncher /> },
+      { path: '/staff/dashboard', element: <Manager home /> },
       { path: '/staff/dine-in', element: <DineIn /> },
       { path: '/staff/kitchen', element: <Kitchen /> },
       { path: '/staff/cashier', element: <Cashier /> },
