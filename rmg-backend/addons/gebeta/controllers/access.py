@@ -1,5 +1,7 @@
 """Joining a table, trusted devices and PINs. See models/access.py."""
 
+import hashlib
+import secrets
 from datetime import timedelta
 
 from odoo import _, fields, http
@@ -15,7 +17,7 @@ class GebetaAccess(http.Controller):
     # --- Guests ----------------------------------------------------------------------------------
     @http.route('/gebeta/table/join', type='json', auth='public', methods=['POST'], csrf=False)
     @public_input
-    def join(self, branch, table, secret=None, visit=None, code=None):
+    def join(self, branch, table, secret=None, visit=None, code=None, device_key=None):
         """A phone scanned the table's QR code and joins its current visit."""
         ip = client_ip()
         _hit(f'join:{ip}', 120, 600)
@@ -32,15 +34,56 @@ class GebetaAccess(http.Controller):
             # closing before the unpaid-bill reservation rule was applied.
             t.write({'gebeta_visit_state': 'active', 'gebeta_freed_at': False})
             closing = False
+        if not same(t.gebeta_secret, secret):
+            raise AccessError(_('This QR code isn’t valid. Ask your waiter.'))
+        Party = request.env['gebeta.party'].sudo()
+        existing_party = Party.search([('table_id', '=', t.id), ('token', '=', visit), ('state', 'in', ('active', 'closing'))], limit=1) if visit else Party
+        if existing_party and t.gebeta_shared and t.gebeta_visit_visible(existing_party.token):
+            return {
+                'visit': existing_party.token,
+                'partyLabel': existing_party.label,
+                'shared': True,
+                'closing': existing_party.state == 'closing',
+                'service': config.gebeta_service(staff=False, table=t, tickets=[], visit=existing_party.token),
+            }
+        if visit and t.gebeta_shared:
+            merged_party = Party.search([('table_id', '=', t.id), ('token', '=', visit), ('state', '=', 'merged')], limit=1)
+            if merged_party and merged_party.merged_into:
+                target_party = Party.search([('table_id', '=', t.id), ('token', '=', merged_party.merged_into), ('state', 'in', ('active', 'closing'))], limit=1)
+                if target_party and t.gebeta_visit_visible(target_party.token):
+                    return {
+                        'visit': target_party.token,
+                        'partyLabel': target_party.label,
+                        'shared': True,
+                        'closing': target_party.state == 'closing',
+                        'service': config.gebeta_service(staff=False, table=t, tickets=[], visit=target_party.token),
+                    }
         if same(t.gebeta_visit, visit) and t.gebeta_visit_visible(visit):
             return {
                 'visit': t.gebeta_visit,
                 'code': t.gebeta_visit_code,
                 'closing': closing,
-                'service': config.gebeta_service(staff=False, table=t, tickets=[]),
+                'service': config.gebeta_service(staff=False, table=t, tickets=[], visit=t.gebeta_visit),
             }
-        if not same(t.gebeta_secret, secret):
-            raise AccessError(_('This QR code isn’t valid. Ask your waiter.'))
+        if t.gebeta_status == 'cleaning':
+            raise UserError(_('This table is being prepared. Please ask the waiter.'))
+        if t.gebeta_shared:
+            raw_device_key = str(device_key or '').strip()
+            if not raw_device_key or len(raw_device_key) < 20 or len(raw_device_key) > 100:
+                raise UserError(_('Reload the page and scan the table QR code again.'))
+            device_hash = hashlib.sha256(raw_device_key.encode('utf-8')).hexdigest()
+            party = Party.search([('table_id', '=', t.id), ('device_hash', '=', device_hash), ('state', '=', 'active')], limit=1)
+            if not party:
+                used_labels = set(Party.search([('table_id', '=', t.id)]).mapped('label'))
+                index = 0
+                while True:
+                    label = chr(ord('A') + index) if index < 26 else f'P{index + 1}'
+                    if label not in used_labels:
+                        break
+                    index += 1
+                party = Party.create({'config_id': config.id, 'table_id': t.id, 'token': secrets.token_urlsafe(24), 'label': label, 'device_hash': device_hash})
+            return {'visit': party.token, 'partyLabel': party.label, 'shared': True,
+                    'service': config.gebeta_service(staff=False, table=t, tickets=[], visit=party.token)}
         existing_visit = bool(t.gebeta_visit)
         expired = bool(t.gebeta_visit_at and fields.Datetime.now() - t.gebeta_visit_at > VISIT_MAX_AGE and not reserved)
         if closing or expired:
@@ -54,7 +97,7 @@ class GebetaAccess(http.Controller):
             return {
                 'visit': t.gebeta_visit,
                 'code': t.gebeta_visit_code,
-                'service': config.gebeta_service(staff=False, table=t, tickets=[]),
+                'service': config.gebeta_service(staff=False, table=t, tickets=[], visit=t.gebeta_visit),
             }
         t.gebeta_open_visit()
         if existing_visit:
@@ -66,8 +109,31 @@ class GebetaAccess(http.Controller):
         return {
             'visit': t.gebeta_visit,
             'code': t.gebeta_visit_code,
-            'service': config.gebeta_service(staff=False, table=t, tickets=[]),
+            'service': config.gebeta_service(staff=False, table=t, tickets=[], visit=t.gebeta_visit),
         }
+
+    @http.route('/gebeta/table/shared', type='json', auth='user', methods=['POST'], csrf=False)
+    def set_shared(self, table, shared=False):
+        """Waiters mark a physical table as shared when separate parties sit together."""
+        user = _staff()
+        _need(user, {'waiter'})
+        if set(user.gebeta_roles()) & {'manager', 'owner'}:
+            raise AccessError(_('Only a waiter can change shared-table mode.'))
+        config = user.gebeta_branch_id.sudo()
+        t = _table(config, table)
+        config.gebeta_lock_branch()
+        request.env.cr.execute('SELECT id FROM restaurant_table WHERE id = %s FOR UPDATE', [t.id])
+        t.invalidate_recordset()
+        if shared and t.gebeta_status in ('cleaning', 'out'):
+            raise UserError(_('A table must be available before it can be marked shared.'))
+        Party = request.env['gebeta.party'].sudo()
+        active_parties = Party.search_count([('table_id', '=', t.id), ('state', 'in', ('active', 'closing'))])
+        if shared and not t.gebeta_shared and (t.gebeta_visit or t.gebeta_busy() or active_parties):
+            raise UserError(_('Start shared mode before guests scan the QR code. Clear the current visit first.'))
+        if not shared and t.gebeta_shared and active_parties:
+            raise UserError(_('Keep shared mode on until all guest parties have paid and the table is cleared.'))
+        t.write({'gebeta_shared': bool(shared)})
+        return {'shared': t.gebeta_shared, 'table': t.gebeta_table()}
 
     # --- Trusted devices and PINs ----------------------------------------------------------------
     @http.route('/gebeta/device/trust', type='json', auth='user', methods=['POST'], csrf=False)

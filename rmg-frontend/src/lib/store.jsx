@@ -70,6 +70,7 @@ const emptyState = () => ({
   branches: [],
   tickets: [],
   bills: [],
+  parties: [],
   drafts: {},
   assignments: {},
   requests: [],
@@ -89,6 +90,7 @@ const demoState = () => ({
   branches: [],
   tickets: demoData?.initialTickets ?? [],
   bills: demoData?.initialBills ?? [],
+  parties: [],
   drafts: {}, // tableId -> unsent lines
   assignments: { 'W-4001': ['t1', 't2', 't3', 't4'], 'W-4002': ['t5', 't6', 't7', 't8'] }, // waiter -> tables
   requests: [], // guests calling their waiter: { id, tableId, kind: 'call' | 'paid', amount, at, done }
@@ -145,6 +147,7 @@ function load() {
       branches: asArray(merged.branches),
       tickets: asArray(merged.tickets),
       bills: asArray(merged.bills),
+      parties: asArray(merged.parties),
       requests: asArray(merged.requests),
       tables: asArray(merged.tables),
       areas: asArray(merged.areas),
@@ -339,6 +342,7 @@ export function StoreProvider({ children }) {
       ...latest,
       tickets: asArray(svc.tickets, latest.tickets),
       bills: asArray(svc.bills, latest.bills),
+      parties: asArray(svc.parties, latest.parties),
       requests: asArray(svc.requests, latest.requests),
       profiles,
       guestWaiter: waiter,
@@ -570,7 +574,7 @@ export function StoreProvider({ children }) {
       if (changes) pushFloor(changes)
     }
   }
-  const { tickets, bills, drafts, assignments, requests, stations, profiles, settings, stock, tables, menu, ingredients, areas, tax } = state
+  const { tickets, bills, parties = [], drafts, assignments, requests, stations, profiles, settings, stock, tables, menu, ingredients, areas, tax } = state
 
   const addDraft = (tableId, item, option) =>
     update((s) => {
@@ -593,7 +597,7 @@ export function StoreProvider({ children }) {
     }))
 
   // Waiter sends a table's unsent items to the kitchen. Refused if stock has run out since they were added.
-  const sendToKitchen = (table) => {
+  const sendToKitchen = (table, party = null) => {
     const latest = load()
     const lines = latest.drafts[table.id] ?? []
     if (!lines.length) return {}
@@ -601,8 +605,8 @@ export function StoreProvider({ children }) {
     if (missing.length) return { missing }
     if (backendOn) {
       // The server makes the ticket and bill and takes the ingredients out of stock
-      const where = `send:${table.id}`
-      return serve('/gebeta/order/send', { table: table.id, lines: lines.map(wireLine), key: requestKey(where, lines) }, { floor: true, stock: true, queue: true }).then((a) => {
+      const where = `send:${table.id}:${party ?? 'table'}`
+      return serve('/gebeta/order/send', { table: table.id, lines: lines.map(wireLine), key: requestKey(where, lines), party }, { floor: true, stock: true, queue: true }).then((a) => {
         if (a.error) return { error: a.error }
         if (a.missing) return { missing: a.missing }
         clearRequestKey(where)
@@ -1158,6 +1162,17 @@ export function StoreProvider({ children }) {
   const restoreTable = (tableId) =>
     backendOn ? serve('/gebeta/table/restore', { table: tableId }, { floor: true }) : Promise.resolve({ error: 'This action needs the restaurant server.' })
 
+  const setTableShared = (tableId, shared) =>
+    backendOn
+      ? serve('/gebeta/table/shared', { table: tableId, shared }).then((result) => {
+          if (!result.error) update((s) => ({ ...s, tables: s.tables.map((t) => t.id === tableId ? { ...t, shared: Boolean(shared) } : t) }))
+          return result
+        })
+      : update((s) => ({ ...s, tables: s.tables.map((t) => t.id === tableId ? { ...t, shared: Boolean(shared) } : t) }))
+
+  const mergeParties = (tableId, source, target) =>
+    backendOn ? serve('/gebeta/table/party/merge', { table: tableId, source, target }) : Promise.resolve({ error: 'Party merging needs the restaurant server.' })
+
   // Manager moves a table to a waiter, or takes it away if they already have it
   const toggleAssignment = (waiterId, tableId) =>
     update((s) => {
@@ -1232,10 +1247,10 @@ export function StoreProvider({ children }) {
   return (
     <StoreContext.Provider
       value={{
-        tickets, bills, drafts, assignments, requests, stations, profiles, settings, stock, tables, menu, ingredients, areas, tax: tax ?? demoTax,
+        tickets, bills, parties, drafts, assignments, requests, stations, profiles, settings, stock, tables, menu, ingredients, areas, tax: tax ?? demoTax,
         addDraft, setDraftQty, sendToKitchen, placeOrder, moveTicket, addPayment, confirmPayment, clearTable, restoreTable,
         callWaiter, cancelCall, guestPay, requestTaxInvoice, resolveRequest, cancelOrder, toggleStation, setWorkerStations, setPhoto, updateSetting, setStock, saveTable, removeTable, removeTableFromQr, saveDish, deleteDish, saveIngredient, deleteIngredient,
-        saveLayout, setTableService, saveArea, removeArea, moveGuests, mergeTables, splitTable, restoreTables, voidPayment, unvoidPayment, reversePayment, guestPayCancel,
+        saveLayout, setTableService, setTableShared, mergeParties, saveArea, removeArea, moveGuests, mergeTables, splitTable, restoreTables, voidPayment, unvoidPayment, reversePayment, guestPayCancel,
         toggleAssignment, setTableWaiter, resetDemo, waiterFor, openBillFor, billFor, liveTicketsFor, tableStatus, floorStatus, discountBill, compItem, loadBranches,
         loaded: state.loaded, branches: state.branches, branchesAt: state.branchesAt, offline, waiting, visitEnded, visitClosing, visitRestored, visitMoved, guestWaiter: state.guestWaiter,
         applyGuestService: takeService,

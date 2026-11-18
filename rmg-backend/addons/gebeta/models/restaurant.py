@@ -89,6 +89,7 @@ class RestaurantTable(models.Model):
             # A confirmed guest QR join is a seated party, even before their first order.
             # Staff floor views receive this with the normal floor poll; closing the visit
             # after payment or clearing the table makes it false again.
-            'occupied': bool(self.gebeta_visit and self.gebeta_visit_state == 'active'),
+            'occupied': bool((self.gebeta_visit and self.gebeta_visit_state == 'active') or self.env['gebeta.party'].sudo().search_count([('table_id', '=', self.id), ('state', '=', 'active')])),
             'closing': self.gebeta_visit_state == 'closing' and bool(self.gebeta_freed_at),
+            'shared': bool(self.gebeta_shared),
         }

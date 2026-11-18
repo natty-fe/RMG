@@ -544,6 +544,19 @@ export const fetchBranches = () => call('/gebeta/branches')
 // A guest's place at a table: the QR code's secret and the visit it let them join
 const VISITS = 'gebeta-visits'
 const VISIT_COOKIE = 'gebeta-visit-'
+const DEVICE_KEY = 'gebeta-party-device'
+const partyDeviceKey = () => {
+  try {
+    let key = localStorage.getItem(DEVICE_KEY)
+    if (!key) {
+      key = globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}-${Math.random()}`
+      localStorage.setItem(DEVICE_KEY, key)
+    }
+    return key
+  } catch {
+    return `${Date.now()}-${Math.random()}-${Math.random()}`
+  }
+}
 const visits = () => {
   try {
     return JSON.parse(localStorage.getItem(VISITS)) ?? {}
@@ -581,8 +594,10 @@ export const rememberVisit = (branch, table, value) => {
 export const forgetVisit = (branch, table) => saveVisit(`${branch}/${table}`, { secret: visitFor(branch, table)?.secret, visit: null, code: null })
 export const joinTable = (branch, table, code) => {
   const v = visitFor(branch, table)
-  return call('/gebeta/table/join', { branch, table, secret: v?.secret ?? '', visit: v?.visit ?? null, code: code ?? null })
+  return call('/gebeta/table/join', { branch, table, secret: v?.secret ?? '', visit: v?.visit ?? null, code: code ?? null, device_key: partyDeviceKey() })
 }
+
+export const setTableShared = (table, shared) => call('/gebeta/table/shared', { table, shared })
 
 // A key for sending these lines. It stays the same until the order succeeds, so tapping again after
 // a timeout can't order twice; changing the order makes a new one.

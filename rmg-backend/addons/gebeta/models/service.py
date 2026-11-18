@@ -200,10 +200,12 @@ class PosOrder(models.Model):
     def gebeta_bill(self):
         self.ensure_one()
         table = self.table_id
+        party = self.env['gebeta.party'].sudo().search([('table_id', '=', table.id), ('token', '=', self.gebeta_visit_token)], limit=1) if table and self.gebeta_visit_token else self.env['gebeta.party']
         return {
             'id': self.gebeta_ref,
             'tableId': table.gebeta_key or None,
             'label': f'T{table.gebeta_name}' if table else (self.gebeta_type or 'takeaway').capitalize() + ' ' + (self.gebeta_ref or ''),
+            **({'partyLabel': party.label} if party else {}),
             'items': [line.gebeta_item() for line in self.lines.sorted('id')],
             'payments': [p.gebeta_payment() for p in self.gebeta_payment_ids.sorted('id')],
             'closed': self.state != 'draft',
@@ -295,6 +297,7 @@ class GebetaTicket(models.Model):
     def gebeta_ticket(self, guest=False):
         self.ensure_one()
         table = self.table_id
+        party = self.env['gebeta.party'].sudo().search([('table_id', '=', table.id), ('token', '=', self.visit_token)], limit=1) if table and self.visit_token else self.env['gebeta.party']
         ticket_items = [dict(item) for item in (self.items or [])]
         # Older tickets may not have stored the validated menu price in their JSON payload.
         # Recover it from the bill lines linked to this ticket so staff history can still show it.
@@ -339,6 +342,7 @@ class GebetaTicket(models.Model):
             'type': self.type,
             'table': f'T{table.gebeta_name}' if table else None,
             'tableId': table.gebeta_key or None,
+            **({'partyLabel': party.label} if party else {}),
             'restaurantId': self.restaurant_key or None,
             'status': self.status,
             'createdAt': ms(self.create_date),
@@ -454,6 +458,7 @@ class GebetaRequest(models.Model):
 
     config_id = fields.Many2one('pos.config', 'Branch', required=True, index=True, ondelete='cascade')
     table_id = fields.Many2one('restaurant.table', 'Table', required=True, index=True, ondelete='cascade')
+    visit_token = fields.Char(index=True, copy=False)
     source_table_id = fields.Many2one('restaurant.table', 'Source table', ondelete='set null')
     kind = fields.Selection([('call', 'Calls the waiter'), ('paid', 'Paid by phone'), ('move', 'Guests moved tables')], required=True)
     amount = fields.Integer('Amount (santim)')
@@ -462,6 +467,9 @@ class GebetaRequest(models.Model):
     def gebeta_request(self):
         self.ensure_one()
         data = {'id': f'R-{self.id}', 'tableId': self.table_id.gebeta_key, 'kind': self.kind, 'at': ms(self.create_date), 'done': self.done}
+        party = self.env['gebeta.party'].sudo().search([('table_id', '=', self.table_id.id), ('token', '=', self.visit_token)], limit=1) if self.visit_token else self.env['gebeta.party']
+        if party:
+            data['partyLabel'] = party.label
         if self.source_table_id:
             data['sourceTableId'] = self.source_table_id.gebeta_key
         if self.amount:
@@ -482,7 +490,7 @@ class PosConfig(models.Model):
             session.set_opening_control(0, '')
         return session
 
-    def gebeta_service(self, staff=True, table=None, tickets=None):
+    def gebeta_service(self, staff=True, table=None, tickets=None, visit=None):
         """Orders, bills and calls in the app's shapes. Staff get the whole branch (live work and the
         last day); a guest only gets their table's bill and calls and the tickets they placed.
         `tickets` are ticket numbers whose token the caller has already checked."""
@@ -491,35 +499,40 @@ class PosConfig(models.Model):
         Ticket = self.env['gebeta.ticket'].sudo()
         Order = self.env['pos.order'].sudo()
         Request = self.env['gebeta.request'].sudo()
+        Party = self.env['gebeta.party'].sudo()
+        visit_token = visit or (table.gebeta_visit if table else False)
         if staff:
             t = Ticket.search([('config_id', '=', self.id), '|', ('status', 'in', LIVE), ('create_date', '>=', since)])
             o = Order.search([('config_id', '=', self.id), ('gebeta_ref', '!=', False), '|', ('state', '=', 'draft'), ('write_date', '>=', since)])
             r = Request.search([('config_id', '=', self.id), '|', ('done', '=', False), ('create_date', '>=', since)])
+            parties = Party.search([('config_id', '=', self.id), ('state', '=', 'active')])
         else:
             t = Ticket.search([
                 ('config_id', '=', self.id), ('name', 'in', tickets or []),
-                ('visit_token', '=', table.gebeta_visit if table else False),
+                ('visit_token', '=', visit_token if table else False),
             ]) if tickets else Ticket
             if table:
-                ticket_domain = [('config_id', '=', self.id), ('table_id', '=', table.id), ('visit_token', '=', table.gebeta_visit)]
+                ticket_domain = [('config_id', '=', self.id), ('table_id', '=', table.id), ('visit_token', '=', visit_token)]
                 # The guest order page is the visit history, including dishes already served.
                 # The visit token prevents tickets from a previous party appearing here.
                 visit_tickets = Ticket.search(ticket_domain)
                 t |= visit_tickets
-                order_domain = [('config_id', '=', self.id), ('table_id', '=', table.id), ('gebeta_visit_token', '=', table.gebeta_visit)]
+                order_domain = [('config_id', '=', self.id), ('table_id', '=', table.id), ('gebeta_visit_token', '=', visit_token)]
                 # A guest can inspect the settled receipt throughout this visit. The visit token
                 # keeps closed bills from a previous party out after the table is taken over.
                 o = Order.search(order_domain + [('state', 'in', ('draft', 'paid'))])
                 if table.gebeta_visit_state == 'closing':
                     o |= visit_tickets.mapped('order_id').filtered(lambda order: order.state == 'paid')
-                r = Request.search([('config_id', '=', self.id), ('table_id', '=', table.id), ('done', '=', False)])
+                r = Request.search([('config_id', '=', self.id), ('table_id', '=', table.id), ('visit_token', '=', visit_token), ('done', '=', False)])
             else:
                 o, r = Order, Request
+            parties = Party
         waiter = table.sudo().gebeta_waiter_id if not staff and table else self.env['res.users']
         return {
             'tickets': [x.gebeta_ticket(guest=not staff) for x in t.sorted('id')],
             'bills': [x.gebeta_bill() for x in o.sorted('id')],
             'requests': [x.gebeta_request() for x in r.sorted('id')],
+            'parties': [{'tableId': party.table_id.gebeta_key, 'label': party.label} for party in parties.sorted('id')],
             **({'waiter': waiter.gebeta_public_profile()} if waiter and waiter.gebeta_staff_id and waiter.active else ({'waiter': None} if not staff and table else {})),
         }
 

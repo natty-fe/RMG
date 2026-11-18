@@ -18,7 +18,7 @@ import KitchenModeSwitch from '../../components/KitchenModeSwitch'
 const typeIcon = { dinein: Utensils, takeaway: ShoppingBag }
 
 function printTicket(ticket, { t, pick, lang }) {
-  const label = ticket.type === 'dinein' ? `${t('menu_table')} ${ticket.table.slice(1)}` : t('dir_takeaway')
+  const label = ticket.type === 'dinein' ? `${t('menu_table')} ${ticket.table.slice(1)}${ticket.partyLabel ? `-${ticket.partyLabel}` : ''}` : t('dir_takeaway')
   printHtml(kitchenTicketHtml(ticket, { label, pick, time: formatTime(ticket.createdAt ?? Date.now(), lang) }))
 }
 
@@ -28,7 +28,7 @@ function Ticket({ ticket, onMove, readOnly, myStations }) {
   const Icon = typeIcon[ticket.type]
   // Seeded demo tickets carry a fixed age; new ones count from when they arrived
   const minutes = ticket.createdAt ? Math.floor((Date.now() - ticket.createdAt) / 60000) : ticket.minutes
-  const label = ticket.type === 'dinein' ? `${t('menu_table')} ${ticket.table.slice(1)}` : t('dir_takeaway')
+  const label = ticket.type === 'dinein' ? `${t('menu_table')} ${ticket.table.slice(1)}${ticket.partyLabel ? `-${ticket.partyLabel}` : ''}` : t('dir_takeaway')
 
   // Two steps for the kitchen: Accept (the guest then sees it being prepared), then Finished.
   // A dine-in order that is ready is the waiter's to serve; takeaway leaves from the counter.

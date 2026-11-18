@@ -1061,6 +1061,7 @@ function useTableAccess(branch, tableId) {
   const [ratingOpen, setRatingOpen] = useState(false)
   const [visitToken, setVisitToken] = useState(() => tableId ? visitFor(branch, tableId)?.visit ?? null : null)
   const [partyCode, setPartyCode] = useState(() => tableId ? visitFor(branch, tableId)?.code ?? null : null)
+  const [partyLabel, setPartyLabel] = useState(() => tableId ? visitFor(branch, tableId)?.partyLabel ?? null : null)
   const [pendingJoin, setPendingJoin] = useState(null)
 
   const join = async (typedCode = null) => {
@@ -1095,8 +1096,9 @@ function useTableAccess(branch, tableId) {
         return 'confirm'
       }
       if (answer.service) applyGuestService(answer.service)
-      rememberVisit(branch, tableId, { visit: answer.visit, code: answer.code ?? null })
+      rememberVisit(branch, tableId, { visit: answer.visit, code: answer.code ?? null, partyLabel: answer.partyLabel ?? null })
       setPartyCode(answer.code ?? null)
+      setPartyLabel(answer.partyLabel ?? null)
       setVisitToken(answer.visit ?? null)
       setState(answer.closing ? 'closing' : 'ok')
       return true
@@ -1111,8 +1113,9 @@ function useTableAccess(branch, tableId) {
   const confirmTable = () => {
     if (pendingJoin) {
       if (pendingJoin.service) applyGuestService(pendingJoin.service)
-      rememberVisit(branch, tableId, { visit: pendingJoin.visit, code: pendingJoin.code ?? null })
+      rememberVisit(branch, tableId, { visit: pendingJoin.visit, code: pendingJoin.code ?? null, partyLabel: pendingJoin.partyLabel ?? null })
       setPartyCode(pendingJoin.code ?? null)
+      setPartyLabel(pendingJoin.partyLabel ?? null)
       setVisitToken(pendingJoin.visit)
       setState(pendingJoin.closing ? 'closing' : 'ok')
       setPendingJoin(null)
@@ -1154,7 +1157,7 @@ function useTableAccess(branch, tableId) {
     }
     setRatingOpen(false)
   }
-  return { state, partyCode, visitToken, join, confirmTable, ensureVisitForOrder, finishRating, ratingOpen }
+  return { state, partyCode, partyLabel, visitToken, join, confirmTable, ensureVisitForOrder, finishRating, ratingOpen }
 }
 
 function Waiting({ title, sub, onRetry }) {
@@ -1675,7 +1678,8 @@ function RestaurantPage({ scope, onTableAccessState }) {
     }),
     ...settings.categories.filter((category) => !baseCategories.some((base) => base.id === category.id)),
   ]
-  const tableLabel = tables.find((x) => x.id === tableId)?.name ?? tableId?.replace(/^t/i, '')
+  const physicalTableLabel = tables.find((x) => x.id === tableId)?.name ?? tableId?.replace(/^t/i, '')
+  const tableLabel = access.partyLabel ? `${physicalTableLabel}-${access.partyLabel}` : physicalTableLabel
 
   if (isTable && view === 'orders') {
     const categoryForOrderLine = (line) => {
@@ -1708,12 +1712,11 @@ function RestaurantPage({ scope, onTableAccessState }) {
     return <GuestTableSubpage title={t('my_orders')} restaurant={restaurant} tableLabel={tableLabel} backTo={`${tablePath}${location.search}`} darkTheme={darkTheme} partyCode={access.partyCode} visitEnded={tableVisitEnded} ratingOpen={access.ratingOpen} onFinishRating={access.finishRating}>
       <div className="guest-order-scope mb-4 grid grid-cols-2 gap-2" role="group" aria-label={t('guest_orders_scope')}>
         {[
-          { id: 'mine', label: t('guest_my_orders'), desc: t('guest_my_orders_desc'), Icon: UserRound },
-          { id: 'all', label: t('guest_all_table_orders'), desc: t('guest_all_orders_desc'), Icon: UsersRound },
-        ].map(({ id, label, desc, Icon }) => <button key={id} type="button" aria-pressed={orderScope === id} onClick={() => setOrderScope(id)} className={`flex min-h-[4.5rem] items-center gap-3 rounded-2xl border px-3 py-3 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 ${orderScope === id ? 'border-primary bg-primary/10 text-foreground shadow-sm' : 'border-border bg-white text-muted-foreground hover:bg-muted/60'}`}>
-          <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${orderScope === id ? 'bg-primary text-white' : 'bg-muted text-primary'}`}><Icon size={19} aria-hidden="true" /></span>
-          <span className="min-w-0 flex-1"><span className="block text-sm font-bold">{label}</span><span className="mt-0.5 block text-xs leading-4 text-muted-foreground">{desc}</span></span>
-          {orderScope === id && <Check size={17} className="shrink-0 text-primary" aria-hidden="true" />}
+          { id: 'mine', label: t('guest_my_orders'), Icon: UserRound },
+          { id: 'all', label: t('guest_all_table_orders'), Icon: UsersRound },
+        ].map(({ id, label, Icon }) => <button key={id} type="button" aria-pressed={orderScope === id} onClick={() => setOrderScope(id)} className={`flex min-h-12 items-center justify-center gap-2 rounded-xl border px-3 py-2 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 ${orderScope === id ? 'border-primary bg-primary text-white shadow-sm' : 'border-border bg-white text-foreground hover:bg-muted/60'}`}>
+          <Icon size={17} className={orderScope === id ? 'shrink-0 text-white' : 'shrink-0 text-primary'} aria-hidden="true" />
+          <span>{label}</span>
         </button>)}
       </div>
       {groupedOrders.length ? <div className="space-y-4">{groupedOrders.map((category) => <section key={category.id} className="rounded-2xl border border-border bg-white p-4" aria-label={category.label}>
@@ -1749,7 +1752,7 @@ function RestaurantPage({ scope, onTableAccessState }) {
           {cancelConfirm === order.number && cancelError && <p role="alert" className="mt-1 text-sm font-semibold text-red-800">{cancelError}</p>}
         </li>
       })}</ul>
-      </section>)}</div> : <p className="rounded-xl bg-muted p-4 text-muted-foreground">{orderScope === 'mine' && tableOrderRows.some((order) => !order.isMine) ? t('guest_no_my_orders') : t('cart_empty')}</p>}
+      </section>)}</div> : <p className="rounded-xl bg-muted p-3 text-sm text-muted-foreground">{orderScope === 'mine' && tableOrderRows.some((order) => !order.isMine) ? t('guest_no_my_orders') : t('cart_empty')}</p>}
           <GuestTableActions ordersTo={tablePage('orders')} menuTo={`${tablePath}${location.search}`} waiterTo={tablePage('waiter')} billTo={tablePage('bill')} waiterCalled={waiterCalled} canCall={settings.guestCall} onCallToggle={() => callWaiter(tableId)} t={t} />
     </GuestTableSubpage>
   }

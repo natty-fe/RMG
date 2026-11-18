@@ -70,9 +70,33 @@ def _guest_table(config, key, visit, allow_closing=False):
     """The table a guest is at. Their phone must hold the table's current visit."""
     table = _table(config, key, staff=False)
     valid = table.gebeta_visit_visible(visit) if allow_closing else table.gebeta_visit_ok(visit)
+    if not valid and visit:
+        # A waiter merge keeps the old phone token as an alias, so the guest can
+        # continue without rescanning or entering the table code again.
+        merged = request.env['gebeta.party'].sudo().search([('table_id', '=', table.id), ('token', '=', visit), ('state', '=', 'merged')], limit=1)
+        target = request.env['gebeta.party'].sudo().search([('table_id', '=', table.id), ('token', '=', merged.merged_into), ('state', 'in', ('active', 'closing'))], limit=1) if merged and merged.merged_into else request.env['gebeta.party']
+        valid = bool(target and (target.state == 'active' or allow_closing and table.gebeta_visit_visible(target.token)))
     if not valid:
         raise AccessError(_('Scan the QR code on your table again.'))
     return table
+
+
+def _canonical_visit(table, visit):
+    """A party token merged by a waiter continues as the surviving party token."""
+    if not table or not visit:
+        return visit
+    Party = request.env['gebeta.party'].sudo()
+    current = visit
+    seen = set()
+    for _ in range(10):
+        if current in seen:
+            break
+        seen.add(current)
+        merged = Party.search([('table_id', '=', table.id), ('token', '=', current), ('state', '=', 'merged')], limit=1)
+        if not merged or not merged.merged_into:
+            break
+        current = merged.merged_into
+    return current
 
 
 def _guest_tickets(config, tickets):
@@ -103,10 +127,10 @@ def _reference(ref, provider, config):
     return ref
 
 
-def _open_bill(table, visit_scoped=False):
+def _open_bill(table, visit_scoped=False, visit_token=None):
     domain = [('table_id', '=', table.id), ('state', '=', 'draft'), ('gebeta_ref', '!=', False)]
     if visit_scoped:
-        domain.append(('gebeta_visit_token', '=', table.gebeta_visit))
+        domain.append(('gebeta_visit_token', '=', visit_token or table.gebeta_visit))
     return request.env['pos.order'].sudo().search(domain, limit=1)
 
 
@@ -117,7 +141,7 @@ def _bill(config, ref):
     return order
 
 
-def _new_bill(config, table, kind):
+def _new_bill(config, table, kind, visit_token=None):
     session = config.gebeta_session()
     ref = request.env['ir.sequence'].sudo().next_by_code('gebeta.bill')
     return request.env['pos.order'].sudo().create({
@@ -127,7 +151,7 @@ def _new_bill(config, table, kind):
         'gebeta_ref': ref,
         'gebeta_type': kind,
         'table_id': table.id if table else False,
-        'gebeta_visit_token': table.gebeta_visit if table else False,
+        'gebeta_visit_token': (visit_token or table.gebeta_visit) if table else False,
         'gebeta_waiter_id': table.gebeta_waiter_id.id if table and table.gebeta_waiter_id else False,
         'pricelist_id': config.pricelist_id.id or False,
         'amount_tax': 0.0, 'amount_total': 0.0, 'amount_paid': 0.0, 'amount_return': 0.0,
@@ -163,7 +187,7 @@ def _check_size(lines):
         raise UserError(_('An order can have at most %s portions. Send the rest as another order.', MAX_PORTIONS))
 
 
-def _place(config, kind, table, lines, note=None, customer=None, restaurant=None, guest=False, key=None, staff=None, account=None):
+def _place(config, kind, table, lines, note=None, customer=None, restaurant=None, guest=False, key=None, staff=None, account=None, visit_token=None):
     """Checks and prices the lines on the server, checks the stock, then adds a kitchen ticket and
     its dishes to the bill and takes the ingredients out of stock. A repeat of `key` answers with the
     order already made, so a guest re-tapping after a timeout doesn't order twice."""
@@ -178,7 +202,7 @@ def _place(config, kind, table, lines, note=None, customer=None, restaurant=None
             # A request key is supplied by the caller, so it is only idempotent inside the
             # same table visit or for the same verified takeaway account.
             if table:
-                same_context = again.table_id == table and bool(table.gebeta_visit and again.visit_token == table.gebeta_visit)
+                same_context = again.table_id == table and bool((visit_token or table.gebeta_visit) and again.visit_token == (visit_token or table.gebeta_visit))
             elif account:
                 same_context = bool(again.account_id and again.account_id == account)
             else:
@@ -192,15 +216,16 @@ def _place(config, kind, table, lines, note=None, customer=None, restaurant=None
     missing = config.gebeta_shortages(needs)
     if missing:
         raise Shortage(missing)
-    if table:
+    if table and not (table.gebeta_shared and visit_token):
         table.gebeta_open_visit()
-    order = (_open_bill(table, visit_scoped=True) if table else None) or _new_bill(config, table, kind)
+    effective_visit = visit_token or (table.gebeta_visit if table else False)
+    order = (_open_bill(table, visit_scoped=True, visit_token=effective_visit) if table else None) or _new_bill(config, table, kind, effective_visit)
     ticket = request.env['gebeta.ticket'].sudo().create({
         'name': request.env['ir.sequence'].sudo().next_by_code('gebeta.ticket'),
         'config_id': config.id,
         'order_id': order.id,
         'table_id': table.id if table else False,
-        'visit_token': table.gebeta_visit if table else False,
+        'visit_token': effective_visit if table else False,
         'type': kind,
         'items': [{
             'itemId': product.gebeta_key,
@@ -262,7 +287,7 @@ def _drop_ticket_lines(ticket):
 def _settle_calls(order):
     """Once a bill is fully paid, the table's open calls are answered."""
     if order.table_id and order.gebeta_paid_cents() >= order.gebeta_due_cents():
-        request.env['gebeta.request'].sudo().search([('table_id', '=', order.table_id.id), ('done', '=', False)]).write({'done': True})
+        request.env['gebeta.request'].sudo().search([('table_id', '=', order.table_id.id), ('visit_token', '=', order.gebeta_visit_token), ('done', '=', False)]).write({'done': True})
 
 
 def _close_if_done(order):
@@ -317,6 +342,44 @@ class GebetaService(http.Controller):
             raise AccessError(_('Payment actions are available to cashiers only.'))
         return user, config
 
+    @http.route('/gebeta/table/party/merge', type='json', auth='user', methods=['POST'], csrf=False)
+    def merge_parties(self, table, source, target):
+        """A waiter combines two still-unpaid parties after guests confirm they are together."""
+        user, config = self._staff_branch({'waiter'})
+        if _roles(user) & {'manager', 'owner'}:
+            raise AccessError(_('Only a waiter can merge guest parties.'))
+        config.gebeta_lock_branch()
+        t = _table(config, table)
+        request.env.cr.execute('SELECT id FROM restaurant_table WHERE id = %s FOR UPDATE', [t.id])
+        t.invalidate_recordset()
+        if not t.gebeta_shared or source == target:
+            raise UserError(_('Choose two different parties at a shared table.'))
+        Party = request.env['gebeta.party'].sudo()
+        parties = Party.search([('table_id', '=', t.id), ('label', 'in', [source, target]), ('state', '=', 'active')])
+        src = parties.filtered(lambda party: party.label == source)[:1]
+        dst = parties.filtered(lambda party: party.label == target)[:1]
+        if not src or not dst:
+            raise UserError(_('One of these parties is no longer active. Refresh and try again.'))
+        Order = request.env['pos.order'].sudo()
+        source_orders = Order.search([('table_id', '=', t.id), ('gebeta_visit_token', '=', src.token), ('gebeta_ref', '!=', False)])
+        target_orders = Order.search([('table_id', '=', t.id), ('gebeta_visit_token', '=', dst.token), ('gebeta_ref', '!=', False)])
+        if any(order.state != 'draft' or order.gebeta_payment_ids.filtered(lambda payment: payment.status not in ('void', 'reversed')) for order in source_orders | target_orders):
+            raise UserError(_('Only unpaid, open parties can be merged. Finish or review their bills first.'))
+        if len(source_orders) > 1 or len(target_orders) > 1:
+            raise UserError(_('These parties have more than one open bill. Ask a manager to review them before merging.'))
+        source_order = source_orders[:1]
+        target_order = target_orders[:1]
+        if source_order and target_order:
+            source_order.lines.write({'order_id': target_order.id})
+            source_order.write({'state': 'cancel'})
+            target_order.gebeta_refresh_totals()
+        elif source_order:
+            source_order.write({'gebeta_visit_token': dst.token})
+        request.env['gebeta.ticket'].sudo().search([('table_id', '=', t.id), ('visit_token', '=', src.token)]).write({'visit_token': dst.token, **({'order_id': target_order.id} if source_order and target_order else {})})
+        request.env['gebeta.request'].sudo().search([('table_id', '=', t.id), ('visit_token', '=', src.token), ('done', '=', False)]).write({'visit_token': dst.token})
+        src.write({'state': 'merged', 'merged_into': dst.token})
+        return self._answer(config, user)
+
     # --- Reading --------------------------------------------------------------------------------
     @http.route('/gebeta/service', type='json', auth='public', methods=['POST'], csrf=False)
     @public_input
@@ -326,15 +389,25 @@ class GebetaService(http.Controller):
             return self._answer(user.gebeta_branch_id.sudo(), user)
         config = _branch(branch or '')
         t = _guest_table(config, table, visit, allow_closing=True) if table else None
-        return self._answer(config, table=t, tickets=_guest_tickets(config, tickets))
+        visit = _canonical_visit(t, visit)
+        return self._answer(config, table=t, visit=visit, tickets=_guest_tickets(config, tickets))
 
     # --- Ordering -------------------------------------------------------------------------------
     @http.route('/gebeta/order/send', type='json', auth='user', methods=['POST'], csrf=False)
-    def send(self, table, lines, key=None):
+    def send(self, table, lines, key=None, party=None):
         """A waiter (or manager) sends a table's unsent dishes to the kitchen."""
         user, config = self._staff_branch({'waiter', 'manager'})
+        t = _table(config, table)
+        visit_token = None
+        if t.gebeta_shared:
+            if not party:
+                raise UserError(_('Choose which guest party this order belongs to.'))
+            party_record = request.env['gebeta.party'].sudo().search([('table_id', '=', t.id), ('label', '=', str(party)), ('state', '=', 'active')], limit=1)
+            if not party_record:
+                raise UserError(_('That guest party is no longer active. Refresh and choose an active party.'))
+            visit_token = party_record.token
         try:
-            ticket = _place(config, 'dinein', _table(config, table), lines, key=key, staff=user)
+            ticket = _place(config, 'dinein', t, lines, key=key, staff=user, visit_token=visit_token)
         except Shortage as e:
             return {**self._answer(config, user), 'missing': e.missing}
         return {**self._answer(config, user), 'ticket': ticket.name}
@@ -367,6 +440,7 @@ class GebetaService(http.Controller):
             # Never accept a claimed name or phone from the browser for a takeaway ticket.
             customer = {'name': account.name, 'phone': account.phone}
         t = _guest_table(config, table, visit) if kind == 'dinein' else None
+        visit = _canonical_visit(t, visit)
         if kind == 'dinein' and not t:
             raise UserError(_('Dine-in orders need a table.'))
         limits_off = request.env['ir.config_parameter'].sudo().get_param('gebeta.throttle_off')
@@ -375,10 +449,10 @@ class GebetaService(http.Controller):
         try:
             if kind != 'takeaway':
                 account = request.env['gebeta.customer.session'].gebeta_account_for_token(account_token) if account_token else None
-            ticket = _place(config, kind, t, lines, note, customer, restaurant, guest=True, key=key, account=account or None)
+            ticket = _place(config, kind, t, lines, note, customer, restaurant, guest=True, key=key, account=account or None, visit_token=visit)
         except Shortage as e:
-            return {**self._answer(config, table=t), 'missing': e.missing}
-        return {**self._answer(config, table=t, tickets=[ticket.name]), 'ticket': ticket.name, 'token': ticket.sudo().guest_token}
+            return {**self._answer(config, table=t, visit=visit), 'missing': e.missing}
+        return {**self._answer(config, table=t, visit=visit, tickets=[ticket.name]), 'ticket': ticket.name, 'token': ticket.sudo().guest_token}
 
     @http.route('/gebeta/ticket/cancel', type='json', auth='public', methods=['POST'], csrf=False)
     @public_input
@@ -570,8 +644,9 @@ class GebetaService(http.Controller):
             raise UserError(_('This restaurant takes payment at the table. Ask your waiter.'))
         config.gebeta_lock_branch()
         t = _guest_table(config, table, visit)
+        visit = _canonical_visit(t, visit)
         _hit(f'pay:{t.id}', 10, 600)
-        order = _open_bill(t, visit_scoped=True)
+        order = _open_bill(t, visit_scoped=True, visit_token=visit)
         if not order:
             raise UserError(_('This table has no open bill.'))
         room = order.gebeta_due_cents() - order.gebeta_paid_cents(('confirmed', 'initiated'))
@@ -580,8 +655,8 @@ class GebetaService(http.Controller):
             raise UserError(_('Nothing is left to pay.'))
         ref = _reference(ref, provider, config)
         request.env['gebeta.payment'].sudo().create({'order_id': order.id, 'key': f'{order.gebeta_ref}:guest:{ref}', 'payer': 'guest', 'amount': amount, 'method': 'digital', 'provider': provider, 'status': 'initiated', 'ref': ref})
-        request.env['gebeta.request'].sudo().create({'config_id': config.id, 'table_id': t.id, 'kind': 'paid', 'amount': amount})
-        return {**self._answer(config, table=t), 'ref': ref}
+        request.env['gebeta.request'].sudo().create({'config_id': config.id, 'table_id': t.id, 'visit_token': visit, 'kind': 'paid', 'amount': amount})
+        return {**self._answer(config, table=t, visit=visit), 'ref': ref}
 
     @http.route('/gebeta/guest/invoice-request', type='json', auth='public', methods=['POST'], csrf=False)
     @public_input
@@ -592,8 +667,9 @@ class GebetaService(http.Controller):
         if not config.gebeta_vat_registered:
             raise UserError(_('This restaurant is not set up to issue a VAT tax invoice.'))
         t = _guest_table(config, table, visit)
+        visit = _canonical_visit(t, visit)
         _hit(f'invoice:{t.id}', 6, 600)
-        order = _open_bill(t, visit_scoped=True)
+        order = _open_bill(t, visit_scoped=True, visit_token=visit)
         if not order:
             raise UserError(_('Request a tax invoice before the bill is paid. Please ask the waiter if it is already paid.'))
         if not isinstance(buyer, dict):
@@ -608,7 +684,7 @@ class GebetaService(http.Controller):
             'type': 'tax_invoice', 'name': name, 'address': address, 'tin': tin,
             'vatRegistrationNumber': vat_registration or '',
         }})
-        return self._answer(config, table=t)
+        return self._answer(config, table=t, visit=visit)
 
     @http.route('/gebeta/guest/pay/cancel', type='json', auth='public', methods=['POST'], csrf=False)
     @public_input
@@ -616,14 +692,15 @@ class GebetaService(http.Controller):
         """The guest tapped "I've paid" by mistake: they take it back before the cashier checks it."""
         config = _branch(branch)
         t = _guest_table(config, table, visit)
-        order = _open_bill(t, visit_scoped=True)
+        visit = _canonical_visit(t, visit)
+        order = _open_bill(t, visit_scoped=True, visit_token=visit)
         p = order.gebeta_payment_ids.filtered(lambda p: p.ref == ref and p.payer == 'guest') if order and ref else None
         if not p or p.status != 'initiated':
             raise UserError(_('This payment has already been checked by the staff. Ask your waiter.'))
         p.write({'status': 'void', 'reason': 'Taken back by the guest'})
         # The "paid by phone" notice for the waiter goes too
-        request.env['gebeta.request'].sudo().search([('table_id', '=', t.id), ('kind', '=', 'paid'), ('amount', '=', p.amount), ('done', '=', False)], limit=1).write({'done': True})
-        return self._answer(config, table=t)
+        request.env['gebeta.request'].sudo().search([('table_id', '=', t.id), ('visit_token', '=', visit), ('kind', '=', 'paid'), ('amount', '=', p.amount), ('done', '=', False)], limit=1).write({'done': True})
+        return self._answer(config, table=t, visit=visit)
 
     @http.route('/gebeta/guest/call', type='json', auth='public', methods=['POST'], csrf=False)
     @public_input
@@ -632,6 +709,7 @@ class GebetaService(http.Controller):
         if not returning and not config.gebeta_get_settings()['guestCall']:
             raise UserError(_('Please ask a member of staff.'))
         t = _table(config, table, staff=False)
+        visit = _canonical_visit(t, visit)
         valid_visit = t.gebeta_visit_visible(visit)
         qr_only = not visit and same(t.gebeta_secret, secret)
         if not (valid_visit or qr_only):
@@ -641,15 +719,15 @@ class GebetaService(http.Controller):
         _hit(f'call:{client_ip()}', 60, 600)
         Request = request.env['gebeta.request'].sudo()
         pending = Request.search([
-            ('config_id', '=', config.id), ('table_id', '=', t.id), ('kind', '=', 'call'), ('done', '=', False),
+            ('config_id', '=', config.id), ('table_id', '=', t.id), ('visit_token', '=', visit or False), ('kind', '=', 'call'), ('done', '=', False),
         ], order='create_date desc, id desc', limit=1)
         if pending and pending.create_date >= fields.Datetime.now() - timedelta(minutes=1):
-            return self._answer(config, table=t)
+            return self._answer(config, table=t, visit=visit)
         if pending:
             # A repeat call replaces the stale unanswered notice so staff see one current request.
             pending.write({'done': True})
-        Request.create({'config_id': config.id, 'table_id': t.id, 'kind': 'call'})
-        return self._answer(config, table=t)
+        Request.create({'config_id': config.id, 'table_id': t.id, 'visit_token': visit or False, 'kind': 'call'})
+        return self._answer(config, table=t, visit=visit)
 
     @http.route('/gebeta/guest/call/cancel', type='json', auth='public', methods=['POST'], csrf=False)
     @public_input
@@ -658,14 +736,15 @@ class GebetaService(http.Controller):
         config = _branch(branch)
         _hit(f'call:{client_ip()}', 60, 600)
         t = _table(config, table, staff=False)
+        visit = _canonical_visit(t, visit)
         valid_visit = t.gebeta_visit_visible(visit)
         qr_only = not visit and same(t.gebeta_secret, secret)
         if not (valid_visit or qr_only):
             raise AccessError(_('Scan the QR code on your table again.'))
         request.env['gebeta.request'].sudo().search([
-            ('config_id', '=', config.id), ('table_id', '=', t.id), ('kind', '=', 'call'), ('done', '=', False),
+            ('config_id', '=', config.id), ('table_id', '=', t.id), ('visit_token', '=', visit or False), ('kind', '=', 'call'), ('done', '=', False),
         ]).write({'done': True})
-        return self._answer(config, table=t)
+        return self._answer(config, table=t, visit=visit)
 
     @http.route('/gebeta/request/resolve', type='json', auth='user', methods=['POST'], csrf=False)
     def resolve(self, id):
@@ -752,13 +831,13 @@ class GebetaService(http.Controller):
             raise AccessError(_('Only a waiter can free a table.'))
         config.gebeta_lock_branch()
         t = _table(config, table)
-        order = _open_bill(t)
+        orders = request.env['pos.order'].sudo().search([('table_id', '=', t.id), ('state', '=', 'draft'), ('gebeta_ref', '!=', False)])
         live_tickets = request.env['gebeta.ticket'].sudo().search_count([
             ('table_id', '=', t.id), ('status', 'in', LIVE),
         ])
         if live_tickets:
             raise UserError(_('Wait until all food has been served before freeing this table.'))
-        if order:
+        for order in orders:
             if order.gebeta_paid_cents() < order.gebeta_due_cents():
                 raise UserError(_('This bill isn’t fully paid yet.'))
             if order.gebeta_payment_ids.filtered(lambda p: p.status == 'initiated'):
@@ -772,6 +851,8 @@ class GebetaService(http.Controller):
         request.env['gebeta.request'].sudo().search([
             ('config_id', '=', config.id), ('table_id', '=', t.id), ('kind', '=', 'call'), ('done', '=', False),
         ]).write({'done': True})
+        request.env['gebeta.party'].sudo().search([('table_id', '=', t.id), ('state', '=', 'active')]).write({'state': 'closing', 'closed_at': fields.Datetime.now()})
+        t.gebeta_shared = False
         t.gebeta_close_visit()  # old guest can view their order and call for 30 minutes
         return self._answer(config, user)
 

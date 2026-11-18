@@ -129,6 +129,7 @@ class RestaurantTable(models.Model):
     gebeta_secret = fields.Char('QR secret', copy=False, default=lambda self: secrets.token_urlsafe(16), help='In the table’s QR code')
     gebeta_visit = fields.Char('Current visit', copy=False, index=True)
     gebeta_visit_code = fields.Char('Party join code', copy=False)
+    gebeta_shared = fields.Boolean('Shared by separate parties', default=False, copy=False)
     gebeta_visit_at = fields.Datetime('Visit started', copy=False)
     gebeta_visit_state = fields.Selection([('active', 'Active'), ('closing', 'Freed')], default='active', copy=False)
     gebeta_freed_at = fields.Datetime('Visit freed at', copy=False)
@@ -179,6 +180,7 @@ class RestaurantTable(models.Model):
             'gebeta_visit_state': 'active',
             'gebeta_freed_at': False,
         })
+        self.env['gebeta.party'].sudo().search([('table_id', '=', self.id), ('state', '=', 'closing')]).write({'state': 'closed'})
 
     def gebeta_close_visit(self):
         self.ensure_one()
@@ -186,6 +188,11 @@ class RestaurantTable(models.Model):
 
     def gebeta_visit_visible(self, visit):
         self.ensure_one()
+        party = self.env['gebeta.party'].sudo().search([('table_id', '=', self.id), ('token', '=', visit), ('state', 'in', ('active', 'closing'))], limit=1) if visit else self.env['gebeta.party']
+        if party:
+            if party.state == 'closing':
+                return bool(self.gebeta_busy() or (party.closed_at and fields.Datetime.now() - party.closed_at <= VISIT_RETURN_WINDOW))
+            return self.gebeta_visit_ok(visit)
         if not same(self.gebeta_visit, visit):
             return False
         if self.gebeta_visit_state == 'closing':
@@ -197,6 +204,9 @@ class RestaurantTable(models.Model):
 
     def gebeta_visit_ok(self, visit):
         self.ensure_one()
+        party = self.env['gebeta.party'].sudo().search([('table_id', '=', self.id), ('token', '=', visit), ('state', '=', 'active')], limit=1) if visit else self.env['gebeta.party']
+        if party:
+            return True
         return bool(
             same(self.gebeta_visit, visit)
             and self.gebeta_visit_state != 'closing'
@@ -206,6 +216,25 @@ class RestaurantTable(models.Model):
                 or self.gebeta_visit_reserved()
             )
         )
+
+
+class GebetaParty(models.Model):
+    """A private guest group at a physical table. Its bearer token scopes orders and bills."""
+
+    _name = 'gebeta.party'
+    _description = 'Guest party at a shared table'
+    _order = 'id'
+
+    config_id = fields.Many2one('pos.config', required=True, index=True, ondelete='cascade')
+    table_id = fields.Many2one('restaurant.table', required=True, index=True, ondelete='cascade')
+    token = fields.Char(required=True, index=True, copy=False)
+    label = fields.Char(required=True, copy=False)
+    device_hash = fields.Char(index=True, copy=False)
+    state = fields.Selection([('active', 'Active'), ('closing', 'Closing'), ('closed', 'Closed'), ('merged', 'Merged')], default='active', required=True, index=True)
+    closed_at = fields.Datetime(copy=False)
+    merged_into = fields.Char(copy=False, index=True)
+
+    _sql_constraints = [('token_unique', 'unique(token)', 'This party token is already in use.')]
 
 
 class GebetaDevice(models.Model):

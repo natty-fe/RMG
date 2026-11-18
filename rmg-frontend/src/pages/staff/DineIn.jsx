@@ -120,6 +120,7 @@ function TicketHead({ ticket }) {
       <div className="flex items-center justify-between gap-2">
         <span className="min-w-0">
           <span className="font-bold">{ticket.id}</span>
+          {ticket.partyLabel && <span className="ml-2 rounded-md bg-info-soft px-1.5 py-0.5 text-[11px] font-bold text-info">{ticket.table}–{ticket.partyLabel}</span>}
           {who && (
             <span className={`ml-2 inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-semibold ${ticket.by === null ? 'bg-info-soft text-info' : 'bg-muted text-muted-foreground'}`}>
               {ticket.by === null ? <Smartphone size={11} aria-hidden="true" /> : <UserCog size={11} aria-hidden="true" />} {who}
@@ -143,13 +144,24 @@ function TicketHead({ ticket }) {
 
 function TablePanel({ table, startAdding = false, onClose, onPay, onMove }) {
   const { t, pick, lang } = useLang()
-  const { tickets, drafts, setDraftQty, sendToKitchen, moveTicket, openBillFor, tableStatus, clearTable, restoreTable, requests, resolveRequest, setTableService, tables, splitTable } = useStore()
+  const { tickets, bills, parties, drafts, setDraftQty, sendToKitchen, moveTicket, openBillFor, tableStatus, clearTable, restoreTable, requests, resolveRequest, setTableService, setTableShared, mergeParties, tables, splitTable } = useStore()
   const session = getSession()
   const ref = useDialog(onClose)
   const isManager = session.roles.includes('manager')
   const canManageVisit = session.roles.includes('waiter') && !session.roles.some((role) => ['manager', 'owner'].includes(role))
   const out = table.service === 'out'
   const [splitError, setSplitError] = useState(null)
+  const [partyMergeError, setPartyMergeError] = useState(null)
+  const [partyMergeBusy, setPartyMergeBusy] = useState(false)
+  const [sharedError, setSharedError] = useState(null)
+  const [orderParty, setOrderParty] = useState('')
+  const partyLabels = [...new Set([
+    ...parties.filter((party) => party.tableId === table.id).map((party) => party.label),
+    ...tickets.filter((ticket) => ticket.tableId === table.id).map((ticket) => ticket.partyLabel),
+    ...bills.filter((item) => item.tableId === table.id && !item.closed).map((item) => item.partyLabel),
+  ].filter(Boolean))].sort()
+  const [partySource, setPartySource] = useState('')
+  const [partyTarget, setPartyTarget] = useState('')
   // Open on the bill when that is the next job (payment due or a guest paid by phone), else on the order
   const [tab, setTab] = useState(() => (['bill', 'paid'].includes(tableStatus(table.id)) || requests.some((r) => r.tableId === table.id && r.kind === 'paid' && !r.done) ? 'bill' : 'order'))
   const nameOf = (id) => tables.find((x) => x.id === id)?.name ?? id
@@ -159,7 +171,12 @@ function TablePanel({ table, startAdding = false, onClose, onPay, onMove }) {
   const canClearTable = session.roles.includes('waiter') && !session.roles.some((r) => ['manager', 'owner'].includes(r))
   const calls = requests.filter((r) => r.tableId === table.id && !r.done)
   const status = tableStatus(table.id)
-  const bill = openBillFor(table.id)
+  const tableBills = bills.filter((item) => item.tableId === table.id && !item.closed)
+  const [selectedBillId, setSelectedBillId] = useState('')
+  const bill = tableBills.find((item) => item.id === selectedBillId) ?? tableBills[0] ?? (!table.shared ? openBillFor(table.id) : null)
+  const billForParty = (label) => table.shared
+    ? (label ? tableBills.find((item) => item.partyLabel === label) : null)
+    : bill
   const draft = drafts[table.id] ?? []
   const draftTotal = draft.reduce((s, l) => s + l.unitPrice * l.qty, 0)
   const [sendError, setSendError] = useState(null)
@@ -174,8 +191,8 @@ function TablePanel({ table, startAdding = false, onClose, onPay, onMove }) {
     if (sending) return
     setSending(true)
     try {
-      const result = await sendToKitchen(table)
-      setSendError(result.missing ?? null)
+      const result = await sendToKitchen(table, table.shared ? orderParty : null)
+      setSendError(result.missing ? t('order_some_unavailable') : result.error ?? null)
       if (!result.missing && !result.error) setAdding(false)
     } finally {
       setSending(false)
@@ -228,6 +245,44 @@ function TablePanel({ table, startAdding = false, onClose, onPay, onMove }) {
           <X size={22} />
         </button>
       </div>
+
+      {canManageVisit && (
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3 sm:px-5">
+          <div className="min-w-0">
+            <p className="text-sm font-bold">Shared table</p>
+            <p className="text-xs text-muted-foreground">Separate guest groups get private orders and bills.</p>
+          </div>
+          <Button size="sm" variant={table.shared ? 'dark' : 'secondary'} onClick={async () => {
+            setSharedError(null)
+            const result = await setTableShared(table.id, !table.shared)
+            if (result?.error) setSharedError(result.error)
+          }}>
+            {table.shared ? 'Shared · on' : 'Mark shared'}
+          </Button>
+          {sharedError && <p role="alert" className="basis-full text-xs font-semibold text-red-700">{sharedError}</p>}
+        </div>
+      )}
+
+      {canManageVisit && table.shared && partyLabels.length > 1 && (
+        <div className="space-y-2 border-b border-border px-4 py-3 sm:px-5">
+          <p className="text-sm font-bold">Merge guest parties</p>
+          <div className="grid grid-cols-2 gap-2">
+            <select aria-label="Party to merge" className="min-h-10 rounded-lg border border-border bg-background px-2" value={partySource} onChange={(event) => setPartySource(event.target.value)}>
+              <option value="">From party</option>{partyLabels.map((label) => <option key={label} value={label}>Table {table.name}-{label}</option>)}
+            </select>
+            <select aria-label="Merge into party" className="min-h-10 rounded-lg border border-border bg-background px-2" value={partyTarget} onChange={(event) => setPartyTarget(event.target.value)}>
+              <option value="">Into party</option>{partyLabels.filter((label) => label !== partySource).map((label) => <option key={label} value={label}>Table {table.name}-{label}</option>)}
+            </select>
+          </div>
+          <Button size="sm" variant="secondary" disabled={!partySource || !partyTarget || partyMergeBusy} onClick={async () => {
+            if (!window.confirm(`Merge Table ${table.name}-${partySource} into Table ${table.name}-${partyTarget}? Their orders and bill will become one party.`)) return
+            setPartyMergeBusy(true); setPartyMergeError(null)
+            try { const result = await mergeParties(table.id, partySource, partyTarget); if (result?.error) setPartyMergeError(result.error); else { setPartySource(''); setPartyTarget('') } }
+            finally { setPartyMergeBusy(false) }
+          }}>Merge parties</Button>
+          {partyMergeError && <p role="alert" className="text-sm font-semibold text-danger">{partyMergeError}</p>}
+        </div>
+      )}
 
       <div role="tablist" aria-label={`${t('menu_table')} ${table.name}`} className="flex gap-1 border-b border-border px-4 pt-2 sm:px-5">
         {[
@@ -290,9 +345,10 @@ function TablePanel({ table, startAdding = false, onClose, onPay, onMove }) {
                         ? t('req_table_moved').replace('{table}', nameOf(r.sourceTableId))
                         : t('req_call')}
                   </p>
+                  {r.partyLabel && <p className="mt-1 text-xs font-bold text-primary">Table {table.name}-{r.partyLabel}</p>}
                   <div className="mt-2 flex flex-wrap gap-2">
-                    {r.kind === 'paid' && canTakePayment && bill && (
-                      <Button size="sm" onClick={onPay}>
+                    {r.kind === 'paid' && canTakePayment && billForParty(r.partyLabel) && (
+                      <Button size="sm" onClick={() => onPay(billForParty(r.partyLabel).id)}>
                         {t('t_split_pay')}
                       </Button>
                     )}
@@ -419,9 +475,19 @@ function TablePanel({ table, startAdding = false, onClose, onPay, onMove }) {
         )}
 
         {tab === 'bill' && (bill ? (
+          <>
+            {table.shared && tableBills.length > 1 && (
+              <label className="block text-sm font-semibold">
+                Party bill
+                <select className="mt-1 min-h-11 w-full rounded-xl border border-border bg-background px-3" value={bill.id} onChange={(event) => setSelectedBillId(event.target.value)}>
+                  {tableBills.map((item) => <option key={item.id} value={item.id}>Table {table.name}-{item.partyLabel ?? item.id} · {item.id}</option>)}
+                </select>
+              </label>
+            )}
             <section className="clay-inset rounded-2xl p-4">
-              <h3 className="flex items-center gap-2 font-bold">
+              <h3 className="flex flex-wrap items-center gap-2 font-bold">
                 <Receipt size={16} aria-hidden="true" /> {bill.id}
+                {bill.partyLabel && <span className="rounded-md bg-primary/10 px-2 py-0.5 text-xs font-bold text-primary">Table {table.name}-{bill.partyLabel}</span>}
               </h3>
               {/* Tables joined into this one can be split off again, taking their own dishes and payments */}
               {bill.merged?.length > 0 && (
@@ -488,6 +554,7 @@ function TablePanel({ table, startAdding = false, onClose, onPay, onMove }) {
                 <p className="mt-3 text-sm text-muted-foreground">{t('t_bill_cashier')}</p>
               )}
             </section>
+          </>
         ) : (
           <p className="text-sm text-muted-foreground">{t('t_empty')}</p>
         ))}
@@ -498,7 +565,7 @@ function TablePanel({ table, startAdding = false, onClose, onPay, onMove }) {
           {canRecordPayment && bill.payments.some((payment) => payment.status === 'initiated') ? (
             <p className="rounded-xl bg-warning-soft px-3 py-3 text-center text-sm font-semibold text-warning">{t('waiter_payment_waiting')}</p>
           ) : (
-            <Button size="lg" className="w-full" onClick={onPay}>
+            <Button size="lg" className="w-full" onClick={() => onPay(bill.id)}>
               {canRecordPayment ? t('c_record_payment') : t('t_split_pay')}
             </Button>
           )}
@@ -510,10 +577,19 @@ function TablePanel({ table, startAdding = false, onClose, onPay, onMove }) {
           <motion.div initial={{ y: 80 }} animate={{ y: 0 }} exit={{ y: 80 }} className="border-t border-border p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:p-4">
             {sendError && (
               <p className="mb-2 flex gap-2 rounded-xl bg-danger-soft p-3 text-sm font-semibold text-primary" role="alert">
-                <AlertTriangle size={16} className="mt-0.5 shrink-0" aria-hidden="true" /> {t('order_some_unavailable')}
+                <AlertTriangle size={16} className="mt-0.5 shrink-0" aria-hidden="true" /> {sendError}
               </p>
             )}
-            <Button size="lg" className="w-full justify-between" onClick={send} disabled={sending} aria-busy={sending}>
+            {table.shared && (
+              <label className="mb-2 block text-sm font-semibold">
+                Guest party
+                <select className="mt-1 min-h-11 w-full rounded-xl border border-border bg-background px-3" value={orderParty} onChange={(event) => setOrderParty(event.target.value)}>
+                  <option value="">Choose the guest who ordered</option>
+                  {partyLabels.map((label) => <option key={label} value={label}>Table {table.name}-{label}</option>)}
+                </select>
+              </label>
+            )}
+            <Button size="lg" className="w-full justify-between" onClick={send} disabled={sending || (table.shared && !orderParty)} aria-busy={sending}>
               <span className="flex items-center gap-2">
                 <Send size={18} aria-hidden="true" /> {t('t_send')} ({draft.reduce((s, l) => s + l.qty, 0)})
               </span>
@@ -565,7 +641,7 @@ function AssignBar({ onDone }) {
 
 export default function DineIn() {
   const { t, pick } = useLang()
-  const { tableStatus, floorStatus, openBillFor, addPayment, confirmPayment, assignments, waiterFor, requests, tables, areas, liveTicketsFor, setTableService, removeTable, restoreTables } = useStore()
+  const { tableStatus, floorStatus, openBillFor, bills, addPayment, confirmPayment, assignments, waiterFor, requests, tables, areas, liveTicketsFor, setTableService, removeTable, restoreTables } = useStore()
   const [params, setParams] = useSearchParams()
   const session = getSession()
   const isManager = session.roles.includes('manager')
@@ -594,6 +670,7 @@ export default function DineIn() {
   const [openId, setOpenId] = useState(null)
   const [addingFor, setAddingFor] = useState(null) // a table opened from "Add order" starts on the menu
   const [paying, setPaying] = useState(false)
+  const [payingBillId, setPayingBillId] = useState(null)
   const [payFromBills, setPayFromBills] = useState(false)
   const [assigning, setAssigning] = useState(false)
   const [expandedSummary, setExpandedSummary] = useState(null)
@@ -610,7 +687,7 @@ export default function DineIn() {
   }, [query])
 
   const openTable = visibleTables.find((x) => x.id === openId)
-  const payingBill = openTable && openBillFor(openTable.id)
+  const payingBill = openTable && (payingBillId ? bills.find((bill) => bill.id === payingBillId) : openBillFor(openTable.id))
 
   // A notification's "Open table" link lands here with ?table=t4
   useEffect(() => {
@@ -688,11 +765,13 @@ export default function DineIn() {
 
   const closePanel = () => {
     setPaying(false)
+    setPayingBillId(null)
     setPayFromBills(false)
     setOpenId(null)
   }
   const payForTable = (tableId) => {
     setOpenId(tableId)
+    setPayingBillId(null)
     setPayFromBills(true)
     setPaying(true)
   }
@@ -1035,14 +1114,14 @@ export default function DineIn() {
         {openTable && !paying && (
           <>
             <motion.div key="overlay" className="fixed inset-0 z-40 bg-black/30" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={closePanel} aria-hidden="true" />
-            <TablePanel key={openTable.id} table={openTable} startAdding={addingFor === openTable.id} onClose={closePanel} onPay={() => setPaying(true)} onMove={() => { closePanel(); setModal({ kind: 'quick', mode: 'move', fromId: openTable.id }) }} />
+            <TablePanel key={openTable.id} table={openTable} startAdding={addingFor === openTable.id} onClose={closePanel} onPay={(billId) => { setPayingBillId(billId); setPaying(true) }} onMove={() => { closePanel(); setModal({ kind: 'quick', mode: 'move', fromId: openTable.id }) }} />
           </>
         )}
       </AnimatePresence>
 
       <AnimatePresence>
         {paying && payingBill && openTable && (
-          <PayDialog key="pay" bill={payingBill} tableName={openTable.name} onClose={() => { setPaying(false); if (payFromBills) { setOpenId(null); setPayFromBills(false) } }} onPay={addPayment} onConfirm={confirmPayment} />
+          <PayDialog key="pay" bill={payingBill} tableName={openTable.name} onClose={() => { setPaying(false); setPayingBillId(null); if (payFromBills) { setOpenId(null); setPayFromBills(false) } }} onPay={addPayment} onConfirm={confirmPayment} />
         )}
       </AnimatePresence>
 
