@@ -9,7 +9,7 @@ import { useLang } from '../lib/i18n'
 
 // Shared, focused layout for the guest QR entry screens.
 // `table`: the guest scanned a table's QR code, so nothing leads off this table
-export function Stage({ back, table = false, children }) {
+export function Stage({ back, table = false, hideHeaderLanguage = false, children }) {
   const { t } = useLang()
   const [darkTheme, toggleTheme] = useGuestTheme()
   return (
@@ -22,7 +22,7 @@ export function Stage({ back, table = false, children }) {
         ) : (
           <span />
         )}
-        <div className="flex items-center gap-2"><GuestThemeToggle dark={darkTheme} onToggle={toggleTheme} /><LangToggle className="text-foreground" />{!table && <GuestAccountMenu />}</div>
+        <div className="flex items-center gap-2"><GuestThemeToggle dark={darkTheme} onToggle={toggleTheme} />{!hideHeaderLanguage && <LangToggle className="text-foreground" />}{!table && <GuestAccountMenu />}</div>
       </header>
       <main className="relative mx-auto flex w-full max-w-sm flex-1 flex-col items-center px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-center">{children}</main>
       {!table && <PublicFooter />}
@@ -96,19 +96,13 @@ export function TableCode({ tableLabel, onJoin }) {
 // A QR scan starts a table visit only after the guest confirms they are seated here.
 export function TableConfirm({ tableLabel, onContinue, onBrowse }) {
   const { t } = useLang()
-  const bilingualButton = (english, amharic) => (
-    <span className="flex flex-wrap items-center justify-center gap-x-2 text-sm sm:text-base">
-      <span>{t(english)}</span><span aria-hidden="true">·</span><span lang="am" dir="auto">{t(amharic)}</span>
-    </span>
-  )
   return (
-    <Stage table>
+    <Stage table hideHeaderLanguage>
       <div className="mt-10 grid h-14 w-14 place-items-center rounded-full bg-primary/10 text-primary"><span className="text-xl font-bold">{tableLabel}</span></div>
       <div className="mt-7 w-full">
         <h1 className="font-display text-xl font-bold sm:text-2xl">{t('table_confirm_title').replace('{table}', tableLabel)}</h1>
-        <p lang="am" className="mt-1 text-lg font-semibold text-foreground" dir="auto">{t('table_confirm_title_am').replace('{table}', tableLabel)}</p>
-        <Button className="mt-5 w-full" onClick={onContinue}>{bilingualButton('table_confirm_action_en', 'table_confirm_action_am')}</Button>
-        <Button variant="secondary" className="mt-2 w-full" onClick={onBrowse}>{bilingualButton('table_confirm_browse_en', 'table_confirm_browse_am')}</Button>
+        <Button className="mt-5 w-full" onClick={onContinue}>{t('table_confirm_action')}</Button>
+        <Button variant="secondary" className="mt-2 w-full" onClick={onBrowse}>{t('table_confirm_browse')}</Button>
         <div className="mt-5 flex items-center justify-center gap-3 border-t border-border pt-4">
           <span lang="am" dir="auto" className="text-sm font-semibold text-muted-foreground">ቋንቋ ለመቀየር</span>
           <LangToggle />
