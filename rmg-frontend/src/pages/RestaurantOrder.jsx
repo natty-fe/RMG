@@ -1472,17 +1472,17 @@ function GuestTableSubpage({ title, restaurant, tableLabel, backTo, darkTheme, h
   </div>
 }
 
-function RestaurantOrderPage() {
+function RestaurantOrderPage({ onTableAccessState }) {
   const { restaurantId, tableId } = useParams()
   const scope = tableId ? `${restaurantId}/${tableId}` : restaurantId
   return (
     <CartProvider key={scope} scope={scope}>
-      <RestaurantPage scope={scope} />
+      <RestaurantPage scope={scope} onTableAccessState={onTableAccessState} />
     </CartProvider>
   )
 }
 
-function RestaurantPage({ scope }) {
+function RestaurantPage({ scope, onTableAccessState }) {
   const [darkTheme, toggleTheme] = useGuestTheme()
   const { restaurantId, tableId, view } = useParams()
   const location = useLocation()
@@ -1496,6 +1496,7 @@ function RestaurantPage({ scope }) {
   const isTable = Boolean(tableId)
   const isDemo = backendOn ? Boolean(restaurant) : restaurant?.id === demoRestaurantId
   const access = useTableAccess(restaurantId, tableId)
+  useEffect(() => { onTableAccessState?.(access.state) }, [access.state, onTableAccessState])
   const staffPreview = isTable && new URLSearchParams(location.search).get('staff_preview') === '1'
   useEffect(() => {
     if (!isTable || staffPreview || !['ok', 'closing'].includes(access.state)) return undefined
@@ -2037,5 +2038,9 @@ function RestaurantPage({ scope }) {
 
 export default function RestaurantOrder() {
   const { tableId } = useParams()
-  return <><RestaurantOrderPage /><PublicFooter tableGuest={Boolean(tableId)} /></>
+  const [tableAccessState, setTableAccessState] = useState(tableId ? 'confirm' : 'ok')
+  const reportTableAccessState = useCallback((state) => setTableAccessState(state), [])
+  useEffect(() => setTableAccessState(tableId ? 'confirm' : 'ok'), [tableId])
+  const showFooter = !tableId || tableAccessState === 'ok' || tableAccessState === 'closing'
+  return <><RestaurantOrderPage onTableAccessState={reportTableAccessState} />{showFooter && <PublicFooter tableGuest={Boolean(tableId)} />}</>
 }
