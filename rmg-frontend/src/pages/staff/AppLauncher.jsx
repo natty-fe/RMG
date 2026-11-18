@@ -38,7 +38,7 @@ export default function AppLauncher() {
   const apps = appsFor(session).filter((app) => !(session.roles.includes('manager') && app.id === 'cashier'))
   return (
     <div>
-      <PageHeader title={t('nav_apps')} desc={t('apps_desc')} />
+      <PageHeader title={t('nav_apps')} desc={t('apps_desc')} sticky />
       <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {apps.map((app) => (
           <li key={app.id}>

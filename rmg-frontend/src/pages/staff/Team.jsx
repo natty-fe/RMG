@@ -481,6 +481,7 @@ export default function Team() {
   return (
     <div className="space-y-8">
       <PageHeader
+        sticky
         title={t('f_staff_t')}
         desc={t('team_sub')}
         stats={[

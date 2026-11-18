@@ -9,9 +9,9 @@ export const HeaderActions = createContext(null)
 
 // Top of every staff page: a white title bar, then the page's numbers as one strip whose first
 // figure stands out. A stat's `tone` colours its number; one with onClick filters the page.
-export function PageHeader({ title, desc, stats = [], children }) {
+export function PageHeader({ title, desc, stats = [], children, sticky = false }) {
   const actions = useContext(HeaderActions)
-  return <BoardHeader title={title} desc={desc} stats={stats} actions={actions}>{children}</BoardHeader>
+  return <BoardHeader title={title} desc={desc} stats={stats} actions={actions} sticky={sticky}>{children}</BoardHeader>
 }
 
 // A stat's round icon takes its colour from the stat's tone (a text-colour class) or its alert flag
@@ -64,7 +64,7 @@ function StatCard({ stat, first }) {
   )
 }
 
-function BoardHeader({ title, desc, stats, actions, children }) {
+function BoardHeader({ title, desc, stats, actions, children, sticky }) {
   const cols = { 1: 'lg:grid-cols-1', 2: 'lg:grid-cols-2', 3: 'lg:grid-cols-3', 4: 'lg:grid-cols-4', 5: 'lg:grid-cols-5', 6: 'lg:grid-cols-6' }[stats.length] ?? 'lg:grid-cols-4 2xl:grid-cols-7'
   const compactStats = stats.length > 0 && stats.every((stat) => stat.compact)
   const denseStats = compactStats || stats.length >= 7
@@ -75,7 +75,7 @@ function BoardHeader({ title, desc, stats, actions, children }) {
       : `grid grid-cols-2 gap-3 sm:grid-cols-3 ${cols}`
   return (
     <header className="contents">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-3 rounded-[1rem] border border-border bg-card px-5 py-4">
+      <div className={`mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-3 rounded-[1rem] border border-border bg-card px-5 py-4 ${sticky ? 'sticky top-0 z-30 shadow-sm' : ''}`}>
         <div className="min-w-0 flex-1">
           <h1 className="text-xl font-semibold tracking-tight text-foreground">{title}</h1>
           {desc && <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">{desc}</p>}

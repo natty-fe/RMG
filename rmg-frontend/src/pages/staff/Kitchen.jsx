@@ -186,6 +186,7 @@ export default function Kitchen() {
     <>
       <PageHeader
         title={t('k_title')}
+        sticky
         desc={isCook ? t('k_desc_cook') : t('k_desc_mgr')}
       />
       <KitchenModeSwitch active="queue" pending={count(['pending'])} />
