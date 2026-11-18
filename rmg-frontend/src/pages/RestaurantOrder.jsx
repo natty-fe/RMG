@@ -708,7 +708,6 @@ function TableBill({ tableId, restaurant, tableLabel, invoiceFormOpen, setInvoic
   const [paying, setPaying] = useState(false)
   const [paymentHistoryOpen, setPaymentHistoryOpen] = useState(false)
   const [mode, setMode] = useState(ownTicketIds.length ? 'items' : 'full')
-  const [showAllOrders, setShowAllOrders] = useState(false)
   const [selectedItems, setSelectedItems] = useState([])
   const [chosen, setProvider] = useState(null)
   const providers = Array.isArray(settings.providers) ? settings.providers.filter((entry) => entry && typeof entry === 'object') : []
@@ -734,8 +733,8 @@ function TableBill({ tableId, restaurant, tableLabel, invoiceFormOpen, setInvoic
     payments: Array.isArray(currentBill.payments) ? currentBill.payments.filter((payment) => payment && typeof payment === 'object') : [],
   }
 
-  const visibleBillItems = showAllOrders ? bill.items : ownOrderItems
-  const visibleBill = showAllOrders ? bill : { ...bill, items: visibleBillItems, tax: null }
+  const visibleBillItems = ownOrderItems
+  const visibleBill = { ...bill, items: visibleBillItems, tax: null }
 
   const due = billDue(bill)
   const breakdown = billTax(visibleBill, tax)
@@ -750,7 +749,7 @@ function TableBill({ tableId, restaurant, tableLabel, invoiceFormOpen, setInvoic
     ),
   )
   const open = due - paid - pending
-  const visibleDue = showAllOrders ? due : billDue(visibleBill)
+  const visibleDue = billDue(visibleBill)
   const ownPaymentRefs = myPayments()
   const ownPaymentTotal = (bill.payments ?? [])
     .filter((p) => p.payer === 'guest' && ownPaymentRefs.includes(p.ref) && ['initiated', 'confirmed'].includes(p.status))
@@ -758,7 +757,7 @@ function TableBill({ tableId, restaurant, tableLabel, invoiceFormOpen, setInvoic
   const ownConfirmedPaymentTotal = (bill.payments ?? [])
     .filter((p) => p.payer === 'guest' && ownPaymentRefs.includes(p.ref) && p.status === 'confirmed')
     .reduce((sum, p) => sum + p.amount - (p.tip ?? 0), 0)
-  const visiblePaid = showAllOrders ? paid : Math.min(visibleDue, ownConfirmedPaymentTotal)
+  const visiblePaid = Math.min(visibleDue, ownConfirmedPaymentTotal)
   // A ticket marked ready is not served yet. Wait until every table ticket is completed.
   const waitingForService = (tickets ?? []).some((ticket) => ticket.tableId === tableId && ['pending', 'accepted', 'preparing', 'ready'].includes(ticket.status))
   const canPay = !waitingForService
@@ -845,14 +844,9 @@ function TableBill({ tableId, restaurant, tableLabel, invoiceFormOpen, setInvoic
         </div>
 
         <div className="px-5 py-4">
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-2" role="group" aria-label={t('bill_order_scope')}>
-            <div>
-              <h3 className="font-bold">{showAllOrders ? t('bill_all_orders') : t('bill_my_orders')}</h3>
-              {!showAllOrders && ownOrderItems.length === 0 && <p className="mt-1 text-sm text-muted-foreground">{t('bill_no_personal_orders')}</p>}
-            </div>
-            <button type="button" aria-pressed={showAllOrders} onClick={() => setShowAllOrders((value) => !value)} className="min-h-10 rounded-xl border border-border px-3 text-sm font-semibold text-primary hover:bg-muted">
-              {showAllOrders ? t('bill_show_my_orders') : t('bill_show_all_orders')}
-            </button>
+          <div className="mb-4">
+            <h3 className="font-bold">{t('bill_my_orders')}</h3>
+            {ownOrderItems.length === 0 && <p className="mt-1 text-sm text-muted-foreground">{t('bill_no_personal_orders')}</p>}
           </div>
           <div className="mb-3 grid grid-cols-[minmax(0,1fr)_3.5rem_auto] gap-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
             <span>{t('menu_dish')}</span><span className="text-center">Qty</span><span className="text-right">{t('c_due')}</span>
@@ -968,9 +962,9 @@ function TableBill({ tableId, restaurant, tableLabel, invoiceFormOpen, setInvoic
         <div className="mt-4 space-y-2">
           {settings.guestPay && settings.digital && open > 0 && (
             <div className="grid gap-2 sm:grid-cols-2">
-              {ownOrderItems.length > 0 && <button type="button" className="flex min-h-14 items-center justify-between gap-3 rounded-xl border border-primary bg-primary px-4 py-3 text-left font-semibold text-white shadow-sm transition hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2" onClick={() => { setMode('items'); setSelectedItems(ownItemIds); setPaying(true) }} aria-expanded={paying && mode === 'items'}>
+              <button type="button" disabled={ownOrderItems.length === 0 || itemShare <= 0} className="flex min-h-14 items-center justify-between gap-3 rounded-xl border border-primary bg-primary px-4 py-3 text-left font-semibold text-white shadow-sm transition hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50" onClick={() => { setMode('items'); setSelectedItems(ownItemIds); setPaying(true) }} aria-expanded={paying && mode === 'items'}>
                 <span>{t('bill_pay_my_order')}</span><span className="shrink-0 tabular">{formatETB(fromCents(Math.min(open, itemShare)), lang)}</span>
-              </button>}
+              </button>
               <button type="button" className="flex min-h-14 items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3 text-left font-semibold text-foreground transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2" onClick={() => { setMode('full'); setPaying(true) }} aria-expanded={paying && mode === 'full'}>
                 <span>{t('bill_pay_table')}</span><span className="shrink-0 tabular">{formatETB(fromCents(open), lang)}</span>
               </button>
