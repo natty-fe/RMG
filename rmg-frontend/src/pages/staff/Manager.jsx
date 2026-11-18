@@ -7,7 +7,7 @@ import { useStore, areaName } from '../../lib/store'
 import { getSession } from '../../lib/session'
 import { demoReport } from '../../lib/report'
 import { backendOn, call, managerCashierClosings } from '../../lib/odoo'
-import { dateToISO, formatDate, formatDateTime } from '../../lib/dates'
+import { dateFromISO, dateToISO, formatDate, formatDateTime } from '../../lib/dates'
 import CalendarDatePicker from '../../components/CalendarDatePicker'
 
 // Brand colours only: green for the main series, gold for the second
@@ -134,7 +134,11 @@ function SalesChart({ series, hourly, height = 'h-52' }) {
   const step = niceStep(max)
   const top = Math.ceil(max / step) * step
   const ticks = [0, 1, 2, 3].map((n) => (top / 3) * n)
-  const label = (s) => (hourly ? s.label : formatDate(s.key, lang, { day: 'numeric', month: 'short' }))
+  const label = (s) => {
+    if (hourly) return s.label ?? s.key
+    const date = dateFromISO(s.key)
+    return Number.isNaN(date.getTime()) ? String(s.label ?? s.key ?? '') : formatDate(date, lang, { day: 'numeric', month: 'short' })
+  }
   const every = Math.ceil(series.length / 7)
   const x = (i) => (series.length === 1 ? 50 : (i / (series.length - 1)) * 100)
   const y = (v) => 100 - (v / top) * 100
@@ -504,6 +508,7 @@ export default function Manager({ home = false, extra = null }) {
   useEffect(() => {
     if (!backendOn) return
     let live = true
+    setReport(null)
     setError('')
     const load = () => call('/gebeta/report', { days }).then((r) => {
       if (!live) return
