@@ -90,8 +90,9 @@ async function cardImage(url, { restaurant, restaurantAm, table, t }) {
   g.font = '800 110px "Segoe UI", system-ui, sans-serif'
   g.fillText(`${t('menu_table')} ${table}`, W / 2, 1265)
   g.fillStyle = '#2c6b55'
-  g.font = '500 46px "Segoe UI", "Nyala", "Ebrima", sans-serif'
-  g.fillText(t('qr_card_scan'), W / 2, 1375, W - 160)
+  g.font = '500 42px "Segoe UI", "Nyala", "Ebrima", sans-serif'
+  g.fillText(t('qr_card_scan'), W / 2, 1360, W - 160)
+  g.fillText(t('qr_card_scan_result'), W / 2, 1425, W - 160)
   g.fillStyle = '#7a8a84'
   g.font = '400 26px "Segoe UI", system-ui, sans-serif'
   g.fillText(url, W / 2, 1520, W - 160)
@@ -132,6 +133,7 @@ function TableCard({ table, url }) {
       </p>
       <QR value={url} className="mt-4 aspect-square w-full max-w-[220px] rounded-2xl" />
       <p className="mt-4 font-bold">{t('qr_card_scan')}</p>
+      <p className="mt-1 text-sm text-muted-foreground">{t('qr_card_scan_result')}</p>
       <p className="mt-2 break-all text-[10px] text-muted-foreground">{url}</p>
     </div>
   )

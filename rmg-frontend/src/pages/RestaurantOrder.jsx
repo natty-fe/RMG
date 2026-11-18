@@ -1181,12 +1181,6 @@ function useTableAccess(branch, tableId) {
     if (needed) setState('joining')
     else setState('ok')
   }
-  // Browsing the menu from a table QR also opens the visit so the party code
-  // is available immediately on the menu, before the guest places an order.
-  const browseFirst = () => {
-    if (needed) setState('joining')
-    else setState('ok')
-  }
   const ensureVisitForOrder = async () => {
     if (!needed) {
       setState('ok')
@@ -1222,7 +1216,7 @@ function useTableAccess(branch, tableId) {
     }
     setRatingOpen(false)
   }
-  return { state, partyCode, visitToken, join, confirmTable, browseFirst, ensureVisitForOrder, finishRating, ratingOpen }
+  return { state, partyCode, visitToken, join, confirmTable, ensureVisitForOrder, finishRating, ratingOpen }
 }
 
 function Waiting({ title, sub, onRetry }) {
@@ -1722,7 +1716,7 @@ function RestaurantPage({ scope }) {
 
   if (isTable && access.state === 'confirm') {
     const label = tables.find((x) => x.id === tableId)?.name ?? tableId.replace(/^t/i, '')
-    return <TableConfirm tableLabel={label} onContinue={access.confirmTable} onBrowse={access.browseFirst} />
+    return <TableConfirm tableLabel={label} restaurantTo={`/restaurants/${restaurantId}`} onContinue={access.confirmTable} />
   }
 
   // Only the restaurant that is live online takes orders; the others are listed but not yet ordering,

@@ -94,7 +94,7 @@ export function TableCode({ tableLabel, onJoin }) {
 }
 
 // A QR scan starts a table visit only after the guest confirms they are seated here.
-export function TableConfirm({ tableLabel, onContinue, onBrowse }) {
+export function TableConfirm({ tableLabel, restaurantTo, onContinue }) {
   const { t } = useLang()
   return (
     <Stage table hideHeaderLanguage>
@@ -102,7 +102,8 @@ export function TableConfirm({ tableLabel, onContinue, onBrowse }) {
       <div className="mt-7 w-full">
         <h1 className="font-display text-xl font-bold sm:text-2xl">{t('table_confirm_title').replace('{table}', tableLabel)}</h1>
         <Button className="mt-5 w-full" onClick={onContinue}>{t('table_confirm_action')}</Button>
-        <Button variant="secondary" className="mt-2 w-full" onClick={onBrowse}>{t('table_confirm_browse')}</Button>
+        <p className="mt-3 text-sm text-muted-foreground">{t('table_confirm_order_later')}</p>
+        <Link to={restaurantTo} className="mt-4 inline-flex min-h-10 items-center text-sm font-semibold text-muted-foreground underline underline-offset-4 hover:text-foreground">{t('table_confirm_wrong')}</Link>
         <div className="mt-5 flex items-center justify-center gap-3 border-t border-border pt-4">
           <span lang="am" dir="auto" className="text-sm font-semibold text-muted-foreground">ቋንቋ ለመቀየር</span>
           <LangToggle />
@@ -157,7 +158,7 @@ export function TableRating({ onFinish }) {
             <Button variant="secondary" className="mt-4 w-full" onClick={onFinish}>{t('rating_skip')}</Button>
           </>
         ) : (
-          <Button className="mt-5 w-full" onClick={() => onFinish(rating)}>{t('table_confirm_action')}</Button>
+          <Button className="mt-5 w-full" onClick={() => onFinish(rating)}>{t('rating_continue')}</Button>
         )}
       </div>
     </div>
