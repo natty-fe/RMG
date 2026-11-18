@@ -59,7 +59,7 @@ function dockItems(session) {
     settings,
   ]
   if (role === 'manager') return [
-    { to: '/staff/dine-in', label: 'app_dinein', icon: Utensils },
+    { to: '/staff/apps', label: 'm_dashboard', icon: LayoutDashboard },
     { to: '/staff/kitchen', label: 'role_kitchen', icon: ChefHat },
     STAFF,
     { to: '/staff/manager', label: 'app_reports', icon: BarChart3 },
