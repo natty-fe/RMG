@@ -707,8 +707,6 @@ function TableBill({ tableId, restaurant, tableLabel, invoiceFormOpen, setInvoic
   const { billFor, guestPay, guestPayCancel, requestTaxInvoice, settings, tax, tickets, menu } = useStore()
   const [paying, setPaying] = useState(false)
   const [paymentHistoryOpen, setPaymentHistoryOpen] = useState(false)
-  const [mode, setMode] = useState(ownTicketIds.length ? 'items' : 'full')
-  const [selectedItems, setSelectedItems] = useState([])
   const [chosen, setProvider] = useState(null)
   const providers = Array.isArray(settings.providers) ? settings.providers.filter((entry) => entry && typeof entry === 'object') : []
   const provider = chosen ?? providers[0]?.id
@@ -721,11 +719,6 @@ function TableBill({ tableId, restaurant, tableLabel, invoiceFormOpen, setInvoic
   const currentBill = billFor(tableId)
   const currentItems = Array.isArray(currentBill?.items) ? currentBill.items.filter((item) => item && typeof item === 'object') : []
   const ownOrderItems = currentItems.filter((item) => ownTicketIds.some((ticketId) => String(item.id ?? '').startsWith(`${ticketId}-`)))
-  const ownItemIds = ownOrderItems.map((item) => item.id).filter(Boolean)
-  useEffect(() => {
-    setSelectedItems(ownItemIds)
-    if (ownItemIds.length) setMode('items')
-  }, [currentBill?.id, ownItemIds.join('|')])
   if (!currentBill) return null
   const bill = {
     ...currentBill,
@@ -751,9 +744,6 @@ function TableBill({ tableId, restaurant, tableLabel, invoiceFormOpen, setInvoic
   const open = due - paid - pending
   const visibleDue = billDue(visibleBill)
   const ownPaymentRefs = myPayments()
-  const ownPaymentTotal = (bill.payments ?? [])
-    .filter((p) => p.payer === 'guest' && ownPaymentRefs.includes(p.ref) && ['initiated', 'confirmed'].includes(p.status))
-    .reduce((sum, p) => sum + p.amount - (p.tip ?? 0), 0)
   const ownConfirmedPaymentTotal = (bill.payments ?? [])
     .filter((p) => p.payer === 'guest' && ownPaymentRefs.includes(p.ref) && p.status === 'confirmed')
     .reduce((sum, p) => sum + p.amount - (p.tip ?? 0), 0)
@@ -761,14 +751,7 @@ function TableBill({ tableId, restaurant, tableLabel, invoiceFormOpen, setInvoic
   // A ticket marked ready is not served yet. Wait until every table ticket is completed.
   const waitingForService = (tickets ?? []).some((ticket) => ticket.tableId === tableId && ['pending', 'accepted', 'preparing', 'ready'].includes(ticket.status))
   const canPay = !waitingForService
-  const splitItems = (bill.items ?? []).filter((item) => !item.fixed)
-  const itemTotal = splitItems.reduce((sum, item) => sum + toCents(item.price), 0)
-  const selectedItemTotal = splitItems.filter((item) => selectedItems.includes(item.id)).reduce((sum, item) => sum + toCents(item.price), 0)
-  const itemShareTarget = selectedItemTotal > 0 && itemTotal > 0
-    ? selectedItemTotal + Math.round((due - itemTotal) * selectedItemTotal / itemTotal)
-    : 0
-  const itemShare = Math.max(0, itemShareTarget - ownPaymentTotal)
-  const amount = mode === 'full' ? open : Math.min(open, itemShare)
+  const amount = open
   const goodTxn = /^[A-Za-z0-9_-]{4,40}$/.test(txn.trim())
   const firstOrderTime = (tickets ?? [])
     .filter((ticket) => ticket.tableId === tableId && ticket.createdAt)
@@ -961,25 +944,12 @@ function TableBill({ tableId, restaurant, tableLabel, invoiceFormOpen, setInvoic
       ) : (
         <div className="mt-4 space-y-2">
           {settings.guestPay && settings.digital && open > 0 && (
-            <div className="mx-auto grid w-full max-w-xl grid-cols-2 gap-3">
-              <button type="button" className="flex min-h-20 flex-col items-center justify-center gap-1 rounded-xl border border-primary bg-primary px-3 py-3 text-center text-sm font-bold text-white shadow-sm transition hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2" onClick={() => { setMode('items'); setSelectedItems(ownItemIds); setPaying(true) }} aria-expanded={paying && mode === 'items'}>
-                <span>{t('bill_pay_my_order')}</span><span className="tabular">{formatETB(fromCents(Math.min(open, itemShare)), lang)}</span>
-              </button>
-              <button type="button" className="flex min-h-20 flex-col items-center justify-center gap-1 rounded-xl border border-border bg-card px-3 py-3 text-center text-sm font-bold text-foreground transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2" onClick={() => { setMode('full'); setPaying(true) }} aria-expanded={paying && mode === 'full'}>
-                <span>{t('bill_pay_table')}</span><span className="tabular">{formatETB(fromCents(open), lang)}</span>
-              </button>
-            </div>
+            <Button className="mx-auto flex min-h-14 w-full max-w-md justify-center" onClick={() => setPaying(true)} aria-expanded={paying}>
+              <Smartphone size={18} aria-hidden="true" /> {t('bill_pay_table')}
+              <span className="ml-2 tabular">{formatETB(fromCents(open), lang)}</span>
+            </Button>
           )}
-          <Sheet open={paying && (mode === 'items' || open > 0)} onClose={() => setPaying(false)} label={t('pay_phone')}>
-            {mode === 'items' && (ownOrderItems.length === 0 || itemShare <= 0) ? (
-              <div className="space-y-4">
-                <h2 className="font-display text-xl font-bold">{t('bill_pay_my_order')}</h2>
-                <p className="rounded-xl bg-muted p-4 text-sm text-muted-foreground">
-                  {ownOrderItems.length === 0 ? t('bill_no_personal_orders') : t('bill_personal_no_balance')}
-                </p>
-                <Button type="button" variant="secondary" className="w-full" onClick={() => setPaying(false)}>{t('qr_cancel')}</Button>
-              </div>
-            ) : (
+          <Sheet open={paying && open > 0} onClose={() => setPaying(false)} label={t('pay_phone')}>
             <form
               className="space-y-3"
               onSubmit={async (e) => {
@@ -994,7 +964,7 @@ function TableBill({ tableId, restaurant, tableLabel, invoiceFormOpen, setInvoic
                 setTxn('')
               }}
             >
-              <h2 className="font-display text-xl font-bold">{mode === 'items' ? t('bill_pay_my_order') : t('bill_pay_table')}</h2>
+              <h2 className="font-display text-xl font-bold">{t('bill_pay_table')}</h2>
               <p className="text-sm leading-5 text-muted-foreground">{t('bill_payment_cashier_note')}</p>
               <div className="flex items-center justify-between rounded-xl bg-muted px-4 py-3 font-semibold"><span>{t('pay_amount')}</span><span className="tabular">{formatETB(fromCents(Math.max(amount, 0)), lang)}</span></div>
               <div className="space-y-3 rounded-xl bg-muted p-3 text-sm">
@@ -1005,7 +975,6 @@ function TableBill({ tableId, restaurant, tableLabel, invoiceFormOpen, setInvoic
               </div>
               <Button type="button" variant="secondary" className="w-full" onClick={() => setPaying(false)}>{t('qr_cancel')}</Button>
             </form>
-            )}
           </Sheet>
         </div>
       )}
