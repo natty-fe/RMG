@@ -1139,7 +1139,10 @@ function useTableAccess(branch, tableId) {
   const { visitEnded, visitClosing, visitRestored, applyGuestService } = useStore()
   const staffPreview = params.get('staff_preview') === '1'
   const needed = backendOn && Boolean(tableId) && !staffPreview
-  const [state, setState] = useState(() => tableId ? (staffPreview ? 'ok' : needed && visitFor(branch, tableId)?.visit ? 'joining' : 'confirm') : 'ok')
+  // Every QR entry must ask the guest to confirm they're at this table, even when this browser
+  // has a saved visit. The saved visit is still available after confirmation, so a return won't
+  // ask the guest for the shared table code again.
+  const [state, setState] = useState(() => tableId ? (staffPreview ? 'ok' : 'confirm') : 'ok')
   const [ratingOpen, setRatingOpen] = useState(false)
   const [visitToken, setVisitToken] = useState(() => tableId ? visitFor(branch, tableId)?.visit ?? null : null)
   const [partyCode, setPartyCode] = useState(() => tableId ? visitFor(branch, tableId)?.code ?? null : null)
