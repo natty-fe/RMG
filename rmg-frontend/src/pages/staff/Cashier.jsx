@@ -402,7 +402,6 @@ export function BillDetail({ bill, onPay, onConfirm, compact = false, denseMobil
         <p className="mt-2 text-sm text-warning">{t('waiter_payment_waiting')}</p>
       </section> : canRecordPayment && settled ? null : canTakePayment ? <section className="clay p-5">
         <h3 className="font-bold">{t('c_title')}</h3>
-        <p className="mt-2 text-sm text-muted-foreground">{t('c_verify_hint')}</p>
       </section> : <section className="clay p-5">
         <h3 className="font-bold">{t('c_title')}</h3>
         <p className="mt-3 text-sm text-muted-foreground">{t('t_bill_cashier')}</p>
