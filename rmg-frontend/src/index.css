@@ -37,6 +37,20 @@ html {
   text-size-adjust: 100%;
 }
 
+/* Give dock swipes a brief directional handoff where View Transitions are supported. */
+html[data-route-swipe='forward']::view-transition-old(root) { animation: route-swipe-out-left 180ms ease both; }
+html[data-route-swipe='forward']::view-transition-new(root) { animation: route-swipe-in-right 220ms cubic-bezier(.2,.75,.25,1) both; }
+html[data-route-swipe='back']::view-transition-old(root) { animation: route-swipe-out-right 180ms ease both; }
+html[data-route-swipe='back']::view-transition-new(root) { animation: route-swipe-in-left 220ms cubic-bezier(.2,.75,.25,1) both; }
+@keyframes route-swipe-out-left { to { opacity: .7; transform: translateX(-3%); } }
+@keyframes route-swipe-in-right { from { opacity: .7; transform: translateX(3%); } to { opacity: 1; transform: translateX(0); } }
+@keyframes route-swipe-out-right { to { opacity: .7; transform: translateX(3%); } }
+@keyframes route-swipe-in-left { from { opacity: .7; transform: translateX(-3%); } to { opacity: 1; transform: translateX(0); } }
+@media (prefers-reduced-motion: reduce) {
+  html[data-route-swipe]::view-transition-old(root),
+  html[data-route-swipe]::view-transition-new(root) { animation-duration: 1ms; }
+}
+
 @media (max-width: 639px) {
   html { font-size: 16px; }
   .guest.guest-order { font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans Ethiopic', sans-serif; }

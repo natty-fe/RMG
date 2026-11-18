@@ -130,6 +130,10 @@ function SwipePageNavigation() {
   useEffect(() => {
     let start = null
     const onTouchStart = (event) => {
+      if (event.touches.length !== 1) {
+        start = null
+        return
+      }
       const target = event.target
       if (target.closest?.('button, a, input, textarea, select, [contenteditable="true"], [data-swipe-ignore]')) {
         start = null
@@ -155,7 +159,9 @@ function SwipePageNavigation() {
       const touch = event.changedTouches[0]
       const dx = touch.clientX - origin.x
       const dy = touch.clientY - origin.y
-      if (Math.abs(dx) < 75 || Math.abs(dy) > 55 || Date.now() - origin.at > 700) return
+      // Require a deliberate horizontal gesture. This avoids accidental page changes while
+      // scrolling vertically and keeps a long/slow drag from navigating after the finger lifts.
+      if (Math.abs(dx) < 64 || Math.abs(dy) > Math.min(42, Math.abs(dx) * 0.45) || Date.now() - origin.at > 550) return
 
       const session = location.pathname.startsWith('/staff/') ? getSession() : null
       let items = []
@@ -181,16 +187,43 @@ function SwipePageNavigation() {
       if (index < 0 || items.length < 2) return
       const next = Math.max(0, Math.min(items.length - 1, index + (dx < 0 ? 1 : -1)))
       if (next !== index) {
-        const destination = items[next].to
-        navigate(`${destination}${destination.includes('?') ? '' : location.search}`)
+        const destination = new URL(items[next].to, window.location.origin)
+        if (!destination.search) destination.search = location.search
+        if (!destination.hash) destination.hash = location.hash
+        const path = `${destination.pathname}${destination.search}${destination.hash}`
+        const transition = document.startViewTransition
+        if (typeof transition === 'function') {
+          const direction = dx < 0 ? 'forward' : 'back'
+          document.documentElement.dataset.routeSwipe = direction
+          try {
+            const viewTransition = transition(() => navigate(path, { replace: true }))
+            const clearSwipeDirection = () => {
+              if (document.documentElement.dataset.routeSwipe === direction) {
+                delete document.documentElement.dataset.routeSwipe
+              }
+            }
+            viewTransition.finished.then(clearSwipeDirection, clearSwipeDirection)
+          } catch {
+            delete document.documentElement.dataset.routeSwipe
+            navigate(path, { replace: true })
+          }
+        } else {
+          // Swiping switches dock tabs in place, so repeated swipes don't pile up browser
+          // history entries that trap the user on intermediate pages.
+          navigate(path, { replace: true })
+        }
       }
     }
 
+    const onTouchCancel = () => { start = null }
+
     window.addEventListener('touchstart', onTouchStart, { passive: true })
     window.addEventListener('touchend', onTouchEnd, { passive: true })
+    window.addEventListener('touchcancel', onTouchCancel, { passive: true })
     return () => {
       window.removeEventListener('touchstart', onTouchStart)
       window.removeEventListener('touchend', onTouchEnd)
+      window.removeEventListener('touchcancel', onTouchCancel)
     }
   }, [location.pathname, location.search, navigate])
 
