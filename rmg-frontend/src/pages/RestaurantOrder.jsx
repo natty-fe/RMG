@@ -1094,7 +1094,10 @@ function useTableAccess(branch, tableId) {
       }
       // A QR scan with an old saved visit can silently create/join the next visit after staff
       // cleared the table. Require the normal seated confirmation before enabling orders.
-      if (previousVisit && answer.visit !== previousVisit) {
+      // Choosing a separate seat happens after the guest has already confirmed they
+      // are seated at this table. Do not send them through that confirmation again
+      // just because their private party token differs from the saved table visit.
+      if (!separate && previousVisit && answer.visit !== previousVisit) {
         forgetVisit(branch, tableId)
         setVisitToken(null)
         setPartyCode(null)
