@@ -155,12 +155,33 @@ function TablePanel({ table, startAdding = false, onClose, onPay, onMove }) {
   const [partyMergeBusy, setPartyMergeBusy] = useState(false)
   const [sharedError, setSharedError] = useState(null)
   const [sharedBusy, setSharedBusy] = useState(false)
+  const [pendingShared, setPendingShared] = useState(null)
   const [orderParty, setOrderParty] = useState('')
   const partyLabels = [...new Set([
     ...parties.filter((party) => party.tableId === table.id).map((party) => party.label),
     ...tickets.filter((ticket) => ticket.tableId === table.id).map((ticket) => ticket.partyLabel),
     ...bills.filter((item) => item.tableId === table.id && !item.closed).map((item) => item.partyLabel),
   ].filter(Boolean))].sort()
+  useEffect(() => {
+    if (pendingShared === null) return undefined
+    const onKeyDown = (event) => {
+      if (event.key === 'Escape' && !sharedBusy) setPendingShared(null)
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [pendingShared, sharedBusy])
+  const confirmSharedChange = async () => {
+    if (pendingShared === null || sharedBusy) return
+    setSharedError(null)
+    setSharedBusy(true)
+    try {
+      const result = await setTableShared(table.id, pendingShared)
+      if (result?.error) setSharedError(result.error)
+      else setPendingShared(null)
+    } finally {
+      setSharedBusy(false)
+    }
+  }
   const [partySource, setPartySource] = useState('')
   const [partyTarget, setPartyTarget] = useState('')
   // Open on the bill when that is the next job (payment due or a guest paid by phone), else on the order
@@ -253,21 +274,7 @@ function TablePanel({ table, startAdding = false, onClose, onPay, onMove }) {
             <p className="text-sm font-bold">Shared table</p>
             <p className="text-xs text-muted-foreground">Separate guest groups get private orders and bills.</p>
           </div>
-          <Button size="sm" variant={table.shared ? 'dark' : 'secondary'} disabled={sharedBusy} onClick={async () => {
-            const nextShared = !table.shared
-            const warning = nextShared
-              ? `Mark Table ${table.name} as shared? New guests can start a private seat with separate orders and a separate bill. Existing guests and orders stay as they are.`
-              : `Turn off shared mode for Table ${table.name}? Existing seat orders remain separate, but new scans will use the normal table join flow.`
-            if (!window.confirm(warning)) return
-            setSharedError(null)
-            setSharedBusy(true)
-            try {
-              const result = await setTableShared(table.id, nextShared)
-              if (result?.error) setSharedError(result.error)
-            } finally {
-              setSharedBusy(false)
-            }
-          }}>
+          <Button size="sm" variant={table.shared ? 'dark' : 'secondary'} disabled={sharedBusy} onClick={() => { setSharedError(null); setPendingShared(!table.shared) }}>
             {table.shared ? 'Shared · on' : 'Mark shared'}
           </Button>
           {sharedError && <p role="alert" className="basis-full text-xs font-semibold text-red-700">{sharedError}</p>}
@@ -606,6 +613,54 @@ function TablePanel({ table, startAdding = false, onClose, onPay, onMove }) {
               </span>
               <span className="tabular">{formatETB(draftTotal, lang)}</span>
             </Button>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {pendingShared !== null && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[70] grid place-items-center bg-slate-950/45 p-4"
+            onMouseDown={(event) => {
+              if (event.target === event.currentTarget && !sharedBusy) setPendingShared(null)
+            }}
+          >
+            <motion.section
+              initial={{ opacity: 0, y: 12, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 8, scale: 0.98 }}
+              role="alertdialog"
+              aria-modal="true"
+              aria-labelledby="shared-table-confirm-title"
+              aria-describedby="shared-table-confirm-description"
+              className="w-full max-w-md rounded-2xl border border-border bg-card p-5 shadow-2xl"
+            >
+              <div className="flex items-start gap-3">
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-warning-soft text-warning">
+                  <AlertTriangle size={20} aria-hidden="true" />
+                </span>
+                <div>
+                  <h3 id="shared-table-confirm-title" className="text-lg font-bold">
+                    {pendingShared ? `Mark Table ${table.name} as shared?` : `Turn off shared mode for Table ${table.name}?`}
+                  </h3>
+                  <p id="shared-table-confirm-description" className="mt-2 text-sm text-muted-foreground">
+                    {pendingShared
+                      ? 'New guest groups can start private seats with separate orders and bills. Existing guests and orders will stay as they are.'
+                      : 'Existing guest seats and orders will stay separate. New scans will use the normal table join flow.'}
+                  </p>
+                </div>
+              </div>
+              {sharedError && <p role="alert" className="mt-4 rounded-xl bg-danger-soft px-3 py-2 text-sm font-semibold text-danger">{sharedError}</p>}
+              <div className="mt-5 flex justify-end gap-2">
+                <Button variant="secondary" disabled={sharedBusy} onClick={() => setPendingShared(null)}>Cancel</Button>
+                <Button variant="dark" disabled={sharedBusy} onClick={confirmSharedChange} aria-busy={sharedBusy}>
+                  {sharedBusy ? 'Saving…' : pendingShared ? 'Mark shared' : 'Turn off sharing'}
+                </Button>
+              </div>
+            </motion.section>
           </motion.div>
         )}
       </AnimatePresence>
