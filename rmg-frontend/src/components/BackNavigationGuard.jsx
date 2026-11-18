@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { useLang } from '../lib/i18n'
 
-const EXIT_WINDOW_MS = 1800
+const EXIT_WINDOW_MS = 2500
 const BACK_SKELETON_MS = 220
 const SENTINEL = '__rmgBackSentinel'
 
@@ -18,7 +18,11 @@ export default function BackNavigationGuard() {
 
   useEffect(() => {
     const url = `${window.location.pathname}${window.location.search}${window.location.hash}`
+    const isStaffSignIn = window.location.pathname === '/staff'
     const ensureRootSentinel = () => {
+      // Don't put a browser-history entry behind the sign-in screen. After sign-in the
+      // destination replaces it and receives its own exit sentinel.
+      if (isStaffSignIn) return
       const state = window.history.state ?? {}
       if (state.idx === 0 && !state[SENTINEL]) {
         window.history.pushState({ ...state, [SENTINEL]: true }, '', url)
@@ -28,6 +32,7 @@ export default function BackNavigationGuard() {
     ensureRootSentinel()
 
     const onPopState = (event) => {
+      const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`
       if (skipNextPop.current) {
         skipNextPop.current = false
         return
@@ -43,12 +48,14 @@ export default function BackNavigationGuard() {
           setShowHint(false)
           window.clearTimeout(hintTimer.current)
           skipNextPop.current = true
+          // The pop already moved back to the app's root entry. Step past that duplicate entry
+          // as well, or browsers can land on the old sign-in/dashboard route instead of exiting.
           window.history.back()
           return
         }
 
         lastBackAt.current = now
-        window.history.pushState({ ...poppedState, [SENTINEL]: true }, '', url)
+        window.history.pushState({ ...poppedState, [SENTINEL]: true }, '', currentUrl)
         setShowHint(true)
         window.clearTimeout(hintTimer.current)
         hintTimer.current = window.setTimeout(() => {
@@ -73,6 +80,7 @@ export default function BackNavigationGuard() {
   }, [])
 
   useEffect(() => {
+    if (location.pathname === '/staff') return
     const state = window.history.state ?? {}
     if (state.idx === 0 && !state[SENTINEL]) {
       const url = `${location.pathname}${location.search}${location.hash}`
@@ -83,7 +91,7 @@ export default function BackNavigationGuard() {
   return (
     <>
       {showHint && (
-        <p role="status" className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 z-[120] -translate-x-1/2 rounded-full bg-foreground px-4 py-2 text-center text-sm font-semibold text-background shadow-lg">
+        <p role="status" className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] left-1/2 z-[120] -translate-x-1/2 rounded-full bg-foreground px-4 py-2 text-center text-sm font-semibold text-background shadow-lg">
           {t('back_exit_hint')}
         </p>
       )}

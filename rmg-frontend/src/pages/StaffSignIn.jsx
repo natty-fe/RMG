@@ -34,7 +34,9 @@ export default function StaffSignIn() {
     try {
       const session = mode === 'email' ? await loginManagerEmail(email, password) : await signIn(staffId, password)
       if (!session) return setError(t(backendOn ? 'staff_wrong' : 'staff_unknown'))
-      navigate(homeFor(session))
+      // Replace the sign-in entry so Back from the workspace can't reopen it and
+      // immediately redirect staff to the dashboard again.
+      navigate(homeFor(session), { replace: true })
     } catch (err) {
       setError(err.message)
     } finally {
@@ -72,9 +74,9 @@ export default function StaffSignIn() {
             <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg border border-border bg-muted text-foreground">
               <Lock size={20} aria-hidden="true" />
             </span>
-            {t('staff_title')}
+            {t(mode === 'email' ? 'manager_signin_title' : 'staff_title')}
           </h1>
-          <p className="mt-2 text-foreground/80">{t('staff_sub')}</p>
+          <p className="mt-2 text-foreground/80">{t(mode === 'email' ? 'manager_signin_sub' : 'staff_sub')}</p>
 
           <label className="mt-5 block">
             <span className="font-bold">{mode === 'email' ? t('staff_reset_email_label') : t('staff_id')}</span>
