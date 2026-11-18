@@ -466,7 +466,9 @@ export function StoreProvider({ children }) {
       }
     }
     pullRef.current = pull
-    const delay = () => (getSession() ? 5000 : guestScope()?.table || myTickets().length ? 15000 : 60000)
+    // Kitchen accepts and cashier confirmations are time-sensitive across devices.
+    // Keep active staff and table visits in a short polling loop while the page is visible.
+    const delay = () => (getSession() ? 2000 : guestScope()?.table || myTickets().length ? 3000 : 60000)
     const loop = async () => {
       await pull()
       if (!stopped) timer = setTimeout(loop, delay())
