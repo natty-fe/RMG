@@ -53,7 +53,7 @@ export default function AiPage() {
   return (
     <div className="relative isolate flex min-h-full flex-col gap-4 rounded-[1.25rem] p-1">
       <AiBackdrop />
-      <header className={`relative z-30 flex flex-wrap items-center gap-3 rounded-[1.1rem] px-4 py-3 sm:px-6 ${GLASS}`}>
+      <header className={`sticky top-0 z-30 flex flex-wrap items-center gap-3 rounded-[1.1rem] px-4 py-3 sm:px-6 ${GLASS}`}>
         <Orb size={44} still />
         <div className="min-w-0 flex-1">
           <h1 className="font-display text-xl font-bold tracking-tight text-[#0b231e]">{t('ai_title')}</h1>

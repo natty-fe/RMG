@@ -28,7 +28,7 @@ export default function StaffProfile() {
 
   return (
     <div className="max-w-3xl space-y-5">
-      <PageHeader title={t('set_personal_profile')} desc={t('set_personal_profile_d')} />
+      <PageHeader title={t('set_personal_profile')} />
       <section className="flex flex-col items-center gap-4 clay p-5 text-center sm:flex-row sm:text-left">
         <Avatar staffId={session.id} name={session.name} size={88} profile={photoPreview === undefined ? undefined : { ...ownProfile, photo: photoPreview }} />
         <div className="min-w-0 flex-1">

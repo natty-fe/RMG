@@ -9,7 +9,7 @@ export const HeaderActions = createContext(null)
 
 // Top of every staff page: a white title bar, then the page's numbers as one strip whose first
 // figure stands out. A stat's `tone` colours its number; one with onClick filters the page.
-export function PageHeader({ title, desc, stats = [], children, sticky = false }) {
+export function PageHeader({ title, desc, stats = [], children, sticky = true }) {
   const actions = useContext(HeaderActions)
   return <BoardHeader title={title} desc={desc} stats={stats} actions={actions} sticky={sticky}>{children}</BoardHeader>
 }
