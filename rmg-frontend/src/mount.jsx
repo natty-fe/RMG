@@ -10,6 +10,7 @@ import ErrorBoundary from './components/ErrorBoundary'
 import BackNavigationGuard from './components/BackNavigationGuard'
 import { dockFor } from './lib/roles'
 import { getSession } from './lib/session'
+import { lockBodyScroll } from './lib/body-scroll-lock'
 import './lib/prefs'
 import './index.css'
 
@@ -128,9 +129,34 @@ function SwipePageNavigation() {
   const navigate = useNavigate()
 
   useEffect(() => {
+    // Dialogs and sheets are the topmost page surface: prevent the document behind them
+    // from scrolling while leaving their own overflow containers scrollable.
+    let unlockModalScroll = null
+    const hasOpenModal = () => [...document.querySelectorAll('[aria-modal="true"], [role="dialog"]')].some((node) => {
+      const style = window.getComputedStyle(node)
+      return style.display !== 'none' && style.visibility !== 'hidden' && node.getClientRects().length > 0
+    })
+    const syncModalScroll = () => {
+      const modalOpen = hasOpenModal()
+      if (modalOpen && !unlockModalScroll) unlockModalScroll = lockBodyScroll()
+      else if (!modalOpen && unlockModalScroll) {
+        unlockModalScroll()
+        unlockModalScroll = null
+      }
+    }
+    const modalObserver = new MutationObserver(syncModalScroll)
+    modalObserver.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-modal', 'role', 'class', 'style'] })
+    syncModalScroll()
+
     let start = null
     const onTouchStart = (event) => {
       if (event.touches.length !== 1) {
+        start = null
+        return
+      }
+      // A dock swipe belongs to the underlying route, so it must never fire through a
+      // dialog or sheet. Those surfaces can handle their own horizontal gestures.
+      if (hasOpenModal()) {
         start = null
         return
       }
@@ -156,6 +182,7 @@ function SwipePageNavigation() {
       if (!start) return
       const origin = start
       start = null
+      if (hasOpenModal()) return
       const touch = event.changedTouches[0]
       const dx = touch.clientX - origin.x
       const dy = touch.clientY - origin.y
@@ -221,6 +248,8 @@ function SwipePageNavigation() {
     window.addEventListener('touchend', onTouchEnd, { passive: true })
     window.addEventListener('touchcancel', onTouchCancel, { passive: true })
     return () => {
+      modalObserver.disconnect()
+      unlockModalScroll?.()
       window.removeEventListener('touchstart', onTouchStart)
       window.removeEventListener('touchend', onTouchEnd)
       window.removeEventListener('touchcancel', onTouchCancel)
