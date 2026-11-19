@@ -304,7 +304,10 @@ export default function TablesQR({ embedded = false }) {
   const urlFor = (id) => {
     const table = tables.find((x) => x.id === id) ?? { id }
     const fresh = freshTables?.find((x) => x.id === id)
-    return tableUrl(settings.siteUrl, table.secret ? table : fresh?.secret ? { ...table, ...fresh } : table)
+    // In backend mode, only print keys fetched from the live floor. The store may still hold
+    // a cached key from before a database restore or environment change.
+    if (backendOn && !fresh?.secret) return ''
+    return tableUrl(settings.siteUrl, backendOn ? { ...table, ...fresh } : table)
   }
   // The preview link is read only; the QR printed for guests stays unchanged.
   const previewUrlFor = (id) => {
