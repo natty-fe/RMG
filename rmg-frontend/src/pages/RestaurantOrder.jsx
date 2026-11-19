@@ -1434,15 +1434,30 @@ function RatingDialog({ open, onClose }) {
 
 function PartyCodeBanner({ code, className = '', inHeader = false, onJoinParty }) {
   const { t } = useLang()
+  const bannerRef = useRef(null)
+  const [compact, setCompact] = useState(false)
   const [joining, setJoining] = useState(false)
   const [typedCode, setTypedCode] = useState('')
   const [joinError, setJoinError] = useState(false)
+  useEffect(() => {
+    if (inHeader || !code) return undefined
+    const banner = bannerRef.current
+    if (!banner) return undefined
+    const header = banner.closest('.guest-order')?.querySelector(':scope > header')
+    const headerHeight = header?.getBoundingClientRect().height ?? 64
+    const compactAt = Math.max(120, banner.getBoundingClientRect().top + window.scrollY - headerHeight)
+    const update = () => setCompact(window.scrollY >= compactAt)
+    update()
+    window.addEventListener('scroll', update, { passive: true })
+    return () => window.removeEventListener('scroll', update)
+  }, [code, inHeader])
   if (!code) return null
-  return <section aria-label={t('code_share')} className={`guest-table-code ${inHeader ? 'guest-table-code-in-header mx-auto flex w-full max-w-3xl items-center justify-between gap-2 border-x-0 border-b-0 px-3 py-1.5 shadow-none sm:px-6' : 'sticky top-14 z-30 mx-auto flex w-[calc(100%-2rem)] max-w-3xl items-center justify-between gap-3 rounded-2xl px-3 py-2 shadow-md sm:px-5'} ${className}`}>
-    <div className="min-w-0"><p className="text-xs font-extrabold leading-tight sm:text-sm">{t('code_share')}</p><p className="mt-0.5 text-[11px] font-medium leading-tight sm:text-xs">{t('code_share_d')}</p></div>
-    <div className="flex shrink-0 flex-col items-end gap-1">
-      <span className="guest-table-code-value tabular rounded-lg px-2.5 py-1 text-2xl font-black tracking-[0.16em] sm:px-3 sm:text-3xl" aria-label={`${t('code_share')} ${code}`}>{code}</span>
-      {onJoinParty && <button type="button" onClick={() => { setJoining((value) => !value); setJoinError(false) }} className="min-h-8 cursor-pointer text-xs font-bold text-primary underline underline-offset-2">{t('party_join_toggle')}</button>}
+  const isCompact = !inHeader && compact
+  return <section ref={bannerRef} aria-label={t('code_share')} className={`guest-table-code ${inHeader ? 'guest-table-code-in-header mx-auto flex w-full max-w-3xl items-center justify-between gap-2 border-x-0 border-b-0 px-3 py-1.5 shadow-none sm:px-6' : `guest-table-code-sticky sticky z-30 mx-auto flex w-[calc(100%-2rem)] max-w-3xl items-center justify-between gap-3 rounded-2xl px-3 shadow-md transition-[padding,gap,border-radius] duration-200 sm:px-5 ${isCompact ? 'guest-table-code-compact top-[5.75rem] gap-2 py-1 sm:top-14' : 'top-[5.75rem] py-2 sm:top-14'}`} ${className}`}>
+    <div className="min-w-0"><p className={`${isCompact ? 'text-[11px]' : 'text-xs sm:text-sm'} font-extrabold leading-tight`}>{t('code_share')}</p>{!isCompact && <p className="mt-0.5 text-[11px] font-medium leading-tight sm:text-xs">{t('code_share_d')}</p>}</div>
+    <div className={`flex shrink-0 ${isCompact ? 'flex-row items-center gap-1.5' : 'flex-col items-end gap-1'}`}>
+      <span className={`guest-table-code-value tabular rounded-lg font-black tracking-[0.16em] ${isCompact ? 'px-2 py-0.5 text-lg' : 'px-2.5 py-1 text-2xl sm:px-3 sm:text-3xl'}`} aria-label={`${t('code_share')} ${code}`}>{code}</span>
+      {onJoinParty && <button type="button" onClick={() => { setJoining((value) => !value); setJoinError(false) }} className={`${isCompact ? 'min-h-7 rounded-md border border-primary/20 px-2 text-[11px] no-underline' : 'min-h-8 text-xs underline underline-offset-2'} cursor-pointer whitespace-nowrap font-bold text-primary`}>{t('party_join_toggle')}</button>}
       {joining && onJoinParty && <form className="relative flex items-center gap-1" onSubmit={async (event) => {
         event.preventDefault()
         if (typedCode.length !== 4) return
