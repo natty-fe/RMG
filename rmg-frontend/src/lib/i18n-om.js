@@ -886,6 +886,8 @@ export default {
   table_confirm_order_later: 'Yeroo qophooftan ajajuu dandeessu.',
   table_confirm_wrong: 'Gabatee dogoggoraa? Deebi’i',
   code_share: 'Koodii dijiitii 4 gabatee kana itti makamuuf',
+  party_join_toggle: 'Hiriyoota koo waliin makami',
+  party_join_code: 'Koodii hiriyyaa kee dijiitii 4',
   code_share_d: 'Koodii kana nama duraan gabatee irra taa’e gaafadhaa. QR gabatee kana scan godhaatii, itti aansuun koodii galchaa.',
   table_join_required: 'Ajaja kee erguuf gabatee kana irratti galmaa’i.',
   header_seated: 'Gabatee irra taa’eera',

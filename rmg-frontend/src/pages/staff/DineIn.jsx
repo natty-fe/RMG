@@ -158,10 +158,12 @@ function TablePanel({ table, startAdding = false, onClose, onPay, onMove }) {
   const [pendingShared, setPendingShared] = useState(null)
   const [orderParty, setOrderParty] = useState('')
   const partyLabels = [...new Set([
+    ...(table.parties ?? []).map((party) => party.label),
     ...parties.filter((party) => party.tableId === table.id).map((party) => party.label),
     ...tickets.filter((ticket) => ticket.tableId === table.id).map((ticket) => ticket.partyLabel),
     ...bills.filter((item) => item.tableId === table.id && !item.closed).map((item) => item.partyLabel),
   ].filter(Boolean))].sort()
+  const hasPartyChoices = partyLabels.length > 1
   useEffect(() => {
     if (pendingShared === null) return undefined
     const onKeyDown = (event) => {
@@ -195,8 +197,8 @@ function TablePanel({ table, startAdding = false, onClose, onPay, onMove }) {
   const status = tableStatus(table.id)
   const tableBills = bills.filter((item) => item.tableId === table.id && !item.closed)
   const [selectedBillId, setSelectedBillId] = useState('')
-  const bill = tableBills.find((item) => item.id === selectedBillId) ?? tableBills[0] ?? (!table.shared ? openBillFor(table.id) : null)
-  const billForParty = (label) => table.shared
+  const bill = tableBills.find((item) => item.id === selectedBillId) ?? tableBills[0] ?? (!hasPartyChoices ? openBillFor(table.id) : null)
+  const billForParty = (label) => hasPartyChoices
     ? (label ? tableBills.find((item) => item.partyLabel === label) : null)
     : bill
   const draft = drafts[table.id] ?? []
@@ -213,7 +215,7 @@ function TablePanel({ table, startAdding = false, onClose, onPay, onMove }) {
     if (sending) return
     setSending(true)
     try {
-      const result = await sendToKitchen(table, table.shared ? orderParty : null)
+      const result = await sendToKitchen(table, hasPartyChoices ? orderParty : null)
       setSendError(result.missing ? t('order_some_unavailable') : result.error ?? null)
       if (!result.missing && !result.error) setAdding(false)
     } finally {
@@ -257,7 +259,13 @@ function TablePanel({ table, startAdding = false, onClose, onPay, onMove }) {
           <p className={`flex flex-wrap items-center gap-x-2 text-sm font-bold ${statusStyle[status].text}`}>
             <span className={`h-2 w-2 rounded-full ${statusStyle[status].dot}`} /> {t(`tstat_${status}`)}
           </p>
-          {table.code && <div className="mt-2 rounded-xl border border-primary/20 bg-primary/5 px-3 py-2">
+          {table.parties?.length ? <div className="mt-2 space-y-1.5 rounded-xl border border-primary/20 bg-primary/5 p-2">
+            <p className="text-xs font-semibold text-muted-foreground">Guest parties and codes</p>
+            {table.parties.map((party) => <div key={`${party.label}-${party.code}`} className="flex items-center justify-between gap-3 rounded-lg bg-background/80 px-2.5 py-1.5">
+              <span className="text-sm font-semibold">{party.label}</span>
+              <span className="tabular text-lg font-black tracking-[0.16em] text-primary">{party.code}</span>
+            </div>)}
+          </div> : table.code && <div className="mt-2 rounded-xl border border-primary/20 bg-primary/5 px-3 py-2">
             <p className="text-xs font-semibold text-muted-foreground">{t('code_share')}</p>
             <p className="tabular text-2xl font-black tracking-[0.2em] text-primary">{table.code}</p>
             <p className="text-xs text-muted-foreground">{t('code_share_d')}</p>
@@ -281,7 +289,7 @@ function TablePanel({ table, startAdding = false, onClose, onPay, onMove }) {
         </div>
       )}
 
-      {canManageVisit && table.shared && partyLabels.length > 1 && (
+      {canManageVisit && table.shared && hasPartyChoices && (
         <div className="space-y-2 border-b border-border px-4 py-3 sm:px-5">
           <p className="text-sm font-bold">Merge guest parties</p>
           <div className="grid grid-cols-2 gap-2">
@@ -494,7 +502,7 @@ function TablePanel({ table, startAdding = false, onClose, onPay, onMove }) {
 
         {tab === 'bill' && (bill ? (
           <>
-            {table.shared && tableBills.length > 1 && (
+            {hasPartyChoices && tableBills.length > 1 && (
               <label className="block text-sm font-semibold">
                 Party bill
                 <select className="mt-1 min-h-11 w-full rounded-xl border border-border bg-background px-3" value={bill.id} onChange={(event) => setSelectedBillId(event.target.value)}>
@@ -598,7 +606,7 @@ function TablePanel({ table, startAdding = false, onClose, onPay, onMove }) {
                 <AlertTriangle size={16} className="mt-0.5 shrink-0" aria-hidden="true" /> {sendError}
               </p>
             )}
-            {table.shared && (
+            {hasPartyChoices && (
               <label className="mb-2 block text-sm font-semibold">
                 Guest party
                 <select className="mt-1 min-h-11 w-full rounded-xl border border-border bg-background px-3" value={orderParty} onChange={(event) => setOrderParty(event.target.value)}>
@@ -607,7 +615,7 @@ function TablePanel({ table, startAdding = false, onClose, onPay, onMove }) {
                 </select>
               </label>
             )}
-            <Button size="lg" className="w-full justify-between" onClick={send} disabled={sending || (table.shared && !orderParty)} aria-busy={sending}>
+            <Button size="lg" className="w-full justify-between" onClick={send} disabled={sending || (hasPartyChoices && !orderParty)} aria-busy={sending}>
               <span className="flex items-center gap-2">
                 <Send size={18} aria-hidden="true" /> {t('t_send')} ({draft.reduce((s, l) => s + l.qty, 0)})
               </span>

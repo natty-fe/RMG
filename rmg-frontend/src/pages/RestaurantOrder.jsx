@@ -1106,7 +1106,7 @@ function useTableAccess(branch, tableId) {
     try {
       const answer = await joinTable(branch, tableId, typedCode, separate)
       if (answer.needCode) {
-        setState('code')
+        if (!typedCode) setState('code')
         return answer.wrong ? 'wrong' : 'code'
       }
       if (answer.sessionExpired) {
@@ -1125,7 +1125,7 @@ function useTableAccess(branch, tableId) {
       // Choosing a separate seat happens after the guest has already confirmed they
       // are seated at this table. Do not send them through that confirmation again
       // just because their private party token differs from the saved table visit.
-      if (!separate && previousVisit && answer.visit !== previousVisit) {
+      if (!separate && !typedCode && previousVisit && answer.visit !== previousVisit) {
         forgetVisit(branch, tableId)
         setVisitToken(null)
         setPartyCode(null)
@@ -1425,16 +1425,33 @@ function RatingDialog({ open, onClose }) {
   return <Sheet open={open} onClose={onClose} label={t('rating_title')}><TableRating onFinish={onClose} /></Sheet>
 }
 
-function PartyCodeBanner({ code, className = '', inHeader = false }) {
+function PartyCodeBanner({ code, className = '', inHeader = false, onJoinParty }) {
   const { t } = useLang()
+  const [joining, setJoining] = useState(false)
+  const [typedCode, setTypedCode] = useState('')
+  const [joinError, setJoinError] = useState(false)
   if (!code) return null
   return <section aria-label={t('code_share')} className={`guest-table-code ${inHeader ? 'guest-table-code-in-header mx-auto flex w-full max-w-3xl items-center justify-between gap-2 border-x-0 border-b-0 px-3 py-1.5 shadow-none sm:px-6' : 'sticky top-14 z-30 mx-auto flex w-[calc(100%-2rem)] max-w-3xl items-center justify-between gap-3 rounded-2xl px-3 py-2 shadow-md sm:px-5'} ${className}`}>
     <div className="min-w-0"><p className="text-xs font-extrabold leading-tight sm:text-sm">{t('code_share')}</p><p className="mt-0.5 text-[11px] font-medium leading-tight sm:text-xs">{t('code_share_d')}</p></div>
-    <span className="guest-table-code-value tabular shrink-0 rounded-lg px-2.5 py-1 text-2xl font-black tracking-[0.16em] sm:px-3 sm:text-3xl" aria-label={`${t('code_share')} ${code}`}>{code}</span>
+    <div className="flex shrink-0 flex-col items-end gap-1">
+      <span className="guest-table-code-value tabular rounded-lg px-2.5 py-1 text-2xl font-black tracking-[0.16em] sm:px-3 sm:text-3xl" aria-label={`${t('code_share')} ${code}`}>{code}</span>
+      {onJoinParty && <button type="button" onClick={() => { setJoining((value) => !value); setJoinError(false) }} className="min-h-8 cursor-pointer text-xs font-bold text-primary underline underline-offset-2">{t('party_join_toggle')}</button>}
+      {joining && onJoinParty && <form className="relative flex items-center gap-1" onSubmit={async (event) => {
+        event.preventDefault()
+        if (typedCode.length !== 4) return
+        const result = await onJoinParty(typedCode)
+        setJoinError(result !== true)
+        if (result === true) { setJoining(false); setTypedCode('') }
+      }}>
+        <input aria-label={t('party_join_code')} inputMode="numeric" maxLength={4} value={typedCode} onChange={(event) => setTypedCode(event.target.value.replace(/\D/g, ''))} className="h-9 w-20 rounded-lg border border-border bg-white px-2 text-center font-bold tracking-widest text-foreground" />
+        <button type="submit" disabled={typedCode.length !== 4} className="h-9 rounded-lg bg-primary px-2 text-xs font-bold text-white disabled:opacity-50">{t('code_join')}</button>
+        {joinError && <span role="alert" className="absolute right-3 top-full mt-1 whitespace-nowrap rounded bg-white px-2 py-1 text-xs font-semibold text-red-700 shadow">{t('code_wrong')}</span>}
+      </form>}
+    </div>
   </section>
 }
 
-function GuestTableSubpage({ title, restaurant, tableLabel, backTo, darkTheme, headerAction, waiter, partyCode, visitEnded = false, ratingOpen = false, onFinishRating, children }) {
+function GuestTableSubpage({ title, restaurant, tableLabel, backTo, darkTheme, headerAction, waiter, partyCode, onJoinParty, visitEnded = false, ratingOpen = false, onFinishRating, children }) {
   const { t, pick } = useLang()
   return <div className={`guest guest-order min-h-dvh ${darkTheme ? 'guest-dark' : ''}`}>
     <header className="glass sticky top-0 z-40 border-x-0 border-t-0">
@@ -1444,7 +1461,7 @@ function GuestTableSubpage({ title, restaurant, tableLabel, backTo, darkTheme, h
         {headerAction}
         <LangToggle compact />
       </div>
-      <PartyCodeBanner code={partyCode} inHeader />
+      <PartyCodeBanner code={partyCode} inHeader onJoinParty={onJoinParty} />
     </header>
     {visitEnded && <p role="status" className="mx-auto mt-4 w-[calc(100%-2rem)] max-w-3xl rounded-xl bg-success-soft p-3 text-sm font-semibold text-success">{t('visit_ended_stay_message')}</p>}
     <main className="mx-auto w-full max-w-3xl px-4 py-5 pb-28">
@@ -1482,6 +1499,11 @@ function RestaurantPage({ scope, onTableAccessState }) {
   const isTable = Boolean(tableId)
   const isDemo = backendOn ? Boolean(restaurant) : restaurant?.id === demoRestaurantId
   const access = useTableAccess(restaurantId, tableId)
+  const joinParty = async (code) => {
+    const joined = await access.join(code)
+    if (joined === true) clear()
+    return joined
+  }
   useEffect(() => { onTableAccessState?.(access.state) }, [access.state, onTableAccessState])
   const staffPreview = isTable && new URLSearchParams(location.search).get('staff_preview') === '1'
   useEffect(() => {
@@ -1758,7 +1780,7 @@ function RestaurantPage({ scope, onTableAccessState }) {
         lines: order.lines.filter((line) => categoryForOrderLine(line) === category.id),
       })).filter((order) => order.lines.length),
     })).filter((category) => category.orders.length)
-    return <GuestTableSubpage title={t('my_orders')} restaurant={restaurant} tableLabel={tableLabel} backTo={`${tablePath}${location.search}`} darkTheme={darkTheme} partyCode={access.partyCode} visitEnded={tableVisitEnded} ratingOpen={access.ratingOpen} onFinishRating={access.finishRating}>
+    return <GuestTableSubpage title={t('my_orders')} restaurant={restaurant} tableLabel={tableLabel} backTo={`${tablePath}${location.search}`} darkTheme={darkTheme} partyCode={access.partyCode} onJoinParty={joinParty} visitEnded={tableVisitEnded} ratingOpen={access.ratingOpen} onFinishRating={access.finishRating}>
       <div className="guest-order-scope mb-4 grid grid-cols-2 gap-2" role="group" aria-label={t('guest_orders_scope')}>
         {[
           { id: 'mine', label: t('guest_my_orders'), Icon: UserRound },
@@ -1815,7 +1837,7 @@ function RestaurantPage({ scope, onTableAccessState }) {
     </GuestTableSubpage>
   }
   if (isTable && view === 'waiter') {
-    return <GuestTableSubpage title={t('waiter_profile')} restaurant={restaurant} tableLabel={tableLabel} backTo={`${tablePath}${location.search}`} darkTheme={darkTheme} partyCode={access.partyCode} visitEnded={tableVisitEnded} ratingOpen={access.ratingOpen} onFinishRating={access.finishRating}>
+    return <GuestTableSubpage title={t('waiter_profile')} restaurant={restaurant} tableLabel={tableLabel} backTo={`${tablePath}${location.search}`} darkTheme={darkTheme} partyCode={access.partyCode} onJoinParty={joinParty} visitEnded={tableVisitEnded} ratingOpen={access.ratingOpen} onFinishRating={access.finishRating}>
       <section className="rounded-2xl border border-border bg-white p-6 text-center">
         {tableWaiter && staffName(tableWaiter) ? <>
           <Avatar staffId={tableWaiter} name={staffName(tableWaiter)} size={96} className="mx-auto block" />
@@ -1829,7 +1851,7 @@ function RestaurantPage({ scope, onTableAccessState }) {
     </GuestTableSubpage>
   }
   if (isTable && view === 'call-waiter') {
-    return <GuestTableSubpage title={t('welcome_call')} restaurant={restaurant} tableLabel={tableLabel} backTo={`${tablePath}${location.search}`} darkTheme={darkTheme} partyCode={access.partyCode} visitEnded={tableVisitEnded} ratingOpen={access.ratingOpen} onFinishRating={access.finishRating}>
+    return <GuestTableSubpage title={t('welcome_call')} restaurant={restaurant} tableLabel={tableLabel} backTo={`${tablePath}${location.search}`} darkTheme={darkTheme} partyCode={access.partyCode} onJoinParty={joinParty} visitEnded={tableVisitEnded} ratingOpen={access.ratingOpen} onFinishRating={access.finishRating}>
       <div className="rounded-2xl border border-border bg-white p-5 text-center">
         <span className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-primary/10 text-primary"><ConciergeBell size={26} /></span>
         {tableWaiter && staffName(tableWaiter) && <p className="mt-3 text-muted-foreground">{t('your_waiter')}: <b className="text-foreground">{staffName(tableWaiter)}</b></p>}
@@ -1861,11 +1883,7 @@ function RestaurantPage({ scope, onTableAccessState }) {
         </div>
       </header>
       {isTable && access.state === 'ok' && <GuestLanguageHint />}
-      {isTable && access.state === 'ok' && access.partyCode && <div className="mx-auto w-full max-w-3xl px-4 pt-1">
-        <Link to={tablePage('orders')} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-sm font-bold leading-snug text-emerald-950 shadow-sm transition hover:bg-amber-100 sm:text-base">
-          <KeyRound size={19} className="shrink-0 text-amber-700" aria-hidden="true" /><span>{t('code_menu_hint')} <strong className="whitespace-nowrap text-emerald-900">{access.partyCode}</strong></span><ArrowRight size={17} className="shrink-0 text-emerald-800" aria-hidden="true" />
-        </Link>
-      </div>}
+      {isTable && access.state === 'ok' && access.partyCode && <PartyCodeBanner code={access.partyCode} onJoinParty={joinParty} className="mt-1" />}
       {tableVisitEnded && <p role="status" className="mx-auto mt-4 w-[calc(100%-2rem)] max-w-3xl rounded-xl bg-success-soft p-3 text-sm font-semibold text-success">{t('visit_ended_stay_message')}</p>}
       <header className="hidden relative overflow-hidden text-white">
         <img src={restaurant.cover ?? photo(photoOf(restaurant.id), 1400)} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" />
