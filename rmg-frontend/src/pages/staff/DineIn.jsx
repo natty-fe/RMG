@@ -148,7 +148,8 @@ function TablePanel({ table, startAdding = false, onClose, onPay, onMove }) {
   const session = getSession()
   const ref = useDialog(onClose)
   const isManager = session.roles.includes('manager')
-  const canManageVisit = session.roles.includes('waiter') && !session.roles.some((role) => ['manager', 'owner'].includes(role))
+  const isReadOnlyViewer = session.roles.some((role) => ['manager', 'owner'].includes(role))
+  const canManageVisit = session.roles.includes('waiter') && !isReadOnlyViewer
   const out = table.service === 'out'
   const [splitError, setSplitError] = useState(null)
   const [partyMergeError, setPartyMergeError] = useState(null)
@@ -192,7 +193,7 @@ function TablePanel({ table, startAdding = false, onClose, onPay, onMove }) {
   // Managers and owners can inspect bills; only cashier staff can handle payment actions.
   const canTakePayment = session.roles.includes('cashier') && !session.roles.some((r) => ['manager', 'owner'].includes(r))
   const canRecordPayment = session.roles.includes('waiter') && !session.roles.some((r) => ['manager', 'owner'].includes(r))
-  const canClearTable = session.roles.includes('waiter') && !session.roles.some((r) => ['manager', 'owner'].includes(r))
+  const canClearTable = canManageVisit
   const calls = requests.filter((r) => r.tableId === table.id && !r.done)
   const status = tableStatus(table.id)
   const tableBills = bills.filter((item) => item.tableId === table.id && !item.closed)
@@ -207,7 +208,7 @@ function TablePanel({ table, startAdding = false, onClose, onPay, onMove }) {
   const [sending, setSending] = useState(false)
   // Only waiters enter orders, and only for guests who can't order from their phone. Managers,
   // owners and cashiers see the orders but don't take them.
-  const takesOrders = session.roles.includes('waiter')
+  const takesOrders = canManageVisit
   // "View details" only shows the table. The menu opens only when the waiter came here through
   // "Add order" (and typed this table's number).
   const [adding, setAdding] = useState(takesOrders && startAdding)
@@ -258,6 +259,7 @@ function TablePanel({ table, startAdding = false, onClose, onPay, onMove }) {
           </h2>
           <p className={`flex flex-wrap items-center gap-x-2 text-sm font-bold ${statusStyle[status].text}`}>
             <span className={`h-2 w-2 rounded-full ${statusStyle[status].dot}`} /> {t(`tstat_${status}`)}
+            {isReadOnlyViewer && <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-semibold text-muted-foreground">{t('table_view_only')}</span>}
           </p>
           {table.parties?.length ? <div className="mt-2 space-y-1.5 rounded-xl border border-primary/20 bg-primary/5 p-2">
             <p className="text-xs font-semibold text-muted-foreground">Guest parties and codes</p>
@@ -334,7 +336,7 @@ function TablePanel({ table, startAdding = false, onClose, onPay, onMove }) {
             {table.service === 'out' ? <Ban size={20} aria-hidden="true" /> : <Sparkles size={20} aria-hidden="true" />}
             <p className="min-w-0 flex-1 text-sm font-bold">{t(table.service === 'out' ? 'fp_out_banner' : 'fp_cleaning_banner')}</p>
             {/* Anyone can mark a table clean; only a manager puts an out-of-service table back */}
-            {(!out || isManager) && (
+            {canManageVisit && (!out || isManager) && (
               <Button size="sm" variant="secondary" onClick={() => setTableService(table.id, null)}>
                 <CircleCheck size={15} aria-hidden="true" /> {t(out ? 'fp_back' : 'fp_mark_clean')}
               </Button>
@@ -378,7 +380,7 @@ function TablePanel({ table, startAdding = false, onClose, onPay, onMove }) {
                         {t('t_split_pay')}
                       </Button>
                     )}
-                    {r.kind !== 'paid' ? (
+                    {r.kind !== 'paid' && canManageVisit ? (
                       <Button size="sm" variant="secondary" onClick={() => resolveRequest(r.id)}>
                         <Check size={15} aria-hidden="true" /> {r.kind === 'call' ? t('req_answered') : t('req_move_ack')}
                       </Button>
@@ -419,7 +421,7 @@ function TablePanel({ table, startAdding = false, onClose, onPay, onMove }) {
                   <li key={x.id} className="clay-sm p-3">
                     <TicketHead ticket={x} />
                     <p className="mt-1 text-sm text-muted-foreground">{x.items.map((i) => `${i.qty}× ${pick(i.name)}${i.option ? ` (${pick(i.option)})` : ''}`).join(', ')}</p>
-                    {x.status === 'ready' && (
+                    {x.status === 'ready' && canManageVisit && (
                       <Button variant="success" className="mt-2 w-full" onClick={() => moveTicket(x.id, 'completed')}>
                         <CircleCheck size={16} aria-hidden="true" /> {t('t_served')}
                       </Button>
@@ -523,9 +525,9 @@ function TablePanel({ table, startAdding = false, onClose, onPay, onMove }) {
                       <span className="min-w-0 flex-1">
                         {t('fp_merged_with')} <b>{t('menu_table')} {nameOf(m.fromId)}</b>
                       </span>
-                      <Button size="sm" variant="secondary" onClick={async () => setSplitError((await splitTable(table.id, m.fromId)) ? null : m.fromId)}>
+                      {canManageVisit && <Button size="sm" variant="secondary" onClick={async () => setSplitError((await splitTable(table.id, m.fromId)) ? null : m.fromId)}>
                         <Unlink size={15} aria-hidden="true" /> {t('fp_split')}
-                      </Button>
+                      </Button>}
                       {splitError === m.fromId && (
                         <span role="alert" className="w-full text-xs font-semibold text-primary">
                           {t('fp_split_busy')}
