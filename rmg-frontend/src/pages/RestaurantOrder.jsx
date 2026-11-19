@@ -1578,7 +1578,6 @@ function RestaurantPage({ scope, onTableAccessState }) {
     if (joined === true) clear()
     return joined
   }
-  if (joiningFriend) return <JoinFriendTablePage darkTheme={darkTheme} onBack={() => setJoiningFriend(false)} onJoin={async (code) => { const result = await joinParty(code); if (result === true) setJoiningFriend(false); return result }} t={t} />
   useEffect(() => { onTableAccessState?.(access.state) }, [access.state, onTableAccessState])
   const staffPreview = isTable && new URLSearchParams(location.search).get('staff_preview') === '1'
   useEffect(() => {
@@ -1940,6 +1939,8 @@ function RestaurantPage({ scope, onTableAccessState }) {
       <GuestTableActions ordersTo={tablePage('orders')} menuTo={`${tablePath}${location.search}`} waiterTo={tablePage('waiter')} billTo={tablePage('bill')} waiterCalled={waiterCalled} canCall={settings.guestCall} onCallToggle={() => callWaiter(tableId)} t={t} />
     </GuestTableSubpage>
   }
+
+  if (joiningFriend) return <JoinFriendTablePage darkTheme={darkTheme} onBack={() => setJoiningFriend(false)} onJoin={async (code) => { const result = await joinParty(code); if (result === true) setJoiningFriend(false); return result }} t={t} />
 
   return (
     <div className={`guest guest-order min-h-dvh pb-28 lg:pb-0 ${darkTheme ? 'guest-dark' : ''}`}>
