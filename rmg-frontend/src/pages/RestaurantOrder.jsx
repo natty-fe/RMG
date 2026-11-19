@@ -1471,12 +1471,12 @@ function PartyCodeBanner({ code, className = '', inHeader = false, onJoinParty }
         <button type="submit" disabled={typedCode.length !== 4} className="h-9 rounded-lg bg-primary px-2 text-xs font-bold text-white disabled:opacity-50">{t('code_join')}</button>
         {joinError && <span role="alert" className="absolute right-3 top-full mt-1 whitespace-nowrap rounded bg-white px-2 py-1 text-xs font-semibold text-red-700 shadow">{t('code_wrong')}</span>}
       </form>
-  const joinButton = onJoinParty && <button type="button" onClick={() => { setJoining((value) => !value); setJoinError(false) }} className={`${isCompact ? 'guest-table-code-join-glass min-h-8 rounded-full px-2.5 text-[11px] no-underline sm:px-3 sm:text-xs' : inHeader ? 'min-h-7 rounded-md border border-primary/20 px-2 text-[11px] no-underline' : 'min-h-8 text-xs underline underline-offset-2'} cursor-pointer whitespace-nowrap font-bold text-primary`}>{t('party_join_toggle')}</button>
+  const joinButton = onJoinParty && <button type="button" onClick={() => { setJoining((value) => !value); setJoinError(false) }} className={`${isCompact ? 'guest-table-code-join-glass min-h-8 rounded-full px-2.5 text-[13px] no-underline sm:px-3 sm:text-sm' : inHeader ? 'min-h-7 rounded-md border border-primary/20 px-2 text-[11px] no-underline' : 'min-h-8 text-xs underline underline-offset-2'} cursor-pointer whitespace-nowrap font-bold text-primary`}>{t('party_join_toggle')}</button>
   return <section ref={bannerRef} style={!inHeader ? { top: stickyTop } : undefined} aria-label={t('code_share')} className={`guest-table-code ${inHeader ? 'guest-table-code-in-header guest-table-code-header-glass mx-auto flex w-full max-w-3xl items-center justify-between gap-1.5 border-x-0 border-b-0 border-t border-border/50 px-2 py-1.5 sm:gap-2 sm:px-4' : `guest-table-code-sticky sticky z-30 mx-auto flex w-[calc(100%-2rem)] max-w-3xl items-center justify-between gap-3 rounded-2xl px-3 shadow-md transition-[padding,gap,border-radius] duration-200 sm:px-5 ${isCompact ? 'guest-table-code-compact gap-2 py-1' : 'py-2'}`} ${className}`}>
     {isCompact ? <>
       <div className="guest-table-code-chip flex min-w-0 items-center gap-1.5 rounded-full px-2 py-0.5">
-        <p className="min-w-0 truncate text-[10px] font-extrabold leading-tight sm:text-[11px]">{t('code_share')}</p>
-        <span className="guest-table-code-value tabular shrink-0 rounded-lg px-0.5 py-0.5 text-base font-black tracking-[0.13em] sm:text-lg sm:tracking-[0.16em]" aria-label={`${t('code_share')} ${code}`}>{code}</span>
+        <p className="min-w-0 truncate text-xs font-extrabold leading-tight sm:text-[13px]">{t('code_share')}</p>
+        <span className="guest-table-code-value tabular shrink-0 rounded-lg px-0.5 py-0.5 text-lg font-black tracking-[0.13em] sm:text-xl sm:tracking-[0.16em]" aria-label={`${t('code_share')} ${code}`}>{code}</span>
       </div>
       <div className="ml-auto flex min-w-0 shrink-0 items-center gap-1.5">{joinButton}{joinForm}</div>
     </> : inHeader ? <>
