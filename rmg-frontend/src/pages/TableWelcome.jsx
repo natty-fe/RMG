@@ -77,7 +77,7 @@ export function TableCode({ tableLabel, onJoin }) {
     <section className="mt-6 w-full rounded-2xl border border-primary/20 bg-primary/5 p-4 text-left">
       <h1 className="font-display text-xl font-bold">{t('code_separate')}</h1>
       <p className="mt-1 text-sm text-muted-foreground">{t('code_separate_help')}</p>
-      <Button type="button" size="lg" className="mt-4 w-full" onClick={() => onJoin(null, true)}>{t('code_separate')}</Button>
+      <Button type="button" variant="secondary" size="lg" className="mt-4 w-full border-2 shadow-sm hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" onClick={() => onJoin(null, true)}>{t('code_separate')}<ArrowRight size={18} aria-hidden="true" /></Button>
     </section>
     <form className="mt-7 w-full" onSubmit={async (event) => {
       event.preventDefault()
@@ -91,9 +91,9 @@ export function TableCode({ tableLabel, onJoin }) {
         <MapPin size={18} className="mt-0.5 shrink-0 text-primary" aria-hidden="true" />
         <p>{t('code_find_location')}</p>
       </div>
-      <input autoFocus inputMode="numeric" maxLength={4} aria-label={t('code_title')} aria-invalid={wrong} value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, ''))} className="tabular mt-5 h-16 w-full rounded-xl border border-border bg-white text-center text-3xl font-bold tracking-[0.45em] text-foreground outline-none focus:border-primary" />
+      <input autoFocus inputMode="numeric" maxLength={4} aria-label={t('code_title')} aria-invalid={wrong} value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, ''))} className="tabular mt-5 h-16 w-full rounded-xl border-2 border-border bg-white text-center text-3xl font-bold tracking-[0.45em] text-foreground shadow-sm outline-none transition focus:border-primary focus:ring-4 focus:ring-primary/15" />
       {wrong && <p role="alert" className="mt-2 text-sm font-semibold text-primary">{t('code_wrong')}</p>}
-      <Button type="submit" size="lg" className="mt-4 w-full" disabled={code.length !== 4}>{t('code_join')}</Button>
+      <Button type="submit" size="lg" className="mt-4 w-full shadow-md hover:shadow-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" disabled={code.length !== 4}>{t('code_join')}<ArrowRight size={18} aria-hidden="true" /></Button>
     </form>
   </Stage>
 }
@@ -110,7 +110,7 @@ export function TableConfirm({ tableLabel, restaurantTo, onContinue }) {
       <div className="mt-10 grid h-14 w-14 place-items-center rounded-full bg-primary/10 text-primary"><span className="text-xl font-bold">{tableLabel}</span></div>
       <div className="mt-7 w-full">
         <h1 className="font-display text-xl font-bold sm:text-2xl">{t('table_confirm_title').replace('{table}', tableLabel)}</h1>
-        <Button className="table-confirm-action mt-5 w-full" disabled={submitting} onClick={async () => {
+        <Button className="table-confirm-action mt-5 w-full shadow-md hover:shadow-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" disabled={submitting} onClick={async () => {
           setSubmitting(true)
           await onContinue(true)
           setSubmitting(false)
@@ -120,8 +120,8 @@ export function TableConfirm({ tableLabel, restaurantTo, onContinue }) {
         </Button>
         <p className="mt-3 text-sm text-muted-foreground">{t('table_confirm_order_later')}</p>
         <section className="mt-5 rounded-2xl border border-border bg-card p-4 text-left">
-          <button type="button" disabled={submitting} onClick={() => { setJoining((value) => !value); setWrong(false) }} className="flex min-h-11 w-full items-center justify-between gap-3 text-left font-semibold text-foreground disabled:opacity-60">
-            <span>{t('confirm_join_party')}</span><span aria-hidden="true" className="text-primary">{joining ? '−' : '+'}</span>
+          <button type="button" aria-expanded={joining} disabled={submitting} onClick={() => { setJoining((value) => !value); setWrong(false) }} className="flex min-h-12 w-full cursor-pointer items-center justify-between gap-3 rounded-xl border-2 border-primary/15 bg-primary/5 px-4 text-left font-bold text-primary shadow-sm transition hover:border-primary/30 hover:bg-primary/10 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-60">
+            <span>{t('confirm_join_party')}</span><span aria-hidden="true" className="grid h-7 w-7 place-items-center rounded-full bg-white text-lg text-primary shadow-sm">{joining ? '−' : '+'}</span>
           </button>
           {joining && <form className="mt-3 flex flex-wrap items-center gap-2" onSubmit={async (event) => {
             event.preventDefault()
@@ -135,8 +135,8 @@ export function TableConfirm({ tableLabel, restaurantTo, onContinue }) {
             }
           }}>
             <label className="w-full text-xs font-semibold text-muted-foreground" htmlFor="table-party-code">{t('party_join_code')}</label>
-            <input id="table-party-code" placeholder="····" inputMode="numeric" maxLength={4} value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, ''))} className="h-11 min-w-0 flex-1 rounded-lg border border-border bg-background px-3 text-center font-bold tracking-[0.3em] text-foreground" />
-            <Button type="submit" disabled={code.length !== 4 || submitting}>{t('code_join')}</Button>
+            <input id="table-party-code" placeholder="····" inputMode="numeric" maxLength={4} value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, ''))} className="h-12 min-w-0 flex-1 rounded-xl border-2 border-border bg-white px-3 text-center font-bold tracking-[0.3em] text-foreground shadow-sm outline-none transition focus:border-primary focus:ring-4 focus:ring-primary/15" />
+            <Button type="submit" disabled={code.length !== 4 || submitting} className="shadow-sm hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">{t('code_join')}<ArrowRight size={16} aria-hidden="true" /></Button>
             {wrong && <p role="alert" className="w-full text-sm font-semibold text-red-700">{t('code_wrong')}</p>}
           </form>}
         </section>
