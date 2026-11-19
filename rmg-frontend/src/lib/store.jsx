@@ -1166,7 +1166,7 @@ export function StoreProvider({ children }) {
 
   const setTableShared = (tableId, shared) =>
     backendOn
-      ? serve('/gebeta/table/shared', { table: tableId, shared }).then((result) => {
+      ? serve('/gebeta/table/shared', { table: tableId, shared }, { floor: true }).then((result) => {
           if (!result.error) update((s) => ({ ...s, tables: s.tables.map((t) => t.id === tableId ? { ...t, shared: Boolean(shared) } : t) }))
           return result
         })

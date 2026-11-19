@@ -1,7 +1,7 @@
 // Keeps the app itself available when the connection drops. Live data (/odoo/...) is never cached
 // here, apart from dish photos: the store keeps its own last copy of the menu and floor.
 // Bump this when a deployed bundle contains a fatal bug so installed/mobile clients discard the old shell.
-const APP = 'gebeta-app-v5'
+const APP = 'gebeta-app-v6'
 const PHOTOS = 'gebeta-photos-v1'
 const LIMITS = { [APP]: 150, [PHOTOS]: 300 } // oldest entries go first, so old builds don't pile up
 

@@ -1036,6 +1036,8 @@ export default {
   visit_notify_waiter: 'Gabatee kana irratti itti fufuu',
   qr_bad_title: 'Koodiin QR kun hin hojjetu',
   qr_bad_sub: 'Tajaajilaa keessan gargaarsa gaafadhaa.',
+  table_join_error_title: 'Gabatee kana banuu hin dandeenye',
+  table_join_error_sub: 'Intarneetii keessan ilaalaatii irra deebi’aa yaalaa. Yoo ammas hin banamne, tajaajilaan QR gabatee kana akka ilaalu gaafadhaa.',
   pay_provider: 'Kan ittiin kaffalame',
   pay_ref: 'Lakkoofsa daddabarsaa',
   pay_ref_d: 'Ergaa kaffaltii keessan keessa jira.',

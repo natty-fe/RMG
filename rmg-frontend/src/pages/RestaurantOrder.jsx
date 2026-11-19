@@ -1117,7 +1117,7 @@ function useTableAccess(branch, tableId) {
         return 'confirm'
       }
       if (typeof answer.visit !== 'string' || !answer.visit) {
-        setState('bad')
+        setState('error')
         return false
       }
       // A QR scan with an old saved visit can silently create/join the next visit after staff
@@ -1141,7 +1141,11 @@ function useTableAccess(branch, tableId) {
       setState(answer.closing ? 'closing' : 'ok')
       return true
     } catch (e) {
-      if (e.code !== 'offline') setState('bad')
+      if (e.code === 'access_denied' && /QR code is not valid/i.test(e.message ?? '')) {
+        setState('bad')
+      } else if (e.code !== 'offline') {
+        setState('error')
+      }
       else if (visitFor(branch, tableId)?.visit) setState('ok')
       else setState('offline')
       return false
@@ -1167,6 +1171,9 @@ function useTableAccess(branch, tableId) {
     }
     if (state === 'ok' && visitFor(branch, tableId)?.visit) return true
     return (await join()) === true
+  }
+  const retryJoin = () => {
+    setState('joining')
   }
 
   useEffect(() => {
@@ -1195,7 +1202,7 @@ function useTableAccess(branch, tableId) {
     }
     setRatingOpen(false)
   }
-  return { state, partyCode, partyLabel, visitToken, join, confirmTable, ensureVisitForOrder, finishRating, ratingOpen }
+  return { state, partyCode, partyLabel, visitToken, join, confirmTable, ensureVisitForOrder, finishRating, ratingOpen, retryJoin }
 }
 
 function Waiting({ title, sub, onRetry }) {
@@ -1651,7 +1658,8 @@ function RestaurantPage({ scope, onTableAccessState }) {
   if (backendOn) {
     const unreachable = (!restaurant && branchesAt === -1) || access.state === 'offline' || (!loaded && offline)
     if (unreachable) return <Waiting title={t('rest_unreachable_title')} sub={t('rest_unreachable_sub')} onRetry={() => window.location.reload()} />
-    if (access.state === 'bad') return <Waiting title={t('qr_bad_title')} sub={t('qr_bad_sub')} />
+    if (access.state === 'bad') return <Waiting title={t('qr_bad_title')} sub={t('qr_bad_sub')} onRetry={access.retryJoin} />
+    if (access.state === 'error') return <Waiting title={t('table_join_error_title')} sub={t('table_join_error_sub')} onRetry={access.retryJoin} />
     if (access.state === 'expired') {
       const label = tables.find((x) => x.id === tableId)?.name ?? tableId.replace(/^t/i, '')
       return <VisitExpired
