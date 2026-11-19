@@ -1472,10 +1472,10 @@ function PartyCodeBanner({ code, className = '', inHeader = false, onJoinParty }
         {joinError && <span role="alert" className="absolute right-3 top-full mt-1 whitespace-nowrap rounded bg-white px-2 py-1 text-xs font-semibold text-red-700 shadow">{t('code_wrong')}</span>}
       </form>
   const joinButton = onJoinParty && <button type="button" onClick={() => { setJoining((value) => !value); setJoinError(false) }} className={`${isCompact || inHeader ? 'min-h-7 rounded-md border border-primary/20 px-2 text-[11px] no-underline' : 'min-h-8 text-xs underline underline-offset-2'} cursor-pointer whitespace-nowrap font-bold text-primary`}>{t('party_join_toggle')}</button>
-  return <section ref={bannerRef} style={!inHeader ? { top: stickyTop } : undefined} aria-label={t('code_share')} className={`guest-table-code ${inHeader ? 'guest-table-code-in-header guest-table-code-header-glass mx-auto flex w-[calc(100%-1.5rem)] max-w-3xl items-center justify-between gap-2 rounded-xl px-2.5 py-1.5 sm:px-4' : `guest-table-code-sticky sticky z-30 mx-auto flex w-[calc(100%-2rem)] max-w-3xl items-center justify-between gap-3 rounded-2xl px-3 shadow-md transition-[padding,gap,border-radius] duration-200 sm:px-5 ${isCompact ? 'guest-table-code-compact gap-2 py-1' : 'py-2'}`} ${className}`}>
+  return <section ref={bannerRef} style={!inHeader ? { top: stickyTop } : undefined} aria-label={t('code_share')} className={`guest-table-code ${inHeader ? 'guest-table-code-in-header guest-table-code-header-glass mx-auto flex w-full max-w-3xl items-center justify-between gap-1.5 border-x-0 border-b-0 border-t border-border/50 px-2 py-1.5 sm:gap-2 sm:px-4' : `guest-table-code-sticky sticky z-30 mx-auto flex w-[calc(100%-2rem)] max-w-3xl items-center justify-between gap-3 rounded-2xl px-3 shadow-md transition-[padding,gap,border-radius] duration-200 sm:px-5 ${isCompact ? 'guest-table-code-compact gap-2 py-1' : 'py-2'}`} ${className}`}>
     {inHeader || isCompact ? <>
-      <p className="min-w-0 truncate text-[11px] font-extrabold leading-tight">{t('code_share')}</p>
-      <span className="guest-table-code-value tabular shrink-0 rounded-lg px-2 py-0.5 text-lg font-black tracking-[0.16em]" aria-label={`${t('code_share')} ${code}`}>{code}</span>
+      <p className="min-w-0 truncate text-[10px] font-extrabold leading-tight sm:text-[11px]">{t('code_share')}</p>
+      <span className="guest-table-code-value tabular shrink-0 rounded-lg px-1.5 py-0.5 text-base font-black tracking-[0.13em] sm:px-2 sm:text-lg sm:tracking-[0.16em]" aria-label={`${t('code_share')} ${code}`}>{code}</span>
       <div className="ml-auto flex min-w-0 shrink-0 items-center gap-1.5">{joinButton}{joinForm}</div>
     </> : <>
       <div className="min-w-0"><p className="text-xs font-extrabold leading-tight sm:text-sm">{t('code_share')}</p><p className="mt-0.5 text-[11px] font-medium leading-tight sm:text-xs">{t('code_share_d')}</p></div>
@@ -1488,15 +1488,22 @@ function PartyCodeBanner({ code, className = '', inHeader = false, onJoinParty }
   </section>
 }
 
-function GuestTableSubpage({ title, restaurant, tableLabel, backTo, darkTheme, headerAction, waiter, partyCode, onJoinParty, visitEnded = false, ratingOpen = false, onFinishRating, children }) {
+function GuestTableSubpage({ title, restaurant, tableLabel, backTo, darkTheme, onToggleTheme, headerAction, waiter, partyCode, onJoinParty, visitEnded = false, ratingOpen = false, onFinishRating, children }) {
   const { t, pick } = useLang()
+  const location = useLocation()
+  const navigate = useNavigate()
   return <div className={`guest guest-order min-h-dvh ${darkTheme ? 'guest-dark' : ''}`}>
-    <header className="glass sticky top-0 z-40 border-x-0 border-t-0">
-      <div className="mx-auto flex min-h-14 max-w-3xl items-center gap-3 px-4 py-2">
+    <header className="guest-subpage-header glass sticky top-0 z-40 border-x-0 border-t-0">
+      <div className="mx-auto flex min-h-14 max-w-3xl items-center gap-3 px-4 py-2 max-sm:gap-1.5 max-sm:px-2">
         <Button as={Link} to={backTo} variant="secondary" size="sm" aria-label={t('nav_back')}><ArrowLeft size={18} /></Button>
         <div className="min-w-0 flex-1"><h1 className="truncate font-bold">{title}</h1><p className="truncate text-sm text-muted-foreground">{pick(restaurant.name)} · {t('menu_table')} {tableLabel}</p></div>
         {headerAction}
+        {onToggleTheme && <div className="flex shrink-0 items-center gap-1 max-sm:gap-0.5">
+          <UpdatesBell restaurantId={restaurant.id} onOpenDish={() => navigate(backTo)} />
+          <GuestThemeToggle dark={darkTheme} onToggle={onToggleTheme} />
+        </div>}
         <LangToggle compact />
+        <GuestAccountMenu back={`${location.pathname}${location.search}`} />
       </div>
       <PartyCodeBanner code={partyCode} inHeader onJoinParty={onJoinParty} />
     </header>
@@ -1817,7 +1824,7 @@ function RestaurantPage({ scope, onTableAccessState }) {
         lines: order.lines.filter((line) => categoryForOrderLine(line) === category.id),
       })).filter((order) => order.lines.length),
     })).filter((category) => category.orders.length)
-    return <GuestTableSubpage title={t('my_orders')} restaurant={restaurant} tableLabel={tableLabel} backTo={`${tablePath}${location.search}`} darkTheme={darkTheme} partyCode={access.partyCode} onJoinParty={joinParty} visitEnded={tableVisitEnded} ratingOpen={access.ratingOpen} onFinishRating={access.finishRating}>
+    return <GuestTableSubpage title={t('my_orders')} restaurant={restaurant} tableLabel={tableLabel} backTo={`${tablePath}${location.search}`} darkTheme={darkTheme} onToggleTheme={toggleTheme} partyCode={access.partyCode} onJoinParty={joinParty} visitEnded={tableVisitEnded} ratingOpen={access.ratingOpen} onFinishRating={access.finishRating}>
       <div className="guest-order-scope mb-4 grid grid-cols-2 gap-2" role="group" aria-label={t('guest_orders_scope')}>
         {[
           { id: 'mine', label: t('guest_my_orders'), Icon: UserRound },
@@ -1868,13 +1875,13 @@ function RestaurantPage({ scope, onTableAccessState }) {
     const bill = billFor(tableId)
     const taxInvoiceAvailable = bill && !bill.closed && !bill.invoiceBuyer && tax?.vatRegistered
     const invoiceHeaderAction = taxInvoiceAvailable ? <Button type="button" size="sm" variant="secondary" aria-label={t('tax_invoice_request')} title={t('tax_invoice_request')} onClick={() => setInvoiceFormOpen((open) => !open)}><Receipt size={17} aria-hidden="true" /><span className="hidden sm:inline">{t('tax_invoice_request')}</span></Button> : null
-    return <GuestTableSubpage title={t('bill_title')} restaurant={restaurant} tableLabel={tableLabel} backTo={`${tablePath}${location.search}`} darkTheme={darkTheme} headerAction={invoiceHeaderAction} visitEnded={tableVisitEnded} ratingOpen={access.ratingOpen} onFinishRating={access.finishRating}>
+    return <GuestTableSubpage title={t('bill_title')} restaurant={restaurant} tableLabel={tableLabel} backTo={`${tablePath}${location.search}`} darkTheme={darkTheme} onToggleTheme={toggleTheme} headerAction={invoiceHeaderAction} visitEnded={tableVisitEnded} ratingOpen={access.ratingOpen} onFinishRating={access.finishRating}>
       {bill ? <TableBill tableId={tableId} restaurant={restaurant} tableLabel={tableLabel} invoiceFormOpen={invoiceFormOpen} setInvoiceFormOpen={setInvoiceFormOpen} /> : <p className="rounded-2xl border border-border bg-white p-5 text-muted-foreground">{t('bill_not_open')}</p>}
       <GuestTableActions ordersTo={tablePage('orders')} menuTo={`${tablePath}${location.search}`} waiterTo={tablePage('waiter')} billTo={tablePage('bill')} waiterCalled={waiterCalled} canCall={settings.guestCall} onCallToggle={() => callWaiter(tableId)} t={t} />
     </GuestTableSubpage>
   }
   if (isTable && view === 'waiter') {
-    return <GuestTableSubpage title={t('waiter_profile')} restaurant={restaurant} tableLabel={tableLabel} backTo={`${tablePath}${location.search}`} darkTheme={darkTheme} partyCode={access.partyCode} onJoinParty={joinParty} visitEnded={tableVisitEnded} ratingOpen={access.ratingOpen} onFinishRating={access.finishRating}>
+    return <GuestTableSubpage title={t('waiter_profile')} restaurant={restaurant} tableLabel={tableLabel} backTo={`${tablePath}${location.search}`} darkTheme={darkTheme} onToggleTheme={toggleTheme} partyCode={access.partyCode} onJoinParty={joinParty} visitEnded={tableVisitEnded} ratingOpen={access.ratingOpen} onFinishRating={access.finishRating}>
       <section className="rounded-2xl border border-border bg-white p-6 text-center">
         {tableWaiter && staffName(tableWaiter) ? <>
           <Avatar staffId={tableWaiter} name={staffName(tableWaiter)} size={96} className="mx-auto block" />
@@ -1888,7 +1895,7 @@ function RestaurantPage({ scope, onTableAccessState }) {
     </GuestTableSubpage>
   }
   if (isTable && view === 'call-waiter') {
-    return <GuestTableSubpage title={t('welcome_call')} restaurant={restaurant} tableLabel={tableLabel} backTo={`${tablePath}${location.search}`} darkTheme={darkTheme} partyCode={access.partyCode} onJoinParty={joinParty} visitEnded={tableVisitEnded} ratingOpen={access.ratingOpen} onFinishRating={access.finishRating}>
+    return <GuestTableSubpage title={t('welcome_call')} restaurant={restaurant} tableLabel={tableLabel} backTo={`${tablePath}${location.search}`} darkTheme={darkTheme} onToggleTheme={toggleTheme} partyCode={access.partyCode} onJoinParty={joinParty} visitEnded={tableVisitEnded} ratingOpen={access.ratingOpen} onFinishRating={access.finishRating}>
       <div className="rounded-2xl border border-border bg-white p-5 text-center">
         <span className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-primary/10 text-primary"><ConciergeBell size={26} /></span>
         {tableWaiter && staffName(tableWaiter) && <p className="mt-3 text-muted-foreground">{t('your_waiter')}: <b className="text-foreground">{staffName(tableWaiter)}</b></p>}

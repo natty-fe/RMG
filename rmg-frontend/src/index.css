@@ -1255,12 +1255,11 @@ body {
 }
 
 .guest-order .guest-table-code-header-glass {
-  border: 1px solid rgb(38 91 72 / 0.22);
-  border-radius: 0.75rem;
-  background: rgb(255 255 255 / 0.62);
-  box-shadow: 0 5px 18px -14px rgb(20 48 40 / 0.45), inset 0 1px 0 rgb(255 255 255 / 0.8);
-  -webkit-backdrop-filter: blur(18px) saturate(145%);
-  backdrop-filter: blur(18px) saturate(145%);
+  border: 0;
+  border-top: 1px solid rgb(38 91 72 / 0.16);
+  border-radius: 0;
+  background: rgb(255 255 255 / 0.16);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.22);
 }
 
 .guest-order .guest-table-menu-code {
@@ -1281,9 +1280,9 @@ body {
 }
 
 .guest.guest-dark .guest-table-code-header-glass {
-  border-color: rgb(143 211 176 / 0.28);
-  background: rgb(21 47 38 / 0.62);
-  box-shadow: 0 5px 18px -14px rgb(0 0 0 / 0.6), inset 0 1px 0 rgb(255 255 255 / 0.08);
+  border-top-color: rgb(143 211 176 / 0.18);
+  background: rgb(21 47 38 / 0.16);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.05);
 }
 
 .guest.guest-dark .guest-table-menu-code {
