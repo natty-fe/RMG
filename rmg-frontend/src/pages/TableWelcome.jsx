@@ -101,9 +101,6 @@ export function TableCode({ tableLabel, onJoin }) {
 // A QR scan starts a table visit only after the guest confirms they are seated here.
 export function TableConfirm({ tableLabel, restaurantTo, onContinue }) {
   const { t } = useLang()
-  const [joining, setJoining] = useState(false)
-  const [code, setCode] = useState('')
-  const [wrong, setWrong] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   return (
     <Stage table hideHeaderLanguage>
@@ -119,27 +116,6 @@ export function TableConfirm({ tableLabel, restaurantTo, onContinue }) {
           <ArrowRight size={18} aria-hidden="true" />
         </Button>
         <p className="mt-3 text-sm text-muted-foreground">{t('table_confirm_order_later')}</p>
-        <section className="mt-5 rounded-2xl border border-border bg-card p-4 text-left">
-          <button type="button" aria-expanded={joining} disabled={submitting} onClick={() => { setJoining((value) => !value); setWrong(false) }} className="flex min-h-12 w-full cursor-pointer items-center justify-between gap-3 rounded-xl border-2 border-primary/15 bg-primary/5 px-4 text-left font-bold text-primary shadow-sm transition hover:border-primary/30 hover:bg-primary/10 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-60">
-            <span>{t('confirm_join_party')}</span><span aria-hidden="true" className="grid h-7 w-7 place-items-center rounded-full bg-white text-lg text-primary shadow-sm">{joining ? '−' : '+'}</span>
-          </button>
-          {joining && <form className="mt-3 flex flex-wrap items-center gap-2" onSubmit={async (event) => {
-            event.preventDefault()
-            if (code.length !== 4 || submitting) return
-            setSubmitting(true)
-            try {
-              const result = await onContinue(false, code)
-              setWrong(result === 'wrong')
-            } finally {
-              setSubmitting(false)
-            }
-          }}>
-            <label className="w-full text-xs font-semibold text-muted-foreground" htmlFor="table-party-code">{t('party_join_code')}</label>
-            <input id="table-party-code" placeholder="····" inputMode="numeric" maxLength={4} value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, ''))} className="h-12 min-w-0 flex-1 rounded-xl border-2 border-border bg-white px-3 text-center font-bold tracking-[0.3em] text-foreground shadow-sm outline-none transition focus:border-primary focus:ring-4 focus:ring-primary/15" />
-            <Button type="submit" disabled={code.length !== 4 || submitting} className="shadow-sm hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">{t('code_join')}<ArrowRight size={16} aria-hidden="true" /></Button>
-            {wrong && <p role="alert" className="w-full text-sm font-semibold text-red-700">{t('code_wrong')}</p>}
-          </form>}
-        </section>
         <Link to={restaurantTo} className="mt-4 inline-flex min-h-10 items-center text-sm font-semibold text-muted-foreground underline underline-offset-4 hover:text-foreground">{t('table_confirm_wrong')}</Link>
         <div className="mt-5 flex items-center justify-center gap-3 border-t border-border pt-4">
           <span lang="am" dir="auto" className="text-sm font-semibold text-muted-foreground">ቋንቋ ለመቀየር</span>
