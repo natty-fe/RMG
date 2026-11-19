@@ -1432,7 +1432,7 @@ function RatingDialog({ open, onClose }) {
   return <Sheet open={open} onClose={onClose} label={t('rating_title')}><TableRating onFinish={onClose} /></Sheet>
 }
 
-function PartyCodeBanner({ code, className = '', inHeader = false, onJoinParty }) {
+function PartyCodeBanner({ code, className = '', inHeader = false, onJoinParty, onOpenJoinPage }) {
   const { t } = useLang()
   const bannerRef = useRef(null)
   const [compact, setCompact] = useState(false)
@@ -1472,7 +1472,7 @@ function PartyCodeBanner({ code, className = '', inHeader = false, onJoinParty }
         <button type="button" onClick={() => { setJoining(false); setTypedCode(''); setJoinError(false) }} className="h-9 cursor-pointer rounded-lg border-2 border-border bg-white px-2.5 text-xs font-bold text-foreground shadow-sm hover:bg-muted">{t('cancel')}</button>
         {joinError && <span role="alert" className="absolute right-3 top-full mt-1 whitespace-nowrap rounded bg-white px-2 py-1 text-xs font-semibold text-red-700 shadow">{t('code_wrong')}</span>}
       </form>
-  const joinButton = onJoinParty && <button type="button" aria-expanded={joining} onClick={() => { setJoining((value) => !value); setJoinError(false) }} className={`${isCompact ? 'guest-table-code-join-glass min-h-9 rounded-full border-2 border-primary/20 px-3 text-[13px] no-underline shadow-sm transition hover:border-primary/40 hover:shadow-md sm:text-sm' : inHeader ? 'min-h-8 rounded-lg border-2 border-primary/20 bg-white/70 px-2.5 text-[11px] no-underline shadow-sm transition hover:border-primary/40 hover:bg-white' : 'min-h-9 rounded-lg border-2 border-primary/20 bg-white/70 px-3 text-xs no-underline shadow-sm transition hover:border-primary/40 hover:bg-white'} inline-flex cursor-pointer items-center whitespace-nowrap font-bold text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary`}>{t('party_join_toggle')}</button>
+  const joinButton = onJoinParty && <button type="button" onClick={onOpenJoinPage} className={`${isCompact ? 'guest-table-code-join-glass min-h-9 rounded-full border-2 border-primary/20 px-3 text-[13px] no-underline shadow-sm transition hover:border-primary/40 hover:shadow-md sm:text-sm' : inHeader ? 'min-h-8 rounded-lg border-2 border-primary/20 bg-white/70 px-2.5 text-[11px] no-underline shadow-sm transition hover:border-primary/40 hover:bg-white' : 'min-h-9 rounded-lg border-2 border-primary/20 bg-white/70 px-3 text-xs no-underline shadow-sm transition hover:border-primary/40 hover:bg-white'} inline-flex cursor-pointer items-center whitespace-nowrap font-bold text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary`}>{t('party_join_toggle')}</button>
   return <section ref={bannerRef} style={!inHeader ? { top: stickyTop } : undefined} aria-label={t('code_share')} className={`guest-table-code ${inHeader ? 'guest-table-code-in-header guest-table-code-header-glass mx-auto flex w-full max-w-3xl items-center justify-between gap-1.5 border-x-0 border-b-0 border-t border-border/50 px-2 py-1.5 sm:gap-2 sm:px-4' : `guest-table-code-sticky sticky z-30 mx-auto flex w-[calc(100%-2rem)] max-w-3xl items-center justify-between gap-3 rounded-2xl px-3 shadow-md transition-[padding,gap,border-radius] duration-200 sm:px-5 ${isCompact ? 'guest-table-code-compact gap-2 py-1' : 'py-2'}`} ${className}`}>
     {isCompact ? <>
       <div className="guest-table-code-chip flex min-w-0 items-center gap-1.5 rounded-full px-2 py-0.5">
@@ -1537,6 +1537,27 @@ function RestaurantOrderPage({ onTableAccessState }) {
   )
 }
 
+function JoinFriendTablePage({ darkTheme, onBack, onJoin, t }) {
+  const [code, setCode] = useState('')
+  const [error, setError] = useState(false)
+  const [busy, setBusy] = useState(false)
+  return <main className={`guest ${darkTheme ? 'guest-dark' : ''} grid min-h-dvh place-items-center px-5`}>
+    <section className="w-full max-w-sm rounded-3xl border border-border bg-card p-6 text-center shadow-lg">
+      <button type="button" onClick={onBack} aria-label={t('nav_back')} className="mb-5 grid h-11 w-11 place-items-center rounded-xl border border-border bg-white text-foreground hover:bg-muted"><ArrowLeft size={20} /></button>
+      <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-primary/10 text-primary"><UsersRound size={26} /></span>
+      <h1 className="mt-4 font-display text-2xl font-bold">Join friends’ table</h1>
+      <p className="mt-2 text-sm leading-relaxed text-muted-foreground">Ask a friend who is already at the table to read you the 4-digit code shown in the code banner at the top of their menu.</p>
+      <form className="mt-5" onSubmit={async (event) => { event.preventDefault(); if (code.length !== 4 || busy) return; setBusy(true); try { setError(await onJoin(code) !== true); } finally { setBusy(false) } }}>
+        <label htmlFor="friend-table-code" className="block text-left text-sm font-semibold">Friend’s 4-digit code</label>
+        <input id="friend-table-code" autoFocus inputMode="numeric" maxLength={4} value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, ''))} placeholder="····" className="mt-2 h-14 w-full rounded-xl border-2 border-border bg-white text-center text-2xl font-bold tracking-[0.45em] text-foreground outline-none focus:border-primary focus:ring-4 focus:ring-primary/15" />
+        {error && <p role="alert" className="mt-2 text-left text-sm font-semibold text-red-700">{t('code_wrong')}</p>}
+        <button type="submit" disabled={code.length !== 4 || busy} className="mt-4 h-12 w-full rounded-xl border-2 border-primary bg-primary font-bold text-white shadow-sm hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50">{busy ? t('working') : t('code_join')}</button>
+        <button type="button" onClick={onBack} className="mt-2 h-12 w-full rounded-xl border-2 border-border bg-white font-bold text-foreground hover:bg-muted">{t('cancel')}</button>
+      </form>
+    </section>
+  </main>
+}
+
 function RestaurantPage({ scope, onTableAccessState }) {
   const [darkTheme, toggleTheme] = useGuestTheme()
   const { restaurantId, tableId, view } = useParams()
@@ -1545,6 +1566,7 @@ function RestaurantPage({ scope, onTableAccessState }) {
   const { t, pick, lang } = useLang()
   const { count, subtotal, add, clear, lines: cartLines } = useCart()
   const [justAdded, setJustAdded] = useState(null) // dish id, for a moment, after a quick add
+  const [joiningFriend, setJoiningFriend] = useState(false)
   const { placeOrder, cancelOrder, waiterFor, openBillFor, billFor, stock, tables, menu, ingredients, settings, tax, branches, branchesAt, loadBranches, loaded, refresh, offline, callWaiter, requests, visitMoved } = useStore()
   const branch = branches.find((b) => b.id === restaurantId)
   const restaurant = backendOn ? branch && liveRestaurant(branch) : demoDirectory().find((r) => r.id === restaurantId)
@@ -1556,6 +1578,7 @@ function RestaurantPage({ scope, onTableAccessState }) {
     if (joined === true) clear()
     return joined
   }
+  if (joiningFriend) return <JoinFriendTablePage darkTheme={darkTheme} onBack={() => setJoiningFriend(false)} onJoin={async (code) => { const result = await joinParty(code); if (result === true) setJoiningFriend(false); return result }} t={t} />
   useEffect(() => { onTableAccessState?.(access.state) }, [access.state, onTableAccessState])
   const staffPreview = isTable && new URLSearchParams(location.search).get('staff_preview') === '1'
   useEffect(() => {
@@ -1935,7 +1958,7 @@ function RestaurantPage({ scope, onTableAccessState }) {
         </div>
       </header>
       {isTable && access.state === 'ok' && <GuestLanguageHint />}
-      {isTable && access.state === 'ok' && access.partyCode && <PartyCodeBanner code={access.partyCode} onJoinParty={joinParty} className="mt-1" />}
+      {isTable && access.state === 'ok' && access.partyCode && <PartyCodeBanner code={access.partyCode} onJoinParty={joinParty} onOpenJoinPage={() => setJoiningFriend(true)} className="mt-1" />}
       {tableVisitEnded && <p role="status" className="mx-auto mt-4 w-[calc(100%-2rem)] max-w-3xl rounded-xl bg-success-soft p-3 text-sm font-semibold text-success">{t('visit_ended_stay_message')}</p>}
       <header className="hidden relative overflow-hidden text-white">
         <img src={restaurant.cover ?? photo(photoOf(restaurant.id), 1400)} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" />
