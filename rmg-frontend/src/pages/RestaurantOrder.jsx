@@ -1161,8 +1161,15 @@ function useTableAccess(branch, tableId) {
       setVisitToken(pendingJoin.visit)
       setState(pendingJoin.closing ? 'closing' : 'ok')
       setPendingJoin(null)
-    } else if (needed) setState('joining')
+    } else if (needed) join(null, true)
     else setState('ok')
+  }
+  const chooseTableParty = async (separate, code = null) => {
+    if (pendingJoin) {
+      confirmTable()
+      return code ? join(code) : true
+    }
+    return join(code, separate)
   }
   const ensureVisitForOrder = async () => {
     if (!needed) {
@@ -1202,7 +1209,7 @@ function useTableAccess(branch, tableId) {
     }
     setRatingOpen(false)
   }
-  return { state, partyCode, partyLabel, visitToken, join, confirmTable, ensureVisitForOrder, finishRating, ratingOpen, retryJoin }
+  return { state, partyCode, partyLabel, visitToken, join, confirmTable, chooseTableParty, ensureVisitForOrder, finishRating, ratingOpen, retryJoin }
 }
 
 function Waiting({ title, sub, onRetry }) {
@@ -1729,7 +1736,7 @@ function RestaurantPage({ scope, onTableAccessState }) {
 
   if (isTable && access.state === 'confirm') {
     const label = tables.find((x) => x.id === tableId)?.name ?? tableId.replace(/^t/i, '')
-    return <TableConfirm tableLabel={label} restaurantTo={`/restaurants/${restaurantId}`} onContinue={access.confirmTable} />
+    return <TableConfirm tableLabel={label} restaurantTo={`/restaurants/${restaurantId}`} onContinue={access.chooseTableParty} />
   }
 
   // Only the restaurant that is live online takes orders; the others are listed but not yet ordering,

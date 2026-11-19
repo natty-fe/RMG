@@ -883,6 +883,8 @@ export default {
   placed_back: 'Gara meenuutti deebi’i',
   table_confirm_title: 'Gabatee {table} irratti teessitanii?',
   table_confirm_action: 'Gabatee kana irratti taa’eera',
+  confirm_start_order: 'Ajaja koo jalqabi',
+  confirm_join_party: 'Nama gabatee kana irra jiru waliin makami',
   table_confirm_order_later: 'Yeroo qophooftan ajajuu dandeessu.',
   table_confirm_wrong: 'Gabatee dogoggoraa? Deebi’i',
   code_share: 'Koodii dijiitii 4 gabatee kana itti makamuuf',
