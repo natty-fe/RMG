@@ -1436,6 +1436,7 @@ function PartyCodeBanner({ code, className = '', inHeader = false, onJoinParty }
   const { t } = useLang()
   const bannerRef = useRef(null)
   const [compact, setCompact] = useState(false)
+  const [stickyTop, setStickyTop] = useState(0)
   const [joining, setJoining] = useState(false)
   const [typedCode, setTypedCode] = useState('')
   const [joinError, setJoinError] = useState(false)
@@ -1444,16 +1445,22 @@ function PartyCodeBanner({ code, className = '', inHeader = false, onJoinParty }
     const banner = bannerRef.current
     if (!banner) return undefined
     const header = banner.closest('.guest-order')?.querySelector(':scope > header')
-    const headerHeight = header?.getBoundingClientRect().height ?? 64
-    const compactAt = Math.max(120, banner.getBoundingClientRect().top + window.scrollY - headerHeight)
+    const getHeaderHeight = () => header?.getBoundingClientRect().height ?? 64
+    const compactAt = Math.max(120, banner.getBoundingClientRect().top + window.scrollY - getHeaderHeight())
+    const updateOffset = () => setStickyTop(getHeaderHeight())
     const update = () => setCompact(window.scrollY >= compactAt)
+    updateOffset()
     update()
     window.addEventListener('scroll', update, { passive: true })
-    return () => window.removeEventListener('scroll', update)
+    window.addEventListener('resize', updateOffset, { passive: true })
+    return () => {
+      window.removeEventListener('scroll', update)
+      window.removeEventListener('resize', updateOffset)
+    }
   }, [code, inHeader])
   if (!code) return null
   const isCompact = !inHeader && compact
-  return <section ref={bannerRef} aria-label={t('code_share')} className={`guest-table-code ${inHeader ? 'guest-table-code-in-header mx-auto flex w-full max-w-3xl items-center justify-between gap-2 border-x-0 border-b-0 px-3 py-1.5 shadow-none sm:px-6' : `guest-table-code-sticky sticky z-30 mx-auto flex w-[calc(100%-2rem)] max-w-3xl items-center justify-between gap-3 rounded-2xl px-3 shadow-md transition-[padding,gap,border-radius] duration-200 sm:px-5 ${isCompact ? 'guest-table-code-compact top-[5.75rem] gap-2 py-1 sm:top-14' : 'top-[5.75rem] py-2 sm:top-14'}`} ${className}`}>
+  return <section ref={bannerRef} style={!inHeader ? { top: stickyTop } : undefined} aria-label={t('code_share')} className={`guest-table-code ${inHeader ? 'guest-table-code-in-header mx-auto flex w-full max-w-3xl items-center justify-between gap-2 border-x-0 border-b-0 px-3 py-1.5 shadow-none sm:px-6' : `guest-table-code-sticky sticky z-30 mx-auto flex w-[calc(100%-2rem)] max-w-3xl items-center justify-between gap-3 rounded-2xl px-3 shadow-md transition-[padding,gap,border-radius] duration-200 sm:px-5 ${isCompact ? 'guest-table-code-compact gap-2 py-1' : 'py-2'}`} ${className}`}>
     <div className="min-w-0"><p className={`${isCompact ? 'text-[11px]' : 'text-xs sm:text-sm'} font-extrabold leading-tight`}>{t('code_share')}</p>{!isCompact && <p className="mt-0.5 text-[11px] font-medium leading-tight sm:text-xs">{t('code_share_d')}</p>}</div>
     <div className={`flex shrink-0 ${isCompact ? 'flex-row items-center gap-1.5' : 'flex-col items-end gap-1'}`}>
       <span className={`guest-table-code-value tabular rounded-lg font-black tracking-[0.16em] ${isCompact ? 'px-2 py-0.5 text-lg' : 'px-2.5 py-1 text-2xl sm:px-3 sm:text-3xl'}`} aria-label={`${t('code_share')} ${code}`}>{code}</span>
