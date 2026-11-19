@@ -1248,6 +1248,27 @@ body {
   box-shadow: 0 4px 12px -5px rgb(20 48 40 / 0.48), inset 0 1px 0 rgb(255 255 255 / 0.22);
 }
 
+.guest-order .guest-table-code-compact {
+  margin-top: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: #173f35;
+  text-shadow: 0 1px 3px rgb(255 255 255 / 0.95), 0 0 8px rgb(255 255 255 / 0.75);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  transition: padding 180ms ease, gap 180ms ease, background 180ms ease;
+}
+
+.guest-order .guest-table-code-compact .guest-table-code-value {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: #173f35;
+  text-shadow: inherit;
+}
+
 .guest-order .guest-table-code-in-header {
   border-radius: 0;
   border-left: 0;
@@ -1278,6 +1299,13 @@ body {
   border-color: rgb(255 255 255 / 0.18);
   background: rgb(143 211 176 / 0.2);
   color: #d7f4e2;
+}
+
+.guest.guest-dark .guest-table-code-compact,
+.guest.guest-dark .guest-table-code-compact .guest-table-code-value {
+  background: transparent;
+  color: #effaf3;
+  text-shadow: 0 1px 4px rgb(0 0 0 / 0.9), 0 0 8px rgb(0 0 0 / 0.7);
 }
 
 .guest.guest-dark .guest-table-code-header-glass {
