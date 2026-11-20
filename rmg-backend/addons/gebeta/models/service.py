@@ -317,8 +317,7 @@ class GebetaTicket(models.Model):
             key = line.product_id.gebeta_key
             remaining_lines.setdefault(key, []).append(line)
         for item in ticket_items:
-            if item.get('unitPrice') is not None or item.get('price') is not None:
-                continue
+            has_price = item.get('unitPrice') is not None or item.get('price') is not None
             product_key = item.get('itemId')
             matches = remaining_lines.get(product_key, [])
             if not matches:
@@ -339,7 +338,9 @@ class GebetaTicket(models.Model):
                         for lines in remaining_lines.values():
                             if line in lines:
                                 lines.remove(line)
-                item['unitPrice'] = round(sum(line.price_subtotal_incl / (line.qty or 1) for line in matched) / len(matched), 2)
+                item['totalPrice'] = round(sum(line.price_subtotal_incl for line in matched), 2)
+                if not has_price:
+                    item['unitPrice'] = round(sum(line.price_subtotal_incl / (line.qty or 1) for line in matched) / len(matched), 2)
         data = {
             'id': self.name,
             'type': self.type,
@@ -354,6 +355,7 @@ class GebetaTicket(models.Model):
             **({'readyAt': ms(self.ready_at)} if self.ready_at else {}),
             **({'completedAt': ms(self.completed_at)} if self.completed_at else {}),
             'items': ticket_items,
+            'totalPrice': round(sum(fallback_lines.mapped('price_subtotal_incl')), 2) if fallback_lines else None,
             'used': self.used or {},
         }
         if self.note:

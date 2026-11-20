@@ -98,6 +98,15 @@ export default function StaffHistory() {
             {entries.length > 0 && <ul className="mt-4 divide-y divide-border">
               {entries.map((ticket) => {
               const expanded = expandedTickets.has(ticket.id)
+              const ticketItems = ticket.items ?? []
+              const storedTicketTotal = Number(ticket.totalPrice)
+              const ticketTotal = ticket.totalPrice != null && Number.isFinite(storedTicketTotal) ? storedTicketTotal : ticketItems.reduce((sum, item) => {
+                const quantity = Number(item.qty) || 1
+                const total = Number(item.totalPrice)
+                const unit = Number(item.unitPrice ?? item.price)
+                return sum + (Number.isFinite(total) ? total : Number.isFinite(unit) ? unit * quantity : 0)
+              }, 0)
+              const hasTicketTotal = (ticket.totalPrice != null && Number.isFinite(storedTicketTotal)) || (ticketItems.length > 0 && ticketItems.every((item) => (item.totalPrice != null && Number.isFinite(Number(item.totalPrice))) || ((item.unitPrice ?? item.price) != null && Number.isFinite(Number(item.unitPrice ?? item.price)))))
               const milestones = [
                 [t('hist_order_sent'), ticket.createdAt],
                 [t('hist_kitchen_accepted'), ticket.acceptedAt],
@@ -111,23 +120,22 @@ export default function StaffHistory() {
                     <div className="flex min-w-0 items-start gap-3">
                       <ChefHat size={18} className="mt-0.5 shrink-0 text-primary" aria-hidden="true" />
                       <span className="min-w-0">
-                        <span className="block font-semibold">{ticket.id}{ticket.table ? ` · ${ticket.table}` : ''}</span>
+                        <span className="block font-semibold">{ticket.table || t('work_no_table')}</span>
                         {(ticket.items ?? []).length > 0 ? (
                           <span className="mt-1 grid gap-1.5">
                             {ticket.items.map((item, itemIndex) => {
                               const quantity = Number(item.qty) || 1
-                              const unitPrice = Number(item.unitPrice ?? item.price)
                               const itemName = pick(item.name) || t('hist_no_items')
                               const options = [item.option && pick(item.option), ...(item.extras ?? []).map((extra) => pick(extra.name))].filter(Boolean)
                               return (
-                                <span key={`${ticket.id}-item-${itemIndex}`} className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-2 text-sm">
+                                <span key={`${ticket.id}-item-${itemIndex}`} className="block text-sm">
                                   <span className="min-w-0 text-muted-foreground">{quantity}× {itemName}{options.length > 0 ? ` · ${options.join(', ')}` : ''}</span>
-                                  <span className="shrink-0 tabular text-right font-semibold text-foreground">{Number.isFinite(unitPrice) ? formatETB(unitPrice * quantity, lang) : '—'}</span>
                                 </span>
                               )
                             })}
                           </span>
                         ) : <span className="block text-sm text-muted-foreground">{ticket.note || t('hist_no_items')}</span>}
+                        {hasTicketTotal && <span className="mt-1 block tabular text-sm font-bold text-foreground">{t('t_total')}: {formatETB(ticketTotal, lang)}</span>}
                       </span>
                     </div>
                     <div className="flex min-w-0 flex-col items-end gap-1">
@@ -148,6 +156,7 @@ export default function StaffHistory() {
                     </div>
                   </div>
                   {expanded && <div className="ml-8 mt-2 space-y-2">
+                    {(ticket.partyLabel || ticket.table) && <p className="text-sm font-semibold">{ticket.table || t('work_no_table')}{ticket.partyLabel ? ` · ${ticket.partyLabel}` : ''}</p>}
                     {ticket.note && <p className="text-sm text-muted-foreground">{ticket.note}</p>}
                     {(ticket.items ?? []).some((item) => item.note) && <ul className="space-y-1 text-xs text-muted-foreground">
                       {ticket.items.filter((item) => item.note).map((item, itemIndex) => <li key={`${ticket.id}-note-${itemIndex}`}>{pick(item.name)}: {item.note}</li>)}
