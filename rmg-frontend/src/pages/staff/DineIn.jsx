@@ -740,6 +740,7 @@ export default function DineIn() {
   const [listArea, setListArea] = useState('all')
   // 'floor' plan of one area, 'list' of every table, or (the waiter's board) 'cards'
   const [mode, setMode] = useState(isWaiter ? 'cards' : 'floor')
+  const [waiterTableScope, setWaiterTableScope] = useState('mine')
   const [query, setQuery] = useState('')
   const [q, setQ] = useState('')
   const [filters, setFilters] = useState({ status: 'all', shape: 'all' })
@@ -962,10 +963,9 @@ export default function DineIn() {
   const listRows = visibleTables.filter((x) => (listArea === 'all' || x.area === listArea) && passes(x))
   const matches = q ? visibleTables.filter(found) : []
   const areaFree = areaTables.filter((x) => floorStatus(x.id) === 'available').length
-  // The waiter's board: their own tables first
-  // The waiter's board: their own tables first, then the rest of the floor (free or not, nothing more)
+  // Waiters start with their assignments and can switch to a restricted overview of the full floor.
   const boardTables = tables
-    .filter(found)
+    .filter((table) => (waiterTableScope === 'all' || assignedTables.includes(table.id)) && found(table))
     .sort((a, b) => Number(canOpen(b.id)) - Number(canOpen(a.id)))
 
   const toolBtn = (active) =>
@@ -1013,7 +1013,7 @@ export default function DineIn() {
 
       {/* Search, plan or list, and the manager's tools; the waiter's board has its own */}
       {isWaiter ? (
-        <BoardToolbar query={query} setQuery={setQuery} mode={mode} setMode={setMode} onNew={() => setModal({ kind: 'quick', mode: 'new' })} />
+        <BoardToolbar query={query} setQuery={setQuery} mode={mode} setMode={setMode} scope={waiterTableScope} setScope={setWaiterTableScope} onNew={() => setModal({ kind: 'quick', mode: 'new' })} />
       ) : (
       <div className="flex flex-wrap items-center gap-2">
         <label className="relative block min-w-56 flex-1">
