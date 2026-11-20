@@ -4,7 +4,7 @@ import { TrendingUp, ReceiptText, Clock, AlertTriangle, ChefHat, Ban, Undo2, Inf
 import { PageHeader } from '../../components/StaffChrome'
 import { useLang, formatETB } from '../../lib/i18n'
 import { useStore, areaName } from '../../lib/store'
-import { getSession } from '../../lib/session'
+import { getSession, staffName } from '../../lib/session'
 import { demoReport } from '../../lib/report'
 import { backendOn, call, managerCashierClosings } from '../../lib/odoo'
 import { dateFromISO, dateToISO, formatDate, formatDateTime } from '../../lib/dates'
@@ -447,6 +447,7 @@ function RecentOrders() {
                   </p>
                   <p className="truncate text-xs text-muted-foreground">
                     {where}
+                    {ticket.by !== undefined && ` · ${ticket.by === null ? t('by_guest') : `${t('by_staff')} ${staffName(ticket.by) ?? ticket.by}`}`}
                     {ago !== null && ` · ${ago === 0 ? t('m_just_now') : `${ago} ${t('minutes')} ${t('m_ago')}`}`}
                   </p>
                 </div>
@@ -482,6 +483,7 @@ function AcceptedOrders() {
                 <p className="truncate text-sm font-semibold">#{ticket.id}</p>
                 <p className="truncate text-xs text-muted-foreground">
                   {ticket.type === 'dinein' && ticket.table ? `${t('menu_table')} ${ticket.table.slice(1)} · ` : ''}
+                  {ticket.by !== undefined && `${ticket.by === null ? t('by_guest') : `${t('by_staff')} ${staffName(ticket.by) ?? ticket.by}`} · `}
                   {ticket.items.map((item) => `${item.qty}× ${pick(item.name)}`).join(', ')}
                 </p>
               </div>

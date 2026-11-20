@@ -6,7 +6,7 @@ import { useLang, formatETB } from '../../lib/i18n'
 import { useSearchParams } from 'react-router-dom'
 import { PageHeader } from '../../components/StaffChrome'
 import { useStore, toCents, fromCents, billDue, confirmedPaid, pendingPaid, paymentKey } from '../../lib/store'
-import { getSession } from '../../lib/session'
+import { getSession, staffName } from '../../lib/session'
 import { BillTaxLines } from './TaxReceipts'
 import { ShiftPanel } from './Shift'
 import { downloadPaymentReceipt, printPaymentReceipt } from '../../lib/paymentReceipt'
@@ -117,7 +117,7 @@ export function BillDetail({ bill, onPay, onConfirm, compact = false, denseMobil
         {denseMobile && <details className="mt-3 sm:hidden">
           <summary className="min-h-10 cursor-pointer py-2 text-sm font-semibold text-primary">{t('waiter_see_details')} · {bill.items.length}</summary>
           <ul className="divide-y divide-border">
-            {bill.items.map((i) => <li key={i.id} className="flex justify-between gap-2 py-2 text-sm"><span>{pick(i.name)}</span><span className="tabular shrink-0 font-semibold">{formatETB(i.price, lang)}</span></li>)}
+            {bill.items.map((i) => <li key={i.id} className="flex justify-between gap-2 py-2 text-sm"><span>{pick(i.name)}{i.orderSource && <span className="block text-xs text-muted-foreground">{i.orderSource === 'guest' ? t('by_guest') : `${t('by_staff')} ${staffName(i.orderedBy) ?? ''}`}</span>}</span><span className="tabular shrink-0 font-semibold">{formatETB(i.price, lang)}</span></li>)}
           </ul>
         </details>}
         <ul className={`${denseMobile ? 'hidden sm:block' : ''} mt-4 divide-y divide-border`}>
@@ -126,6 +126,7 @@ export function BillDetail({ bill, onPay, onConfirm, compact = false, denseMobil
               <div className="flex items-center justify-between gap-2">
                 <span className="min-w-0">
                   {pick(i.name)}
+                  {i.orderSource && <span className="ml-2 text-xs text-muted-foreground">{i.orderSource === 'guest' ? t('by_guest') : `${t('by_staff')} ${staffName(i.orderedBy) ?? ''}`}</span>}
                   {i.comped && <span className="ml-2 rounded-full bg-success-soft px-2 py-0.5 text-xs font-bold text-success" title={i.comped}>{t('c_comped')}</span>}
                 </span>
                 <span className="flex shrink-0 items-center gap-1">

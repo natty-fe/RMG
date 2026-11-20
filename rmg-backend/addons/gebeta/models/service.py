@@ -240,6 +240,9 @@ class PosOrderLine(models.Model):
             'taxRate': tax_rate,
             'taxIncluded': any(tax.price_include for tax in self.tax_ids),
         }
+        if self.gebeta_ticket_id:
+            item['orderedBy'] = self.gebeta_ticket_id.taken_by.gebeta_staff_id or None
+            item['orderSource'] = 'staff' if self.gebeta_ticket_id.taken_by else 'guest'
         if self.gebeta_comp_reason:
             item['comped'] = self.gebeta_comp_reason
         if self.gebeta_key in ('discount', 'service-charge'):

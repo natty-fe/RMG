@@ -252,7 +252,7 @@ function TablePanel({ table, startAdding = false, onClose, onPay, onMove }) {
       aria-label={`${t('menu_table')} ${table.name}`}
       className="fixed inset-y-0 right-0 z-50 glass-strong flex w-full flex-col rounded-none sm:w-[440px] lg:w-[460px]"
     >
-      <div className={`flex items-center justify-between border-b border-border px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-5 ${statusStyle[status].card}`}>
+      <div className={`flex items-start justify-between border-b border-border px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-5 ${statusStyle[status].card}`}>
         <div className="min-w-0">
           <h2 className="font-display text-2xl font-bold">
             {t('menu_table')} {table.name}
@@ -261,19 +261,19 @@ function TablePanel({ table, startAdding = false, onClose, onPay, onMove }) {
             <span className={`h-2 w-2 rounded-full ${statusStyle[status].dot}`} /> {t(`tstat_${status}`)}
             {isReadOnlyViewer && <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-semibold text-muted-foreground">{t('table_view_only')}</span>}
           </p>
-          {table.parties?.length ? <div className="mt-2 space-y-1.5 rounded-xl border border-primary/20 bg-primary/5 p-2">
+          {table.parties?.length ? <div className="mt-2 rounded-xl border border-primary/20 bg-primary/5 p-2">
             <p className="text-xs font-semibold text-muted-foreground">Guest parties and codes</p>
-            {table.parties.map((party) => <div key={`${party.label}-${party.code}`} className="flex items-center justify-between gap-3 rounded-lg bg-background/80 px-2.5 py-1.5">
+            <div className="mt-1.5 flex max-w-full gap-1.5 overflow-x-auto pb-0.5">{table.parties.map((party) => <div key={`${party.label}-${party.code}`} className="flex shrink-0 items-center gap-2 rounded-lg bg-background/80 px-2.5 py-1.5">
               <span className="text-sm font-semibold">{party.label}</span>
-              <span className="tabular text-lg font-black tracking-[0.16em] text-primary">{party.code}</span>
-            </div>)}
+              <span className="tabular text-base font-black tracking-[0.12em] text-primary">{party.code}</span>
+            </div>)}</div>
           </div> : table.code && <div className="mt-2 rounded-xl border border-primary/20 bg-primary/5 px-3 py-2">
             <p className="text-xs font-semibold text-muted-foreground">{t('code_share')}</p>
             <p className="tabular text-2xl font-black tracking-[0.2em] text-primary">{table.code}</p>
             <p className="text-xs text-muted-foreground">{t('code_share_d')}</p>
           </div>}
         </div>
-        <button onClick={onClose} aria-label={t('fp_close')} className="grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-full hover:bg-black/5">
+        <button onClick={onClose} aria-label={t('fp_close')} className="-mr-1 -mt-1 grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-full hover:bg-black/5">
           <X size={22} />
         </button>
       </div>
@@ -1182,7 +1182,7 @@ export default function DineIn() {
         {modal?.kind === 'edit' && <TableFormModal key="edit" editing={modal.table} onClose={() => setModal(null)} />}
         {modal?.kind === 'areas' && <AreasModal key="areas" onClose={() => setModal(null)} />}
         {modal?.kind === 'quick' && (
-          <QuickActionModal key="quick" mode={modal.mode} tables={isWaiter ? tables : visibleTables} fromId={modal.fromId} onClose={() => setModal(null)} onOpen={goTo} />
+          <QuickActionModal key="quick" mode={modal.mode} tables={visibleTables} fromId={modal.fromId} onClose={() => setModal(null)} onOpen={goTo} />
         )}
       </AnimatePresence>
 
