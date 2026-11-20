@@ -144,9 +144,11 @@ class GebetaAccess(http.Controller):
         device_hash = hashlib.sha256(raw_device_key.encode('utf-8')).hexdigest()
         party = Party.search([('table_id', '=', table.id), ('device_hash', '=', device_hash), ('state', '=', 'active')], limit=1)
         if not party:
-            previous_parties = Party.search([('table_id', '=', table.id)])
-            used = [int(item.label[5:]) for item in previous_parties if item.label.startswith('Seat ') and item.label[5:].isdigit()]
-            index = max(used, default=0) + 1
+            active_parties = Party.search([('table_id', '=', table.id), ('state', '=', 'active')])
+            used = {int(item.label[5:]) for item in active_parties if item.label.startswith('Seat ') and item.label[5:].isdigit()}
+            index = 1
+            while index in used:
+                index += 1
             party = Party.create({
                 'config_id': config.id,
                 'table_id': table.id,

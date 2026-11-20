@@ -1512,13 +1512,24 @@ function PartyCodeBanner({ code, className = '', inHeader = false, onJoinParty, 
   </section>
 }
 
-function GuestTableSubpage({ title, restaurant, tableLabel, backTo, darkTheme, onToggleTheme, headerAction, waiter, partyCode, partyCodeInHeader = true, onJoinParty, visitEnded = false, ratingOpen = false, onFinishRating, children }) {
+function GuestTableSubpage({ title, restaurant, tableLabel, backTo, menuHeader = false, darkTheme, onToggleTheme, headerAction, waiter, partyCode, partyCodeInHeader = true, onJoinParty, visitEnded = false, ratingOpen = false, onFinishRating, children }) {
   const { t, pick } = useLang()
   const location = useLocation()
   const navigate = useNavigate()
   return <div className={`guest guest-order min-h-dvh ${darkTheme ? 'guest-dark' : ''}`}>
     <header className="guest-subpage-header glass sticky top-0 z-40 border-x-0 border-t-0">
-      <div className="mx-auto flex min-h-14 max-w-3xl items-center gap-3 px-4 py-2 max-sm:gap-1.5 max-sm:px-2">
+      {menuHeader ? <div className="mx-auto flex min-h-14 max-w-[1600px] items-center gap-3 px-4 py-0.5 max-sm:flex-wrap max-sm:gap-2 max-sm:px-3 max-sm:py-2 sm:px-6">
+        <span className="max-sm:hidden"><Logo to={null} compact /></span>
+        <span className="hidden h-9 w-px bg-border sm:block" />
+        <div className="min-w-0 flex-1"><h1 className="truncate text-sm font-bold sm:text-xl">{t('menu_table')} {tableLabel}</h1></div>
+        {headerAction}
+        <div className="ml-auto flex shrink-0 items-center gap-2 max-sm:gap-1">
+          <UpdatesBell restaurantId={restaurant.id} onOpenDish={() => navigate(backTo)} />
+          {onToggleTheme && <GuestThemeToggle dark={darkTheme} onToggle={onToggleTheme} />}
+          <LangToggle compact />
+          <GuestAccountMenu back={`${location.pathname}${location.search}`} />
+        </div>
+      </div> : <div className="mx-auto flex min-h-14 max-w-3xl items-center gap-3 px-4 py-2 max-sm:gap-1.5 max-sm:px-2">
         <Button as={Link} to={backTo} variant="secondary" size="sm" aria-label={t('nav_back')}><ArrowLeft size={18} /></Button>
         <div className="min-w-0 flex-1"><h1 className="truncate font-bold">{title}</h1><p className="truncate text-sm text-muted-foreground">{pick(restaurant.name)} · {t('menu_table')} {tableLabel}</p></div>
         {headerAction}
@@ -1528,7 +1539,7 @@ function GuestTableSubpage({ title, restaurant, tableLabel, backTo, darkTheme, o
         </div>}
         <LangToggle compact />
         <GuestAccountMenu back={`${location.pathname}${location.search}`} />
-      </div>
+      </div>}
       {partyCodeInHeader && <PartyCodeBanner code={partyCode} inHeader onJoinParty={onJoinParty} />}
     </header>
     {!partyCodeInHeader && partyCode && <PartyCodeBanner code={partyCode} onJoinParty={onJoinParty} />}
@@ -1875,7 +1886,7 @@ function RestaurantPage({ scope, onTableAccessState }) {
         lines: order.lines.filter((line) => categoryForOrderLine(line) === category.id),
       })).filter((order) => order.lines.length),
     })).filter((category) => category.orders.length)
-    return <GuestTableSubpage title={t('my_orders')} restaurant={restaurant} tableLabel={tableLabel} backTo={`${tablePath}${location.search}`} darkTheme={darkTheme} onToggleTheme={toggleTheme} partyCode={access.partyCode} partyCodeInHeader={false} onJoinParty={access.hasActiveVisit ? joinParty : undefined} visitEnded={tableVisitEnded} ratingOpen={access.ratingOpen} onFinishRating={access.finishRating}>
+    return <GuestTableSubpage title={t('my_orders')} restaurant={restaurant} tableLabel={tableLabel} backTo={`${tablePath}${location.search}`} menuHeader darkTheme={darkTheme} onToggleTheme={toggleTheme} partyCode={access.partyCode} partyCodeInHeader={false} onJoinParty={access.hasActiveVisit ? joinParty : undefined} visitEnded={tableVisitEnded} ratingOpen={access.ratingOpen} onFinishRating={access.finishRating}>
       <div className="guest-order-scope mb-4 grid grid-cols-2 gap-2" role="group" aria-label={t('guest_orders_scope')}>
         {[
           { id: 'mine', label: t('guest_my_orders'), Icon: UserRound },
@@ -1976,8 +1987,8 @@ function RestaurantPage({ scope, onTableAccessState }) {
           {isTable && access.state !== 'ok' && access.state !== 'rate' && <Button size="sm" className="shrink-0" onClick={access.confirmTable}>{t('header_seated')}</Button>}
           <div className="ml-auto flex shrink-0 items-center gap-2 max-sm:gap-1"><UpdatesBell restaurantId={restaurant.id} onOpenDish={isTable ? openItem : setAboutItem} /><GuestThemeToggle dark={darkTheme} onToggle={toggleTheme} /><LangToggle compact /><GuestAccountMenu back={isTable ? `${location.pathname}${location.search}` : null} /></div>
         </div>
-        {isTable && access.state === 'ok' && access.partyCode && <PartyCodeBanner code={access.partyCode} inHeader onJoinParty={access.hasActiveVisit ? joinParty : undefined} onOpenJoinPage={() => setJoiningFriend(true)} />}
       </header>
+      {isTable && access.state === 'ok' && access.partyCode && <PartyCodeBanner code={access.partyCode} onJoinParty={access.hasActiveVisit ? joinParty : undefined} onOpenJoinPage={() => setJoiningFriend(true)} />}
       {tableVisitEnded && <p role="status" className="mx-auto mt-4 w-[calc(100%-2rem)] max-w-3xl rounded-xl bg-success-soft p-3 text-sm font-semibold text-success">{t('visit_ended_stay_message')}</p>}
       <header className="hidden relative overflow-hidden text-white">
         <img src={restaurant.cover ?? photo(photoOf(restaurant.id), 1400)} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" />
