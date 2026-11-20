@@ -96,7 +96,7 @@ export function OrderCards({ tables, info, orders, areaLabel, mine, onOpen, canO
                   <span className="block truncate text-[11px] text-muted-foreground">{owner ? `${t('board_served_by')} ${owner}` : t('unassigned')}</span>
                   {calling && <span className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-amber-700"><BellRing size={13} aria-hidden="true" />{t('stat_calling')}</span>}
                 </p>
-                <span className={`shrink-0 rounded-full px-1.5 py-1 text-[10px] font-medium sm:px-2 sm:text-[11px] ${servicePill[status] ?? servicePill.occupied}`}>{serviceLabel(status, t)}</span>
+                <span className={`max-w-[6rem] shrink-0 rounded-full px-2 py-1 text-center text-xs font-semibold leading-tight whitespace-normal ${servicePill[status] ?? servicePill.occupied}`}>{serviceLabel(status, t)}</span>
               </article>
             </li>
           )
@@ -114,7 +114,7 @@ export function OrderCards({ tables, info, orders, areaLabel, mine, onOpen, canO
                   <span className="ml-1.5 text-[11px] text-muted-foreground">{areaLabel(x.area)}</span>
                   {mine(x.id) && <span className="ml-1.5 rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-medium text-foreground">{t('board_mine')}</span>}
                 </p>
-                <span className={`shrink-0 rounded-full px-2 py-1 text-[11px] font-medium ${pillTone}`}>{pillLabel}</span>
+                <span className={`max-w-[6rem] shrink-0 rounded-full px-2 py-1 text-center text-xs font-semibold leading-tight whitespace-normal ${pillTone}`}>{pillLabel}</span>
               </div>
               <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
                 {latest ? (

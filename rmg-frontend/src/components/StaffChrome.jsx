@@ -77,7 +77,7 @@ function BoardHeader({ title, stats, actions, actionSlot, children, sticky, chil
     <header className="contents">
       <div className={`mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-3 rounded-[1rem] border border-border bg-card px-5 py-4 ${sticky ? 'sticky top-0 z-30 shadow-sm' : ''}`}>
         <div className="min-w-0 flex-1">
-          <h1 className="text-xl font-semibold tracking-tight text-foreground">{title}</h1>
+          {title && <h1 className="text-xl font-semibold tracking-tight text-foreground">{title}</h1>}
         </div>
         {/* The page's own buttons: beside the title, or on their own row on phones */}
         {children && <div className={`order-last flex w-full flex-wrap gap-2 sm:order-none sm:w-auto ${childrenAlign === 'start' ? 'justify-start' : 'justify-end'}`}>{children}</div>}
