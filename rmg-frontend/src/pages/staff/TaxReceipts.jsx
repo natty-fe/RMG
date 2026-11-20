@@ -78,7 +78,7 @@ function QrImage({ value, label }) {
 }
 
 // The printable receipt, as registered (or waiting to be)
-function ReceiptModal({ doc, canCancel, onClose, onCancelled }) {
+export function FiscalReceiptModal({ doc, canCancel = false, onClose, onCancelled = () => {} }) {
   const { t, lang } = useLang()
   const ref = useDialog(onClose)
   const paper = useRef(null)
@@ -424,7 +424,7 @@ export function ReceiptQueue({ canCancel }) {
       </ul>
       <AnimatePresence>
         {open && (
-          <ReceiptModal
+          <FiscalReceiptModal
             key={open.number}
             doc={open}
             canCancel={canCancel}

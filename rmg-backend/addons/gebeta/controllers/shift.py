@@ -139,6 +139,9 @@ class GebetaShift(http.Controller):
         closings = []
         for session in sessions:
             row = _summary(session)
+            receipt_docs = request.env['gebeta.fiscal.document'].sudo().search([
+                ('config_id', '=', config.id), ('order_id', 'in', session.order_ids.ids),
+            ], order='issued_at desc, id desc')
             row.update({
                 'cashier': (session.gebeta_closed_by_id or session.user_id).name,
                 'opening': row['openingCash'],
@@ -147,6 +150,7 @@ class GebetaShift(http.Controller):
                 'cash': row['cashTaken'],
                 'digital': row['digitalTaken'],
                 'tips': 0,
+                'receipts': [doc.gebeta_doc() for doc in receipt_docs],
             })
             closings.append(row)
 

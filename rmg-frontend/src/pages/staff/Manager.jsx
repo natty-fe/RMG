@@ -9,6 +9,7 @@ import { demoReport } from '../../lib/report'
 import { backendOn, call, managerCashierClosings } from '../../lib/odoo'
 import { dateFromISO, dateToISO, formatDate, formatDateTime } from '../../lib/dates'
 import CalendarDatePicker from '../../components/CalendarDatePicker'
+import { FiscalReceiptModal } from './TaxReceipts'
 
 // Brand colours only: green for the main series, gold for the second
 const GREEN = '#173f35'
@@ -231,6 +232,7 @@ function CashierClosingReport({ money }) {
   const [date, setDate] = useState(() => localDateValue())
   const [report, setReport] = useState(null)
   const [error, setError] = useState('')
+  const [selectedReceipt, setSelectedReceipt] = useState(null)
 
   useEffect(() => {
     let live = true
@@ -243,6 +245,7 @@ function CashierClosingReport({ money }) {
   }, [date])
 
   return (
+    <>
     <Panel
       title={t('m_cashier_close_title')}
       note={t('m_cashier_close_desc')}
@@ -332,6 +335,17 @@ function CashierClosingReport({ money }) {
                     <ul className="divide-y divide-border">{closing.movements.map((movement, index) => <li key={`${movement.at}-${index}`} className="flex flex-wrap justify-between gap-2 py-2 text-sm"><span>{t(movement.kind === 'in' ? 'sh_cash_in' : 'sh_cash_out')}: {movement.note}{movement.reference ? ` · ${t('sh_movement_reference')}: ${movement.reference}` : ''}</span><span className="tabular font-semibold">{money(movement.amount)}</span></li>)}</ul>
                   </>}
                 </details>
+                <details className="mt-3 rounded-lg border border-border p-3">
+                  <summary className="cursor-pointer text-sm font-semibold">{t('rc_title')} ({closing.receipts?.length ?? 0})</summary>
+                  {closing.receipts?.length ? <ul className="mt-2 divide-y divide-border">{closing.receipts.map((receipt) => (
+                    <li key={receipt.number}>
+                      <button type="button" onClick={() => setSelectedReceipt(receipt)} className="flex min-h-12 w-full flex-wrap items-center gap-x-3 gap-y-1 rounded-lg px-1 py-2 text-left text-sm hover:bg-muted">
+                        <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{receipt.number} · {receipt.data?.bill ?? ''}</span><span className="block text-xs text-muted-foreground">{formatDateTime(receipt.issuedAt, lang)} · {t(`rc_state_${receipt.state}`)}</span></span>
+                        <span className="tabular font-semibold">{money(receipt.kind === 'credit_note' ? -Number(receipt.data?.totals?.total ?? 0) : Number(receipt.data?.totals?.total ?? 0))}</span>
+                      </button>
+                    </li>
+                  ))}</ul> : <p className="mt-2 text-sm text-muted-foreground">{t('rc_none')}</p>}
+                </details>
               </article>
             ))}
           </div>
@@ -340,6 +354,8 @@ function CashierClosingReport({ money }) {
         <p className="mt-4 rounded-lg bg-muted/70 p-3 text-sm text-muted-foreground">{t('m_close_empty')}</p>
       )}
     </Panel>
+    {selectedReceipt && <FiscalReceiptModal doc={selectedReceipt} onClose={() => setSelectedReceipt(null)} />}
+    </>
   )
 }
 
