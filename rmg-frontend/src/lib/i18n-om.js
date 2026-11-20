@@ -154,7 +154,7 @@ export default {
   assign_unassigned: 'Ramaddii malee dhiisi',
   assign_tables: 'gabatee',
   unassigned: 'Hin ramadamne',
-  my_tables: 'Gabatee kee',
+  my_tables: 'Gabatee koo',
   no_tables: 'Ammaaf gabateen siif hin ramadamne. Maanaajera kee gaafadhu.',
   notify_accepted_t: 'Kushinaan ajaja keessan fudhate',
   notify_accepted_d: 'Amma qophaa’aa jira.',
