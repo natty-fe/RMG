@@ -683,6 +683,8 @@ function BoardSidebar({ session, onSignOut }) {
 // carrying the bell, language and settings buttons
 function BoardLayout({ session, onSignOut }) {
   const { t } = useLang()
+  const { pathname, search } = useLocation()
+  const cashierDrawer = pathname === '/staff/cashier' && new URLSearchParams(search).get('filter') === 'drawer'
   const [darkTheme] = useStaffTheme()
   const actions = (actionSlot) => (
     <>
@@ -706,7 +708,7 @@ function BoardLayout({ session, onSignOut }) {
         <div className="staff-workspace-inner mx-auto flex min-h-dvh max-w-[96rem] gap-3 bg-[#f4f5f7] p-2.5 sm:p-3 lg:min-h-[calc(100dvh-3rem)] lg:rounded-[1.25rem]">
           <BoardSidebar session={session} onSignOut={onSignOut} />
           <CallAlerts session={session} />
-          <main className="min-w-0 flex-1 pb-28 lg:pb-2">
+          <main className={`min-w-0 flex-1 pb-28 lg:pb-2 ${cashierDrawer ? 'lg:max-h-[calc(100dvh-17rem)] lg:overflow-y-auto lg:overscroll-contain lg:pr-2' : ''}`}>
             <HeaderActions.Provider value={actions}>
               <Outlet />
             </HeaderActions.Provider>
