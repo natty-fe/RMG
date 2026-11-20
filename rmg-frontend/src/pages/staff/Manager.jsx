@@ -824,26 +824,26 @@ export default function Manager({ home = false, extra = null }) {
               <Panel title={t('rp_shifts')} className="lg:col-span-6">
                 {r.shifts.length ? (
                   <div className="mt-3 overflow-x-auto">
-                    <table className="w-full min-w-[420px] text-sm">
-                      <thead className="text-left text-xs text-muted-foreground">
+                    <table className="w-full min-w-[420px] table-fixed text-sm">
+                      <thead className="text-left text-xs text-muted-foreground [overflow-wrap:anywhere]">
                         <tr>
-                          <th className="py-1.5 font-semibold">{t('c_shift')}</th>
-                          <th className="py-1.5 text-right font-semibold">{t('sh_expected')}</th>
-                          <th className="py-1.5 text-right font-semibold">{t('sh_counted')}</th>
-                          <th className="py-1.5 text-right font-semibold">{t('sh_difference')}</th>
+                          <th className="w-[28%] py-1.5 font-semibold">{t('c_shift')}</th>
+                          <th className="w-[28%] py-1.5 text-right font-semibold">{t('sh_expected')}</th>
+                          <th className="w-[22%] py-1.5 text-right font-semibold">{t('sh_counted')}</th>
+                          <th className="w-[22%] py-1.5 text-right font-semibold">{t('sh_difference')}</th>
                         </tr>
                       </thead>
                       <tbody className="tabular">
                         {r.shifts.map((s) => (
                           <tr key={s.id} className="border-t border-border/70">
-                            <td className="py-2">
+                            <td className="py-2 [overflow-wrap:anywhere]">
                               <span className="font-mono font-semibold">{s.id}</span>
                               <span className="block text-xs text-muted-foreground">{s.by} · {formatDateTime(s.closedAt, lang)}</span>
                             </td>
-                            <td className="py-2 text-right">{money(s.expected)}</td>
-                            <td className="py-2 text-right">{money(s.counted)}</td>
+                            <td className="py-2 text-right [overflow-wrap:anywhere]">{money(s.expected)}</td>
+                            <td className="py-2 text-right [overflow-wrap:anywhere]">{money(s.counted)}</td>
                             {/* Shortages show with a minus sign and a word, not by colour alone */}
-                            <td className={`py-2 text-right font-semibold ${s.difference < 0 ? 'text-danger' : ''}`}>
+                            <td className={`py-2 text-right font-semibold [overflow-wrap:anywhere] ${s.difference < 0 ? 'text-danger' : ''}`}>
                               {s.difference === 0 ? t('sh_matches') : `${s.difference > 0 ? '+' : ''}${money(s.difference)} ${s.difference < 0 ? t('sh_short') : t('sh_over')}`}
                             </td>
                           </tr>
