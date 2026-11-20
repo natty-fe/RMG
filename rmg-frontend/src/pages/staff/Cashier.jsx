@@ -454,13 +454,13 @@ function BillGroup({ title, bills, selectedId, onSelect, t, lang, empty, waiting
   )
 }
 
-function TablePaymentPicker({ tables, onClose, onChoose, t, lang }) {
+function TablePaymentPicker({ bills, onClose, onChoose, t, lang }) {
   return (
     <motion.div className="fixed inset-0 z-[70] grid place-items-center overflow-y-auto bg-black/50 p-3" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
       <motion.section role="dialog" aria-modal="true" aria-labelledby="waiter-table-payment-title" initial={{ y: 18, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 18, opacity: 0 }} className="w-full max-w-lg rounded-2xl border border-border bg-card p-5 shadow-xl">
         <div className="flex items-start justify-between gap-3"><div><h2 id="waiter-table-payment-title" className="text-xl font-bold">{t('waiter_choose_table')}</h2><p className="mt-1 text-sm text-muted-foreground">{t('waiter_choose_table_desc')}</p></div><button type="button" onClick={onClose} aria-label={t('fp_close')} className="grid h-10 w-10 shrink-0 cursor-pointer place-items-center rounded-lg hover:bg-muted"><X size={18} /></button></div>
-        <ul className="mt-4 max-h-[60vh] space-y-2 overflow-y-auto">{tables.map(({ table, bill, remaining }) => <li key={table.id}><button type="button" onClick={() => onChoose(table.id)} className="flex min-h-14 w-full items-center justify-between gap-3 rounded-xl border border-border p-3 text-left hover:border-primary hover:bg-primary/5"><span><span className="block font-bold">{t('menu_table')} {table.name}</span><span className="block text-xs text-muted-foreground">{bill.id}</span></span><span className="flex items-center gap-2 font-bold tabular">{formatETB(fromCents(remaining), lang)}<ArrowRight size={17} /></span></button></li>)}</ul>
-        {!tables.length && <p className="mt-4 rounded-lg bg-muted p-3 text-sm text-muted-foreground">{t('waiter_no_payable_tables')}</p>}
+        <ul className="mt-4 max-h-[60vh] space-y-2 overflow-y-auto">{bills.map(({ table, bill, remaining }) => <li key={bill.id}><button type="button" onClick={() => onChoose(bill.id)} className="flex min-h-14 w-full items-center justify-between gap-3 rounded-xl border border-border p-3 text-left hover:border-primary hover:bg-primary/5"><span><span className="block font-bold">{t('menu_table')} {table.name}{bill.partyLabel ? ` · ${bill.partyLabel}` : ''}</span><span className="block text-xs text-muted-foreground">{bill.id}</span></span><span className="flex items-center gap-2 font-bold tabular">{formatETB(fromCents(remaining), lang)}<ArrowRight size={17} /></span></button></li>)}</ul>
+        {!bills.length && <p className="mt-4 rounded-lg bg-muted p-3 text-sm text-muted-foreground">{t('waiter_no_payable_tables')}</p>}
       </motion.section>
     </motion.div>
   )
@@ -483,11 +483,13 @@ export default function Cashier({ tableIds = null, embedded = false, onPayForTab
   // belongs in the cashier-verification group until its latest payment is resolved.
   const confirmedBills = mine.filter((b) => b.payments.some((p) => p.status === 'confirmed') && !b.payments.some((p) => p.status === 'initiated'))
   const selectedEmbedded = [...awaitingBills, ...confirmedBills].find((b) => b.id === selectedId) ?? null
-  const payableTables = (tableIds ?? tables.map((table) => table.id)).map((id) => {
-    const table = tables.find((entry) => entry.id === id)
-    const bill = bills.find((entry) => entry.tableId === id && billDue(entry) > confirmedPaid(entry))
-    return table && bill ? { table, bill, remaining: billDue(bill) - confirmedPaid(bill) } : null
-  }).filter(Boolean)
+  const payableBills = bills.filter((bill) =>
+    (!tableIds || tableIds.includes(bill.tableId)) && billDue(bill) > confirmedPaid(bill),
+  ).map((bill) => ({
+    bill,
+    table: tables.find((entry) => entry.id === bill.tableId),
+    remaining: billDue(bill) - confirmedPaid(bill),
+  })).filter((entry) => entry.table)
   const visibleBills = billFilter === 'awaiting' ? awaitingBills : billFilter === 'open' ? openBills : []
   const selected = visibleBills.find((b) => b.id === selectedId)
     ?? (billFilter === 'awaiting' ? mine.find((b) => b.id === selectedId && b.payments.some((p) => p.status === 'confirmed')) : null)
@@ -548,7 +550,7 @@ export default function Cashier({ tableIds = null, embedded = false, onPayForTab
         <section className="mt-5 space-y-5">
           <div className="grid gap-3 rounded-2xl border border-border bg-card p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
             <div><h2 className="font-bold">{t('waiter_pay_table_title')}</h2><p className="text-sm text-muted-foreground">{t('waiter_pay_table_desc')}</p></div>
-            <Button className="justify-self-end" onClick={() => setChoosingTable(true)} disabled={!payableTables.length}><Receipt size={17} />{t('waiter_pay_table_action')}</Button>
+            <Button className="justify-self-end" onClick={() => setChoosingTable(true)} disabled={!payableBills.length}><Receipt size={17} />{t('waiter_pay_table_action')}</Button>
           </div>
           <div role="tablist" aria-label={t('c_title')} className="flex gap-1 rounded-xl border border-border bg-white p-1">
             {[
@@ -571,7 +573,7 @@ export default function Cashier({ tableIds = null, embedded = false, onPayForTab
             </motion.div>}
           </AnimatePresence>
           <AnimatePresence>
-            {choosingTable && <TablePaymentPicker tables={payableTables} onClose={() => setChoosingTable(false)} onChoose={(tableId) => { setChoosingTable(false); onPayForTable?.(tableId) }} t={t} lang={lang} />}
+            {choosingTable && <TablePaymentPicker bills={payableBills} onClose={() => setChoosingTable(false)} onChoose={(billId) => { setChoosingTable(false); onPayForTable?.(billId) }} t={t} lang={lang} />}
           </AnimatePresence>
         </section>
       ) : <div className="mt-6 min-w-0">

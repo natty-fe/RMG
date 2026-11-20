@@ -465,7 +465,7 @@ class GebetaRequest(models.Model):
     table_id = fields.Many2one('restaurant.table', 'Table', required=True, index=True, ondelete='cascade')
     visit_token = fields.Char(index=True, copy=False)
     source_table_id = fields.Many2one('restaurant.table', 'Source table', ondelete='set null')
-    kind = fields.Selection([('call', 'Calls the waiter'), ('paid', 'Paid by phone'), ('move', 'Guests moved tables')], required=True)
+    kind = fields.Selection([('call', 'Calls the waiter'), ('paid', 'Paid by phone'), ('move', 'Guests moved tables'), ('seat', 'New guest seat')], required=True)
     amount = fields.Integer('Amount (santim)')
     done = fields.Boolean(index=True)
 

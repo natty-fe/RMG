@@ -1161,6 +1161,11 @@ export function StoreProvider({ children }) {
       tables: s.tables.map((t) => t.id === tableId ? { ...t, occupied: false, ...(!t.service ? { service: 'cleaning' } : {}) } : t),
     }))
 
+  const clearPartySeat = (tableId, party) =>
+    backendOn
+      ? serve('/gebeta/table/party/clear', { table: tableId, party }, { floor: true })
+      : Promise.resolve({ error: 'Freeing an individual guest seat needs the restaurant server.' })
+
   const restoreTable = (tableId) =>
     backendOn ? serve('/gebeta/table/restore', { table: tableId }, { floor: true }) : Promise.resolve({ error: 'This action needs the restaurant server.' })
 
@@ -1204,11 +1209,16 @@ export function StoreProvider({ children }) {
       if (!x.tableId || ['completed', 'rejected', 'cancelled'].includes(x.status)) continue
       live.set(x.tableId, [...(live.get(x.tableId) ?? []), x])
     }
-    const openBill = new Map(bills.filter((b) => b.tableId && !b.closed).map((b) => [b.tableId, b]))
+    const openBills = new Map()
+    for (const bill of bills) {
+      if (!bill.tableId || bill.closed) continue
+      openBills.set(bill.tableId, [...(openBills.get(bill.tableId) ?? []), bill])
+    }
+    const openBill = new Map([...openBills].map(([tableId, rows]) => [tableId, rows.at(-1)]))
     const calling = new Set(requests.filter((r) => !r.done).map((r) => r.tableId))
     const byId = new Map(tables.map((t) => [t.id, t]))
     const waiter = new Map(Object.entries(assignments).flatMap(([w, list]) => list.map((id) => [id, w])))
-    return { live, openBill, calling, byId, waiter }
+    return { live, openBill, openBills, calling, byId, waiter }
   }, [tickets, bills, requests, tables, assignments])
 
   const waiterFor = (tableId) => {
@@ -1217,17 +1227,18 @@ export function StoreProvider({ children }) {
     return index.waiter.get(tableId)
   }
   const openBillFor = (tableId) => index.openBill.get(tableId)
+  const openBillsFor = (tableId) => index.openBills.get(tableId) ?? []
   // Guests retain access to the current visit's closed bill as an in-app receipt.
   const billFor = (tableId) => bills.filter((bill) => bill.tableId === tableId).at(-1)
   const liveTicketsFor = (tableId) => index.live.get(tableId) ?? []
 
   const tableStatus = (tableId) => {
-    const bill = index.openBill.get(tableId)
+    const billsForTable = index.openBills.get(tableId) ?? []
     const active = index.live.get(tableId) ?? []
     if (active.some((t) => t.status === 'ready')) return 'ready'
     if (active.length) return 'kitchen'
     if (drafts[tableId]?.length) return 'ordering'
-    if (bill) return billDue(bill) === confirmedPaid(bill) ? 'paid' : 'bill'
+    if (billsForTable.length) return billsForTable.some((bill) => billDue(bill) > confirmedPaid(bill)) ? 'bill' : 'paid'
     // A guest confirming they are seated opens a server-side table visit.
     const table = index.byId.get(tableId)
     if (table?.occupied) return 'occupied'
@@ -1250,10 +1261,10 @@ export function StoreProvider({ children }) {
     <StoreContext.Provider
       value={{
         tickets, bills, parties, drafts, assignments, requests, stations, profiles, settings, stock, tables, menu, ingredients, areas, tax: tax ?? demoTax,
-        addDraft, setDraftQty, sendToKitchen, placeOrder, moveTicket, addPayment, confirmPayment, clearTable, restoreTable,
+        addDraft, setDraftQty, sendToKitchen, placeOrder, moveTicket, addPayment, confirmPayment, clearTable, clearPartySeat, restoreTable,
         callWaiter, cancelCall, guestPay, requestTaxInvoice, resolveRequest, cancelOrder, toggleStation, setWorkerStations, setPhoto, updateSetting, setStock, saveTable, removeTable, removeTableFromQr, saveDish, deleteDish, saveIngredient, deleteIngredient,
         saveLayout, setTableService, setTableShared, mergeParties, saveArea, removeArea, moveGuests, mergeTables, splitTable, restoreTables, voidPayment, unvoidPayment, reversePayment, guestPayCancel,
-        toggleAssignment, setTableWaiter, resetDemo, waiterFor, openBillFor, billFor, liveTicketsFor, tableStatus, floorStatus, discountBill, compItem, loadBranches,
+        toggleAssignment, setTableWaiter, resetDemo, waiterFor, openBillFor, openBillsFor, billFor, liveTicketsFor, tableStatus, floorStatus, discountBill, compItem, loadBranches,
         loaded: state.loaded, branches: state.branches, branchesAt: state.branchesAt, offline, waiting, visitEnded, visitClosing, visitRestored, visitMoved, guestWaiter: state.guestWaiter,
         applyGuestService: takeService,
         isBusy: (id) => index.live.has(id) || index.openBill.has(id),

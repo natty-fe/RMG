@@ -144,7 +144,7 @@ function TicketHead({ ticket }) {
 
 function TablePanel({ table, startAdding = false, onClose, onPay, onMove }) {
   const { t, pick, lang } = useLang()
-  const { tickets, bills, parties, drafts, setDraftQty, sendToKitchen, moveTicket, openBillFor, tableStatus, clearTable, restoreTable, requests, resolveRequest, setTableService, setTableShared, mergeParties, tables, splitTable } = useStore()
+  const { tickets, bills, parties, drafts, setDraftQty, sendToKitchen, moveTicket, openBillFor, tableStatus, clearTable, clearPartySeat, restoreTable, requests, resolveRequest, setTableService, setTableShared, mergeParties, tables, splitTable } = useStore()
   const session = getSession()
   const ref = useDialog(onClose)
   const isManager = session.roles.includes('manager')
@@ -161,10 +161,11 @@ function TablePanel({ table, startAdding = false, onClose, onPay, onMove }) {
   const partyLabels = [...new Set([
     ...(table.parties ?? []).map((party) => party.label),
     ...parties.filter((party) => party.tableId === table.id).map((party) => party.label),
-    ...tickets.filter((ticket) => ticket.tableId === table.id).map((ticket) => ticket.partyLabel),
-    ...bills.filter((item) => item.tableId === table.id && !item.closed).map((item) => item.partyLabel),
   ].filter(Boolean))].sort()
-  const hasPartyChoices = partyLabels.length > 1
+  const hasPartyChoices = Boolean(table.shared)
+  useEffect(() => {
+    if (orderParty && !partyLabels.includes(orderParty)) setOrderParty('')
+  }, [orderParty, partyLabels.join('|')])
   useEffect(() => {
     if (pendingShared === null) return undefined
     const onKeyDown = (event) => {
@@ -206,6 +207,8 @@ function TablePanel({ table, startAdding = false, onClose, onPay, onMove }) {
   const draftTotal = draft.reduce((s, l) => s + l.unitPrice * l.qty, 0)
   const [sendError, setSendError] = useState(null)
   const [sending, setSending] = useState(false)
+  const [clearingSeat, setClearingSeat] = useState('')
+  const [seatClearError, setSeatClearError] = useState(null)
   // Only waiters enter orders, and only for guests who can't order from their phone. Managers,
   // owners and cashiers see the orders but don't take them.
   const takesOrders = canManageVisit
@@ -224,6 +227,23 @@ function TablePanel({ table, startAdding = false, onClose, onPay, onMove }) {
     }
   }
   const tableTickets = tickets.filter((x) => x.tableId === table.id && !['completed', 'rejected', 'cancelled'].includes(x.status))
+  const activeSeats = partyLabels.map((label) => ({
+    label,
+    tickets: tickets.filter((ticket) => ticket.tableId === table.id && (ticket.partyLabel ?? 'Main party') === label && !['completed', 'rejected', 'cancelled'].includes(ticket.status)),
+    bill: tableBills.find((item) => (item.partyLabel ?? 'Main party') === label),
+  }))
+  const freeSeat = async (label) => {
+    if (clearingSeat) return
+    if (!window.confirm(`Free ${label} at Table ${table.name}? Its bill must be fully paid and its food served. Other seats will remain open.`)) return
+    setClearingSeat(label)
+    setSeatClearError(null)
+    try {
+      const result = await clearPartySeat(table.id, label)
+      if (result?.error) setSeatClearError(result.error)
+    } finally {
+      setClearingSeat('')
+    }
+  }
   const readyTickets = tableTickets.filter((x) => x.status === 'ready')
   const cookingTickets = tableTickets.filter((x) => x.status !== 'ready')
   const due = bill ? billDue(bill) : 0
@@ -369,7 +389,9 @@ function TablePanel({ table, startAdding = false, onClose, onPay, onMove }) {
                   <p className="font-bold">
                     {r.kind === 'paid'
                       ? `${formatETB(fromCents(r.amount), lang)} · ${t('req_paid')}`
-                      : r.kind === 'move'
+                      : r.kind === 'seat'
+                        ? `${r.partyLabel ?? 'A guest'} started a separate order`
+                        : r.kind === 'move'
                         ? t('req_table_moved').replace('{table}', nameOf(r.sourceTableId))
                         : t('req_call')}
                   </p>
@@ -382,7 +404,7 @@ function TablePanel({ table, startAdding = false, onClose, onPay, onMove }) {
                     )}
                     {r.kind !== 'paid' && canManageVisit ? (
                       <Button size="sm" variant="secondary" onClick={() => resolveRequest(r.id)}>
-                        <Check size={15} aria-hidden="true" /> {r.kind === 'call' ? t('req_answered') : t('req_move_ack')}
+                        <Check size={15} aria-hidden="true" /> {r.kind === 'call' ? t('req_answered') : r.kind === 'seat' ? t('seat_seen') : t('req_move_ack')}
                       </Button>
                     ) : !canTakePayment && (
                       <span className="self-center text-xs font-semibold text-muted-foreground">{t('t_bill_cashier')}</span>
@@ -402,14 +424,44 @@ function TablePanel({ table, startAdding = false, onClose, onPay, onMove }) {
               <p className="mt-1 text-sm text-muted-foreground">
                 {hasCommittedOrder ? 'This table cannot be cleared after an order has started. Move the table instead.' : 'No order has started. Clear this table if the guests leave before ordering.'}
               </p>
-              <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                <Button variant="secondary" disabled={hasCommittedOrder} onClick={() => clearTable(table.id)}>
+              <div className="mt-3 grid grid-cols-2 gap-2">
+                <Button className="w-full min-w-0 justify-center px-2 text-center leading-tight" variant="secondary" disabled={hasCommittedOrder} onClick={() => clearTable(table.id)}>
                   <Sparkles size={16} aria-hidden="true" /> Clear this table
                 </Button>
-                <Button variant="dark" disabled={!hasCommittedOrder} onClick={onMove}>
+                <Button className="w-full min-w-0 justify-center px-2 text-center leading-tight" variant="dark" disabled={!hasCommittedOrder} onClick={onMove}>
                   <Move size={16} aria-hidden="true" /> Move table
                 </Button>
               </div>
+            </section>
+          )}
+          {canManageVisit && activeSeats.length > 0 && (
+            <section className="space-y-2 rounded-2xl border border-border bg-card p-3">
+              <div>
+                <h3 className="font-bold">Guest seats</h3>
+                <p className="text-sm text-muted-foreground">Each seat has its own orders and bill. Free a seat when that guest leaves.</p>
+              </div>
+              {activeSeats.map(({ label, tickets: seatTickets, bill: seatBill }) => {
+                const remaining = seatBill ? Math.max(0, billDue(seatBill) - confirmedPaid(seatBill)) : 0
+                const canFree = !seatTickets.length && remaining === 0
+                return (
+                  <div key={label} className="flex flex-wrap items-center gap-2 rounded-xl border border-border p-3">
+                    <div className="min-w-0 flex-1">
+                      <p className="font-bold">{label}</p>
+                      <p className="text-sm text-muted-foreground">
+                        {seatTickets.length ? seatTickets.map((ticket) => ticket.items.map((item) => `${item.qty}× ${pick(item.name)}`).join(', ')).join(' · ') : 'No active orders'}
+                        {seatBill ? ` · ${formatETB(fromCents(remaining), lang)} due` : ''}
+                      </p>
+                    </div>
+                    {seatBill && remaining > 0 && canRecordPayment && (
+                      <Button size="sm" variant="secondary" onClick={() => onPay(seatBill.id)}>Pay {label}</Button>
+                    )}
+                    <Button size="sm" variant="dark" disabled={clearingSeat !== '' || !canFree} onClick={() => freeSeat(label)}>
+                      {clearingSeat === label ? 'Freeing…' : `Free ${label}`}
+                    </Button>
+                  </div>
+                )
+              })}
+              {seatClearError && <p role="alert" className="text-sm font-semibold text-danger">{seatClearError}</p>}
             </section>
           )}
             {/* Food to take to the table first, then what's cooking, then the waiter's own additions */}
@@ -612,12 +664,12 @@ function TablePanel({ table, startAdding = false, onClose, onPay, onMove }) {
               <label className="mb-2 block text-sm font-semibold">
                 Guest party
                 <select className="mt-1 min-h-11 w-full rounded-xl border border-border bg-background px-3" value={orderParty} onChange={(event) => setOrderParty(event.target.value)}>
-                  <option value="">Choose the guest who ordered</option>
+                  <option value="">{partyLabels.length ? 'Choose the guest seat for this order' : 'No active guest seats'}</option>
                   {partyLabels.map((label) => <option key={label} value={label}>Table {table.name} · {label}</option>)}
                 </select>
               </label>
             )}
-            <Button size="lg" className="w-full justify-between" onClick={send} disabled={sending || (hasPartyChoices && !orderParty)} aria-busy={sending}>
+            <Button size="lg" className="w-full justify-between" onClick={send} disabled={sending || (hasPartyChoices && (!orderParty || !partyLabels.includes(orderParty)))} aria-busy={sending}>
               <span className="flex items-center gap-2">
                 <Send size={18} aria-hidden="true" /> {t('t_send')} ({draft.reduce((s, l) => s + l.qty, 0)})
               </span>
@@ -717,7 +769,7 @@ function AssignBar({ onDone }) {
 
 export default function DineIn() {
   const { t, pick } = useLang()
-  const { tableStatus, floorStatus, openBillFor, bills, addPayment, confirmPayment, assignments, waiterFor, requests, tables, areas, menu, stock, liveTicketsFor, setTableService, removeTable, restoreTables } = useStore()
+  const { tableStatus, floorStatus, openBillFor, openBillsFor, bills, addPayment, confirmPayment, assignments, waiterFor, requests, tables, areas, menu, stock, liveTicketsFor, setTableService, removeTable, restoreTables } = useStore()
   const [params, setParams] = useSearchParams()
   const session = getSession()
   const isManager = session.roles.includes('manager')
@@ -727,9 +779,9 @@ export default function DineIn() {
   const visibleTables = isManager ? tables : tables.filter((x) => assignedTables.includes(x.id))
   // Everyone sees the whole floor, to know which tables are free; a waiter opens and changes only their own
   const canOpen = (id) => isManager || assignedTables.includes(id) || (isWaiter && !waiterFor(id) && (
-    requests.some((r) => r.tableId === id && r.kind === 'call' && !r.done) ||
+    requests.some((r) => r.tableId === id && ['call', 'seat'].includes(r.kind) && !r.done) ||
     liveTicketsFor(id).some((ticket) => !ticket.by) ||
-    Boolean(openBillFor(id))
+    openBillsFor(id).length > 0
   ))
   const areaLabel = (id) => areaName(areas.find((a) => a.id === id), t, pick)
   const usedAreas = areas.filter((a) => tables.some((x) => x.area === a.id))
@@ -778,7 +830,7 @@ export default function DineIn() {
   // The most urgent open call per table: a phone payment to check beats a call
   const callingFor = (tableId) => {
     const open = requests.filter((r) => r.tableId === tableId && !r.done)
-    return open.some((r) => r.kind === 'paid') ? 'paid' : open.some((r) => r.kind === 'move') ? 'move' : open.some((r) => r.kind === 'call') ? 'call' : null
+    return open.some((r) => r.kind === 'paid') ? 'paid' : open.some((r) => r.kind === 'seat') ? 'seat' : open.some((r) => r.kind === 'move') ? 'move' : open.some((r) => r.kind === 'call') ? 'call' : null
   }
 
   // Search covers table numbers, service states and order states on every table, plus order details on your own tables.
@@ -820,13 +872,13 @@ export default function DineIn() {
 
   const byId = new Map(tables.map((x) => [x.id, x]))
   const info = (id) => {
-    const bill = openBillFor(id)
+    const amount = openBillsFor(id).reduce((total, bill) => total + Math.max(0, billDue(bill) - confirmedPaid(bill)), 0)
     const owner = waiterFor(id)
     const table = byId.get(id)
     return {
       order: tableStatus(id),
       status: floorStatus(id),
-      amount: bill && canOpen(id) ? fromCents(billDue(bill) - confirmedPaid(bill)) : 0,
+      amount: canOpen(id) ? fromCents(amount) : 0,
       waiterId: owner,
       showWaiter: isManager,
       calling: callingFor(id),
@@ -845,9 +897,11 @@ export default function DineIn() {
     setPayFromBills(false)
     setOpenId(null)
   }
-  const payForTable = (tableId) => {
-    setOpenId(tableId)
-    setPayingBillId(null)
+  const payForTable = (billId) => {
+    const bill = bills.find((entry) => entry.id === billId)
+    if (!bill) return
+    setOpenId(bill.tableId)
+    setPayingBillId(billId)
     setPayFromBills(true)
     setPaying(true)
   }
@@ -890,8 +944,7 @@ export default function DineIn() {
   const ready = ids.filter((id) => tableStatus(id) === 'ready').length
   const atStatus = (status) => ids.filter((id) => tableStatus(id) === status).length
   const hasAmountDue = (tableId) => {
-    const bill = openBillFor(tableId)
-    return Boolean(bill && billDue(bill) > confirmedPaid(bill))
+    return openBillsFor(tableId).some((bill) => billDue(bill) > confirmedPaid(bill))
   }
   const orderCounts = countKitchenAndReadyOrders(ids.flatMap(liveTicketsFor))
   const boardCounts = {
@@ -1013,7 +1066,7 @@ export default function DineIn() {
                       </span>
                       <span className="flex shrink-0 flex-col items-end gap-1 text-xs font-semibold">
                         <span>{t(`tstat_${status}`)}</span>
-                        {call && <span className="text-warning">{t(call === 'paid' ? 'req_paid' : call === 'move' ? 'req_table_move_short' : 'req_call')}</span>}
+                        {call && <span className="text-warning">{t(call === 'paid' ? 'req_paid' : call === 'move' ? 'req_table_move_short' : call === 'seat' ? 'new_guest_seat' : 'req_call')}</span>}
                       </span>
                     </button>
                   </li>

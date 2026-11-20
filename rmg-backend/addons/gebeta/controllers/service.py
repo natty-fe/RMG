@@ -856,6 +856,57 @@ class GebetaService(http.Controller):
         t.gebeta_close_visit()  # old guest can view their order and call for 30 minutes
         return self._answer(config, user)
 
+    @http.route('/gebeta/table/party/clear', type='json', auth='user', methods=['POST'], csrf=False)
+    def clear_party(self, table, party):
+        """Close one guest seat after its food is served and its own bill is settled."""
+        user, config = self._staff_branch({'waiter'})
+        if _roles(user) & {'manager', 'owner'}:
+            raise AccessError(_('Only a waiter can free a guest seat.'))
+        config.gebeta_lock_branch()
+        t = _table(config, table)
+        request.env.cr.execute('SELECT id FROM restaurant_table WHERE id = %s FOR UPDATE', [t.id])
+        t.invalidate_recordset()
+        seat = request.env['gebeta.party'].sudo().search([
+            ('table_id', '=', t.id), ('label', '=', str(party)), ('state', '=', 'active'),
+        ], limit=1)
+        if not seat:
+            raise UserError(_('That seat is no longer active. Refresh the table.'))
+
+        live_tickets = request.env['gebeta.ticket'].sudo().search_count([
+            ('table_id', '=', t.id), ('visit_token', '=', seat.token), ('status', 'in', LIVE),
+        ])
+        if live_tickets:
+            raise UserError(_('Wait until this seat’s food has been served before freeing it.'))
+
+        orders = request.env['pos.order'].sudo().search([
+            ('table_id', '=', t.id), ('gebeta_visit_token', '=', seat.token), ('gebeta_ref', '!=', False),
+        ])
+        for order in orders:
+            if order.state != 'draft':
+                continue
+            if order.gebeta_paid_cents() < order.gebeta_due_cents():
+                raise UserError(_('Settle this seat’s bill before freeing it.'))
+            if order.gebeta_payment_ids.filtered(lambda payment: payment.status == 'initiated'):
+                raise UserError(_('Confirm or void this seat’s pending phone payment first.'))
+            order.gebeta_refresh_totals()
+            order.action_pos_order_paid()
+            request.env['gebeta.fiscal.document'].gebeta_issue(order)
+            _settle_calls(order)
+
+        seat.write({'state': 'closed', 'closed_at': fields.Datetime.now()})
+        request.env['gebeta.request'].sudo().search([
+            ('table_id', '=', t.id), ('visit_token', '=', seat.token), ('done', '=', False),
+        ]).write({'done': True})
+        remaining_seats = request.env['gebeta.party'].sudo().search_count([
+            ('table_id', '=', t.id), ('state', '=', 'active'),
+        ])
+        if not remaining_seats:
+            if t.gebeta_status == 'available':
+                t.gebeta_status = 'cleaning'
+            t.write({'gebeta_shared': False})
+            t.gebeta_close_visit()
+        return self._answer(config, user)
+
     @http.route('/gebeta/table/restore', type='json', auth='user', methods=['POST'], csrf=False)
     def restore(self, table):
         """Restore a freed table for its previous party, before a new guest claims it."""
