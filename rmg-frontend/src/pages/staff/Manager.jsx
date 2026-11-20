@@ -442,8 +442,8 @@ function RecentOrders() {
               <li key={ticket.id} className="flex items-center gap-3 py-2.5">
                 <Thumb name={ticket.items[0]?.name} />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold" title={ticket.items.map((i) => `${i.qty}× ${pick(i.name)}`).join(', ')}>
-                    #{ticket.id}
+                  <p className="truncate text-sm font-semibold" title={`${ticket.id} · ${ticket.items.map((i) => `${i.qty}× ${pick(i.name)}`).join(', ')}`}>
+                    {ticket.items.map((i) => `${i.qty}× ${pick(i.name)}`).join(', ')}
                   </p>
                   <p className="truncate text-xs text-muted-foreground">
                     {where}
@@ -480,11 +480,13 @@ function AcceptedOrders() {
             <li key={ticket.id} className="flex items-center gap-3 py-2.5">
               <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-info-soft text-info" aria-hidden="true"><ChefHat size={16} /></span>
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-semibold">#{ticket.id}</p>
+                <p className="truncate text-sm font-semibold" title={`${ticket.id} · ${ticket.items.map((item) => `${item.qty}× ${pick(item.name)}`).join(', ')}`}>
+                  {ticket.items.map((item) => `${item.qty}× ${pick(item.name)}`).join(', ')}
+                </p>
                 <p className="truncate text-xs text-muted-foreground">
                   {ticket.type === 'dinein' && ticket.table ? `${t('menu_table')} ${ticket.table.slice(1)} · ` : ''}
                   {ticket.by !== undefined && `${ticket.by === null ? t('by_guest') : `${t('by_staff')} ${staffName(ticket.by) ?? ticket.by}`} · `}
-                  {ticket.items.map((item) => `${item.qty}× ${pick(item.name)}`).join(', ')}
+                  #{ticket.id}
                 </p>
               </div>
               <span className={`rounded-md px-1.5 py-px text-[10px] font-semibold ${STATUS_PILL.accepted}`}>{t('status_accepted')}</span>
