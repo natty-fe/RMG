@@ -75,7 +75,7 @@ export function WhereToFind({ restaurant, className = '', darkTheme = false, chi
               <MapPin size={16} className="mt-0.5 shrink-0 text-primary" aria-hidden="true" />
               <span>{restaurant.address || pick(restaurant.area)}</span>
             </p>
-            <a href={directionsTo(restaurant)} className="inline-flex min-h-11 shrink-0 items-center gap-1.5 text-sm font-bold text-success hover:text-primary">
+            <a href={directionsTo(restaurant)} className="inline-flex min-h-11 shrink-0 items-center gap-1.5 text-sm font-bold text-primary hover:underline">
               <Navigation size={15} aria-hidden="true" /> {t('map_directions')}
             </a>
           </div>

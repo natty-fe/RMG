@@ -149,7 +149,7 @@ export default function StaffHistory() {
                           else next.add(ticket.id)
                           return next
                         })}
-                        className="min-h-9 cursor-pointer whitespace-nowrap rounded-lg px-2 text-xs font-semibold text-success hover:bg-success-soft"
+                        className="min-h-9 cursor-pointer whitespace-nowrap rounded-lg px-2 text-xs font-semibold text-primary hover:bg-primary/5"
                       >
                         {t(expanded ? 'hist_see_less' : 'hist_see_more')}
                       </button>
@@ -198,7 +198,7 @@ export default function StaffHistory() {
                     if (next.has(payment.key)) next.delete(payment.key)
                     else next.add(payment.key)
                     return next
-                  })} className="min-h-9 cursor-pointer rounded-lg px-2 text-xs font-semibold text-success hover:bg-success-soft">
+                  })} className="min-h-9 cursor-pointer rounded-lg px-2 text-xs font-semibold text-primary hover:bg-primary/5">
                     {t(expanded ? 'hist_see_less' : 'hist_see_more')}
                   </button>
                   {expanded && <ul className="mt-1 divide-y divide-border rounded-lg bg-muted/60 px-3">
@@ -214,7 +214,7 @@ export default function StaffHistory() {
                   {payment.reversedAt && <span>{t('hist_payment_reversed')}: {date(payment.reversedAt)}</span>}
                 </div>
                 {payment.status === 'confirmed' && <div className="ml-8 mt-2">
-                  <button type="button" className="min-h-9 cursor-pointer text-sm font-semibold text-success underline underline-offset-2" aria-expanded={receiptOpen === payment.key} onClick={() => setReceiptOpen((current) => current === payment.key ? null : payment.key)}>
+                  <button type="button" className="min-h-9 cursor-pointer text-sm font-semibold text-primary underline underline-offset-2" aria-expanded={receiptOpen === payment.key} onClick={() => setReceiptOpen((current) => current === payment.key ? null : payment.key)}>
                     {t('hist_view_receipt')}
                   </button>
                   {receiptOpen === payment.key && <div className="mt-2 max-w-md rounded-xl border border-border bg-card p-4 text-sm">

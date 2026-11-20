@@ -27,7 +27,7 @@ export default function SiteInfo({ staff = false, embedded = false }) {
         </div>
       </header>}
       <main className={`mx-auto w-full max-w-3xl px-4 py-10 sm:px-6 ${embedded ? 'min-h-[60vh]' : 'flex-1'}`}>
-        <Link to={staff ? '/staff' : '/'} className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-success hover:text-primary"><ArrowLeft size={17} />{t('nav_home')}</Link>
+        <Link to={staff ? '/staff' : '/'} className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-primary hover:underline"><ArrowLeft size={17} />{t('nav_home')}</Link>
         <div className="mt-5 flex items-center gap-3"><span className="grid h-12 w-12 place-items-center rounded-xl bg-primary/10 text-primary"><Icon size={23} /></span><h1 className="font-display text-3xl font-bold">{t(page.title)}</h1></div>
         <p className="mt-4 text-lg text-muted-foreground">{t(page.intro)}</p>
         <div className="mt-8 space-y-4">

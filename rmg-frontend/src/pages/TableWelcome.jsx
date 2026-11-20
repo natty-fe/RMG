@@ -116,7 +116,7 @@ export function TableConfirm({ tableLabel, restaurantTo, onContinue }) {
           <ArrowRight size={18} aria-hidden="true" />
         </Button>
         <p className="mt-3 text-sm text-muted-foreground">{t('table_confirm_order_later')}</p>
-        <Link to={restaurantTo} className="mt-4 inline-flex min-h-10 items-center text-sm font-semibold text-success underline underline-offset-4 hover:text-primary">{t('table_confirm_wrong')}</Link>
+        <Link to={restaurantTo} className="mt-4 inline-flex min-h-10 items-center text-sm font-semibold text-primary underline underline-offset-4 hover:no-underline">{t('table_confirm_wrong')}</Link>
         <div className="mt-5 flex items-center justify-center gap-3 border-t border-border pt-4">
           <span lang="am" dir="auto" className="text-sm font-semibold text-muted-foreground">ቋንቋ ለመቀየር</span>
           <LangToggle />
