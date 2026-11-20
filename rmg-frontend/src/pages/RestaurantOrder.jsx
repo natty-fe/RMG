@@ -669,7 +669,7 @@ function CartSheet({ open, onClose, mode, stock, onPlaced, onEdit }) {
           {mode !== 'dinein' && (
             account?.token && account.phone
               ? <p className="mt-4 rounded-xl bg-muted p-3 text-sm">{t('cart_takeaway_for')} <b>{account.name}</b> · <b>{account.phone}</b></p>
-              : <p className="mt-4 rounded-xl bg-warning-soft p-3 text-sm">{t('cart_takeaway_account')} <Link to="/account" className="font-bold text-primary underline hover:no-underline">{t('customer_back_login')}</Link></p>
+              : <p className="mt-4 rounded-xl bg-warning-soft p-3 text-sm">{t('cart_takeaway_account')} <Link to="/account" className="text-link-forest font-bold underline">{t('customer_back_login')}</Link></p>
           )}
 
           <div className="mt-6 flex items-center justify-between text-lg font-bold">
@@ -1236,7 +1236,7 @@ function GuestReport({ branch, tableId }) {
   const visit = tableId ? visitFor(branch, tableId)?.visit : null
   const account = customerSession()
   if (!tableId && !account?.token) {
-    return <Link to="/account" className="inline-flex min-h-9 items-center rounded-full border border-border px-3 text-sm font-semibold text-primary hover:bg-primary/5">{t('rep_signin')}</Link>
+    return <Link to="/account" className="text-link-forest inline-flex min-h-9 items-center rounded-full border border-border px-3 text-sm font-semibold hover:bg-primary/5">{t('rep_signin')}</Link>
   }
   return (
     <>

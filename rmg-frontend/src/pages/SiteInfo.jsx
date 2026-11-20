@@ -27,13 +27,13 @@ export default function SiteInfo({ staff = false, embedded = false }) {
         </div>
       </header>}
       <main className={`mx-auto w-full max-w-3xl px-4 py-10 sm:px-6 ${embedded ? 'min-h-[60vh]' : 'flex-1'}`}>
-        <Link to={staff ? '/staff' : '/'} className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-primary hover:underline"><ArrowLeft size={17} />{t('nav_home')}</Link>
+        <Link to={staff ? '/staff' : '/'} className="text-link-forest inline-flex min-h-11 items-center gap-2 text-sm font-semibold"><ArrowLeft size={17} />{t('nav_home')}</Link>
         <div className="mt-5 flex items-center gap-3"><span className="grid h-12 w-12 place-items-center rounded-xl bg-primary/10 text-primary"><Icon size={23} /></span><h1 className="font-display text-3xl font-bold">{t(page.title)}</h1></div>
         <p className="mt-4 text-lg text-muted-foreground">{t(page.intro)}</p>
         <div className="mt-8 space-y-4">
           {page.sections.map(([title, body]) => <section key={title} className="rounded-xl border border-border bg-white p-5"><h2 className="font-bold">{t(title)}</h2><p className="mt-2 text-muted-foreground">{t(body)}</p></section>)}
         </div>
-        {pathname.endsWith('/help') && <Link to={staff ? '/staff' : '/restaurants'} className="mt-7 inline-flex min-h-11 items-center gap-2 font-semibold text-primary"><Store size={17} />{t(staff ? 'footer_staff' : 'footer_browse')}</Link>}
+        {pathname.endsWith('/help') && <Link to={staff ? '/staff' : '/restaurants'} className="text-link-forest mt-7 inline-flex min-h-11 items-center gap-2 font-semibold"><Store size={17} />{t(staff ? 'footer_staff' : 'footer_browse')}</Link>}
       </main>
       {!embedded && <PublicFooter staff={staff} />}
     </div>

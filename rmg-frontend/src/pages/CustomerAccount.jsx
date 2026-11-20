@@ -133,7 +133,7 @@ export default function CustomerAccount() {
         </div>
       </header>
       <main className="mx-auto max-w-3xl px-4 py-8 sm:px-6">
-        <Link to={back ?? '/'} className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-primary hover:underline"><ArrowLeft size={17} />{t(back ? 'acct_back_table' : 'nav_home')}</Link>
+        <Link to={back ?? '/'} className="text-link-forest inline-flex min-h-11 items-center gap-2 text-sm font-semibold"><ArrowLeft size={17} />{t(back ? 'acct_back_table' : 'nav_home')}</Link>
         {customerDemo && (
           <p className="mx-auto mt-4 max-w-lg rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">{t('customer_demo_note')}</p>
         )}

@@ -1,5 +1,27 @@
 @import 'tailwindcss';
 
+.text-link-forest {
+  color: #166534 !important;
+}
+.text-link-forest:hover {
+  color: #14532d !important;
+  text-decoration: underline;
+}
+.staff.staff-dark .text-link-forest,
+.guest.guest-dark .text-link-forest {
+  color: #8bc99f !important;
+}
+.staff.staff-dark .text-link-forest:hover,
+.guest.guest-dark .text-link-forest:hover {
+  color: #a6d9b5 !important;
+}
+.site-footer .text-link-forest {
+  color: #ffffff !important;
+}
+.site-footer .text-link-forest:hover {
+  color: #e3b879 !important;
+}
+
 @theme {
   /* Every screen sets Inter (guest and staff below); the defaults match so nothing else needs a font file */
   --font-display: 'Inter', 'Segoe UI', system-ui, 'Noto Sans Ethiopic', sans-serif;

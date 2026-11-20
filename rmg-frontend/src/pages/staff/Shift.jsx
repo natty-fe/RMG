@@ -269,7 +269,7 @@ export function ShiftPanel() {
                   <p>
                     {shift.waitingPayments} {t('sh_waiting')}
                   </p>
-                  <Link to="/staff/cashier?filter=awaiting" className="mt-1 inline-block font-semibold text-primary underline underline-offset-2">
+                  <Link to="/staff/cashier?filter=awaiting" className="text-link-forest mt-1 inline-block font-semibold underline underline-offset-2">
                     {t('c_initiated')}
                   </Link>
                 </div>
