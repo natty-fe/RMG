@@ -987,7 +987,7 @@ export default function DineIn() {
   return (
     <>
       <PageHeader title={t('app_dinein')} desc={isWaiter ? undefined : t('dine_desc_mgr')} stats={stats}
-        actionSlot={isWaiter && <button type="button" aria-label={t('t_add_order')} title={t('t_add_order')} onClick={() => setModal({ kind: 'quick', mode: 'new' })} className="grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-xl bg-primary text-white hover:bg-primary-hover"><PlusCircle size={20} aria-hidden="true" /></button>}
+        actionSlot={isWaiter && <button type="button" onClick={() => setModal({ kind: 'quick', mode: 'new' })} className="inline-flex h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl bg-primary px-2.5 text-xs font-semibold text-white hover:bg-primary-hover sm:px-3 sm:text-sm"><PlusCircle size={18} aria-hidden="true" />{t('t_add_order')}</button>}
       />
 
       {expandedSummary && !isWaiter && (
