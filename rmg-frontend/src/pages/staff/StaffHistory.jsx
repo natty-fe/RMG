@@ -156,6 +156,7 @@ export default function StaffHistory() {
                     </div>
                   </div>
                   {expanded && <div className="ml-8 mt-2 space-y-2">
+                    <p className="text-xs text-muted-foreground">{t('hist_order_id')}: {ticket.id}</p>
                     {(ticket.partyLabel || ticket.table) && <p className="text-sm font-semibold">{ticket.table || t('work_no_table')}{ticket.partyLabel ? ` · ${ticket.partyLabel}` : ''}</p>}
                     {ticket.note && <p className="text-sm text-muted-foreground">{ticket.note}</p>}
                     {(ticket.items ?? []).some((item) => item.note) && <ul className="space-y-1 text-xs text-muted-foreground">
