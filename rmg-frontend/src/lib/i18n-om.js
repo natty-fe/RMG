@@ -1309,7 +1309,7 @@ export default {
   stock_short_quiet: 'Baay’ina kanaan amma hin argamu. Xiqqeessii yaali.',
   cart_line_unavailable: 'Kana booda hin argamu. Itti fufuuf sirreessi ykn haqi.',
   order_some_unavailable: 'Wanti ajaja kana keessa jiru tokko kana booda hin argamu. Haqiitii irra deebi’ii yaali.',
-  na_tab: 'Kan hin argamne',
+  na_tab: 'Nyaata hin argamne',
   na_desc: 'Kunniin amma ajajamuu hin danda’an. Keessummootatti himiitii waan biraa yaadi.',
   na_food: 'Nyaata',
   na_drinks: 'Dhugaatii',
