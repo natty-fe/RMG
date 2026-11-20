@@ -2,7 +2,7 @@
 -- independently after that seat's food is served and its own bill is settled.
 
 alter table public.requests drop constraint if exists requests_kind_check;
-alter table public.requests add constraint requests_kind_check check (kind in ('call', 'paid', 'seat'));
+alter table public.requests add constraint requests_kind_check check (kind in ('call', 'paid', 'move', 'seat'));
 
 create or replace function public.gebeta_allocate_guest_seat()
 returns trigger
