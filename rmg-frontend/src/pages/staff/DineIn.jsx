@@ -209,6 +209,7 @@ function TablePanel({ table, startAdding = false, onClose, onPay, onMove }) {
   const [sending, setSending] = useState(false)
   const [clearingSeat, setClearingSeat] = useState('')
   const [seatClearError, setSeatClearError] = useState(null)
+  const [selectedSeat, setSelectedSeat] = useState('')
   // Only waiters enter orders, and only for guests who can't order from their phone. Managers,
   // owners and cashiers see the orders but don't take them.
   const takesOrders = canManageVisit
@@ -229,6 +230,7 @@ function TablePanel({ table, startAdding = false, onClose, onPay, onMove }) {
   const tableTickets = tickets.filter((x) => x.tableId === table.id && !['completed', 'rejected', 'cancelled'].includes(x.status))
   const activeSeats = partyLabels.map((label) => ({
     label,
+    orders: tickets.filter((ticket) => ticket.tableId === table.id && (ticket.partyLabel ?? 'Main party') === label && !['rejected', 'cancelled'].includes(ticket.status)),
     tickets: tickets.filter((ticket) => ticket.tableId === table.id && (ticket.partyLabel ?? 'Main party') === label && !['completed', 'rejected', 'cancelled'].includes(ticket.status)),
     bill: tableBills.find((item) => (item.partyLabel ?? 'Main party') === label),
   }))
@@ -444,24 +446,30 @@ function TablePanel({ table, startAdding = false, onClose, onPay, onMove }) {
                 <h3 className="font-bold">Guest seats</h3>
                 <p className="text-sm text-muted-foreground">Each seat has its own orders and bill. Free a seat when that guest leaves.</p>
               </div>
-              {activeSeats.map(({ label, tickets: seatTickets, bill: seatBill }) => {
+              {activeSeats.map(({ label, orders: seatOrders, tickets: seatTickets, bill: seatBill }) => {
                 const remaining = seatBill ? Math.max(0, billDue(seatBill) - confirmedPaid(seatBill)) : 0
                 const canFree = !seatTickets.length && remaining === 0
+                const isSelected = selectedSeat === label
                 return (
-                  <div key={label} className="flex flex-wrap items-center gap-2 rounded-xl border border-border p-3">
-                    <div className="min-w-0 flex-1">
-                      <p className="font-bold">{label}</p>
-                      <p className="text-sm text-muted-foreground">
-                        {seatTickets.length ? seatTickets.map((ticket) => ticket.items.map((item) => `${item.qty}× ${pick(item.name)}`).join(', ')).join(' · ') : 'No active orders'}
-                        {seatBill ? ` · ${formatETB(fromCents(remaining), lang)} due` : ''}
-                      </p>
+                  <div key={label} className={`rounded-xl border p-3 ${isSelected ? 'border-primary/40 bg-primary/5' : 'border-border'}`}>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button type="button" aria-expanded={isSelected} onClick={() => setSelectedSeat(isSelected ? '' : label)} className="flex min-h-11 min-w-0 flex-1 items-center justify-between gap-2 rounded-lg px-1 text-left font-bold hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+                        <span className="min-w-0"><span className="block">{label}</span><span className="block truncate text-sm font-normal text-muted-foreground">{seatOrders.length ? `${seatOrders.length} order${seatOrders.length === 1 ? '' : 's'}` : 'No orders yet'}{seatBill ? ` · ${formatETB(fromCents(remaining), lang)} due` : ''}</span></span>
+                        <ChevronDown size={18} className={`shrink-0 text-muted-foreground transition-transform ${isSelected ? 'rotate-180' : ''}`} aria-hidden="true" />
+                      </button>
+                      {seatBill && remaining > 0 && canRecordPayment && (
+                        <Button size="sm" variant="secondary" onClick={() => onPay(seatBill.id)}>Pay</Button>
+                      )}
+                      <Button size="sm" variant="dark" disabled={clearingSeat !== '' || !canFree} onClick={() => freeSeat(label)}>
+                        {clearingSeat === label ? 'Freeing…' : 'Free seat'}
+                      </Button>
                     </div>
-                    {seatBill && remaining > 0 && canRecordPayment && (
-                      <Button size="sm" variant="secondary" onClick={() => onPay(seatBill.id)}>Pay {label}</Button>
-                    )}
-                    <Button size="sm" variant="dark" disabled={clearingSeat !== '' || !canFree} onClick={() => freeSeat(label)}>
-                      {clearingSeat === label ? 'Freeing…' : `Free ${label}`}
-                    </Button>
+                    {isSelected && <div className="mt-2 border-t border-border pt-2">
+                      {seatOrders.length ? <ul className="space-y-2">{seatOrders.map((ticket) => <li key={ticket.id} className="rounded-lg bg-background/80 p-2.5">
+                        <div className="flex items-center justify-between gap-2"><span className="text-xs font-semibold text-muted-foreground">Order</span><StatusBadge status={ticket.status} /></div>
+                        <ul className="mt-1 space-y-1 text-sm">{ticket.items.map((item, index) => <li key={`${ticket.id}-${item.id ?? index}`}><span className="font-semibold">{item.qty}×</span> {pick(item.name)}{item.option ? ` · ${pick(item.option)}` : ''}</li>)}</ul>
+                      </li>)}</ul> : <p className="text-sm text-muted-foreground">No orders yet for this seat.</p>}
+                    </div>}
                   </div>
                 )
               })}
