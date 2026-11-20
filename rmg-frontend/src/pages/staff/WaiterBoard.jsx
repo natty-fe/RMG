@@ -66,22 +66,20 @@ export function BoardToolbar({ query, setQuery, mode, setMode, scope, setScope, 
         </label>
       </div>
       <div className="mb-1 flex flex-wrap items-center gap-2">
-        <div role="group" aria-label={t('board_table_scope')} className="flex rounded-[0.75rem] border border-border bg-white p-1">
-          {[["mine", t('board_my_tables')], ["all", t('board_all_tables')]].map(([id, label]) => <button key={id} type="button" aria-pressed={scope === id} onClick={() => setScope(id)} className={`min-h-10 rounded-[0.5rem] px-3 text-sm ${scope === id ? 'bg-muted font-semibold text-foreground' : 'text-muted-foreground hover:text-foreground'}`}>{label}</button>)}
-        </div>
-        <div role="tablist" aria-label={t('fp_view')} className="flex gap-1 rounded-[0.75rem] border border-border bg-white p-1">
+        <div role="group" aria-label={t('board_table_scope')} className="flex flex-wrap gap-1 rounded-[0.75rem] border border-border bg-white p-1">
           {[
-            ['cards', t('board_cards'), null],
-            ['unavailable', t('na_tab'), CircleSlash],
-          ].map(([id, label, Icon]) => (
+            ['mine', t('board_my_tables'), mode === 'cards' && scope === 'mine', () => { setScope('mine'); setMode('cards') }],
+            ['all', t('board_all_tables'), mode === 'cards' && scope === 'all', () => { setScope('all'); setMode('cards') }],
+            ['unavailable', t('na_tab'), mode === 'unavailable', () => setMode('unavailable')],
+          ].map(([id, label, active, onClick]) => (
             <button
               key={id}
-              role="tab"
-              aria-selected={mode === id}
-              onClick={() => setMode(id)}
-              className={`board-view inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-[0.5rem] px-2.5 text-sm sm:gap-2 sm:px-3 ${mode === id ? 'font-semibold' : 'text-muted-foreground hover:text-foreground'}`}
+              type="button"
+              aria-pressed={active}
+              onClick={onClick}
+              className={`board-view inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-[0.5rem] px-2.5 text-sm sm:gap-2 sm:px-3 ${active ? 'bg-muted font-semibold text-foreground' : 'text-muted-foreground hover:text-foreground'}`}
             >
-              {Icon && <Icon size={17} aria-hidden="true" />}
+              {id === 'unavailable' && <CircleSlash size={17} aria-hidden="true" />}
               {label}
             </button>
           ))}
