@@ -55,7 +55,7 @@ function Panel({ title, note, action, children, className = '', id }) {
 
 function PanelLink({ to, children }) {
   return (
-    <Link to={to} className="inline-flex min-h-9 shrink-0 items-center gap-0.5 rounded-lg px-2 text-xs font-semibold text-primary hover:bg-muted">
+    <Link to={to} className="inline-flex min-h-9 shrink-0 items-center gap-0.5 rounded-lg px-2 text-xs font-semibold text-success hover:bg-success-soft">
       {children} <ChevronRight size={14} aria-hidden="true" />
     </Link>
   )

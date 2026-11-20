@@ -140,7 +140,7 @@ export function OrderCards({ tables, info, orders, areaLabel, mine, onOpen, canO
               </p>}
               <div className="mt-auto flex items-end justify-between gap-2 pt-1">
                 <span className="tabular text-base font-semibold text-foreground">{formatETB(amount, lang)}</span>
-                <button onClick={() => onOpen(x.id)} className="inline-flex min-h-9 cursor-pointer items-center gap-0.5 rounded-lg px-1 text-xs font-medium text-foreground hover:text-[#173f35]">
+                <button onClick={() => onOpen(x.id)} className="inline-flex min-h-9 cursor-pointer items-center gap-0.5 rounded-lg px-1 text-xs font-medium text-success hover:text-primary">
                   {t('board_details')} <ChevronRight size={14} aria-hidden="true" />
                 </button>
               </div>

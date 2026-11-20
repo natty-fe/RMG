@@ -180,7 +180,7 @@ export default function GuestHome() {
         <div className="relative mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 px-3 sm:px-6">
           <span className="guest-home-logo"><Logo /></span>
           <nav aria-label={t('home_main_nav')} className="absolute left-1/2 hidden -translate-x-1/2 items-center justify-center gap-1 lg:flex">
-            <a href="#restaurants-nearby" className="rounded-lg px-3 py-2 text-sm font-semibold text-foreground transition-colors hover:bg-white/70 hover:text-primary">{t('nav_restaurants')}</a>
+            <a href="#restaurants-nearby" className="rounded-lg px-3 py-2 text-sm font-semibold text-success transition-colors hover:bg-white/70 hover:text-primary">{t('nav_restaurants')}</a>
           </nav>
           <div className="guest-home-controls flex items-center gap-2">
             <button
@@ -199,7 +199,7 @@ export default function GuestHome() {
                 <Menu size={19} aria-hidden="true" />
               </summary>
               <nav aria-label={t('home_main_nav')} className="guest-mobile-nav absolute right-0 top-full z-[60] mt-2 flex min-w-48 flex-col rounded-xl border border-border bg-white p-1.5 text-foreground shadow-lg">
-                <a href="#restaurants-nearby" className="flex min-h-11 items-center rounded-lg px-3 text-sm font-semibold hover:bg-muted">{t('nav_restaurants')}</a>
+                <a href="#restaurants-nearby" className="flex min-h-11 items-center rounded-lg px-3 text-sm font-semibold text-success hover:bg-success-soft">{t('nav_restaurants')}</a>
               </nav>
             </details>
             <GuestThemeToggle dark={darkTheme} onToggle={toggleTheme} />

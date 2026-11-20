@@ -41,10 +41,10 @@ export default function PublicFooter({ staff = false, standalone = false, tableG
         </div>
 
         <div className="mt-3 flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 border-t border-white/10 pt-3 text-xs">
-          <a href={infoPath('help')} className="text-muted-foreground hover:text-white">{t('footer_help')}</a>
-          <a href={infoPath('terms')} className="text-muted-foreground hover:text-white">{t('footer_terms')}</a>
-          <a href={infoPath('privacy')} className="text-muted-foreground hover:text-white">{t('footer_privacy')}</a>
-          {staff && <a href="/staff" className="text-muted-foreground hover:text-white">{t('footer_staff')}</a>}
+          <a href={infoPath('help')} className="text-success hover:text-white">{t('footer_help')}</a>
+          <a href={infoPath('terms')} className="text-success hover:text-white">{t('footer_terms')}</a>
+          <a href={infoPath('privacy')} className="text-success hover:text-white">{t('footer_privacy')}</a>
+          {staff && <a href="/staff" className="text-success hover:text-white">{t('footer_staff')}</a>}
         </div>
         <p className="mt-3 border-t border-white/10 pt-3 text-center text-xs text-muted-foreground">© {new Date().getFullYear()} {t('footer_rights')}</p>
       </div>
