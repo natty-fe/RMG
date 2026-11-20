@@ -25,10 +25,10 @@ function Difference({ value }) {
 
 function Row({ label, children, strong }) {
   return (
-    <div className={`flex items-baseline gap-2 ${strong ? 'text-base font-bold' : ''}`}>
-      <dt className="shrink-0 text-muted-foreground">{label}</dt>
-      <span aria-hidden="true" className="min-w-3 flex-1 translate-y-[-0.2em] border-b border-dotted border-muted-foreground/50" />
-      <dd className="shrink-0 tabular text-right">{children}</dd>
+    <div className={`flex min-w-0 items-baseline gap-2 ${strong ? 'text-base font-bold' : ''}`}>
+      <dt className="min-w-0 text-muted-foreground [overflow-wrap:anywhere]">{label}</dt>
+      <span aria-hidden="true" className="min-w-2 flex-1 translate-y-[-0.2em] border-b border-dotted border-muted-foreground/50" />
+      <dd className="min-w-0 tabular text-right [overflow-wrap:anywhere]">{children}</dd>
     </div>
   )
 }
