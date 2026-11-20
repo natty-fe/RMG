@@ -717,7 +717,7 @@ function AssignBar({ onDone }) {
 
 export default function DineIn() {
   const { t, pick } = useLang()
-  const { tableStatus, floorStatus, openBillFor, bills, addPayment, confirmPayment, assignments, waiterFor, requests, tables, areas, liveTicketsFor, setTableService, removeTable, restoreTables } = useStore()
+  const { tableStatus, floorStatus, openBillFor, bills, addPayment, confirmPayment, assignments, waiterFor, requests, tables, areas, menu, stock, liveTicketsFor, setTableService, removeTable, restoreTables } = useStore()
   const [params, setParams] = useSearchParams()
   const session = getSession()
   const isManager = session.roles.includes('manager')
@@ -740,7 +740,6 @@ export default function DineIn() {
   const [listArea, setListArea] = useState('all')
   // 'floor' plan of one area, 'list' of every table, or (the waiter's board) 'cards'
   const [mode, setMode] = useState(isWaiter ? 'cards' : 'floor')
-  const [waiterTableScope, setWaiterTableScope] = useState('mine')
   const [query, setQuery] = useState('')
   const [q, setQ] = useState('')
   const [filters, setFilters] = useState({ status: 'all', shape: 'all' })
@@ -750,7 +749,7 @@ export default function DineIn() {
   const [payingBillId, setPayingBillId] = useState(null)
   const [payFromBills, setPayFromBills] = useState(false)
   const [assigning, setAssigning] = useState(false)
-  const [expandedSummary, setExpandedSummary] = useState(null)
+  const [expandedSummary, setExpandedSummary] = useState(isWaiter ? 'tables' : null)
   const summaryDetailsRef = useRef(null)
   const [editing, setEditing] = useState(Boolean(kept) && isManager)
   const [undo, setUndo] = useState(null) // tables just removed, offered back for a few seconds
@@ -906,7 +905,12 @@ export default function DineIn() {
   const summaryStat = (id) => ({
     id,
     compact: isWaiter,
-    onClick: () => setExpandedSummary((current) => current === id ? null : id),
+    onClick: () => {
+      if (isWaiter) {
+        setExpandedSummary(id)
+        setMode(id === 'unavailable' ? 'unavailable' : 'cards')
+      } else setExpandedSummary((current) => current === id ? null : id)
+    },
     active: expandedSummary === id,
     activeTone: 'border-success ring-2 ring-success/30',
   })
@@ -916,6 +920,7 @@ export default function DineIn() {
         { ...summaryStat('free'), label: t('stat_free_all'), value: tables.filter((x) => floorStatus(x.id) === 'available').length, icon: CircleCheck, tone: 'text-success' },
         ...['ordering', 'kitchen', 'ready', 'bill'].map((status) => ({ ...summaryStat(status), label: t(`tstat_${status}`), value: boardCounts[status], tone: orderTone[status], icon: { ordering: ClipboardList, kitchen: ChefHat, ready: BellRing, bill: Receipt }[status] })),
         { ...summaryStat('calls'), label: t('stat_calling'), value: calls, alert: calls > 0, icon: ConciergeBell },
+        { ...summaryStat('unavailable'), label: t('na_tab'), value: menu.filter((item) => !item.archived && (!item.available || dishOut(menu, stock, item.id))).length, icon: Ban },
       ]
     : [
         { ...summaryStat('tables'), label: t('dine_tables'), value: ids.length, icon: LayoutGrid },
@@ -934,10 +939,10 @@ export default function DineIn() {
     calls: visibleTables.filter((table) => callingFor(table.id)),
   }
   useEffect(() => {
-    if (!expandedSummary) return
+    if (!expandedSummary || isWaiter) return
     const frame = requestAnimationFrame(() => summaryDetailsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
     return () => cancelAnimationFrame(frame)
-  }, [expandedSummary])
+  }, [expandedSummary, isWaiter])
   if (isWaiter && view === 'bills') {
     return (
       <>
@@ -965,7 +970,15 @@ export default function DineIn() {
   const areaFree = areaTables.filter((x) => floorStatus(x.id) === 'available').length
   // Waiters start with their assignments and can switch to a restricted overview of the full floor.
   const boardTables = tables
-    .filter((table) => (waiterTableScope === 'all' || assignedTables.includes(table.id)) && found(table))
+    .filter((table) => assignedTables.includes(table.id) && found(table) && (
+      expandedSummary === 'tables' ||
+      (expandedSummary === 'free' && floorStatus(table.id) === 'available') ||
+      (expandedSummary === 'ordering' && tableStatus(table.id) === 'ordering') ||
+      (expandedSummary === 'kitchen' && tableStatus(table.id) === 'kitchen') ||
+      (expandedSummary === 'ready' && tableStatus(table.id) === 'ready') ||
+      (expandedSummary === 'bill' && hasAmountDue(table.id)) ||
+      (expandedSummary === 'calls' && callingFor(table.id))
+    ))
     .sort((a, b) => Number(canOpen(b.id)) - Number(canOpen(a.id)))
 
   const toolBtn = (active) =>
@@ -973,9 +986,11 @@ export default function DineIn() {
 
   return (
     <>
-      <PageHeader title={t('app_dinein')} desc={isWaiter ? undefined : t('dine_desc_mgr')} stats={stats} />
+      <PageHeader title={t('app_dinein')} desc={isWaiter ? undefined : t('dine_desc_mgr')} stats={stats}>
+        {isWaiter && <Button onClick={() => setModal({ kind: 'quick', mode: 'new' })}><PlusCircle size={17} aria-hidden="true" />{t('t_add_order')}</Button>}
+      </PageHeader>
 
-      {expandedSummary && (
+      {expandedSummary && !isWaiter && (
         <section ref={summaryDetailsRef} className="mb-4 scroll-mt-4 rounded-2xl border border-success/30 bg-card p-4 shadow-sm" aria-live="polite">
           <div className="mb-3 flex items-center justify-between gap-3">
             <h2 className="font-semibold">{stats.find((stat) => stat.id === expandedSummary)?.label}</h2>
@@ -1013,7 +1028,7 @@ export default function DineIn() {
 
       {/* Search, plan or list, and the manager's tools; the waiter's board has its own */}
       {isWaiter ? (
-        <BoardToolbar query={query} setQuery={setQuery} mode={mode} setMode={setMode} scope={waiterTableScope} setScope={setWaiterTableScope} onNew={() => setModal({ kind: 'quick', mode: 'new' })} />
+        <BoardToolbar query={query} setQuery={setQuery} />
       ) : (
       <div className="flex flex-wrap items-center gap-2">
         <label className="relative block min-w-56 flex-1">

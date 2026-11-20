@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { Search, ChevronRight, BellRing, PlusCircle, CircleSlash } from 'lucide-react'
+import { Search, ChevronRight, BellRing } from 'lucide-react'
 import { useLang, formatETB } from '../../lib/i18n'
 import { formatTime } from '../../lib/dates'
 
@@ -34,7 +34,7 @@ export function countKitchenAndReadyOrders(tickets) {
 const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)
 
 // Search (Ctrl/⌘ K jumps to it), the way to see the tables, and a new order.
-export function BoardToolbar({ query, setQuery, mode, setMode, scope, setScope, onNew }) {
+export function BoardToolbar({ query, setQuery }) {
   const { t } = useLang()
   const search = useRef(null)
   useEffect(() => {
@@ -64,29 +64,6 @@ export function BoardToolbar({ query, setQuery, mode, setMode, scope, setScope, 
           />
           <kbd className="pointer-events-none absolute right-3 hidden rounded-md bg-muted px-1.5 py-0.5 font-sans text-xs text-muted-foreground sm:block">{isMac ? '⌘K' : 'Ctrl K'}</kbd>
         </label>
-      </div>
-      <div className="mb-1 flex flex-wrap items-center gap-2">
-        <div role="group" aria-label={t('board_table_scope')} className="flex flex-wrap gap-1 rounded-[0.75rem] border border-border bg-white p-1">
-          {[
-            ['mine', t('board_my_tables'), mode === 'cards' && scope === 'mine', () => { setScope('mine'); setMode('cards') }],
-            ['all', t('board_all_tables'), mode === 'cards' && scope === 'all', () => { setScope('all'); setMode('cards') }],
-            ['unavailable', t('na_tab'), mode === 'unavailable', () => setMode('unavailable')],
-          ].map(([id, label, active, onClick]) => (
-            <button
-              key={id}
-              type="button"
-              aria-pressed={active}
-              onClick={onClick}
-              className={`board-view inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-[0.5rem] px-2.5 text-sm sm:gap-2 sm:px-3 ${active ? 'bg-muted font-semibold text-foreground' : 'text-muted-foreground hover:text-foreground'}`}
-            >
-              {id === 'unavailable' && <CircleSlash size={17} aria-hidden="true" />}
-              {label}
-            </button>
-          ))}
-        </div>
-        <button onClick={onNew} className="ml-auto inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-[0.75rem] bg-gradient-to-r from-[#173f35] to-[#2c6b55] px-4 text-sm font-semibold text-white hover:brightness-110">
-          <PlusCircle size={17} aria-hidden="true" /> {t('t_add_order')}
-        </button>
       </div>
     </>
   )
