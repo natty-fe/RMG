@@ -33,6 +33,15 @@ const tintOf = (s, first) => {
   if (s.alert && s.value) return TINT.danger
   return first ? 'bg-accent-soft text-primary' : 'bg-muted text-muted-foreground'
 }
+const surfaceOf = (s, first) => {
+  const hue = s.tone?.match(/text-(success|warning|info|danger|primary|sky|amber|emerald|rose|red)/)?.[1]
+  if (hue === 'success' || hue === 'emerald') return 'bg-success-soft/45'
+  if (hue === 'warning' || hue === 'amber') return 'bg-warning-soft/45'
+  if (hue === 'info' || hue === 'sky') return 'bg-info-soft/45'
+  if (hue === 'danger' || hue === 'primary' || hue === 'rose' || hue === 'red') return 'bg-danger-soft/40'
+  if (s.alert && s.value) return 'bg-warning-soft/35'
+  return first ? 'bg-accent-soft/35' : 'bg-muted/35'
+}
 
 function StatCard({ stat, first }) {
   const Icon = stat.icon ?? CircleDot
@@ -48,7 +57,7 @@ function StatCard({ stat, first }) {
       </span>
     </>
   )
-  const box = `flex min-w-0 ${compact ? 'min-h-12 w-full flex-row items-center gap-2 rounded-lg px-2 py-1.5' : 'items-center gap-3 rounded-[1rem] p-3.5'} border bg-card`
+  const box = `flex min-w-0 ${compact ? 'min-h-12 w-full flex-row items-center gap-2 rounded-lg px-2 py-1.5' : 'items-center gap-3 rounded-[1rem] p-3.5'} border bg-card ${surfaceOf(stat, first)}`
   return stat.onClick ? (
     <button
       type="button"
