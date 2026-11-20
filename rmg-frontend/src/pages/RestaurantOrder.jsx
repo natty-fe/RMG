@@ -12,7 +12,7 @@ import { useLang, formatETB } from '../lib/i18n'
 import { formatDateTime } from '../lib/dates'
 import { useCart, CartProvider, moveCart } from '../lib/cart'
 import { useDialog } from '../lib/useDialog'
-import { VisitExpired, TableCode, TableConfirm, TableRating, GuestLanguageHint } from './TableWelcome'
+import { VisitExpired, TableCode, TableConfirm, TableRating } from './TableWelcome'
 import ReportDialog from '../components/ReportDialog'
 import { WhereToFind } from '../components/Maps'
 import { demoDirectory, guestReport } from '../lib/platform'
@@ -1972,15 +1972,12 @@ function RestaurantPage({ scope, onTableAccessState }) {
           {/* On a phone at a table the bar is full, and the banner below shows whose place this is */}
           <span className={isTable ? 'max-sm:hidden' : ''}><Logo to={isTable ? null : '/'} compact /></span>
           <span className="hidden h-9 w-px bg-border sm:block" />
-          {/* On a phone at a table the banner below already names the restaurant, so the waiter gets this space */}
-          <div className="min-w-0 flex-1"><h1 className="truncate text-sm font-bold sm:text-xl">{pick(restaurant.name)}</h1><p className="hidden truncate text-sm text-muted-foreground sm:block">{pick(restaurant.cuisine)}</p></div>
-          {isTable && <span className="hidden items-center gap-2 rounded-xl bg-primary/10 px-3 py-2 text-sm font-bold text-primary sm:inline-flex"><Utensils size={16} />{t('menu_table')} {tableLabel}</span>}
+          <div className="min-w-0 flex-1"><h1 className="truncate text-sm font-bold sm:text-xl">{isTable ? `${t('menu_table')} ${tableLabel}` : pick(restaurant.name)}</h1>{!isTable && <p className="hidden truncate text-sm text-muted-foreground sm:block">{pick(restaurant.cuisine)}</p>}</div>
           {isTable && access.state !== 'ok' && access.state !== 'rate' && <Button size="sm" className="shrink-0" onClick={access.confirmTable}>{t('header_seated')}</Button>}
           <div className="ml-auto flex shrink-0 items-center gap-2 max-sm:gap-1"><UpdatesBell restaurantId={restaurant.id} onOpenDish={isTable ? openItem : setAboutItem} /><GuestThemeToggle dark={darkTheme} onToggle={toggleTheme} /><LangToggle compact /><GuestAccountMenu back={isTable ? `${location.pathname}${location.search}` : null} /></div>
         </div>
+        {isTable && access.state === 'ok' && access.partyCode && <PartyCodeBanner code={access.partyCode} inHeader onJoinParty={access.hasActiveVisit ? joinParty : undefined} onOpenJoinPage={() => setJoiningFriend(true)} />}
       </header>
-      {isTable && access.state === 'ok' && <GuestLanguageHint />}
-      {isTable && access.state === 'ok' && access.partyCode && <PartyCodeBanner code={access.partyCode} onJoinParty={access.hasActiveVisit ? joinParty : undefined} onOpenJoinPage={() => setJoiningFriend(true)} className="mt-1" />}
       {tableVisitEnded && <p role="status" className="mx-auto mt-4 w-[calc(100%-2rem)] max-w-3xl rounded-xl bg-success-soft p-3 text-sm font-semibold text-success">{t('visit_ended_stay_message')}</p>}
       <header className="hidden relative overflow-hidden text-white">
         <img src={restaurant.cover ?? photo(photoOf(restaurant.id), 1400)} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" />
