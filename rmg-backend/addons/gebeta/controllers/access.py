@@ -15,6 +15,26 @@ from .service import _hit, _need, _table
 
 class GebetaAccess(http.Controller):
     # --- Guests ----------------------------------------------------------------------------------
+    @http.route('/gebeta/table/status', type='json', auth='public', methods=['POST'], csrf=False)
+    @public_input
+    def table_status(self, branch, table, secret=None):
+        """Tell a freshly scanned guest whether another party is already at this table."""
+        ip = client_ip()
+        _hit(f'join:{ip}', 120, 600)
+        config = _branch(branch)
+        t = _table(config, table, staff=False)
+        if not same(t.gebeta_secret, secret):
+            raise AccessError(_('This QR code is not valid. Ask your waiter.'))
+        parties = request.env['gebeta.party'].sudo().search([
+            ('table_id', '=', t.id), ('state', 'in', ('active', 'closing')),
+        ])
+        has_active_visit = t.gebeta_status not in ('cleaning', 'out') and any(
+            t.gebeta_visit_visible(party.token) for party in parties
+        )
+        if not has_active_visit and t.gebeta_visit and t.gebeta_status not in ('cleaning', 'out'):
+            has_active_visit = t.gebeta_visit_visible(t.gebeta_visit)
+        return {'hasActiveVisit': bool(has_active_visit)}
+
     @http.route('/gebeta/table/join', type='json', auth='public', methods=['POST'], csrf=False)
     @public_input
     def join(self, branch, table, secret=None, visit=None, code=None, device_key=None, separate=False):

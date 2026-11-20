@@ -607,6 +607,7 @@ export const joinTable = (branch, table, code, separate = false) => {
   const v = visitFor(branch, table)
   return call('/gebeta/table/join', { branch, table, secret: v?.secret ?? '', visit: v?.visit ?? null, code: code ?? null, device_key: partyDeviceKey(), separate })
 }
+export const checkTableStatus = (branch, table, secret) => call('/gebeta/table/status', { branch, table, secret: secret ?? visitFor(branch, table)?.secret ?? '' })
 
 export const setTableShared = (table, shared) => call('/gebeta/table/shared', { table, shared })
 

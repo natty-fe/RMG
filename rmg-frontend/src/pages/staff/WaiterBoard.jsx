@@ -105,7 +105,20 @@ export function OrderCards({ tables, info, orders, areaLabel, mine, onOpen, canO
         const latest = tableOrders.at(-1)
         return (
           <li key={x.id}>
-            <article className="flex h-full min-h-28 flex-col gap-1 rounded-xl bg-white p-2.5 sm:min-h-32 sm:gap-1.5 sm:p-3">
+            <article
+              role="button"
+              tabIndex={0}
+              aria-label={`${t('menu_table')} ${x.name} · ${t('board_details')}`}
+              onClick={() => onOpen(x.id)}
+              onKeyDown={(event) => {
+                if (event.target !== event.currentTarget) return
+                if (event.key === 'Enter' || event.key === ' ') {
+                  event.preventDefault()
+                  onOpen(x.id)
+                }
+              }}
+              className="flex h-full min-h-28 cursor-pointer flex-col gap-1 rounded-xl bg-white p-2.5 transition-shadow hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary sm:min-h-32 sm:gap-1.5 sm:p-3"
+            >
               <div className="flex items-start justify-between gap-3">
                 <p className="min-w-0">
                   <span className="font-semibold text-sm text-foreground">
@@ -140,9 +153,9 @@ export function OrderCards({ tables, info, orders, areaLabel, mine, onOpen, canO
               </p>}
               <div className="mt-auto flex items-end justify-between gap-2 pt-1">
                 <span className="tabular text-base font-semibold text-foreground">{formatETB(amount, lang)}</span>
-                <button onClick={() => onOpen(x.id)} className="text-link-forest inline-flex min-h-9 cursor-pointer items-center gap-0.5 rounded-lg px-1 text-xs font-medium">
+                <span className="text-link-forest inline-flex min-h-9 items-center gap-0.5 rounded-lg px-1 text-xs font-medium">
                   {t('board_details')} <ChevronRight size={14} aria-hidden="true" />
-                </button>
+                </span>
               </div>
             </article>
           </li>

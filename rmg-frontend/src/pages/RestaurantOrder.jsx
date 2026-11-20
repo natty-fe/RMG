@@ -16,7 +16,7 @@ import { VisitExpired, TableCode, TableConfirm, TableRating, GuestLanguageHint }
 import ReportDialog from '../components/ReportDialog'
 import { WhereToFind } from '../components/Maps'
 import { demoDirectory, guestReport } from '../lib/platform'
-import { backendOn, forgetVisit, joinTable, rememberVisit, setGuestScope, visitFor } from '../lib/odoo'
+import { backendOn, checkTableStatus, forgetVisit, joinTable, rememberVisit, setGuestScope, visitFor } from '../lib/odoo'
 import Avatar from '../components/Avatar'
 import { staffName } from '../lib/session'
 import { useStore, billDue, billTax, confirmedPaid, pendingPaid, fromCents, toCents, myPayments } from '../lib/store'
@@ -1093,13 +1093,27 @@ function useTableAccess(branch, tableId) {
       ? 'ok'
       : !needed ? 'ok' : visitFor(branch, tableId)?.visit ? 'joining' : 'confirm'
     : 'ok')
+  const [hasActiveVisit, setHasActiveVisit] = useState(false)
   const [ratingOpen, setRatingOpen] = useState(false)
   const [visitToken, setVisitToken] = useState(() => tableId ? visitFor(branch, tableId)?.visit ?? null : null)
   const [partyCode, setPartyCode] = useState(() => tableId ? visitFor(branch, tableId)?.code ?? null : null)
   const [partyLabel, setPartyLabel] = useState(() => tableId ? visitFor(branch, tableId)?.partyLabel ?? null : null)
   const [pendingJoin, setPendingJoin] = useState(null)
+  const qrSecret = params.get('k')
+
+  useEffect(() => {
+    if (!needed || state !== 'confirm') return undefined
+    let current = true
+    checkTableStatus(branch, tableId, qrSecret).then((result) => {
+      if (current) setHasActiveVisit(result?.hasActiveVisit === true)
+    }).catch(() => {
+      if (current) setHasActiveVisit(false)
+    })
+    return () => { current = false }
+  }, [branch, needed, qrSecret, state, tableId])
 
   const join = async (typedCode = null, separate = false) => {
+    if (typedCode) setState('joining')
     const secret = params.get('k')
     if (secret) rememberVisit(branch, tableId, { secret })
     const previousVisit = visitFor(branch, tableId)?.visit ?? null
@@ -1107,6 +1121,7 @@ function useTableAccess(branch, tableId) {
       const answer = await joinTable(branch, tableId, typedCode, separate)
       if (answer.needCode) {
         if (!typedCode) setState('code')
+        else setState('confirm')
         return answer.wrong ? 'wrong' : 'code'
       }
       if (answer.sessionExpired) {
@@ -1169,6 +1184,8 @@ function useTableAccess(branch, tableId) {
       confirmTable()
       return code ? join(code) : true
     }
+    setHasActiveVisit(false)
+    setState('joining')
     return join(code, separate)
   }
   const ensureVisitForOrder = async () => {
@@ -1209,7 +1226,7 @@ function useTableAccess(branch, tableId) {
     }
     setRatingOpen(false)
   }
-  return { state, partyCode, partyLabel, visitToken, join, confirmTable, chooseTableParty, ensureVisitForOrder, finishRating, ratingOpen, retryJoin }
+  return { state, partyCode, partyLabel, visitToken, hasActiveVisit, join, confirmTable, chooseTableParty, ensureVisitForOrder, finishRating, ratingOpen, retryJoin }
 }
 
 function Waiting({ title, sub, onRetry }) {
@@ -1801,9 +1818,13 @@ function RestaurantPage({ scope, onTableAccessState }) {
     )
   }
 
+  if (isTable && access.state === 'confirm' && joiningFriend) {
+    return <JoinFriendTablePage darkTheme={darkTheme} onBack={() => setJoiningFriend(false)} onJoin={async (code) => { const result = await joinParty(code); if (result === true) setJoiningFriend(false); return result }} t={t} />
+  }
+
   if (isTable && access.state === 'confirm') {
     const label = tables.find((x) => x.id === tableId)?.name ?? tableId.replace(/^t/i, '')
-    return <TableConfirm tableLabel={label} restaurantTo={`/restaurants/${restaurantId}`} onContinue={access.chooseTableParty} />
+    return <TableConfirm tableLabel={label} restaurantTo={`/restaurants/${restaurantId}`} onContinue={access.chooseTableParty} showJoinFriends={access.hasActiveVisit} onJoinFriends={() => setJoiningFriend(true)} />
   }
 
   // Only the restaurant that is live online takes orders; the others are listed but not yet ordering,
@@ -1854,7 +1875,7 @@ function RestaurantPage({ scope, onTableAccessState }) {
         lines: order.lines.filter((line) => categoryForOrderLine(line) === category.id),
       })).filter((order) => order.lines.length),
     })).filter((category) => category.orders.length)
-    return <GuestTableSubpage title={t('my_orders')} restaurant={restaurant} tableLabel={tableLabel} backTo={`${tablePath}${location.search}`} darkTheme={darkTheme} onToggleTheme={toggleTheme} partyCode={access.partyCode} partyCodeInHeader={false} onJoinParty={joinParty} visitEnded={tableVisitEnded} ratingOpen={access.ratingOpen} onFinishRating={access.finishRating}>
+    return <GuestTableSubpage title={t('my_orders')} restaurant={restaurant} tableLabel={tableLabel} backTo={`${tablePath}${location.search}`} darkTheme={darkTheme} onToggleTheme={toggleTheme} partyCode={access.partyCode} partyCodeInHeader={false} onJoinParty={access.hasActiveVisit ? joinParty : undefined} visitEnded={tableVisitEnded} ratingOpen={access.ratingOpen} onFinishRating={access.finishRating}>
       <div className="guest-order-scope mb-4 grid grid-cols-2 gap-2" role="group" aria-label={t('guest_orders_scope')}>
         {[
           { id: 'mine', label: t('guest_my_orders'), Icon: UserRound },
@@ -1911,7 +1932,7 @@ function RestaurantPage({ scope, onTableAccessState }) {
     </GuestTableSubpage>
   }
   if (isTable && view === 'waiter') {
-    return <GuestTableSubpage title={t('waiter_profile')} restaurant={restaurant} tableLabel={tableLabel} backTo={`${tablePath}${location.search}`} darkTheme={darkTheme} onToggleTheme={toggleTheme} partyCode={access.partyCode} onJoinParty={joinParty} visitEnded={tableVisitEnded} ratingOpen={access.ratingOpen} onFinishRating={access.finishRating}>
+    return <GuestTableSubpage title={t('waiter_profile')} restaurant={restaurant} tableLabel={tableLabel} backTo={`${tablePath}${location.search}`} darkTheme={darkTheme} onToggleTheme={toggleTheme} partyCode={access.partyCode} onJoinParty={access.hasActiveVisit ? joinParty : undefined} visitEnded={tableVisitEnded} ratingOpen={access.ratingOpen} onFinishRating={access.finishRating}>
       <section className="rounded-2xl border border-border bg-white p-6 text-center">
         {tableWaiter && staffName(tableWaiter) ? <>
           <Avatar staffId={tableWaiter} name={staffName(tableWaiter)} size={96} className="mx-auto block" />
@@ -1925,7 +1946,7 @@ function RestaurantPage({ scope, onTableAccessState }) {
     </GuestTableSubpage>
   }
   if (isTable && view === 'call-waiter') {
-    return <GuestTableSubpage title={t('welcome_call')} restaurant={restaurant} tableLabel={tableLabel} backTo={`${tablePath}${location.search}`} darkTheme={darkTheme} onToggleTheme={toggleTheme} partyCode={access.partyCode} onJoinParty={joinParty} visitEnded={tableVisitEnded} ratingOpen={access.ratingOpen} onFinishRating={access.finishRating}>
+    return <GuestTableSubpage title={t('welcome_call')} restaurant={restaurant} tableLabel={tableLabel} backTo={`${tablePath}${location.search}`} darkTheme={darkTheme} onToggleTheme={toggleTheme} partyCode={access.partyCode} onJoinParty={access.hasActiveVisit ? joinParty : undefined} visitEnded={tableVisitEnded} ratingOpen={access.ratingOpen} onFinishRating={access.finishRating}>
       <div className="rounded-2xl border border-border bg-white p-5 text-center">
         <span className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-primary/10 text-primary"><ConciergeBell size={26} /></span>
         {tableWaiter && staffName(tableWaiter) && <p className="mt-3 text-muted-foreground">{t('your_waiter')}: <b className="text-foreground">{staffName(tableWaiter)}</b></p>}
@@ -1959,7 +1980,7 @@ function RestaurantPage({ scope, onTableAccessState }) {
         </div>
       </header>
       {isTable && access.state === 'ok' && <GuestLanguageHint />}
-      {isTable && access.state === 'ok' && access.partyCode && <PartyCodeBanner code={access.partyCode} onJoinParty={joinParty} onOpenJoinPage={() => setJoiningFriend(true)} className="mt-1" />}
+      {isTable && access.state === 'ok' && access.partyCode && <PartyCodeBanner code={access.partyCode} onJoinParty={access.hasActiveVisit ? joinParty : undefined} onOpenJoinPage={() => setJoiningFriend(true)} className="mt-1" />}
       {tableVisitEnded && <p role="status" className="mx-auto mt-4 w-[calc(100%-2rem)] max-w-3xl rounded-xl bg-success-soft p-3 text-sm font-semibold text-success">{t('visit_ended_stay_message')}</p>}
       <header className="hidden relative overflow-hidden text-white">
         <img src={restaurant.cover ?? photo(photoOf(restaurant.id), 1400)} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" />

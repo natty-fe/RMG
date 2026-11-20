@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowLeft, ArrowRight, Star, ConciergeBell, MapPin, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Star, ConciergeBell, MapPin, UsersRound, X } from 'lucide-react'
 import { Button, LangToggle } from '../components/ui'
 import GuestAccountMenu from '../components/GuestAccountMenu'
 import GuestThemeToggle, { useGuestTheme } from '../components/GuestThemeToggle'
@@ -99,7 +99,7 @@ export function TableCode({ tableLabel, onJoin }) {
 }
 
 // A QR scan starts a table visit only after the guest confirms they are seated here.
-export function TableConfirm({ tableLabel, restaurantTo, onContinue }) {
+export function TableConfirm({ tableLabel, restaurantTo, onContinue, showJoinFriends = false, onJoinFriends }) {
   const { t } = useLang()
   const [submitting, setSubmitting] = useState(false)
   return (
@@ -115,6 +115,9 @@ export function TableConfirm({ tableLabel, restaurantTo, onContinue }) {
           <span>{t('confirm_start_order')}</span>
           <ArrowRight size={18} aria-hidden="true" />
         </Button>
+        {showJoinFriends && <Button variant="secondary" className="mt-3 w-full" onClick={onJoinFriends}>
+          <UsersRound size={18} aria-hidden="true" />{t('party_join_toggle')}
+        </Button>}
         <p className="mt-3 text-sm text-muted-foreground">{t('table_confirm_order_later')}</p>
         <Link to={restaurantTo} className="text-link-forest mt-4 inline-flex min-h-10 items-center text-sm font-semibold underline underline-offset-4">{t('table_confirm_wrong')}</Link>
         <div className="mt-5 flex items-center justify-center gap-3 border-t border-border pt-4">
