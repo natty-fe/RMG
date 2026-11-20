@@ -81,7 +81,7 @@ export default function AiPage() {
             </motion.button>
           )}
         </AnimatePresence>
-        <div className="flex items-center gap-1">{actions}</div>
+        <div className="flex items-center gap-1">{typeof actions === 'function' ? actions() : actions}</div>
       </header>
 
       <div className={`grid min-h-0 flex-1 gap-4 ${empty ? '' : 'xl:grid-cols-[minmax(0,1fr)_20rem]'}`}>

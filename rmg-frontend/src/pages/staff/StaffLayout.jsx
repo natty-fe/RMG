@@ -684,10 +684,11 @@ function BoardSidebar({ session, onSignOut }) {
 function BoardLayout({ session, onSignOut }) {
   const { t } = useLang()
   const [darkTheme] = useStaffTheme()
-  const actions = (
+  const actions = (actionSlot) => (
     <>
       <AlertsBell session={session} />
       <LangToggle />
+      {actionSlot}
       <Link to="/staff/profile" aria-label={t('set_personal_profile')} className="hidden h-11 w-11 place-items-center rounded-xl text-foreground hover:bg-muted lg:grid">
         <SettingsIcon size={20} strokeWidth={1.8} aria-hidden="true" />
       </Link>

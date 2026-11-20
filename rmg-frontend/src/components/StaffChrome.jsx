@@ -9,9 +9,9 @@ export const HeaderActions = createContext(null)
 
 // Top of every staff page: a white title bar, then the page's numbers as one strip whose first
 // figure stands out. A stat's `tone` colours its number; one with onClick filters the page.
-export function PageHeader({ title, stats = [], children, sticky = true, childrenAlign = 'end' }) {
+export function PageHeader({ title, stats = [], children, actionSlot, sticky = true, childrenAlign = 'end' }) {
   const actions = useContext(HeaderActions)
-  return <BoardHeader title={title} stats={stats} actions={actions} sticky={sticky} childrenAlign={childrenAlign}>{children}</BoardHeader>
+  return <BoardHeader title={title} stats={stats} actions={actions} actionSlot={actionSlot} sticky={sticky} childrenAlign={childrenAlign}>{children}</BoardHeader>
 }
 
 // A stat's round icon takes its colour from the stat's tone (a text-colour class) or its alert flag
@@ -64,7 +64,7 @@ function StatCard({ stat, first }) {
   )
 }
 
-function BoardHeader({ title, stats, actions, children, sticky, childrenAlign }) {
+function BoardHeader({ title, stats, actions, actionSlot, children, sticky, childrenAlign }) {
   const cols = { 1: 'lg:grid-cols-1', 2: 'lg:grid-cols-2', 3: 'lg:grid-cols-3', 4: 'lg:grid-cols-4', 5: 'lg:grid-cols-5', 6: 'lg:grid-cols-6' }[stats.length] ?? 'lg:grid-cols-4 2xl:grid-cols-7'
   const compactStats = stats.length > 0 && stats.every((stat) => stat.compact)
   const denseStats = compactStats || stats.length >= 7
@@ -81,7 +81,7 @@ function BoardHeader({ title, stats, actions, children, sticky, childrenAlign })
         </div>
         {/* The page's own buttons: beside the title, or on their own row on phones */}
         {children && <div className={`order-last flex w-full flex-wrap gap-2 sm:order-none sm:w-auto ${childrenAlign === 'start' ? 'justify-start' : 'justify-end'}`}>{children}</div>}
-        <div className="flex shrink-0 items-center gap-1">{actions}</div>
+        <div className="flex shrink-0 items-center gap-1">{typeof actions === 'function' ? actions(actionSlot) : <>{actions}{actionSlot}</>}</div>
       </div>
       {stats.length > 0 && (
         <div className={`mb-4 ${statsLayout}`}>

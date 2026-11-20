@@ -471,6 +471,7 @@ export default function Cashier({ tableIds = null, embedded = false, onPayForTab
   const { bills: allBills, tables, addPayment, confirmPayment } = useStore()
   const [params] = useSearchParams()
   const [choosingTable, setChoosingTable] = useState(false)
+  const [embeddedBillTab, setEmbeddedBillTab] = useState('awaiting')
   const mine = allBills.filter((b) => !tableIds || tableIds.includes(b.tableId))
   const bills = mine.filter((b) => !b.closed)
   const [selectedId, setSelectedId] = useState(() => params.get('bill') ?? null)
@@ -549,10 +550,15 @@ export default function Cashier({ tableIds = null, embedded = false, onPayForTab
             <div><h2 className="font-bold">{t('waiter_pay_table_title')}</h2><p className="text-sm text-muted-foreground">{t('waiter_pay_table_desc')}</p></div>
             <Button className="justify-self-end" onClick={() => setChoosingTable(true)} disabled={!payableTables.length}><Receipt size={17} />{t('waiter_pay_table_action')}</Button>
           </div>
-          <div className="grid min-w-0 grid-cols-2 gap-2 sm:gap-4">
-            <BillGroup title={t('waiter_confirmed_bills')} bills={confirmedBills} selectedId={selectedEmbedded?.id} onSelect={setSelectedId} t={t} lang={lang} empty={t('waiter_no_confirmed_bills')} />
-            <BillGroup title={t('waiter_awaiting_bills')} bills={awaitingBills} selectedId={selectedEmbedded?.id} onSelect={setSelectedId} t={t} lang={lang} empty={t('c_no_awaiting')} waiting />
+          <div role="tablist" aria-label={t('c_title')} className="flex gap-1 rounded-xl border border-border bg-white p-1">
+            {[
+              ['awaiting', t('waiter_awaiting_bills')],
+              ['confirmed', t('waiter_confirmed_bills')],
+            ].map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={embeddedBillTab === id} onClick={() => setEmbeddedBillTab(id)} className={`min-h-11 flex-1 rounded-lg px-2 text-sm font-semibold transition-colors ${embeddedBillTab === id ? 'bg-primary text-white shadow-sm' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}`}>{label}</button>)}
           </div>
+          {embeddedBillTab === 'awaiting'
+            ? <BillGroup title={t('waiter_awaiting_bills')} bills={awaitingBills} selectedId={selectedEmbedded?.id} onSelect={setSelectedId} t={t} lang={lang} empty={t('c_no_awaiting')} waiting />
+            : <BillGroup title={t('waiter_confirmed_bills')} bills={confirmedBills} selectedId={selectedEmbedded?.id} onSelect={setSelectedId} t={t} lang={lang} empty={t('waiter_no_confirmed_bills')} />}
           <AnimatePresence>
             {selectedEmbedded && <motion.div key={selectedEmbedded.id} className="fixed inset-0 z-[80] grid place-items-center overflow-y-auto bg-black/55 p-3 sm:p-6" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onMouseDown={(event) => event.target === event.currentTarget && setSelectedId(null)}>
               <motion.section role="dialog" aria-modal="true" aria-label={`${t('waiter_see_details')}: ${selectedEmbedded.label}`} className="flex max-h-[86vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-border bg-background shadow-2xl" initial={{ y: 16, scale: 0.99 }} animate={{ y: 0, scale: 1 }} exit={{ y: 12, scale: 0.99 }}>
