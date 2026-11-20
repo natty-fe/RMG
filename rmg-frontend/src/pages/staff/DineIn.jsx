@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
-import { ClipboardList, ChefHat, BellRing, ConciergeBell, Users, X, Send, Plus, PlusCircle, Minus, CircleCheck, Receipt, Sparkles, UserCog, Check, Smartphone, AlertTriangle, LayoutGrid, Search, Map as MapIcon, List, Layers, Move, MoveRight, Ban, Unlink, Undo2, MoreHorizontal } from 'lucide-react'
+import { ClipboardList, ChefHat, BellRing, ConciergeBell, Users, X, Send, Plus, PlusCircle, Minus, CircleCheck, Receipt, Sparkles, UserCog, Check, Smartphone, AlertTriangle, LayoutGrid, Search, Map as MapIcon, List, Layers, Move, MoveRight, Ban, Unlink, Undo2, MoreHorizontal, ChevronDown } from 'lucide-react'
 import { Button, StatusBadge } from '../../components/ui'
 import { useLang, formatETB } from '../../lib/i18n'
 import { useStore, billDue, confirmedPaid, fromCents, areaName } from '../../lib/store'
@@ -299,37 +299,41 @@ function TablePanel({ table, startAdding = false, onClose, onPay, onMove }) {
       </div>
 
       {canManageVisit && (
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3 sm:px-5">
-          <div className="min-w-0">
-            <p className="text-sm font-bold">Shared table</p>
-            <p className="text-xs text-muted-foreground">Separate guest groups get private orders and bills.</p>
+        <details className="border-b border-border px-4 py-2.5 sm:px-5">
+          <summary className="group flex min-h-10 cursor-pointer list-none items-center justify-between gap-3 rounded-xl px-1 text-sm font-bold marker:hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+            <span>Table sharing</span>
+            <span className="flex items-center gap-2"><span className={`rounded-full px-2.5 py-1 text-xs font-bold ${table.shared ? 'bg-primary/10 text-primary' : 'bg-muted text-muted-foreground'}`}>{table.shared ? 'Shared' : 'Private'}</span><ChevronDown size={16} className="text-muted-foreground transition-transform group-open:rotate-180" aria-hidden="true" /></span>
+          </summary>
+          <div className="space-y-3 pb-2 pt-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="min-w-0 flex-1 text-xs text-muted-foreground">Separate groups get their own orders and bills.</p>
+              <Button size="sm" variant={table.shared ? 'dark' : 'secondary'} disabled={sharedBusy} onClick={() => { setSharedError(null); setPendingShared(!table.shared) }}>
+                {table.shared ? 'Turn off sharing' : 'Share table'}
+              </Button>
+            </div>
+            {sharedError && <p role="alert" className="text-xs font-semibold text-red-700">{sharedError}</p>}
+            {table.shared && partyLabels.length > 1 && (
+              <div className="space-y-2 border-t border-border pt-3">
+                <p className="text-sm font-bold">Combine two guest bills</p>
+                <div className="grid grid-cols-2 gap-2">
+                  <select aria-label="Party to merge" className="min-h-10 min-w-0 rounded-lg border border-border bg-background px-2 text-sm" value={partySource} onChange={(event) => setPartySource(event.target.value)}>
+                    <option value="">First seat</option>{partyLabels.map((label) => <option key={label} value={label}>{label}</option>)}
+                  </select>
+                  <select aria-label="Merge into party" className="min-h-10 min-w-0 rounded-lg border border-border bg-background px-2 text-sm" value={partyTarget} onChange={(event) => setPartyTarget(event.target.value)}>
+                    <option value="">Second seat</option>{partyLabels.filter((label) => label !== partySource).map((label) => <option key={label} value={label}>{label}</option>)}
+                  </select>
+                </div>
+                <Button size="sm" variant="secondary" disabled={!partySource || !partyTarget || partyMergeBusy} onClick={async () => {
+                  if (!window.confirm(`Combine ${partySource} into ${partyTarget} at Table ${table.name}? Their orders and bill will be combined.`)) return
+                  setPartyMergeBusy(true); setPartyMergeError(null)
+                  try { const result = await mergeParties(table.id, partySource, partyTarget); if (result?.error) setPartyMergeError(result.error); else { setPartySource(''); setPartyTarget('') } }
+                  finally { setPartyMergeBusy(false) }
+                }}>{partyMergeBusy ? 'Combining…' : 'Combine seats'}</Button>
+                {partyMergeError && <p role="alert" className="text-sm font-semibold text-danger">{partyMergeError}</p>}
+              </div>
+            )}
           </div>
-          <Button size="sm" variant={table.shared ? 'dark' : 'secondary'} disabled={sharedBusy} onClick={() => { setSharedError(null); setPendingShared(!table.shared) }}>
-            {table.shared ? 'Shared · on' : 'Mark shared'}
-          </Button>
-          {sharedError && <p role="alert" className="basis-full text-xs font-semibold text-red-700">{sharedError}</p>}
-        </div>
-      )}
-
-      {canManageVisit && table.shared && hasPartyChoices && (
-        <div className="space-y-2 border-b border-border px-4 py-3 sm:px-5">
-          <p className="text-sm font-bold">Merge guest parties</p>
-          <div className="grid grid-cols-2 gap-2">
-            <select aria-label="Party to merge" className="min-h-10 rounded-lg border border-border bg-background px-2" value={partySource} onChange={(event) => setPartySource(event.target.value)}>
-              <option value="">From party</option>{partyLabels.map((label) => <option key={label} value={label}>Table {table.name} · {label}</option>)}
-            </select>
-            <select aria-label="Merge into party" className="min-h-10 rounded-lg border border-border bg-background px-2" value={partyTarget} onChange={(event) => setPartyTarget(event.target.value)}>
-              <option value="">Into party</option>{partyLabels.filter((label) => label !== partySource).map((label) => <option key={label} value={label}>Table {table.name} · {label}</option>)}
-            </select>
-          </div>
-          <Button size="sm" variant="secondary" disabled={!partySource || !partyTarget || partyMergeBusy} onClick={async () => {
-            if (!window.confirm(`Merge Table ${table.name}-${partySource} into Table ${table.name}-${partyTarget}? Their orders and bill will become one party.`)) return
-            setPartyMergeBusy(true); setPartyMergeError(null)
-            try { const result = await mergeParties(table.id, partySource, partyTarget); if (result?.error) setPartyMergeError(result.error); else { setPartySource(''); setPartyTarget('') } }
-            finally { setPartyMergeBusy(false) }
-          }}>Merge parties</Button>
-          {partyMergeError && <p role="alert" className="text-sm font-semibold text-danger">{partyMergeError}</p>}
-        </div>
+        </details>
       )}
 
       <div role="tablist" aria-label={`${t('menu_table')} ${table.name}`} className="flex gap-1 border-b border-border px-4 pt-2 sm:px-5">
