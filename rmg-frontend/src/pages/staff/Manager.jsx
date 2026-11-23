@@ -10,6 +10,7 @@ import { backendOn, call, managerCashierClosings } from '../../lib/odoo'
 import { dateFromISO, dateToISO, formatDate, formatDateTime } from '../../lib/dates'
 import CalendarDatePicker from '../../components/CalendarDatePicker'
 import { FiscalReceiptModal } from './TaxReceipts'
+import { Skeleton } from '../../components/ui'
 
 // Brand colours only: green for the main series, gold for the second
 const GREEN = '#173f35'
@@ -260,7 +261,9 @@ function CashierClosingReport({ money }) {
       {error ? (
         <p role="alert" className="mt-3 rounded-lg bg-danger-soft p-3 text-sm font-medium text-danger">{error}</p>
       ) : !report ? (
-        <p role="status" className="mt-3 text-sm text-muted-foreground">{t('tax_loading')}</p>
+        <div role="status" aria-label={t('tax_loading')} className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {[0, 1, 2, 3, 4, 5, 6, 7].map((item) => <div key={item} className="rounded-lg bg-muted/50 p-3"><Skeleton className="h-3 w-2/3" /><Skeleton className="mt-2 h-5 w-4/5" /></div>)}
+        </div>
       ) : report.closings?.length ? (
         <>
           <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -640,7 +643,12 @@ export default function Manager({ home = false, extra = null }) {
           </div>
         </>
       )}
-      {!home && !r && !error && <p className="text-sm text-muted-foreground">{t('tax_loading')}</p>}
+      {!home && !r && !error && (
+        <div role="status" aria-label={t('tax_loading')} className="space-y-4">
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{[0, 1, 2, 3].map((item) => <div key={item} className="rounded-2xl border border-border bg-card p-4"><Skeleton className="h-4 w-2/3" /><Skeleton className="mt-4 h-8 w-1/2" /><Skeleton className="mt-3 h-3 w-4/5" /></div>)}</div>
+          <div className="grid gap-4 lg:grid-cols-2">{[0, 1].map((item) => <div key={item} className="rounded-2xl border border-border bg-card p-5"><Skeleton className="h-5 w-1/3" /><Skeleton className="mt-5 h-48 w-full" /></div>)}</div>
+        </div>
+      )}
 
       {!home && r && (
         <>

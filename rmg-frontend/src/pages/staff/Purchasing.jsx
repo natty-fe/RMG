@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Truck, PackagePlus, Plus, Check, X, Ban, Users, ShoppingCart, ClipboardList, AlertTriangle, Pencil } from 'lucide-react'
-import { Button } from '../../components/ui'
+import { Button, Skeleton } from '../../components/ui'
 import { useLang, formatETB } from '../../lib/i18n'
 import { useStore } from '../../lib/store'
 import { getSession } from '../../lib/session'
@@ -206,7 +206,7 @@ export function PurchasingPanel() {
           <AlertTriangle size={15} aria-hidden="true" /> {error}
         </p>
       )}
-      {!data && !error && <p className="mt-3 text-sm text-muted-foreground">{t('tax_loading')}</p>}
+      {!data && !error && <div role="status" aria-label={t('tax_loading')} className="mt-4 space-y-3">{[0, 1, 2].map((item) => <div key={item} className="rounded-xl border border-border p-3"><Skeleton className="h-4 w-1/3" /><Skeleton className="mt-3 h-3 w-full" /><Skeleton className="mt-2 h-3 w-4/5" /></div>)}</div>}
 
       {data && tab === 'suggest' && (
         <ul className="mt-3 space-y-3">

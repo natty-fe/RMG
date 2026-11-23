@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import QRCode from 'qrcode'
 import { Receipt, RefreshCw, Printer, X, AlertTriangle, CircleCheck, Clock, FlaskConical, FileX, Ban } from 'lucide-react'
-import { Button } from '../../components/ui'
+import { Button, Skeleton } from '../../components/ui'
 import { useLang, formatETB } from '../../lib/i18n'
 import { useStore, billTax } from '../../lib/store'
 import { formatDateTime } from '../../lib/dates'
@@ -247,7 +247,9 @@ export function TaxSettingsCard() {
   }, [])
 
   if (!backendOn) return <p className="clay p-4 text-sm text-muted-foreground">{t('tax_demo')}</p>
-  if (!form) return <p className="clay p-4 text-sm text-muted-foreground">{state.error || t('tax_loading')}</p>
+  if (!form) return state.error
+    ? <p role="alert" className="clay p-4 text-sm text-danger">{state.error}</p>
+    : <div role="status" aria-label={t('tax_loading')} className="clay space-y-4 p-4 sm:p-5"><Skeleton className="h-5 w-1/3" /><div className="grid gap-3 sm:grid-cols-2">{[0, 1, 2, 3].map((item) => <div key={item}><Skeleton className="mb-2 h-3 w-1/2" /><Skeleton className="h-11 w-full rounded-xl" /></div>)}</div><Skeleton className="h-11 w-32 rounded-xl" /></div>
 
   const save = async (e) => {
     e.preventDefault()

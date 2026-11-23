@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Lock, Unlock, AlertTriangle, Printer, X, History, CircleCheck, Banknote } from 'lucide-react'
-import { Button } from '../../components/ui'
+import { Button, Skeleton } from '../../components/ui'
 import { formatDateTime } from '../../lib/dates'
 import { useLang, formatETB } from '../../lib/i18n'
 import { backendOn, getShift, openShift, closeShift, shiftHistory, recordShiftCashMovement } from '../../lib/odoo'
@@ -207,7 +207,7 @@ export function ShiftPanel() {
             <input type="date" value={historyDay} onChange={(event) => showHistoryDay(event.target.value)} className="clay-inset mt-1 h-11 w-full rounded-xl border-0 px-3 font-normal outline-none focus:ring-4 focus:ring-primary/15" />
           </label>
           {historyDay && <Button size="sm" variant="ghost" onClick={clearHistoryDay}>{t('sh_show_recent')}</Button>}
-          {historyLoading && <p className="text-sm text-muted-foreground">{t('tax_loading')}</p>}
+          {historyLoading && <div role="status" aria-label={t('tax_loading')} className="space-y-2">{[0, 1, 2].map((item) => <Skeleton key={item} className="h-12 w-full" />)}</div>}
           {!historyLoading && historyDay && history.length === 0 && <p className="rounded-lg bg-muted/60 p-3 text-sm text-muted-foreground">{t('sh_no_data_day')}</p>}
           {!historyLoading && historyDay && history.map((h) => h.state === 'open' ? (
             <div key={h.id} className="space-y-2 rounded-lg bg-muted/50 p-3">
@@ -224,7 +224,7 @@ export function ShiftPanel() {
         </div>
       )}
 
-      {!data && !error && <p className="mt-2 text-sm text-muted-foreground">{t('tax_loading')}</p>}
+      {!data && !error && <div role="status" aria-label={t('tax_loading')} className="mt-4 space-y-3"><Skeleton className="h-4 w-2/3" /><Skeleton className="h-12 w-full" /><Skeleton className="h-12 w-36 rounded-xl" /></div>}
 
       {historyDay ? null : data && (!shift || !shift.openingSet) && (
         <div className="mt-3 space-y-3">

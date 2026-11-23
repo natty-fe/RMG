@@ -4,7 +4,7 @@ import { motion, AnimatePresence, useMotionValue, useTransform } from 'framer-mo
 import { MessageSquareWarning, ArrowLeft, ArrowRight, Plus, Minus, ShoppingBag, ClipboardList, X, CircleCheck, Clock, ChefHat, AlertTriangle, Utensils, Bell, BellRing, Receipt, Smartphone, Check, Copy, Trash2, Search, Info, KeyRound, MapPin, ConciergeBell, QrCode, UserRound, UsersRound, SlidersHorizontal, ChevronDown, Printer } from 'lucide-react'
 import GuestUpdates from '../components/GuestUpdates'
 import { UpdatesBell } from '../components/GuestHeaderMenus'
-import { LangToggle, Button, StatusBadge, Logo } from '../components/ui'
+import { LangToggle, Button, StatusBadge, Logo, Skeleton } from '../components/ui'
 import GuestAccountMenu from '../components/GuestAccountMenu'
 import PublicFooter from '../components/PublicFooter'
 import { customerSession } from '../lib/customer-account'
@@ -1231,6 +1231,22 @@ function useTableAccess(branch, tableId) {
 
 function Waiting({ title, sub, onRetry }) {
   const { t } = useLang()
+  if (!title) return (
+    <div className="guest min-h-dvh px-4 py-6" role="status" aria-label={t('loading')}>
+      <div className="mx-auto max-w-6xl">
+        <Skeleton className="h-16 rounded-2xl" />
+        <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {[0, 1, 2, 3, 4, 5].map((item) => <div key={item} className="overflow-hidden rounded-2xl border border-border bg-card p-3">
+            <Skeleton className="h-40 rounded-xl" />
+            <Skeleton className="mt-4 h-5 w-2/3" />
+            <Skeleton className="mt-3 h-4 w-full" />
+            <Skeleton className="mt-2 h-4 w-4/5" />
+            <Skeleton className="mt-4 h-11 w-32 rounded-xl" />
+          </div>)}
+        </div>
+      </div>
+    </div>
+  )
   return (
     <div className="guest grid min-h-dvh place-items-center px-4 text-center">
       <div className="max-w-sm" role="status">

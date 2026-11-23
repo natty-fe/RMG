@@ -98,6 +98,10 @@ export function Button({ as: Comp = 'button', variant = 'primary', size = 'md', 
   )
 }
 
+export function Skeleton({ className = '' }) {
+  return <div aria-hidden="true" className={`animate-pulse rounded-lg bg-muted ${className}`} />
+}
+
 const statusStyles = {
   pending: 'bg-warning-soft text-warning',
   accepted: 'bg-info-soft text-info',

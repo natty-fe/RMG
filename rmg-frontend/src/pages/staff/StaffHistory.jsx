@@ -7,6 +7,7 @@ import { formatDateTime } from '../../lib/dates'
 import { getSession } from '../../lib/session'
 import { useStore } from '../../lib/store'
 import { downloadPaymentReceipt, printPaymentReceipt } from '../../lib/paymentReceipt'
+import { Skeleton } from '../../components/ui'
 
 const ticketStatuses = {
   pending: 'status_pending', accepted: 'k_active', preparing: 'stat_cooking',
@@ -76,7 +77,7 @@ export default function StaffHistory() {
         {!backendOn ? (
           <p className="mt-5 rounded-xl bg-muted p-4 text-sm text-muted-foreground">{t('hist_backend_required')}</p>
         ) : loading ? (
-          <p className="mt-5 text-sm text-muted-foreground">{t('tax_loading')}</p>
+          <div role="status" aria-label={t('tax_loading')} className="mt-5 divide-y divide-border">{[0, 1, 2, 3].map((item) => <div key={item} className="flex items-center gap-3 py-4"><Skeleton className="h-10 w-10 shrink-0 rounded-full" /><div className="flex-1"><Skeleton className="h-4 w-1/3" /><Skeleton className="mt-2 h-3 w-2/3" /></div><Skeleton className="h-6 w-20" /></div>)}</div>
         ) : error ? (
           <p role="alert" className="mt-5 rounded-xl bg-danger-soft p-4 text-sm font-semibold text-primary">{error}</p>
         ) : entries.length === 0 && tips.length === 0 ? (

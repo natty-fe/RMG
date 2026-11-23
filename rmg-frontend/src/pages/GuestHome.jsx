@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { ArrowRight, Check, ChevronDown, Clock3, Menu, MousePointer2, QrCode, Search, ShoppingBag, Store, UtensilsCrossed } from 'lucide-react'
-import { Logo, LangToggle, Button } from '../components/ui'
+import { Logo, LangToggle, Button, Skeleton } from '../components/ui'
 import RestaurantMenu from '../components/RestaurantMenu'
 import GuestAccountMenu from '../components/GuestAccountMenu'
 import AdBanner from '../components/AdBanner'
@@ -222,7 +222,15 @@ export default function GuestHome() {
               </Link>
             </div>
             {backendOn && !branchesAt ? (
-              <p role="status" className="rounded-xl border border-border bg-white p-5 text-muted-foreground">{t('loading')}</p>
+              <div role="status" aria-label={t('loading')} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {[0, 1, 2].map((item) => <div key={item} className="overflow-hidden rounded-2xl border border-border bg-card p-3">
+                  <Skeleton className="h-40 rounded-xl" />
+                  <Skeleton className="mt-4 h-5 w-2/3" />
+                  <Skeleton className="mt-3 h-4 w-full" />
+                  <Skeleton className="mt-2 h-4 w-4/5" />
+                  <Skeleton className="mt-4 h-11 w-32 rounded-xl" />
+                </div>)}
+              </div>
             ) : list.length === 0 ? (
               <p className="rounded-xl border border-border bg-white p-5 text-muted-foreground">{t('home_empty')}</p>
             ) : (
