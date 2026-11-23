@@ -1438,8 +1438,12 @@ body {
 
 .guest-order.guest-dark .dish-info {
   background: transparent !important;
-  color: #fff;
+  color: #173f35;
   border: 0;
+}
+
+.guest-order .dish-info svg circle {
+  fill: rgb(255 255 255 / 88%);
 }
 
 .guest-order.guest-dark .dish-add:not(.is-added) {

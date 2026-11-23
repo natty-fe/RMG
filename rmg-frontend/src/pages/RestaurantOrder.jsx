@@ -1376,7 +1376,7 @@ const DishCard = memo(function DishCard({ item, index, out, canOrder, isTable, s
           <h3 className="line-clamp-1 text-sm font-bold sm:text-base">{pick(item.name)}</h3>
         </div>
       </button>
-      <button type="button" onClick={() => onAbout(item)} aria-label={`${t('menu_about_dish')} · ${pick(item.name)}`} title={t('menu_about_dish')} className="dish-info absolute right-3 top-3 grid h-10 w-10 cursor-pointer place-items-center text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.95)] transition-opacity hover:opacity-75">
+      <button type="button" onClick={() => onAbout(item)} aria-label={`${t('menu_about_dish')} · ${pick(item.name)}`} title={t('menu_about_dish')} className="dish-info absolute right-3 top-3 grid h-10 w-10 cursor-pointer place-items-center text-[#173f35] drop-shadow-sm transition-opacity hover:opacity-75">
         <Info size={17} aria-hidden="true" />
       </button>
       <div className="mt-auto px-3 pb-3 pt-2 sm:px-4 sm:pb-4 sm:pt-3">
