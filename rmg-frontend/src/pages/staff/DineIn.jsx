@@ -233,7 +233,6 @@ function TablePanel({ table, startAdding = false, onClose, onPay, onMove }) {
       setSending(false)
     }
   }
-  const tableTickets = tickets.filter((x) => x.tableId === table.id && !['completed', 'rejected', 'cancelled'].includes(x.status))
   const activeSeats = partyLabels.map((label) => ({
     label,
     orders: tickets.filter((ticket) => ticket.tableId === table.id && (ticket.partyLabel ?? 'Main party') === label && !['rejected', 'cancelled'].includes(ticket.status)),
@@ -241,7 +240,11 @@ function TablePanel({ table, startAdding = false, onClose, onPay, onMove }) {
     bill: tableBills.find((item) => (item.partyLabel ?? 'Main party') === label),
     code: table.parties?.find((party) => party.label === label)?.code ?? (label === 'Main party' ? table.code : null),
   }))
-  const selectedSeatInfo = activeSeats.find((seat) => seat.label === selectedSeat) ?? activeSeats[0] ?? null
+  const selectedSeatInfo = activeSeats.find((seat) => seat.label === selectedSeat) ?? null
+  const allTableTickets = tickets.filter((x) => x.tableId === table.id && !['completed', 'rejected', 'cancelled'].includes(x.status))
+  const tableTickets = activeSeats.length
+    ? selectedSeatInfo ? allTableTickets.filter((ticket) => (ticket.partyLabel ?? 'Main party') === selectedSeatInfo.label) : []
+    : allTableTickets
   const selectedPartyForOrder = partyLabels.includes(orderParty) ? orderParty : partyLabels.length === 1 ? partyLabels[0] : ''
   const needsOrderSeat = takesOrders && adding && tab === 'order' && hasPartyChoices && (!partyLabels.length || (partyLabels.length > 1 && !selectedPartyForOrder))
   const freeSeat = async (label) => {
@@ -260,7 +263,7 @@ function TablePanel({ table, startAdding = false, onClose, onPay, onMove }) {
   const cookingTickets = tableTickets.filter((x) => x.status !== 'ready')
   const due = bill ? billDue(bill) : 0
   const paid = bill ? confirmedPaid(bill) : 0
-  const hasCommittedOrder = Boolean(bill || tableTickets.length || draft.length)
+  const hasCommittedOrder = Boolean(bill || allTableTickets.length || draft.length)
 
   // Group identical bill lines for a compact summary
   const grouped = Object.values(
@@ -293,24 +296,7 @@ function TablePanel({ table, startAdding = false, onClose, onPay, onMove }) {
             <span className={`h-2 w-2 rounded-full ${statusStyle[status].dot}`} /> {t(`tstat_${status}`)}
             {isReadOnlyViewer && <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-semibold text-muted-foreground">{t('table_view_only')}</span>}
           </p>
-          {activeSeats.length ? <div className="mt-2 rounded-xl border border-primary/20 bg-primary/5 p-2">
-            <p className="text-xs font-semibold text-muted-foreground">Seat numbers</p>
-            <div className="mt-1.5 flex max-w-full gap-1.5 overflow-x-auto pb-0.5">{activeSeats.map((seat) => <button key={seat.label} type="button" aria-pressed={selectedSeatInfo?.label === seat.label} onClick={() => { setSelectedSeat(seat.label); if (adding) setOrderParty(seat.label) }} className={`flex min-h-12 shrink-0 flex-col items-start justify-center rounded-lg border px-2.5 py-1 text-left transition-colors ${selectedSeatInfo?.label === seat.label ? 'border-primary bg-primary text-white' : 'border-transparent bg-background/80 text-foreground hover:border-primary/30'}`}>
-              <span className="text-xs font-bold">{displaySeatLabel(seat.label)}</span>
-              <span className={`tabular text-sm font-black tracking-[0.12em] ${selectedSeatInfo?.label === seat.label ? 'text-white' : 'text-primary'}`}>{seat.code ?? '—'}</span>
-            </button>)}</div>
-            {selectedSeatInfo && <div className="mt-2 rounded-lg bg-background/80 p-2.5">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-sm font-bold">{displaySeatLabel(selectedSeatInfo.label)} code</span>
-                <span className="tabular rounded-md bg-primary px-2 py-1 text-lg font-black tracking-[0.16em] text-white">{selectedSeatInfo.code ?? '—'}</span>
-              </div>
-              {selectedSeatInfo.orders.length ? <ul className="mt-2 max-h-28 space-y-1 overflow-y-auto border-t border-border pt-2 text-sm">{selectedSeatInfo.orders.map((ticket) => <li key={ticket.id} className="flex flex-wrap items-center gap-x-2"><StatusBadge status={ticket.status} /><span>{ticket.items.map((item) => `${item.qty}× ${pick(item.name)}`).join(', ')}</span></li>)}</ul> : <p className="mt-2 border-t border-border pt-2 text-sm text-muted-foreground">No orders yet.</p>}
-            </div>}
-          </div> : table.code && <div className="mt-2 rounded-xl border border-primary/20 bg-primary/5 px-3 py-2">
-            <p className="text-xs font-semibold text-muted-foreground">{t('code_share')}</p>
-            <p className="tabular text-2xl font-black tracking-[0.2em] text-primary">{table.code}</p>
-            <p className="text-xs text-muted-foreground">{t('code_share_d')}</p>
-          </div>}
+          {selectedSeatInfo?.code && <p className="mt-2 inline-flex items-center gap-2 rounded-lg bg-background/80 px-2.5 py-1.5 text-sm font-semibold"><span>{displaySeatLabel(selectedSeatInfo.label)} code</span><span className="tabular rounded-md bg-primary px-2 py-1 font-black tracking-[0.16em] text-white">{selectedSeatInfo.code}</span></p>}
         </div>
         <button onClick={onClose} aria-label={t('fp_close')} className="-mr-1 -mt-1 grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-full hover:bg-black/5">
           <X size={22} />
@@ -406,14 +392,14 @@ function TablePanel({ table, startAdding = false, onClose, onPay, onMove }) {
                 className="flex items-start gap-3 rounded-2xl border-2 border-primary/30 bg-danger-soft p-3"
               >
                 <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary text-white">
-                  {r.kind === 'paid' ? <Smartphone size={18} aria-hidden="true" /> : r.kind === 'move' ? <MoveRight size={18} aria-hidden="true" /> : <ConciergeBell size={18} aria-hidden="true" />}
+                  {r.kind === 'paid' ? <Smartphone size={18} aria-hidden="true" /> : r.kind === 'move' ? <MoveRight size={18} aria-hidden="true" /> : r.kind === 'seat' ? <Users size={18} aria-hidden="true" /> : <ConciergeBell size={18} aria-hidden="true" />}
                 </span>
                 <div className="min-w-0 flex-1">
                   <p className="font-bold">
                     {r.kind === 'paid'
                       ? `${formatETB(fromCents(r.amount), lang)} · ${t('req_paid')}`
                       : r.kind === 'seat'
-                        ? `${r.partyLabel ?? 'A guest'} started a separate order`
+                        ? `${r.partyLabel ?? 'A guest'} joined the table`
                         : r.kind === 'move'
                         ? t('req_table_moved').replace('{table}', nameOf(r.sourceTableId))
                         : t('req_call')}
@@ -439,14 +425,27 @@ function TablePanel({ table, startAdding = false, onClose, onPay, onMove }) {
           </section>
         )}
 
+        {activeSeats.length > 0 && (
+          <section className="space-y-2 rounded-2xl border border-border bg-card p-3" aria-label="Guest seats">
+            <div>
+              <h3 className="font-bold">Seat numbers</h3>
+              <p className="text-sm text-muted-foreground">Select a seat to view its code and orders.</p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {activeSeats.map((seat) => <button key={seat.label} type="button" aria-pressed={selectedSeatInfo?.label === seat.label} onClick={() => { setSelectedSeat(seat.label); if (adding) setOrderParty(seat.label) }} className={`min-h-11 rounded-lg border px-3 font-bold transition-colors ${selectedSeatInfo?.label === seat.label ? 'border-primary bg-primary text-white' : 'border-border bg-background text-foreground hover:border-primary/40'}`}>{displaySeatLabel(seat.label)}</button>)}
+            </div>
+            {selectedSeatInfo
+              ? <p className="border-t border-border pt-3 text-sm text-muted-foreground">{selectedSeatInfo.orders.length ? `Orders for ${displaySeatLabel(selectedSeatInfo.label)} are shown below.` : 'No orders yet.'}</p>
+              : <p className="border-t border-border pt-3 text-sm text-muted-foreground">Choose a seat to see its orders.</p>}
+          </section>
+        )}
+
         {tab === 'order' && (needsOrderSeat ? (
           <section className="rounded-2xl border border-primary/20 bg-primary/5 p-4">
             <h3 className="font-bold">{partyLabels.length ? 'Choose a seat for this order' : 'No guest seats are active'}</h3>
             <p className="mt-1 text-sm text-muted-foreground">{partyLabels.length ? 'Select the guest who will receive this order and bill.' : 'Ask a guest to scan the table QR code before adding an order.'}</p>
             {!!partyLabels.length && <div className="mt-3 grid grid-cols-2 gap-2">
-              {activeSeats.map((seat) => <button key={seat.label} type="button" onClick={() => { setOrderParty(seat.label); setSelectedSeat(seat.label) }} className="flex min-h-14 items-center justify-between gap-2 rounded-xl border border-border bg-background px-3 text-left hover:border-primary/50 hover:bg-primary/5">
-                <span className="font-bold">{displaySeatLabel(seat.label)}</span><span className="tabular rounded-md bg-muted px-2 py-1 text-sm font-black tracking-wider">{seat.code ?? '—'}</span>
-              </button>)}
+              {activeSeats.map((seat) => <button key={seat.label} type="button" onClick={() => { setOrderParty(seat.label); setSelectedSeat(seat.label) }} className="flex min-h-14 items-center rounded-xl border border-border bg-background px-3 text-left font-bold hover:border-primary/50 hover:bg-primary/5">{displaySeatLabel(seat.label)}</button>)}
             </div>}
           </section>
         ) : <>
@@ -852,7 +851,7 @@ export default function DineIn() {
   // The most urgent open call per table: a phone payment to check beats a call
   const callingFor = (tableId) => {
     const open = requests.filter((r) => r.tableId === tableId && !r.done)
-    return open.some((r) => r.kind === 'paid') ? 'paid' : open.some((r) => r.kind === 'seat') ? 'seat' : open.some((r) => r.kind === 'move') ? 'move' : open.some((r) => r.kind === 'call') ? 'call' : null
+    return open.some((r) => r.kind === 'paid') ? 'paid' : open.some((r) => r.kind === 'move') ? 'move' : open.some((r) => r.kind === 'call') ? 'call' : null
   }
 
   // Search covers table numbers, service states and order states on every table, plus order details on your own tables.
@@ -962,7 +961,7 @@ export default function DineIn() {
   // Bills stay in the waiter's tab here, without requiring a separate sign-in.
   const view = params.get('view') === 'bills' ? 'bills' : 'floor'
   const ids = visibleTables.map((x) => x.id)
-  const calls = requests.filter((r) => !r.done && ids.includes(r.tableId)).length
+  const calls = requests.filter((r) => !r.done && r.kind === 'call' && ids.includes(r.tableId)).length
   const ready = ids.filter((id) => tableStatus(id) === 'ready').length
   const atStatus = (status) => ids.filter((id) => tableStatus(id) === status).length
   const hasAmountDue = (tableId) => {

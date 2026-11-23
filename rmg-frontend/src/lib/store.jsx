@@ -1215,7 +1215,8 @@ export function StoreProvider({ children }) {
       openBills.set(bill.tableId, [...(openBills.get(bill.tableId) ?? []), bill])
     }
     const openBill = new Map([...openBills].map(([tableId, rows]) => [tableId, rows.at(-1)]))
-    const calling = new Set(requests.filter((r) => !r.done).map((r) => r.tableId))
+    // A new guest-seat event is a heads-up, not a request for the waiter to come over.
+    const calling = new Set(requests.filter((r) => !r.done && r.kind !== 'seat').map((r) => r.tableId))
     const byId = new Map(tables.map((t) => [t.id, t]))
     const waiter = new Map(Object.entries(assignments).flatMap(([w, list]) => list.map((id) => [id, w])))
     return { live, openBill, openBills, calling, byId, waiter }

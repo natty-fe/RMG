@@ -908,7 +908,37 @@ export function TableList({ rows, info, areaLabel, onOpen, onEdit, canManage = f
         </p>
       )}
 
-      <div className="overflow-x-auto">
+      <ul className="divide-y divide-border sm:hidden" aria-label={t('fp_list')}>
+        {shown.map((x) => {
+          const i = info(x.id)
+          return (
+            <li key={x.id} className={`p-3 ${ticked.includes(x.id) ? 'bg-muted/60' : ''}`}>
+              <div className="flex min-w-0 items-start gap-3">
+                {canManage && <input type="checkbox" checked={ticked.includes(x.id)} onChange={() => toggle(x.id)} aria-label={`${t('menu_table')} ${x.name}`} className="mt-1 h-5 w-5 shrink-0 cursor-pointer" />}
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                    <button onClick={() => onOpen(x.id)} className="min-h-10 cursor-pointer text-left font-display text-lg font-bold underline-offset-4 hover:underline">{t('menu_table')} {x.name}</button>
+                    <span className={`inline-flex max-w-full items-center gap-1.5 rounded-full px-2 py-1 text-xs font-bold ${floorStyle[i.status].soft}`}>
+                      <span className={`h-2 w-2 shrink-0 rounded-full ${floorStyle[i.status].dot}`} aria-hidden="true" />
+                      <span className="break-words">{t(`fs_${i.status}`)}</span>
+                    </span>
+                  </div>
+                  <p className="truncate text-xs text-muted-foreground">{areaLabel(x.area)} · {t(`shape_${x.shape}`)}</p>
+                  <div className="mt-2 flex min-w-0 items-center justify-between gap-2 text-sm">
+                    <span className="min-w-0 truncate text-muted-foreground">{waiterName(i.waiterId) ?? t('unassigned')}</span>
+                    <span className="shrink-0 tabular font-semibold">{i.amount > 0 ? formatETB(i.amount, lang) : '—'}</span>
+                  </div>
+                  {i.order !== 'free' && <p className="mt-1 text-xs text-muted-foreground">{t(`tstat_${i.order}`)}</p>}
+                </div>
+                {canManage && <button onClick={() => onEdit(x)} aria-label={`${t('fp_edit_table')} ${x.name}`} className="grid h-10 w-10 shrink-0 cursor-pointer place-items-center rounded-xl text-muted-foreground hover:bg-muted"><Pencil size={15} /></button>}
+              </div>
+            </li>
+          )
+        })}
+        {rows.length === 0 && <li className="p-6 text-center text-sm font-semibold text-muted-foreground">{t('fp_none')}</li>}
+      </ul>
+
+      <div className="hidden overflow-x-auto sm:block">
         <table className="w-full min-w-[720px] text-left text-sm">
           <thead className="border-b border-border text-muted-foreground">
             <tr>

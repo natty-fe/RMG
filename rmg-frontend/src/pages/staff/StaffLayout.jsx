@@ -114,6 +114,8 @@ function CallText({ call }) {
     ? `${t('menu_table')} ${tableNo(call.tableId)} · ${formatETB(fromCents(call.amount), lang)} · ${t('req_paid')}`
     : call.kind === 'move'
       ? `${t('menu_table')} ${tableNo(call.tableId)} · ${t('req_table_moved').replace('{table}', tableNo(call.sourceTableId ?? ''))}`
+      : call.kind === 'seat'
+        ? `${t('menu_table')} ${tableNo(call.tableId)} · ${call.partyLabel ?? t('new_guest_seat')} · ${t('new_guest_seat')}`
     : `${t('menu_table')} ${tableNo(call.tableId)} ${t('req_call')}`
 }
 
@@ -348,7 +350,7 @@ function CallAlerts({ session }) {
               transition={{ duration: 0.7, repeat: 2 }}
               className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white/20"
             >
-              {shown.kind === 'paid' ? <Smartphone size={20} aria-hidden="true" /> : shown.kind === 'move' ? <MoveRight size={20} aria-hidden="true" /> : <ConciergeBell size={20} aria-hidden="true" />}
+              {shown.kind === 'paid' ? <Smartphone size={20} aria-hidden="true" /> : shown.kind === 'move' ? <MoveRight size={20} aria-hidden="true" /> : shown.kind === 'seat' ? <CircleUserRound size={20} aria-hidden="true" /> : <ConciergeBell size={20} aria-hidden="true" />}
             </motion.span>
             <div className="min-w-0 flex-1">
               <p className="font-bold">
@@ -702,11 +704,11 @@ function BoardLayout({ session, onSignOut }) {
       <DenseRoot />
       <SessionCheck />
       <SyncBanner />
-      <div className="staff-workspace-outer min-h-dvh bg-[#e7e9ec] lg:p-6">
-        <div className="staff-workspace-inner mx-auto flex min-h-dvh max-w-[96rem] gap-3 bg-[#f4f5f7] p-2.5 sm:p-3 lg:min-h-[calc(100dvh-3rem)] lg:rounded-[1.25rem]">
+      <div className="staff-workspace-outer min-h-dvh w-full min-w-0 bg-[#e7e9ec] lg:p-6">
+        <div className="staff-workspace-inner mx-auto flex min-h-dvh w-full min-w-0 max-w-[96rem] gap-3 bg-[#f4f5f7] p-2.5 sm:p-3 lg:min-h-[calc(100dvh-3rem)] lg:rounded-[1.25rem]">
           <BoardSidebar session={session} onSignOut={onSignOut} />
           <CallAlerts session={session} />
-          <main className="min-w-0 flex-1 pb-28 lg:pb-2">
+          <main className="w-full min-w-0 flex-1 pb-28 lg:pb-2">
             <HeaderActions.Provider value={actions}>
               <Outlet />
             </HeaderActions.Provider>
