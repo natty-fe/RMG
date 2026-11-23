@@ -460,18 +460,6 @@ body {
     padding-top: env(safe-area-inset-top);
   }
 
-  .guest-order::before {
-    position: fixed;
-    z-index: 35;
-    inset: 0 0 auto;
-    height: calc(5.5rem + env(safe-area-inset-top));
-    content: '';
-    pointer-events: none;
-    background: rgb(231 239 235 / 0.58);
-    -webkit-backdrop-filter: blur(20px) saturate(135%);
-    backdrop-filter: blur(20px) saturate(135%);
-  }
-
   .guest-order > header {
     margin-top: calc(-1 * env(safe-area-inset-top));
     padding-top: env(safe-area-inset-top);
