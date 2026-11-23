@@ -953,8 +953,6 @@ export default function DineIn() {
   // Bills stay in the waiter's tab here, without requiring a separate sign-in.
   const view = params.get('view') === 'bills' ? 'bills' : 'floor'
   const ids = visibleTables.map((x) => x.id)
-  const calls = requests.filter((r) => !r.done && r.kind === 'call' && ids.includes(r.tableId)).length
-  const ready = ids.filter((id) => tableStatus(id) === 'ready').length
   const atStatus = (status) => ids.filter((id) => tableStatus(id) === status).length
   const hasAmountDue = (tableId) => {
     return openBillsFor(tableId).some((bill) => billDue(bill) > confirmedPaid(bill))
@@ -984,15 +982,12 @@ export default function DineIn() {
     ? [
         { ...summaryStat('tables'), label: t('my_tables'), value: ids.length, icon: LayoutGrid },
         { ...summaryStat('free'), label: t('stat_free_all'), value: tables.filter((x) => floorStatus(x.id) === 'available').length, icon: CircleCheck, tone: 'text-success' },
-        ...['ordering', 'kitchen', 'ready', 'bill'].map((status) => ({ ...summaryStat(status), label: t(`tstat_${status}`), value: boardCounts[status], tone: orderTone[status], icon: { ordering: ClipboardList, kitchen: ChefHat, ready: BellRing, bill: Receipt }[status] })),
-        { ...summaryStat('calls'), label: t('stat_calling'), value: calls, alert: calls > 0, icon: ConciergeBell },
+        ...['ordering', 'kitchen', 'bill'].map((status) => ({ ...summaryStat(status), label: t(`tstat_${status}`), value: boardCounts[status], tone: orderTone[status], icon: { ordering: ClipboardList, kitchen: ChefHat, bill: Receipt }[status] })),
         { ...summaryStat('unavailable'), label: t('na_tab'), value: menu.filter((item) => !item.archived && (!item.available || dishOut(menu, stock, item.id))).length, icon: Ban },
       ]
     : [
         { ...summaryStat('tables'), label: t('dine_tables'), value: ids.length, icon: LayoutGrid },
         { ...summaryStat('occupied'), label: t('stat_occupied'), value: counts.occupied + counts.attention, icon: Users, tone: 'text-warning' },
-        { ...summaryStat('calls'), label: t('stat_calling'), value: calls, alert: calls > 0, icon: ConciergeBell },
-        { ...summaryStat('ready'), label: t('tstat_ready'), value: ready, alert: ready > 0, icon: BellRing },
       ]
   const summaryGroups = {
     tables: visibleTables,
@@ -1000,9 +995,7 @@ export default function DineIn() {
     occupied: visibleTables.filter((table) => ['occupied', 'attention'].includes(floorStatus(table.id))),
     ordering: visibleTables.filter((table) => tableStatus(table.id) === 'ordering'),
     kitchen: visibleTables.filter((table) => tableStatus(table.id) === 'kitchen'),
-    ready: visibleTables.filter((table) => tableStatus(table.id) === 'ready'),
     bill: visibleTables.filter((table) => hasAmountDue(table.id)),
-    calls: visibleTables.filter((table) => callingFor(table.id)),
   }
   useEffect(() => {
     if (!expandedSummary || isWaiter) return
@@ -1041,9 +1034,7 @@ export default function DineIn() {
       (expandedSummary === 'free' && floorStatus(table.id) === 'available') ||
       (expandedSummary === 'ordering' && tableStatus(table.id) === 'ordering') ||
       (expandedSummary === 'kitchen' && tableStatus(table.id) === 'kitchen') ||
-      (expandedSummary === 'ready' && tableStatus(table.id) === 'ready') ||
-      (expandedSummary === 'bill' && hasAmountDue(table.id)) ||
-      (expandedSummary === 'calls' && callingFor(table.id))
+      (expandedSummary === 'bill' && hasAmountDue(table.id))
     ))
     .sort((a, b) => Number(canOpen(b.id)) - Number(canOpen(a.id)))
 
