@@ -18,8 +18,6 @@ export default function ActionClickGuard() {
       window.clearTimeout(lock.maxTimer)
       window.clearTimeout(lock.releaseTimer)
       lock.node.removeAttribute(LOCK_ATTRIBUTE)
-      if (lock.previousBusy === null) lock.node.removeAttribute('aria-busy')
-      else lock.node.setAttribute('aria-busy', lock.previousBusy)
       locks.delete(lock.node)
       if (activeAction === lock) activeAction = null
     }
@@ -38,14 +36,12 @@ export default function ActionClickGuard() {
         pendingRequests: 0,
         eventFinished: false,
         unlockAt: Date.now() + LOCK_MS,
-        previousBusy: node.getAttribute('aria-busy'),
         released: false,
         releaseTimer: 0,
         maxTimer: 0,
       }
       locks.set(node, lock)
       node.setAttribute(LOCK_ATTRIBUTE, 'true')
-      node.setAttribute('aria-busy', 'true')
       lock.maxTimer = window.setTimeout(() => release(lock), MAX_LOCK_MS)
       activeAction = lock
       return lock
