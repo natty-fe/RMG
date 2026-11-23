@@ -559,7 +559,7 @@ function TablePanel({ table, startAdding = false, onClose, onPay, onMove }) {
             </section>
           )}
 
-          </>)}
+          </>}
 
         <div ref={billDetailsRef} className="scroll-mt-4">
         {bill ? (
