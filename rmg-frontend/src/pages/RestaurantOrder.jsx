@@ -2070,11 +2070,11 @@ function RestaurantPage({ scope, onTableAccessState }) {
             initial={{ y: 100 }}
             animate={{ y: 0 }}
             exit={{ y: 100 }}
-            className="guest-mobile-cart fixed inset-x-0 bottom-0 z-40 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] lg:hidden"
+            className="guest-mobile-cart fixed inset-x-0 bottom-0 z-40 p-0 pb-[env(safe-area-inset-bottom)] lg:hidden"
           >
             <div className="mx-auto flex w-full max-w-3xl flex-col gap-2">
               {count > 0 && (
-                <div className="flex min-w-0 gap-2">
+                <div className="flex min-w-0 gap-2 px-4 pt-3">
                   <Button size="lg" className="min-w-0 flex-1 justify-center gap-2 shadow-xl" onClick={sendCurrentOrder} disabled={sendingOrder} aria-busy={sendingOrder}>
                     <span className="truncate">{sendingOrder ? t('cart_placing') : t('cart_place')}</span>
                     <span className="tabular shrink-0 text-sm">{formatETB(guestPrice(subtotal, tax), lang)}</span>
@@ -2085,7 +2085,7 @@ function RestaurantPage({ scope, onTableAccessState }) {
                   </Button>
                 </div>
               )}
-              {sendError && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm font-semibold text-red-800">{sendError}</p>}
+              {sendError && <p role="alert" className="mx-4 rounded-xl bg-red-50 px-3 py-2 text-sm font-semibold text-red-800">{sendError}</p>}
               <GuestTableActions ordersTo={tablePage('orders')} menuTo={`${tablePath}${location.search}`} waiterTo={tablePage('waiter')} billTo={tablePage('bill')} waiterCalled={waiterCalled} canCall={settings.guestCall} onCallToggle={() => callWaiter(tableId)} t={t} fixed={false} />
             </div>
           </motion.div>
