@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
-import { BadgePercent, BellRing, CalendarClock, ChevronRight, Newspaper, UtensilsCrossed, X } from 'lucide-react'
+import { BadgePercent, BellRing, CalendarClock, ChevronLeft, ChevronRight, Newspaper, UtensilsCrossed, X } from 'lucide-react'
 import { formatETB, useLang } from '../lib/i18n'
 import { useStore } from '../lib/store'
 import { photo, photoOf } from '../lib/data'
@@ -86,6 +86,36 @@ export default function GuestUpdates({ restaurantId, restaurantName, onOpenDish 
   const { settings } = useStore()
   const posts = useMemo(() => livePosts(settings), [settings])
   const [fresh, setFresh] = useState(null)
+  const [activePost, setActivePost] = useState(0)
+  const [carouselPaused, setCarouselPaused] = useState(false)
+  const carouselRef = useRef(null)
+
+  const showPost = (index) => {
+    const next = (index + posts.length) % posts.length
+    setActivePost(next)
+    const rail = carouselRef.current
+    const card = rail?.children[next]
+    if (card) rail.scrollTo({ left: rail.scrollLeft + card.getBoundingClientRect().left - rail.getBoundingClientRect().left, behavior: 'smooth' })
+  }
+
+  const trackManualSwipe = () => {
+    const rail = carouselRef.current
+    if (!rail) return
+    const railLeft = rail.getBoundingClientRect().left
+    let closest = 0
+    let distance = Infinity
+    Array.from(rail.children).forEach((card, index) => {
+      const currentDistance = Math.abs(card.getBoundingClientRect().left - railLeft)
+      if (currentDistance < distance) { closest = index; distance = currentDistance }
+    })
+    setActivePost(closest)
+  }
+
+  useEffect(() => {
+    if (posts.length < 2 || carouselPaused) return undefined
+    const id = setInterval(() => showPost(activePost + 1), 5000)
+    return () => clearInterval(id)
+  }, [activePost, carouselPaused, posts.length])
 
   useEffect(() => {
     const unseen = unseenPosts(restaurantId, posts)
@@ -123,9 +153,13 @@ export default function GuestUpdates({ restaurantId, restaurantName, onOpenDish 
             </span>
             {t('up_guest_title')}
           </h2>
-          <span className="text-xs text-muted-foreground">{posts.length}</span>
+          {posts.length > 1 && <div className="flex items-center gap-1">
+            <button type="button" onClick={() => showPost(activePost - 1)} aria-label="Previous announcement" className="grid h-9 w-9 cursor-pointer place-items-center rounded-full border border-border text-foreground hover:bg-muted"><ChevronLeft size={18} aria-hidden="true" /></button>
+            <span className="min-w-10 text-center text-xs tabular text-muted-foreground" aria-live="polite">{activePost + 1} / {posts.length}</span>
+            <button type="button" onClick={() => showPost(activePost + 1)} aria-label="Next announcement" className="grid h-9 w-9 cursor-pointer place-items-center rounded-full border border-border text-foreground hover:bg-muted"><ChevronRight size={18} aria-hidden="true" /></button>
+          </div>}
         </div>
-        <div className="-mx-1 flex snap-x gap-3 overflow-x-auto px-1 pb-2 [scrollbar-width:thin]">
+        <div ref={carouselRef} onScroll={trackManualSwipe} onMouseEnter={() => setCarouselPaused(true)} onMouseLeave={() => setCarouselPaused(false)} onTouchStart={() => setCarouselPaused(true)} onTouchEnd={() => setCarouselPaused(false)} className="-mx-1 flex snap-x snap-mandatory gap-3 overflow-x-auto px-1 pb-2 [scrollbar-width:thin]">
           {posts.map((p) => (
             <PostCard key={p.id} post={p} onOpenDish={onOpenDish} compact />
           ))}
