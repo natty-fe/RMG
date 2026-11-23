@@ -1082,26 +1082,25 @@ body {
   background: rgb(11 24 16 / 0.78);
 }
 
-/* Compact guest navigation: one small floating capsule, not four large tiles. */
+/* Keep guest navigation anchored as a full-width bottom bar. */
 .guest-order .guest-table-actions.fixed {
-  border-color: transparent;
+  border-color: rgb(83 145 113 / 0.24);
+  background: rgb(238 246 241 / 0.96);
+  box-shadow: 0 -8px 24px -18px rgb(15 55 36 / 0.42);
+  -webkit-backdrop-filter: blur(16px) saturate(150%);
+  backdrop-filter: blur(16px) saturate(150%);
+  padding-inline: 0.5rem;
+}
+
+.guest-order .guest-table-actions > div {
+  gap: 0.35rem;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
   background: transparent;
   box-shadow: none;
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
-  padding-inline: 0.85rem;
-  padding-bottom: max(env(safe-area-inset-bottom), 0.75rem);
-}
-
-.guest-order .guest-table-actions > div {
-  gap: 0.25rem;
-  border: 1px solid rgb(83 145 113 / 0.28);
-  border-radius: 1.25rem;
-  padding: 0.25rem;
-  background: rgb(224 241 231 / 0.84);
-  box-shadow: 0 8px 24px -16px rgb(15 55 36 / 0.38), inset 0 1px 0 rgb(255 255 255 / 0.92);
-  -webkit-backdrop-filter: blur(22px) saturate(165%);
-  backdrop-filter: blur(22px) saturate(165%);
 }
 
 .guest-order .guest-table-action {
@@ -1194,17 +1193,17 @@ body {
 }
 
 .guest.guest-dark .guest-table-actions > div {
-  border-color: rgb(255 255 255 / 0.24);
-  background: rgb(12 20 17 / 0.74);
-  box-shadow: 0 8px 24px -16px rgb(0 0 0 / 0.82), inset 0 1px 0 rgb(255 255 255 / 0.2);
+  border: 0;
+  background: transparent;
+  box-shadow: none;
 }
 
 .guest.guest-dark .guest-table-actions.fixed {
-  border-color: transparent;
-  background: transparent;
-  box-shadow: none;
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
+  border-color: rgb(255 255 255 / 0.14);
+  background: rgb(20 24 22 / 0.96);
+  box-shadow: 0 -8px 24px -18px rgb(0 0 0 / 0.8);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  backdrop-filter: blur(16px) saturate(140%);
 }
 
 .guest.guest-dark .guest-table-action {
@@ -1732,4 +1731,10 @@ html.boot-dark {
 .guest-stage .table-confirm-action:active:not(:disabled) {
   transform: translateY(1px) scale(0.99);
   box-shadow: 0 2px 6px rgb(16 47 41 / 0.18) !important;
+}
+
+.guest.guest-dark .guest-table-actions > div {
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
 }

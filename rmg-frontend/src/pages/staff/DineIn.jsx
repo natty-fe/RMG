@@ -142,6 +142,34 @@ function TicketHead({ ticket }) {
   )
 }
 
+function SeatDetailsWindow({ table, seat, onClose, onPay, canRecordPayment }) {
+  const ref = useDialog(onClose)
+  const { pick, lang } = useLang()
+  const remaining = seat.bill ? Math.max(0, billDue(seat.bill) - confirmedPaid(seat.bill)) : 0
+  return (
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-[80] grid place-items-center bg-slate-950/45 p-4" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}>
+      <motion.section ref={ref} initial={{ opacity: 0, y: 10, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 8, scale: 0.98 }} role="dialog" aria-modal="true" aria-label={`Table ${table.name}, ${seat.label}`} className="w-full max-w-lg rounded-2xl border border-border bg-card p-4 shadow-2xl">
+        <header className="flex items-start justify-between gap-3">
+          <div><h2 className="text-lg font-bold">Table {table.name} · {seat.label === 'Main party' ? 'Seat 1' : seat.label}</h2><p className="mt-1 text-sm text-muted-foreground">Seat code</p></div>
+          <button type="button" onClick={onClose} aria-label="Close seat details" className="grid h-10 w-10 shrink-0 place-items-center rounded-full hover:bg-muted"><X size={20} /></button>
+        </header>
+        {seat.code && <p className="mt-3 inline-flex rounded-lg bg-primary px-4 py-2 font-mono text-xl font-extrabold tracking-[0.2em] text-white">{seat.code}</p>}
+        <div className="mt-4 space-y-2">
+          <h3 className="font-bold">Orders</h3>
+          {seat.orders.length ? seat.orders.map((ticket) => (
+            <article key={ticket.id} className="rounded-xl border border-border bg-background p-3">
+              <div className="flex items-center justify-between gap-2"><StatusBadge status={ticket.status} /><span className="text-xs text-muted-foreground">{ticket.id}</span></div>
+              <p className="mt-2 text-sm">{ticket.items.map((item) => `${item.qty}× ${pick(item.name)}${item.option ? ` (${pick(item.option)})` : ''}`).join(', ')}</p>
+            </article>
+          )) : <p className="rounded-xl bg-muted p-3 text-sm text-muted-foreground">No orders for this seat yet.</p>}
+        </div>
+        {seat.bill && <div className="mt-3 flex items-center justify-between rounded-xl bg-muted p-3 text-sm"><span>Bill remaining</span><strong>{formatETB(fromCents(remaining), lang)}</strong></div>}
+        {seat.bill && remaining > 0 && canRecordPayment && <Button className="mt-4 w-full" onClick={() => onPay(seat.bill.id)}>Record payment for this seat</Button>}
+      </motion.section>
+    </motion.div>
+  )
+}
+
 function TablePanel({ table, startAdding = false, onClose, onPay, onMove }) {
   const { t, pick, lang } = useLang()
   const { tickets, bills, parties, drafts, setDraftQty, sendToKitchen, moveTicket, openBillFor, tableStatus, clearTable, clearPartySeat, restoreTable, requests, resolveRequest, setTableService, setTableShared, mergeParties, tables, splitTable } = useStore()
@@ -216,6 +244,8 @@ function TablePanel({ table, startAdding = false, onClose, onPay, onMove }) {
   const [clearingSeat, setClearingSeat] = useState('')
   const [seatClearError, setSeatClearError] = useState(null)
   const [selectedSeat, setSelectedSeat] = useState('')
+  const [seatDetailsLabel, setSeatDetailsLabel] = useState('')
+  const [freeSeatPicker, setFreeSeatPicker] = useState(false)
   // Only waiters enter orders, and only for guests who can't order from their phone. Managers,
   // owners and cashiers see the orders but don't take them.
   const takesOrders = canManageVisit
@@ -241,6 +271,9 @@ function TablePanel({ table, startAdding = false, onClose, onPay, onMove }) {
     code: table.parties?.find((party) => party.label === label)?.code ?? (label === 'Main party' ? table.code : null),
   }))
   const selectedSeatInfo = activeSeats.find((seat) => seat.label === selectedSeat) ?? null
+  const seatDetails = activeSeats.find((seat) => seat.label === seatDetailsLabel) ?? null
+  const canFreeSeat = (seat) => !seat.tickets.length && (!seat.bill || billDue(seat.bill) <= confirmedPaid(seat.bill))
+  const freeableSeats = activeSeats.filter(canFreeSeat)
   const allTableTickets = tickets.filter((x) => x.tableId === table.id && !['completed', 'rejected', 'cancelled'].includes(x.status))
   const tableTickets = activeSeats.length
     ? selectedSeatInfo ? allTableTickets.filter((ticket) => (ticket.partyLabel ?? 'Main party') === selectedSeatInfo.label) : []
@@ -432,11 +465,8 @@ function TablePanel({ table, startAdding = false, onClose, onPay, onMove }) {
               <p className="text-sm text-muted-foreground">Select a seat to view its code and orders.</p>
             </div>
             <div className="flex flex-wrap gap-2">
-              {activeSeats.map((seat) => <button key={seat.label} type="button" aria-pressed={selectedSeatInfo?.label === seat.label} onClick={() => { setSelectedSeat(seat.label); if (adding) setOrderParty(seat.label) }} className={`min-h-11 rounded-lg border px-3 font-bold transition-colors ${selectedSeatInfo?.label === seat.label ? 'border-primary bg-primary text-white' : 'border-border bg-background text-foreground hover:border-primary/40'}`}>{displaySeatLabel(seat.label)}</button>)}
+              {activeSeats.map((seat) => <button key={seat.label} type="button" aria-pressed={selectedSeatInfo?.label === seat.label} onClick={() => { setSelectedSeat(seat.label); setSeatDetailsLabel(seat.label); if (adding) setOrderParty(seat.label) }} className={`min-h-11 rounded-lg border px-3 font-bold transition-colors ${selectedSeatInfo?.label === seat.label ? 'border-primary bg-primary text-white' : 'border-border bg-background text-foreground hover:border-primary/40'}`}>{displaySeatLabel(seat.label)}</button>)}
             </div>
-            {selectedSeatInfo
-              ? <p className="border-t border-border pt-3 text-sm text-muted-foreground">{selectedSeatInfo.orders.length ? `Orders for ${displaySeatLabel(selectedSeatInfo.label)} are shown below.` : 'No orders yet.'}</p>
-              : <p className="border-t border-border pt-3 text-sm text-muted-foreground">Choose a seat to see its orders.</p>}
           </section>
         )}
 
@@ -455,44 +485,18 @@ function TablePanel({ table, startAdding = false, onClose, onPay, onMove }) {
               <p className="mt-1 text-sm text-muted-foreground">
                 {hasCommittedOrder ? 'This table cannot be cleared after an order has started. Move the table instead.' : 'No order has started. Clear this table if the guests leave before ordering.'}
               </p>
-              <div className="mt-3 grid grid-cols-2 gap-2">
+              <div className="mt-3 grid grid-cols-3 gap-2">
                 <Button className="w-full min-w-0 justify-center px-2 text-center leading-tight" variant="secondary" disabled={hasCommittedOrder} onClick={() => clearTable(table.id)}>
                   <Sparkles size={16} aria-hidden="true" /> Clear this table
                 </Button>
                 <Button className="w-full min-w-0 justify-center px-2 text-center leading-tight" variant="dark" disabled={!hasCommittedOrder} onClick={onMove}>
                   <Move size={16} aria-hidden="true" /> Move table
                 </Button>
+                {activeSeats.length > 0 && <Button className="w-full min-w-0 justify-center px-2 text-center leading-tight" variant="secondary" disabled={!freeableSeats.length || clearingSeat !== ''} onClick={() => setFreeSeatPicker(true)}>
+                  Free seat
+                </Button>}
               </div>
-            </section>
-          )}
-          {canManageVisit && activeSeats.length > 0 && (
-            <section className="space-y-2 rounded-2xl border border-border bg-card p-3">
-              <div>
-                <h3 className="font-bold">Guest seats</h3>
-                <p className="text-sm text-muted-foreground">Each seat has its own orders and bill. Free a seat when that guest leaves.</p>
-              </div>
-              {activeSeats.map(({ label, orders: seatOrders, tickets: seatTickets, bill: seatBill }) => {
-                const remaining = seatBill ? Math.max(0, billDue(seatBill) - confirmedPaid(seatBill)) : 0
-                const canFree = !seatTickets.length && remaining === 0
-                const isSelected = selectedSeatInfo?.label === label
-                return (
-                  <div key={label} className={`rounded-xl border p-3 ${isSelected ? 'border-primary/40 bg-primary/5' : 'border-border'}`}>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <button type="button" aria-pressed={isSelected} onClick={() => { setSelectedSeat(label); if (adding) setOrderParty(label) }} className="flex min-h-11 min-w-0 flex-1 items-center justify-between gap-2 rounded-lg px-1 text-left font-bold hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
-                        <span className="min-w-0"><span className="block">{displaySeatLabel(label)}</span><span className="block truncate text-sm font-normal text-muted-foreground">{seatOrders.length ? `${seatOrders.length} order${seatOrders.length === 1 ? '' : 's'}` : 'No orders yet'}{seatBill ? ` · ${formatETB(fromCents(remaining), lang)} due` : ''}</span></span>
-                        <span className="shrink-0 text-xs font-bold text-primary">{isSelected ? 'Selected' : 'View'}</span>
-                      </button>
-                      {seatBill && remaining > 0 && canRecordPayment && (
-                        <Button size="sm" variant="secondary" onClick={() => onPay(seatBill.id)}>Pay</Button>
-                      )}
-                      <Button size="sm" variant="dark" disabled={clearingSeat !== '' || !canFree} onClick={() => freeSeat(label)}>
-                        {clearingSeat === label ? 'Freeing…' : 'Free seat'}
-                      </Button>
-                    </div>
-                  </div>
-                )
-              })}
-              {seatClearError && <p role="alert" className="text-sm font-semibold text-danger">{seatClearError}</p>}
+              {seatClearError && <p role="alert" className="mt-2 text-sm font-semibold text-danger">{seatClearError}</p>}
             </section>
           )}
             {/* Food to take to the table first, then what's cooking, then the waiter's own additions */}
@@ -743,6 +747,19 @@ function TablePanel({ table, startAdding = false, onClose, onPay, onMove }) {
                   {sharedBusy ? 'Saving…' : pendingShared ? 'Mark shared' : 'Turn off sharing'}
                 </Button>
               </div>
+            </motion.section>
+          </motion.div>
+        )}
+      </AnimatePresence>
+      <AnimatePresence>
+        {seatDetails && <SeatDetailsWindow table={table} seat={seatDetails} onClose={() => setSeatDetailsLabel('')} onPay={onPay} canRecordPayment={canRecordPayment} />}
+        {freeSeatPicker && (
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-[80] grid place-items-center bg-slate-950/45 p-4" onMouseDown={(event) => { if (event.target === event.currentTarget) setFreeSeatPicker(false) }}>
+            <motion.section initial={{ opacity: 0, y: 10, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 8, scale: 0.98 }} role="dialog" aria-modal="true" aria-labelledby="free-seat-title" className="w-full max-w-sm rounded-2xl border border-border bg-card p-4 shadow-2xl">
+              <div className="flex items-center justify-between gap-3"><h2 id="free-seat-title" className="text-lg font-bold">Choose a seat to free</h2><button type="button" onClick={() => setFreeSeatPicker(false)} aria-label="Close" className="grid h-10 w-10 place-items-center rounded-full hover:bg-muted"><X size={20} /></button></div>
+              <p className="mt-1 text-sm text-muted-foreground">A seat can be freed after its orders are served and its bill is paid.</p>
+              <div className="mt-3 grid grid-cols-2 gap-2">{freeableSeats.map((seat) => <Button key={seat.label} variant="secondary" disabled={clearingSeat !== ''} onClick={() => { setFreeSeatPicker(false); void freeSeat(seat.label) }}>{displaySeatLabel(seat.label)}</Button>)}</div>
+              {seatClearError && <p role="alert" className="mt-3 text-sm font-semibold text-danger">{seatClearError}</p>}
             </motion.section>
           </motion.div>
         )}
