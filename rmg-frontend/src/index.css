@@ -1437,9 +1437,9 @@ body {
 }
 
 .guest-order.guest-dark .dish-info {
-  background: rgb(7 16 12 / 0.6) !important;
-  color: #edf3ee;
-  border: 1px solid rgb(255 255 255 / 0.12);
+  background: transparent !important;
+  color: #fff;
+  border: 0;
 }
 
 .guest-order.guest-dark .dish-add:not(.is-added) {

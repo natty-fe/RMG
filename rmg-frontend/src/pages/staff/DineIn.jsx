@@ -160,11 +160,17 @@ function TablePanel({ table, startAdding = false, onClose, onPay, onMove }) {
   const [orderParty, setOrderParty] = useState('')
   const partyLabels = [...new Set([
     ...(table.parties ?? []).map((party) => party.label),
+    ...(table.shared && table.code ? ['Main party'] : []),
     ...parties.filter((party) => party.tableId === table.id).map((party) => party.label),
-  ].filter(Boolean))].sort()
+  ].filter(Boolean))].sort((a, b) => {
+    const seatNumber = (label) => label === 'Main party' ? 1 : Number(label.match(/^Seat (\d+)$/)?.[1] ?? Number.MAX_SAFE_INTEGER)
+    return seatNumber(a) - seatNumber(b) || a.localeCompare(b)
+  })
+  const displaySeatLabel = (label) => label === 'Main party' ? 'Seat 1' : label
   const hasPartyChoices = Boolean(table.shared)
   useEffect(() => {
     if (orderParty && !partyLabels.includes(orderParty)) setOrderParty('')
+    else if (!orderParty && partyLabels.length === 1) setOrderParty(partyLabels[0])
   }, [orderParty, partyLabels.join('|')])
   useEffect(() => {
     if (pendingShared === null) return undefined
@@ -220,7 +226,7 @@ function TablePanel({ table, startAdding = false, onClose, onPay, onMove }) {
     if (sending) return
     setSending(true)
     try {
-      const result = await sendToKitchen(table, hasPartyChoices ? orderParty : null)
+      const result = await sendToKitchen(table, hasPartyChoices ? selectedPartyForOrder : null)
       setSendError(result.missing ? t('order_some_unavailable') : result.error ?? null)
       if (!result.missing && !result.error) setAdding(false)
     } finally {
@@ -233,7 +239,11 @@ function TablePanel({ table, startAdding = false, onClose, onPay, onMove }) {
     orders: tickets.filter((ticket) => ticket.tableId === table.id && (ticket.partyLabel ?? 'Main party') === label && !['rejected', 'cancelled'].includes(ticket.status)),
     tickets: tickets.filter((ticket) => ticket.tableId === table.id && (ticket.partyLabel ?? 'Main party') === label && !['completed', 'rejected', 'cancelled'].includes(ticket.status)),
     bill: tableBills.find((item) => (item.partyLabel ?? 'Main party') === label),
+    code: table.parties?.find((party) => party.label === label)?.code ?? (label === 'Main party' ? table.code : null),
   }))
+  const selectedSeatInfo = activeSeats.find((seat) => seat.label === selectedSeat) ?? activeSeats[0] ?? null
+  const selectedPartyForOrder = partyLabels.includes(orderParty) ? orderParty : partyLabels.length === 1 ? partyLabels[0] : ''
+  const needsOrderSeat = takesOrders && adding && tab === 'order' && hasPartyChoices && (!partyLabels.length || (partyLabels.length > 1 && !selectedPartyForOrder))
   const freeSeat = async (label) => {
     if (clearingSeat) return
     if (!window.confirm(`Free ${label} at Table ${table.name}? Its bill must be fully paid and its food served. Other seats will remain open.`)) return
@@ -283,12 +293,19 @@ function TablePanel({ table, startAdding = false, onClose, onPay, onMove }) {
             <span className={`h-2 w-2 rounded-full ${statusStyle[status].dot}`} /> {t(`tstat_${status}`)}
             {isReadOnlyViewer && <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-semibold text-muted-foreground">{t('table_view_only')}</span>}
           </p>
-          {table.parties?.length ? <div className="mt-2 rounded-xl border border-primary/20 bg-primary/5 p-2">
-            <p className="text-xs font-semibold text-muted-foreground">Guest parties and codes</p>
-            <div className="mt-1.5 flex max-w-full gap-1.5 overflow-x-auto pb-0.5">{table.parties.map((party) => <div key={`${party.label}-${party.code}`} className="flex shrink-0 items-center gap-2 rounded-lg bg-background/80 px-2.5 py-1.5">
-              <span className="text-sm font-semibold">{party.label}</span>
-              <span className="tabular text-base font-black tracking-[0.12em] text-primary">{party.code}</span>
-            </div>)}</div>
+          {activeSeats.length ? <div className="mt-2 rounded-xl border border-primary/20 bg-primary/5 p-2">
+            <p className="text-xs font-semibold text-muted-foreground">Seat numbers</p>
+            <div className="mt-1.5 flex max-w-full gap-1.5 overflow-x-auto pb-0.5">{activeSeats.map((seat) => <button key={seat.label} type="button" aria-pressed={selectedSeatInfo?.label === seat.label} onClick={() => { setSelectedSeat(seat.label); if (adding) setOrderParty(seat.label) }} className={`flex min-h-12 shrink-0 flex-col items-start justify-center rounded-lg border px-2.5 py-1 text-left transition-colors ${selectedSeatInfo?.label === seat.label ? 'border-primary bg-primary text-white' : 'border-transparent bg-background/80 text-foreground hover:border-primary/30'}`}>
+              <span className="text-xs font-bold">{displaySeatLabel(seat.label)}</span>
+              <span className={`tabular text-sm font-black tracking-[0.12em] ${selectedSeatInfo?.label === seat.label ? 'text-white' : 'text-primary'}`}>{seat.code ?? '—'}</span>
+            </button>)}</div>
+            {selectedSeatInfo && <div className="mt-2 rounded-lg bg-background/80 p-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-sm font-bold">{displaySeatLabel(selectedSeatInfo.label)} code</span>
+                <span className="tabular rounded-md bg-primary px-2 py-1 text-lg font-black tracking-[0.16em] text-white">{selectedSeatInfo.code ?? '—'}</span>
+              </div>
+              {selectedSeatInfo.orders.length ? <ul className="mt-2 max-h-28 space-y-1 overflow-y-auto border-t border-border pt-2 text-sm">{selectedSeatInfo.orders.map((ticket) => <li key={ticket.id} className="flex flex-wrap items-center gap-x-2"><StatusBadge status={ticket.status} /><span>{ticket.items.map((item) => `${item.qty}× ${pick(item.name)}`).join(', ')}</span></li>)}</ul> : <p className="mt-2 border-t border-border pt-2 text-sm text-muted-foreground">No orders yet.</p>}
+            </div>}
           </div> : table.code && <div className="mt-2 rounded-xl border border-primary/20 bg-primary/5 px-3 py-2">
             <p className="text-xs font-semibold text-muted-foreground">{t('code_share')}</p>
             <p className="tabular text-2xl font-black tracking-[0.2em] text-primary">{table.code}</p>
@@ -319,14 +336,14 @@ function TablePanel({ table, startAdding = false, onClose, onPay, onMove }) {
                 <p className="text-sm font-bold">Combine two guest bills</p>
                 <div className="grid grid-cols-2 gap-2">
                   <select aria-label="Party to merge" className="min-h-10 min-w-0 rounded-lg border border-border bg-background px-2 text-sm" value={partySource} onChange={(event) => setPartySource(event.target.value)}>
-                    <option value="">First seat</option>{partyLabels.map((label) => <option key={label} value={label}>{label}</option>)}
+                    <option value="">First seat</option>{partyLabels.map((label) => <option key={label} value={label}>{displaySeatLabel(label)}</option>)}
                   </select>
                   <select aria-label="Merge into party" className="min-h-10 min-w-0 rounded-lg border border-border bg-background px-2 text-sm" value={partyTarget} onChange={(event) => setPartyTarget(event.target.value)}>
-                    <option value="">Second seat</option>{partyLabels.filter((label) => label !== partySource).map((label) => <option key={label} value={label}>{label}</option>)}
+                    <option value="">Second seat</option>{partyLabels.filter((label) => label !== partySource).map((label) => <option key={label} value={label}>{displaySeatLabel(label)}</option>)}
                   </select>
                 </div>
                 <Button size="sm" variant="secondary" disabled={!partySource || !partyTarget || partyMergeBusy} onClick={async () => {
-                  if (!window.confirm(`Combine ${partySource} into ${partyTarget} at Table ${table.name}? Their orders and bill will be combined.`)) return
+                  if (!window.confirm(`Combine ${displaySeatLabel(partySource)} into ${displaySeatLabel(partyTarget)} at Table ${table.name}? Their orders and bill will be combined.`)) return
                   setPartyMergeBusy(true); setPartyMergeError(null)
                   try { const result = await mergeParties(table.id, partySource, partyTarget); if (result?.error) setPartyMergeError(result.error); else { setPartySource(''); setPartyTarget('') } }
                   finally { setPartyMergeBusy(false) }
@@ -422,8 +439,17 @@ function TablePanel({ table, startAdding = false, onClose, onPay, onMove }) {
           </section>
         )}
 
-        {tab === 'order' && (
-          <>
+        {tab === 'order' && (needsOrderSeat ? (
+          <section className="rounded-2xl border border-primary/20 bg-primary/5 p-4">
+            <h3 className="font-bold">{partyLabels.length ? 'Choose a seat for this order' : 'No guest seats are active'}</h3>
+            <p className="mt-1 text-sm text-muted-foreground">{partyLabels.length ? 'Select the guest who will receive this order and bill.' : 'Ask a guest to scan the table QR code before adding an order.'}</p>
+            {!!partyLabels.length && <div className="mt-3 grid grid-cols-2 gap-2">
+              {activeSeats.map((seat) => <button key={seat.label} type="button" onClick={() => { setOrderParty(seat.label); setSelectedSeat(seat.label) }} className="flex min-h-14 items-center justify-between gap-2 rounded-xl border border-border bg-background px-3 text-left hover:border-primary/50 hover:bg-primary/5">
+                <span className="font-bold">{displaySeatLabel(seat.label)}</span><span className="tabular rounded-md bg-muted px-2 py-1 text-sm font-black tracking-wider">{seat.code ?? '—'}</span>
+              </button>)}
+            </div>}
+          </section>
+        ) : <>
           {canClearTable && (status === 'occupied' || hasCommittedOrder) && (
             <section className="rounded-2xl border border-border bg-muted/40 p-3">
               <p className="text-sm font-bold">Table visit</p>
@@ -449,13 +475,13 @@ function TablePanel({ table, startAdding = false, onClose, onPay, onMove }) {
               {activeSeats.map(({ label, orders: seatOrders, tickets: seatTickets, bill: seatBill }) => {
                 const remaining = seatBill ? Math.max(0, billDue(seatBill) - confirmedPaid(seatBill)) : 0
                 const canFree = !seatTickets.length && remaining === 0
-                const isSelected = selectedSeat === label
+                const isSelected = selectedSeatInfo?.label === label
                 return (
                   <div key={label} className={`rounded-xl border p-3 ${isSelected ? 'border-primary/40 bg-primary/5' : 'border-border'}`}>
                     <div className="flex flex-wrap items-center gap-2">
-                      <button type="button" aria-expanded={isSelected} onClick={() => setSelectedSeat(isSelected ? '' : label)} className="flex min-h-11 min-w-0 flex-1 items-center justify-between gap-2 rounded-lg px-1 text-left font-bold hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
-                        <span className="min-w-0"><span className="block">{label}</span><span className="block truncate text-sm font-normal text-muted-foreground">{seatOrders.length ? `${seatOrders.length} order${seatOrders.length === 1 ? '' : 's'}` : 'No orders yet'}{seatBill ? ` · ${formatETB(fromCents(remaining), lang)} due` : ''}</span></span>
-                        <ChevronDown size={18} className={`shrink-0 text-muted-foreground transition-transform ${isSelected ? 'rotate-180' : ''}`} aria-hidden="true" />
+                      <button type="button" aria-pressed={isSelected} onClick={() => { setSelectedSeat(label); if (adding) setOrderParty(label) }} className="flex min-h-11 min-w-0 flex-1 items-center justify-between gap-2 rounded-lg px-1 text-left font-bold hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+                        <span className="min-w-0"><span className="block">{displaySeatLabel(label)}</span><span className="block truncate text-sm font-normal text-muted-foreground">{seatOrders.length ? `${seatOrders.length} order${seatOrders.length === 1 ? '' : 's'}` : 'No orders yet'}{seatBill ? ` · ${formatETB(fromCents(remaining), lang)} due` : ''}</span></span>
+                        <span className="shrink-0 text-xs font-bold text-primary">{isSelected ? 'Selected' : 'View'}</span>
                       </button>
                       {seatBill && remaining > 0 && canRecordPayment && (
                         <Button size="sm" variant="secondary" onClick={() => onPay(seatBill.id)}>Pay</Button>
@@ -464,12 +490,6 @@ function TablePanel({ table, startAdding = false, onClose, onPay, onMove }) {
                         {clearingSeat === label ? 'Freeing…' : 'Free seat'}
                       </Button>
                     </div>
-                    {isSelected && <div className="mt-2 border-t border-border pt-2">
-                      {seatOrders.length ? <ul className="space-y-2">{seatOrders.map((ticket) => <li key={ticket.id} className="rounded-lg bg-background/80 p-2.5">
-                        <div className="flex items-center justify-between gap-2"><span className="text-xs font-semibold text-muted-foreground">Order</span><StatusBadge status={ticket.status} /></div>
-                        <ul className="mt-1 space-y-1 text-sm">{ticket.items.map((item, index) => <li key={`${ticket.id}-${item.id ?? index}`}><span className="font-semibold">{item.qty}×</span> {pick(item.name)}{item.option ? ` · ${pick(item.option)}` : ''}</li>)}</ul>
-                      </li>)}</ul> : <p className="text-sm text-muted-foreground">No orders yet for this seat.</p>}
-                    </div>}
                   </div>
                 )
               })}
@@ -563,8 +583,7 @@ function TablePanel({ table, startAdding = false, onClose, onPay, onMove }) {
             </section>
           )}
 
-          </>
-        )}
+          </>)}
 
         {tab === 'bill' && (bill ? (
           <>
@@ -672,16 +691,7 @@ function TablePanel({ table, startAdding = false, onClose, onPay, onMove }) {
                 <AlertTriangle size={16} className="mt-0.5 shrink-0" aria-hidden="true" /> {sendError}
               </p>
             )}
-            {hasPartyChoices && (
-              <label className="mb-2 block text-sm font-semibold">
-                Guest party
-                <select className="mt-1 min-h-11 w-full rounded-xl border border-border bg-background px-3" value={orderParty} onChange={(event) => setOrderParty(event.target.value)}>
-                  <option value="">{partyLabels.length ? 'Choose the guest seat for this order' : 'No active guest seats'}</option>
-                  {partyLabels.map((label) => <option key={label} value={label}>Table {table.name} · {label}</option>)}
-                </select>
-              </label>
-            )}
-            <Button size="lg" className="w-full justify-between" onClick={send} disabled={sending || (hasPartyChoices && (!orderParty || !partyLabels.includes(orderParty)))} aria-busy={sending}>
+            <Button size="lg" className="w-full justify-between" onClick={send} disabled={sending || (hasPartyChoices && !selectedPartyForOrder)} aria-busy={sending}>
               <span className="flex items-center gap-2">
                 <Send size={18} aria-hidden="true" /> {t('t_send')} ({draft.reduce((s, l) => s + l.qty, 0)})
               </span>
