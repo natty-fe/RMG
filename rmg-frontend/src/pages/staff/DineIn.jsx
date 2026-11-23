@@ -507,8 +507,6 @@ function TablePanel({ table, startAdding = false, onClose, onPay, onMove }) {
             </section>
           )}
 
-            {!bill && draft.length === 0 && !tableTickets.length && <p className="text-sm text-muted-foreground">{t('t_empty')}</p>}
-
           {/* For guests who can't order from their phone: the waiter adds their order and sends it.
               An out-of-service table takes no new orders until a manager puts it back. */}
           {/* Viewing only: an order the waiter started earlier is finished through "Add order" */}
