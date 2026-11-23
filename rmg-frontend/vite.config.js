@@ -26,7 +26,10 @@ function hostedSite(site) {
     transformIndexHtml: {
       order: 'pre',
       handler(html) {
-        return html
+        const pageHtml = site === 'customer'
+          ? html.replace('content="width=device-width, initial-scale=1.0"', 'content="width=device-width, initial-scale=1.0, viewport-fit=cover"')
+          : html
+        return pageHtml
           .replace('/src/main.jsx', SITE_ENTRIES[site])
           .replace('RMG â€” Order food from restaurants near you', TITLES[site])
           .replace(/\s*<link rel="manifest"[^>]*>/, '')

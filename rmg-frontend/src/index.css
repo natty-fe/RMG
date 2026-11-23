@@ -453,6 +453,34 @@ body {
   box-shadow: 0 1px 0 rgb(255 255 255 / 0.8);
 }
 
+/* On iPhones with a Dynamic Island, let only the soft glass background extend into
+   the status safe area. The header content stays below the system indicators. */
+@media (max-width: 639px) {
+  .guest-order {
+    padding-top: env(safe-area-inset-top);
+  }
+
+  .guest-order::before {
+    position: fixed;
+    z-index: 35;
+    inset: 0 0 auto;
+    height: calc(5.5rem + env(safe-area-inset-top));
+    content: '';
+    pointer-events: none;
+    background: rgb(231 239 235 / 0.58);
+    -webkit-backdrop-filter: blur(20px) saturate(135%);
+    backdrop-filter: blur(20px) saturate(135%);
+  }
+
+  .guest-order > header {
+    margin-top: calc(-1 * env(safe-area-inset-top));
+    padding-top: env(safe-area-inset-top);
+    background: rgb(244 246 245 / 0.64);
+    -webkit-backdrop-filter: blur(18px) saturate(135%);
+    backdrop-filter: blur(18px) saturate(135%);
+  }
+}
+
 /* Phones: the hero already has the search and Find restaurants, so the bar keeps only what fits */
 @media (max-width: 639px) {
   .guest-home-controls {
