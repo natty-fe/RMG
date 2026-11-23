@@ -44,7 +44,7 @@ function GuestVatNote({ tax, className = '' }) {
 }
 
 // The panel, mounted only while open, so focus moves into it and goes back to what opened it
-function SheetPanel({ onClose, label, children, footer, hero, expandOnScroll }) {
+function SheetPanel({ onClose, label, children, footer, hero, expandOnScroll, panelClassName = '' }) {
   const { t } = useLang()
   const ref = useDialog(onClose)
   const contentRef = useRef(null)
@@ -86,7 +86,7 @@ function SheetPanel({ onClose, label, children, footer, hero, expandOnScroll }) 
       animate={{ y: 0, opacity: 1, transition: { type: 'spring', damping: 28, stiffness: 320 } }}
       exit={{ y: 40, opacity: 0, transition: { duration: 0.15 } }}
       style={resizeSheet ? { height: sheetHeight } : undefined}
-      className={`glass-strong relative flex w-full flex-col overflow-hidden sm:max-w-lg sm:rounded-[2rem] ${
+      className={`glass-strong relative flex w-full flex-col overflow-hidden sm:max-w-lg sm:rounded-[2rem] ${panelClassName} ${
         expandOnScroll ? 'h-dvh max-h-dvh rounded-t-[2rem]' : 'max-h-[92dvh] rounded-t-[2rem]'
       }`}
     >
@@ -129,7 +129,7 @@ function SheetPanel({ onClose, label, children, footer, hero, expandOnScroll }) 
   )
 }
 
-function Sheet({ open, onClose, label, children, footer, hero, expandOnScroll = false }) {
+function Sheet({ open, onClose, label, children, footer, hero, expandOnScroll = false, panelClassName = '' }) {
   useLayoutEffect(() => {
     if (!open || !window.matchMedia('(max-width: 639px)').matches) return undefined
 
@@ -167,7 +167,7 @@ function Sheet({ open, onClose, label, children, footer, hero, expandOnScroll = 
       {open && (
         <motion.div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
           <div className="absolute inset-0 bg-black/30" onClick={onClose} aria-hidden="true" />
-          <SheetPanel onClose={onClose} label={label} footer={footer} hero={hero} expandOnScroll={expandOnScroll}>
+          <SheetPanel onClose={onClose} label={label} footer={footer} hero={hero} expandOnScroll={expandOnScroll} panelClassName={panelClassName}>
             {children}
           </SheetPanel>
         </motion.div>
@@ -518,6 +518,7 @@ function AboutDishSheet({ item, onClose, onOrder }) {
       open
       onClose={onClose}
       label={`${t('item_about')} · ${pick(item.name)}`}
+      panelClassName="h-[92dvh] sm:h-auto"
       footer={<Button size="lg" className="w-full" onClick={() => { onClose(); onOrder?.() }}>{t('item_order')}</Button>}
     >
       <h2 className="pr-12 font-display text-2xl font-bold">{pick(item.name)}</h2>
