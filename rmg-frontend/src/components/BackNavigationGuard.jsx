@@ -98,7 +98,7 @@ export default function BackNavigationGuard() {
       {showSkeleton && (
         <div className="pointer-events-none fixed inset-0 z-[110] bg-background p-4" role="status" aria-label={t('tax_loading')}>
           <span className="sr-only">{t('tax_loading')}</span>
-          <div className="mx-auto max-w-6xl animate-pulse">
+          <div className="mx-auto max-w-6xl">
             <div className="h-14 rounded-2xl bg-card" />
             <div className="mt-5 h-20 rounded-2xl bg-card" />
             <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

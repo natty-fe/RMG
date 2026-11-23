@@ -99,7 +99,7 @@ export function Button({ as: Comp = 'button', variant = 'primary', size = 'md', 
 }
 
 export function Skeleton({ className = '' }) {
-  return <div aria-hidden="true" className={`animate-pulse rounded-lg bg-muted ${className}`} />
+  return <div aria-hidden="true" className={`rounded-lg bg-muted ${className}`} />
 }
 
 const statusStyles = {

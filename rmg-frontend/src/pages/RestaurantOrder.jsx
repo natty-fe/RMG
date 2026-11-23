@@ -1629,12 +1629,15 @@ function RestaurantPage({ scope, onTableAccessState }) {
   }, [isTable, navigate, restaurantId, scope, tableId, view, visitMoved])
   useEffect(() => {
     if (!backendOn) return
-    loadBranches()
     setGuestScope({ branch: restaurantId, table: isTable && ['ok', 'browse', 'closing'].includes(access.state) ? tableId : null })
-    refresh()
+  }, [restaurantId, tableId, isTable, access.state])
+  useEffect(() => {
+    if (!backendOn) return
+    void loadBranches()
+    void refresh()
     return () => setGuestScope(null)
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- when the guest's place changes
-  }, [restaurantId, tableId, access.state])
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- when the guest's restaurant or table changes
+  }, [restaurantId, tableId])
   const tableWaiter = isTable ? waiterFor(tableId) : null
   // Only the demo branch has live stock; other restaurants skip stock checks
   const liveStock = isDemo ? stock : null
@@ -1780,7 +1783,11 @@ function RestaurantPage({ scope, onTableAccessState }) {
   // With the backend nothing is shown until the server has answered; the rest of the page assumes it has
   if (backendOn) {
     const unreachable = (!restaurant && branchesAt === -1) || access.state === 'offline' || (!loaded && offline)
-    if (unreachable) return <Waiting title={t('rest_unreachable_title')} sub={t('rest_unreachable_sub')} onRetry={() => window.location.reload()} />
+    if (unreachable) return <Waiting title={t('rest_unreachable_title')} sub={t('rest_unreachable_sub')} onRetry={() => {
+      void loadBranches()
+      void refresh()
+      access.retryJoin()
+    }} />
     if (access.state === 'bad') return <Waiting title={t('qr_bad_title')} sub={t('qr_bad_sub')} onRetry={access.retryJoin} />
     if (access.state === 'error') return <Waiting title={t('table_join_error_title')} sub={t('table_join_error_sub')} onRetry={access.retryJoin} />
     if (access.state === 'expired') {
