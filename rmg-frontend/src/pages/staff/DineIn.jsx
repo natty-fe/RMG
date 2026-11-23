@@ -194,8 +194,6 @@ function TablePanel({ table, startAdding = false, onClose, onPay, onMove }) {
   }
   const [partySource, setPartySource] = useState('')
   const [partyTarget, setPartyTarget] = useState('')
-  // Open on the bill when that is the next job (payment due or a guest paid by phone), else on the order
-  const [tab, setTab] = useState(() => (['bill', 'paid'].includes(tableStatus(table.id)) || requests.some((r) => r.tableId === table.id && r.kind === 'paid' && !r.done) ? 'bill' : 'order'))
   const nameOf = (id) => tables.find((x) => x.id === id)?.name ?? id
   // Managers and owners can inspect bills; only cashier staff can handle payment actions.
   const canTakePayment = session.roles.includes('cashier') && !session.roles.some((r) => ['manager', 'owner'].includes(r))
@@ -204,8 +202,11 @@ function TablePanel({ table, startAdding = false, onClose, onPay, onMove }) {
   const calls = requests.filter((r) => r.tableId === table.id && !r.done)
   const status = tableStatus(table.id)
   const tableBills = bills.filter((item) => item.tableId === table.id && !item.closed)
-  const [selectedBillId, setSelectedBillId] = useState('')
-  const [selectedSeat, setSelectedSeat] = useState('')
+  const initialSeat = partyLabels.find((label) => tableBills.some((item) => (item.partyLabel ?? 'Main party') === label && billDue(item) > confirmedPaid(item)))
+    ?? partyLabels.find((label) => tickets.some((ticket) => ticket.tableId === table.id && (ticket.partyLabel ?? 'Main party') === label && !['completed', 'rejected', 'cancelled'].includes(ticket.status)))
+    ?? partyLabels[0]
+    ?? ''
+  const [selectedSeat, setSelectedSeat] = useState(initialSeat)
   const billDetailsRef = useRef(null)
   const draft = drafts[table.id] ?? []
   const draftTotal = draft.reduce((s, l) => s + l.unitPrice * l.qty, 0)
@@ -213,7 +214,10 @@ function TablePanel({ table, startAdding = false, onClose, onPay, onMove }) {
   const [sending, setSending] = useState(false)
   const [clearingSeat, setClearingSeat] = useState('')
   const [seatClearError, setSeatClearError] = useState(null)
+  const [clearBlockedNotice, setClearBlockedNotice] = useState(false)
+  const clearNoticeTimer = useRef(null)
   const [freeSeatPicker, setFreeSeatPicker] = useState(false)
+  useEffect(() => () => window.clearTimeout(clearNoticeTimer.current), [])
   // Only waiters enter orders, and only for guests who can't order from their phone. Managers,
   // owners and cashiers see the orders but don't take them.
   const takesOrders = canManageVisit
@@ -239,17 +243,17 @@ function TablePanel({ table, startAdding = false, onClose, onPay, onMove }) {
     code: table.parties?.find((party) => party.label === label)?.code ?? (label === 'Main party' ? table.code : null),
   }))
   const selectedSeatInfo = activeSeats.find((seat) => seat.label === selectedSeat) ?? null
-  const bill = tab === 'bill' && selectedSeat
-    ? selectedSeatInfo?.bill ?? null
-    : tableBills.find((item) => item.id === selectedBillId) ?? tableBills[0] ?? (!hasPartyChoices ? openBillFor(table.id) : null)
+  const bill = selectedSeatInfo
+    ? selectedSeatInfo.bill
+    : tableBills[0] ?? (!hasPartyChoices ? openBillFor(table.id) : null)
   const billForParty = (label) => hasPartyChoices
     ? (label ? tableBills.find((item) => item.partyLabel === label) : null)
     : bill
-  useEffect(() => {
-    if (tab !== 'bill' || !selectedSeat) return undefined
-    const frame = requestAnimationFrame(() => billDetailsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
-    return () => cancelAnimationFrame(frame)
-  }, [selectedSeat, tab])
+  const selectSeat = (label) => {
+    setSelectedSeat(label)
+    if (adding) setOrderParty(label)
+    requestAnimationFrame(() => billDetailsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
+  }
   const canFreeSeat = (seat) => !seat.tickets.length && (!seat.bill || billDue(seat.bill) <= confirmedPaid(seat.bill))
   const freeableSeats = activeSeats.filter(canFreeSeat)
   const allTableTickets = tickets.filter((x) => x.tableId === table.id && !['completed', 'rejected', 'cancelled'].includes(x.status))
@@ -257,7 +261,7 @@ function TablePanel({ table, startAdding = false, onClose, onPay, onMove }) {
     ? selectedSeatInfo ? allTableTickets.filter((ticket) => (ticket.partyLabel ?? 'Main party') === selectedSeatInfo.label) : []
     : allTableTickets
   const selectedPartyForOrder = partyLabels.includes(orderParty) ? orderParty : partyLabels.length === 1 ? partyLabels[0] : ''
-  const needsOrderSeat = takesOrders && adding && tab === 'order' && hasPartyChoices && (!partyLabels.length || (partyLabels.length > 1 && !selectedPartyForOrder))
+  const needsOrderSeat = takesOrders && adding && hasPartyChoices && (!partyLabels.length || (partyLabels.length > 1 && !selectedPartyForOrder))
   const freeSeat = async (label) => {
     if (clearingSeat) return
     if (!window.confirm(`Free ${label} at Table ${table.name}? Its bill must be fully paid and its food served. Other seats will remain open.`)) return
@@ -269,6 +273,15 @@ function TablePanel({ table, startAdding = false, onClose, onPay, onMove }) {
     } finally {
       setClearingSeat('')
     }
+  }
+  const requestClearTable = () => {
+    if (!hasCommittedOrder) {
+      clearTable(table.id)
+      return
+    }
+    window.clearTimeout(clearNoticeTimer.current)
+    setClearBlockedNotice(true)
+    clearNoticeTimer.current = window.setTimeout(() => setClearBlockedNotice(false), 2800)
   }
   const readyTickets = tableTickets.filter((x) => x.status === 'ready')
   const cookingTickets = tableTickets.filter((x) => x.status !== 'ready')
@@ -352,24 +365,6 @@ function TablePanel({ table, startAdding = false, onClose, onPay, onMove }) {
         </details>
       )}
 
-      <div role="tablist" aria-label={`${t('menu_table')} ${table.name}`} className="flex gap-1 border-b border-border px-4 pt-2 sm:px-5">
-        {[
-          ['order', t('tp_order'), draft.length ? draft.reduce((n, l) => n + l.qty, 0) : readyTickets.length || null],
-          ['bill', t('tp_bill'), bill && due > paid ? formatETB(fromCents(due - paid), lang) : null],
-        ].map(([id, label, badge]) => (
-          <button
-            key={id}
-            role="tab"
-            aria-selected={tab === id}
-            onClick={() => setTab(id)}
-            className={`-mb-px flex min-h-11 cursor-pointer items-center gap-2 border-b-2 px-3 text-sm font-semibold ${tab === id ? 'border-primary text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground'}`}
-          >
-            {label}
-            {badge && <span className={`tabular rounded-full px-2 py-0.5 text-xs font-bold ${tab === id ? 'bg-white text-[#173f35]' : 'bg-muted text-foreground'}`}>{badge}</span>}
-          </button>
-        ))}
-      </div>
-
       <div className="flex-1 space-y-6 overflow-y-auto overscroll-contain p-4 sm:p-5">
         {table.service && (
           <section className={`flex flex-wrap items-center gap-3 rounded-2xl p-3 ${table.service === 'out' ? 'border border-stone-200 bg-stone-50 text-stone-700' : 'border border-yellow-200 bg-yellow-50 text-yellow-800'}`}>
@@ -439,9 +434,8 @@ function TablePanel({ table, startAdding = false, onClose, onPay, onMove }) {
         {canClearTable && (status === 'occupied' || hasCommittedOrder) && (
           <section className="rounded-2xl border border-border bg-muted/40 p-3">
             <p className="text-sm font-bold">Table visit</p>
-            {hasCommittedOrder && <p className="mt-1 text-sm text-muted-foreground">This table cannot be cleared after an order has started. Move the table instead.</p>}
             <div className={`mt-3 grid ${activeSeats.length ? 'grid-cols-3' : 'grid-cols-2'} gap-2`}>
-              <Button className="w-full min-w-0 justify-center px-2 text-center leading-tight" variant="secondary" disabled={hasCommittedOrder} onClick={() => clearTable(table.id)}>
+              <Button className="w-full min-w-0 justify-center px-2 text-center leading-tight" variant="secondary" onClick={requestClearTable}>
                 <Sparkles size={16} aria-hidden="true" /> Clear this table
               </Button>
               <Button className="w-full min-w-0 justify-center px-2 text-center leading-tight" variant="dark" disabled={!hasCommittedOrder} onClick={onMove}>
@@ -462,12 +456,12 @@ function TablePanel({ table, startAdding = false, onClose, onPay, onMove }) {
               <p className="text-sm text-muted-foreground">Select a seat to view its code and orders.</p>
             </div>
             <div className="flex flex-wrap gap-2">
-              {activeSeats.map((seat) => <button key={seat.label} type="button" aria-pressed={selectedSeatInfo?.label === seat.label} onClick={() => { setSelectedSeat(seat.label); if (adding) setOrderParty(seat.label); else setTab('bill') }} className={`min-h-11 rounded-lg border px-3 font-bold transition-colors ${selectedSeatInfo?.label === seat.label ? 'border-primary bg-primary text-white' : 'border-border bg-background text-foreground hover:border-primary/40'}`}>{displaySeatLabel(seat.label)}</button>)}
+              {activeSeats.map((seat) => <button key={seat.label} type="button" aria-pressed={selectedSeatInfo?.label === seat.label} onClick={() => selectSeat(seat.label)} className={`min-h-11 rounded-lg border px-3 font-bold transition-colors ${selectedSeatInfo?.label === seat.label ? 'border-primary bg-primary text-white' : 'border-border bg-background text-foreground hover:border-primary/40'}`}>{displaySeatLabel(seat.label)}</button>)}
             </div>
           </section>
         )}
 
-        {tab === 'order' && (needsOrderSeat ? (
+        {needsOrderSeat ? (
           <section className="rounded-2xl border border-primary/20 bg-primary/5 p-4">
             <h3 className="font-bold">{partyLabels.length ? 'Choose a seat for this order' : 'No guest seats are active'}</h3>
             <p className="mt-1 text-sm text-muted-foreground">{partyLabels.length ? 'Select the guest who will receive this order and bill.' : 'Ask a guest to scan the table QR code before adding an order.'}</p>
@@ -565,40 +559,14 @@ function TablePanel({ table, startAdding = false, onClose, onPay, onMove }) {
 
           </>)}
 
-        {tab === 'bill' && selectedSeatInfo && (
-          <section ref={billDetailsRef} className="scroll-mt-4 space-y-3 rounded-2xl border border-border bg-card p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="font-bold">Table {table.name} · {displaySeatLabel(selectedSeatInfo.label)}</h3>
-              {selectedSeatInfo.code && <span className="rounded-lg bg-primary px-3 py-1.5 font-mono font-extrabold tracking-widest text-white">{selectedSeatInfo.code}</span>}
-            </div>
-            <div className="space-y-2">
-              <h4 className="text-sm font-bold">Orders</h4>
-              {selectedSeatInfo.orders.length ? selectedSeatInfo.orders.map((ticket) => (
-                <article key={ticket.id} className="rounded-xl border border-border bg-background p-3">
-                  <div className="flex items-center justify-between gap-2"><span className="text-xs font-semibold text-muted-foreground">{ticket.id}</span><StatusBadge status={ticket.status} /></div>
-                  <ul className="mt-2 space-y-1 text-sm">
-                    {(ticket.items ?? []).map((item, index) => <li key={`${ticket.id}-${index}`}>{Number(item.qty) || 1}× {pick(item.name)}{item.option ? ` · ${pick(item.option)}` : ''}</li>)}
-                  </ul>
-                </article>
-              )) : <p className="text-sm text-muted-foreground">No orders for this seat yet.</p>}
-            </div>
-          </section>
-        )}
-
-        {tab === 'bill' && (bill ? (
+        <div ref={billDetailsRef} className="scroll-mt-4">
+        {bill ? (
           <>
-            {hasPartyChoices && tableBills.length > 1 && !selectedSeat && (
-              <label className="block text-sm font-semibold">
-                Party bill
-                <select className="mt-1 min-h-11 w-full rounded-xl border border-border bg-background px-3" value={bill.id} onChange={(event) => setSelectedBillId(event.target.value)}>
-                  {tableBills.map((item) => <option key={item.id} value={item.id}>Table {table.name} · {item.partyLabel ?? item.id}</option>)}
-                </select>
-              </label>
-            )}
             <section className="clay-inset rounded-2xl p-4">
+              <p className="mb-2 text-sm font-bold text-muted-foreground">Bill</p>
               <h3 className="flex flex-wrap items-center gap-2 font-bold">
-                <Receipt size={16} aria-hidden="true" /> {bill.id}
-                {bill.partyLabel && <span className="rounded-md bg-primary/10 px-2 py-0.5 text-xs font-bold text-primary">Table {table.name} · {bill.partyLabel}</span>}
+                <Receipt size={16} aria-hidden="true" /> {selectedSeatInfo ? `Table ${table.name} · ${displaySeatLabel(selectedSeatInfo.label)}` : bill.id}
+                {selectedSeatInfo?.code && <span className="rounded-md bg-primary px-2 py-1 font-mono text-sm font-extrabold tracking-widest text-white">{selectedSeatInfo.code}</span>}
               </h3>
               {/* Tables joined into this one can be split off again, taking their own dishes and payments */}
               {bill.merged?.length > 0 && (
@@ -668,10 +636,11 @@ function TablePanel({ table, startAdding = false, onClose, onPay, onMove }) {
           </>
         ) : (
           <p className="text-sm text-muted-foreground">{selectedSeatInfo ? `No bill for ${displaySeatLabel(selectedSeatInfo.label)} yet.` : t('t_empty')}</p>
-        ))}
+        )}
+        </div>
       </div>
 
-      {tab === 'bill' && bill && due > paid && (canTakePayment || canRecordPayment) && (
+      {bill && due > paid && (canTakePayment || canRecordPayment) && (
         <div className="shrink-0 border-t border-border bg-card p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:p-4">
           {canRecordPayment && bill.payments.some((payment) => payment.status === 'initiated') ? (
             <p className="rounded-xl bg-warning-soft px-3 py-3 text-center text-sm font-semibold text-warning">{t('waiter_payment_waiting')}</p>
@@ -684,7 +653,7 @@ function TablePanel({ table, startAdding = false, onClose, onPay, onMove }) {
       )}
 
       <AnimatePresence>
-        {takesOrders && adding && tab === 'order' && draft.length > 0 && (
+        {takesOrders && adding && draft.length > 0 && (
           <motion.div initial={{ y: 80 }} animate={{ y: 0 }} exit={{ y: 80 }} className="border-t border-border p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:p-4">
             {sendError && (
               <p className="mb-2 flex gap-2 rounded-xl bg-danger-soft p-3 text-sm font-semibold text-primary" role="alert">
@@ -759,6 +728,9 @@ function TablePanel({ table, startAdding = false, onClose, onPay, onMove }) {
             </motion.section>
           </motion.div>
         )}
+      </AnimatePresence>
+      <AnimatePresence>
+        {clearBlockedNotice && <motion.p role="alert" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 8 }} className="fixed inset-x-3 bottom-4 z-[90] mx-auto max-w-md rounded-xl bg-red-800 px-4 py-3 text-center text-sm font-semibold text-white shadow-lg sm:bottom-6">This table has an order started. Move it instead.</motion.p>}
       </AnimatePresence>
     </motion.aside>
   )
