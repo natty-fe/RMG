@@ -295,9 +295,8 @@ export default function TablesQR({ embedded = false }) {
         setFreshTables(floor.tables ?? [])
         setQrLoadError(false)
       }
-    }).catch((error) => {
+    }).catch(() => {
       if (active) setQrLoadError(true)
-      console.error('Could not refresh QR table access:', error)
     })
     return () => { active = false }
   }, [])

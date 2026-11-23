@@ -52,9 +52,9 @@ if (typeof Storage !== 'undefined') {
     try {
       set.call(this, key, value)
       overflow.delete(key)
-    } catch (e) {
+    } catch {
       overflow.set(key, String(value))
-      console.warn('RMG: could not save', key, e?.name ?? e)
+      window.dispatchEvent(new Event('rmg-storage-warning'))
     }
   }
   Storage.prototype.getItem = function (key) {

@@ -155,6 +155,7 @@ function TablePanel({ table, startAdding = false, onClose, onPay, onMove }) {
   const [splitError, setSplitError] = useState(null)
   const [partyMergeError, setPartyMergeError] = useState(null)
   const [partyMergeBusy, setPartyMergeBusy] = useState(false)
+  const [pendingConfirmation, setPendingConfirmation] = useState(null)
   const [sharedError, setSharedError] = useState(null)
   const [sharedBusy, setSharedBusy] = useState(false)
   const [pendingShared, setPendingShared] = useState(null)
@@ -224,6 +225,7 @@ function TablePanel({ table, startAdding = false, onClose, onPay, onMove }) {
   const [clearingSeat, setClearingSeat] = useState('')
   const [seatClearError, setSeatClearError] = useState(null)
   const [clearBlockedNotice, setClearBlockedNotice] = useState(false)
+  const [clearingTable, setClearingTable] = useState(false)
   const clearNoticeTimer = useRef(null)
   const [freeSeatPicker, setFreeSeatPicker] = useState(false)
   useEffect(() => () => window.clearTimeout(clearNoticeTimer.current), [])
@@ -273,24 +275,45 @@ function TablePanel({ table, startAdding = false, onClose, onPay, onMove }) {
   const needsOrderSeat = takesOrders && adding && hasPartyChoices && (!partyLabels.length || (partyLabels.length > 1 && !selectedPartyForOrder))
   const freeSeat = async (label) => {
     if (clearingSeat) return
-    if (!window.confirm(`Free ${label} at Table ${table.name}? Its bill must be fully paid and its food served. Other seats will remain open.`)) return
-    setClearingSeat(label)
-    setSeatClearError(null)
+    setPendingConfirmation({
+      title: `Free ${displaySeatLabel(label)}?`,
+      description: 'The seat can be freed after its orders are served and its bill is paid. Other seats will stay open.',
+      confirm: async () => {
+        setClearingSeat(label)
+        setSeatClearError(null)
+        try {
+          const result = await clearPartySeat(table.id, label)
+          if (result?.error) setSeatClearError(result.error)
+        } finally {
+          setClearingSeat('')
+        }
+      },
+    })
+  }
+  const clearTableNow = async () => {
+    if (clearingTable) return
+    setClearingTable(true)
     try {
-      const result = await clearPartySeat(table.id, label)
+      const result = await clearTable(table.id)
       if (result?.error) setSeatClearError(result.error)
     } finally {
-      setClearingSeat('')
+      setClearingTable(false)
     }
   }
   const requestClearTable = () => {
     if (!hasCommittedOrder) {
-      clearTable(table.id)
+      void clearTableNow()
       return
     }
     window.clearTimeout(clearNoticeTimer.current)
     setClearBlockedNotice(true)
     clearNoticeTimer.current = window.setTimeout(() => setClearBlockedNotice(false), 2800)
+  }
+  const confirmSeatAction = async () => {
+    if (!pendingConfirmation) return
+    const action = pendingConfirmation.confirm
+    setPendingConfirmation(null)
+    await action()
   }
   const readyTickets = tableTickets.filter((x) => x.status === 'ready')
   const cookingTickets = tableTickets.filter((x) => x.status !== 'ready')
@@ -362,12 +385,15 @@ function TablePanel({ table, startAdding = false, onClose, onPay, onMove }) {
                     <option value="">Second seat</option>{partyLabels.filter((label) => label !== partySource).map((label) => <option key={label} value={label}>{displaySeatLabel(label)}</option>)}
                   </select>
                 </div>
-                <Button size="sm" variant="secondary" disabled={!partySource || !partyTarget || partyMergeBusy} onClick={async () => {
-                  if (!window.confirm(`Combine ${displaySeatLabel(partySource)} into ${displaySeatLabel(partyTarget)} at Table ${table.name}? Their orders and bill will be combined.`)) return
-                  setPartyMergeBusy(true); setPartyMergeError(null)
-                  try { const result = await mergeParties(table.id, partySource, partyTarget); if (result?.error) setPartyMergeError(result.error); else { setPartySource(''); setPartyTarget('') } }
-                  finally { setPartyMergeBusy(false) }
-                }}>{partyMergeBusy ? 'Combining…' : 'Combine seats'}</Button>
+                <Button size="sm" variant="secondary" disabled={!partySource || !partyTarget || partyMergeBusy} onClick={() => setPendingConfirmation({
+                  title: `Combine ${displaySeatLabel(partySource)} with ${displaySeatLabel(partyTarget)}?`,
+                  description: 'Their orders and bill will be combined.',
+                  confirm: async () => {
+                    setPartyMergeBusy(true); setPartyMergeError(null)
+                    try { const result = await mergeParties(table.id, partySource, partyTarget); if (result?.error) setPartyMergeError(result.error); else { setPartySource(''); setPartyTarget('') } }
+                    finally { setPartyMergeBusy(false) }
+                  },
+                })}>{partyMergeBusy ? 'Combining…' : 'Combine seats'}</Button>
                 {partyMergeError && <p role="alert" className="text-sm font-semibold text-danger">{partyMergeError}</p>}
               </div>
             )}
@@ -445,8 +471,8 @@ function TablePanel({ table, startAdding = false, onClose, onPay, onMove }) {
           <section className="rounded-2xl border border-border bg-muted/40 p-3">
             <p className="text-sm font-bold">Table visit</p>
             <div className={`mt-3 grid ${activeSeats.length ? 'grid-cols-3' : 'grid-cols-2'} gap-2`}>
-              <Button className="w-full min-w-0 justify-center px-2 text-center leading-tight" variant="secondary" onClick={requestClearTable}>
-                <Sparkles size={16} aria-hidden="true" /> Clear table
+              <Button className="w-full min-w-0 justify-center px-2 text-center leading-tight" variant="secondary" disabled={clearingTable} aria-busy={clearingTable} onClick={requestClearTable}>
+                <Sparkles size={16} aria-hidden="true" /> {clearingTable ? 'Clearing…' : 'Clear table'}
               </Button>
               <Button className="w-full min-w-0 justify-center px-2 text-center leading-tight" variant="dark" disabled={!hasCommittedOrder} onClick={onMove}>
                 <Move size={16} aria-hidden="true" /> Move table
@@ -627,7 +653,7 @@ function TablePanel({ table, startAdding = false, onClose, onPay, onMove }) {
                 )}
               </dl>
               {status === 'paid' && canClearTable ? (
-                <Button variant="dark" className="mt-3 w-full" onClick={() => clearTable(table.id)}>
+                <Button variant="dark" className="mt-3 w-full" disabled={clearingTable} aria-busy={clearingTable} onClick={() => void clearTableNow()}>
                   <Sparkles size={16} aria-hidden="true" /> {t('t_clear')}
                 </Button>
               ) : due <= paid ? (
@@ -720,6 +746,20 @@ function TablePanel({ table, startAdding = false, onClose, onPay, onMove }) {
                 <Button variant="dark" disabled={sharedBusy} onClick={confirmSharedChange} aria-busy={sharedBusy}>
                   {sharedBusy ? 'Saving…' : pendingShared ? 'Mark shared' : 'Turn off sharing'}
                 </Button>
+              </div>
+            </motion.section>
+          </motion.div>
+        )}
+      </AnimatePresence>
+      <AnimatePresence>
+        {pendingConfirmation && (
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-[85] grid place-items-center bg-slate-950/45 p-4" onMouseDown={(event) => { if (event.target === event.currentTarget) setPendingConfirmation(null) }}>
+            <motion.section initial={{ opacity: 0, y: 10, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 8, scale: 0.98 }} role="alertdialog" aria-modal="true" aria-labelledby="table-action-confirm-title" className="w-full max-w-sm rounded-2xl border border-border bg-card p-5 shadow-2xl">
+              <h2 id="table-action-confirm-title" className="text-lg font-bold">{pendingConfirmation.title}</h2>
+              <p className="mt-2 text-sm text-muted-foreground">{pendingConfirmation.description}</p>
+              <div className="mt-5 flex justify-end gap-2">
+                <Button variant="secondary" onClick={() => setPendingConfirmation(null)}>Cancel</Button>
+                <Button variant="dark" onClick={confirmSeatAction}>Continue</Button>
               </div>
             </motion.section>
           </motion.div>

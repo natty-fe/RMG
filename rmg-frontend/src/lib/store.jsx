@@ -271,6 +271,7 @@ const StoreContext = createContext(null)
 export function StoreProvider({ children }) {
   const [state, setState] = useState(load)
   const [syncError, setSyncError] = useState(null)
+  const [runtimeError, setRuntimeError] = useState(null)
   const [offline, setOffline] = useState(false)
   const [waiting, setWaiting] = useState(() => outbox().length) // staff actions waiting to send
   const [visitEnded, setVisitEnded] = useState(0) // bumped when a guest's table visit stops working
@@ -287,8 +288,30 @@ export function StoreProvider({ children }) {
     let active = true
     demoDataPromise.then(() => {
       if (active) setState(load())
-    }).catch((error) => console.error('Could not load demo data:', error))
+    }).catch(() => setSyncError('Could not load the menu data. Reload the page and try again.'))
     return () => { active = false }
+  }, [])
+
+  // Keep JavaScript failures inside the app rather than exposing browser-level error details.
+  // React render failures are handled by ErrorBoundary.
+  useEffect(() => {
+    const onError = (event) => {
+      event.preventDefault()
+      setRuntimeError('Something went wrong. Please try again.')
+    }
+    const onRejection = (event) => {
+      event.preventDefault()
+      setRuntimeError('An action could not be completed. Please try again.')
+    }
+    const onStorageWarning = () => setRuntimeError('Device storage is full. Changes are kept temporarily for this visit.')
+    window.addEventListener('error', onError)
+    window.addEventListener('unhandledrejection', onRejection)
+    window.addEventListener('rmg-storage-warning', onStorageWarning)
+    return () => {
+      window.removeEventListener('error', onError)
+      window.removeEventListener('unhandledrejection', onRejection)
+      window.removeEventListener('rmg-storage-warning', onStorageWarning)
+    }
   }, [])
 
   // Puts the server's floor into the store (and the tab's saved copy) without sending it back
@@ -1154,7 +1177,22 @@ export function StoreProvider({ children }) {
   // A table can only be cleared once its bill is fully confirmed as paid; then it waits to be cleaned
   const clearTable = (tableId) =>
     backendOn
-      ? serve('/gebeta/table/clear', { table: tableId }, { floor: true })
+      ? serve('/gebeta/table/clear', { table: tableId }).then((result) => {
+          if (!result?.error) {
+            // The clear endpoint has already committed the change. Reflect the known table state
+            // immediately; the normal background poll will reconcile the rest of the floor.
+            const latest = load()
+            const next = {
+              ...latest,
+              tables: latest.tables.map((table) => table.id === tableId
+                ? { ...table, occupied: false, service: 'cleaning' }
+                : table),
+            }
+            localStorage.setItem(KEY, JSON.stringify(next))
+            setState(next)
+          }
+          return result
+        })
       : update((s) => ({
       ...s,
       bills: s.bills.map((b) => (b.tableId === tableId && !b.closed && billDue(b) === confirmedPaid(b) ? { ...b, closed: true } : b)),
@@ -1270,6 +1308,8 @@ export function StoreProvider({ children }) {
         applyGuestService: takeService,
         isBusy: (id) => index.live.has(id) || index.openBill.has(id),
         syncError,
+        runtimeError,
+        clearRuntimeError: () => setRuntimeError(null),
         clearSyncError: () => setSyncError(null),
         // After goods arrive (purchasing), stock and menu are read again
         refreshCatalogue: () => (backendOn ? pullRef.current?.() : null),

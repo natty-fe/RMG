@@ -5,7 +5,7 @@ import { createRoot } from 'react-dom/client'
 import { BrowserRouter, HashRouter, useLocation, useNavigate, useRoutes } from 'react-router-dom'
 import { MotionConfig, MotionGlobalConfig } from 'framer-motion'
 import { LangProvider, useLang } from './lib/i18n'
-import { StoreProvider } from './lib/store'
+import { StoreProvider, useStore } from './lib/store'
 import ErrorBoundary from './components/ErrorBoundary'
 import ActionClickGuard from './components/ActionClickGuard'
 import BackNavigationGuard from './components/BackNavigationGuard'
@@ -61,13 +61,11 @@ window.addEventListener('vite:preloadError', (e) => {
   e.preventDefault()
   try {
     if (sessionStorage.getItem(PRELOAD_RETRY_KEY) === '1') {
-      console.error('RMG: A page module failed to load after one retry.', e.payload)
       return
     }
     sessionStorage.setItem(PRELOAD_RETRY_KEY, '1')
   } catch {
     // If storage is blocked, show the error instead of risking an automatic reload loop.
-    console.error('RMG: A page module failed to load and retry storage is unavailable.', e.payload)
     return
   }
   window.location.reload()
@@ -192,8 +190,8 @@ function SwipePageNavigation() {
       if (Math.abs(dx) < 64 || Math.abs(dy) > Math.min(42, Math.abs(dx) * 0.45) || Date.now() - origin.at > 550) return
 
       const session = location.pathname.startsWith('/staff/') ? getSession() : null
-      let items = []
-      let index = -1
+      let items
+      let index
       if (session) {
         items = dockFor(session)
         const params = new URLSearchParams(location.search)
@@ -294,6 +292,7 @@ export function mount(routes) {
         <LangProvider>
           <ErrorBoundary>
             <StoreProvider>
+              <RuntimeErrorNotice />
               <Router>
                 <ActionClickGuard />
                 <RouteDocumentTitle />
@@ -317,4 +316,15 @@ export function mount(routes) {
 
 function RouteConfig({ routes }) {
   return useRoutes(routes)
+}
+
+function RuntimeErrorNotice() {
+  const { runtimeError, clearRuntimeError } = useStore()
+  if (!runtimeError) return null
+  return (
+    <div role="alert" className="fixed inset-x-3 top-3 z-[200] mx-auto flex max-w-md items-center gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-800 shadow-lg">
+      <span className="min-w-0 flex-1">{runtimeError}</span>
+      <button type="button" onClick={clearRuntimeError} className="grid h-9 w-9 shrink-0 place-items-center rounded-lg hover:bg-red-100" aria-label="Dismiss error">×</button>
+    </div>
+  )
 }
