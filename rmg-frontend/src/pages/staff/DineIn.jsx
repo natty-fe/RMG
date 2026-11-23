@@ -207,7 +207,8 @@ function TablePanel({ table, startAdding = false, onClose, onPay, onMove }) {
   const canTakePayment = session.roles.includes('cashier') && !session.roles.some((r) => ['manager', 'owner'].includes(r))
   const canRecordPayment = session.roles.includes('waiter') && !session.roles.some((r) => ['manager', 'owner'].includes(r))
   const canClearTable = canManageVisit
-  const calls = requests.filter((r) => r.tableId === table.id && !r.done)
+  // Seat-joined alerts are shown by the staff notification popup; keep the table panel focused on actionable calls and payments.
+  const calls = requests.filter((r) => r.tableId === table.id && !r.done && r.kind !== 'seat')
   const status = tableStatus(table.id)
   const tableBills = bills.filter((item) => item.tableId === table.id && !item.closed)
   const initialSeat = partyLabels.find((label) => tableBills.some((item) => (item.partyLabel ?? 'Main party') === label && billDue(item) > confirmedPaid(item)))

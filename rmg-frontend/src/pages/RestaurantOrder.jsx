@@ -509,7 +509,7 @@ function ItemSheet({ item: picked, editing, stock, onClose, canOrder = true, onS
   )
 }
 
-function AboutDishSheet({ item, onClose }) {
+function AboutDishSheet({ item, onClose, onOrder }) {
   const { t, pick } = useLang()
   if (!item) return null
   const story = pick(item.story)
@@ -518,7 +518,7 @@ function AboutDishSheet({ item, onClose }) {
       open
       onClose={onClose}
       label={`${t('item_about')} · ${pick(item.name)}`}
-      footer={<Button variant="secondary" size="lg" className="w-full" onClick={onClose}>{t('fp_close')}</Button>}
+      footer={<Button size="lg" className="w-full" onClick={() => { onClose(); onOrder?.() }}>{t('item_order')}</Button>}
     >
       <h2 className="pr-12 font-display text-2xl font-bold">{pick(item.name)}</h2>
       <p className="mt-2 text-muted-foreground">{pick(item.desc) || t('item_no_description')}</p>
@@ -2105,7 +2105,7 @@ function RestaurantPage({ scope, onTableAccessState }) {
       </div>}
 
       <ItemSheet item={selected?.item ?? null} editing={selected?.editing} stock={liveStock} canOrder={canOrder} submitting={sendingOrder} diagnostic={sendDiagnostic} onSubmitDish={isTable ? (draft) => sendOrderLines([...cartLines, draft]) : undefined} onClose={() => setSelected(null)} />
-      <AboutDishSheet item={aboutItem} onClose={() => setAboutItem(null)} />
+      <AboutDishSheet item={aboutItem} onClose={() => setAboutItem(null)} onOrder={() => openItem(aboutItem)} />
       <RatingDialog open={access.ratingOpen} onClose={access.finishRating} />
       <CartSheet
         open={cartOpen}
