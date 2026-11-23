@@ -106,17 +106,23 @@ export function TableConfirm({ tableLabel, restaurantTo, onContinue, showJoinFri
     <Stage table hideHeaderLanguage>
       <div className="mt-10 grid h-14 w-14 place-items-center rounded-full bg-primary/10 text-primary"><span className="text-xl font-bold">{tableLabel}</span></div>
       <div className="mt-7 w-full">
-        <h1 className="font-display text-xl font-bold sm:text-2xl">{t('table_confirm_title').replace('{table}', tableLabel)}</h1>
-        <Button className="table-confirm-action mt-5 w-full shadow-md hover:shadow-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" disabled={submitting} onClick={async () => {
+        <h1 className="font-display text-xl font-bold sm:text-2xl">{showJoinFriends ? t('table_family_question') : t('table_confirm_title').replace('{table}', tableLabel)}</h1>
+        {showJoinFriends ? <>
+          <Button className="table-confirm-action mt-5 w-full shadow-md hover:shadow-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" disabled={submitting} onClick={() => { setSubmitting(true); onJoinFriends?.() }}>
+            <UsersRound size={18} aria-hidden="true" />{t('table_join_yes')}
+          </Button>
+          <Button variant="secondary" className="mt-3 w-full" disabled={submitting} onClick={async () => {
+            setSubmitting(true)
+            try { await onContinue(true) } finally { setSubmitting(false) }
+          }}>
+            <ArrowRight size={18} aria-hidden="true" />{t('table_join_no')}
+          </Button>
+        </> : <Button className="table-confirm-action mt-5 w-full shadow-md hover:shadow-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" disabled={submitting} onClick={async () => {
           setSubmitting(true)
-          await onContinue(true)
-          setSubmitting(false)
+          try { await onContinue(true) } finally { setSubmitting(false) }
         }}>
           <span>{t('confirm_start_order')}</span>
           <ArrowRight size={18} aria-hidden="true" />
-        </Button>
-        {showJoinFriends && <Button variant="secondary" className="mt-3 w-full" onClick={onJoinFriends}>
-          <UsersRound size={18} aria-hidden="true" />{t('party_join_toggle')}
         </Button>}
         <p className="mt-3 text-sm text-muted-foreground">{t('table_confirm_order_later')}</p>
         <Link to={restaurantTo} className="text-link-forest mt-4 inline-flex min-h-10 items-center text-sm font-semibold underline underline-offset-4">{t('table_confirm_wrong')}</Link>

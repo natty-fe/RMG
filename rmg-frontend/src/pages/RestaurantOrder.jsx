@@ -1557,23 +1557,30 @@ function RestaurantOrderPage({ onTableAccessState }) {
   )
 }
 
-function JoinFriendTablePage({ darkTheme, onBack, onJoin, t }) {
+function JoinFriendTablePage({ darkTheme, onBack, onJoin, onCallWaiter, waiterCalled, canCall, t }) {
   const [code, setCode] = useState('')
   const [error, setError] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [calling, setCalling] = useState(false)
   return <main className={`guest ${darkTheme ? 'guest-dark' : ''} grid min-h-dvh place-items-center px-5`}>
     <section className="w-full max-w-sm rounded-3xl border border-border bg-card p-6 text-center shadow-lg">
       <button type="button" onClick={onBack} aria-label={t('nav_back')} className="mb-5 grid h-11 w-11 place-items-center rounded-xl border border-border bg-white text-foreground hover:bg-muted"><ArrowLeft size={20} /></button>
       <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-primary/10 text-primary"><UsersRound size={26} /></span>
-      <h1 className="mt-4 font-display text-2xl font-bold">Join friends’ table</h1>
-      <p className="mt-2 text-sm leading-relaxed text-muted-foreground">Ask a friend who is already at the table to read you the 4-digit code shown in the code banner at the top of their menu.</p>
+      <h1 className="mt-4 font-display text-2xl font-bold">{t('party_join_toggle')}</h1>
+      <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{t('code_find_location')}</p>
       <form className="mt-5" onSubmit={async (event) => { event.preventDefault(); if (code.length !== 4 || busy) return; setBusy(true); try { setError(await onJoin(code) !== true); } finally { setBusy(false) } }}>
-        <label htmlFor="friend-table-code" className="block text-left text-sm font-semibold">Friend’s 4-digit code</label>
-        <input id="friend-table-code" autoFocus inputMode="numeric" maxLength={4} value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, ''))} placeholder="····" className="mt-2 h-14 w-full rounded-xl border-2 border-border bg-white text-center text-2xl font-bold tracking-[0.45em] text-foreground outline-none focus:border-primary focus:ring-4 focus:ring-primary/15" />
+        <label htmlFor="friend-table-code" className="block text-left text-sm font-semibold">{t('party_join_code')}</label>
+        <input id="friend-table-code" autoFocus inputMode="numeric" maxLength={4} value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, ''))} placeholder="4-digit code" className="mt-2 h-14 w-full rounded-xl border-2 border-border bg-white text-center text-2xl font-bold tracking-[0.45em] text-foreground outline-none focus:border-primary focus:ring-4 focus:ring-primary/15" />
         {error && <p role="alert" className="mt-2 text-left text-sm font-semibold text-red-700">{t('code_wrong')}</p>}
         <button type="submit" disabled={code.length !== 4 || busy} className="mt-4 h-12 w-full rounded-xl border-2 border-primary bg-primary font-bold text-white shadow-sm hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50">{busy ? t('working') : t('code_join')}</button>
         <button type="button" onClick={onBack} className="mt-2 h-12 w-full rounded-xl border-2 border-border bg-white font-bold text-foreground hover:bg-muted">{t('cancel')}</button>
       </form>
+      {canCall && <div className="mt-5 border-t border-border pt-4">
+        {waiterCalled && <p role="status" className="mb-2 text-sm font-semibold text-success">{t('code_waiter_called')}</p>}
+        <button type="button" disabled={calling || waiterCalled} onClick={async () => { setCalling(true); try { await onCallWaiter?.() } finally { setCalling(false) } }} className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl border-2 border-border bg-white font-bold text-foreground hover:bg-muted disabled:opacity-60">
+          <ConciergeBell size={18} aria-hidden="true" />{calling ? t('working') : waiterCalled ? t('waiter_called') : t('code_call_waiter')}
+        </button>
+      </div>}
     </section>
   </main>
 }
@@ -1822,7 +1829,7 @@ function RestaurantPage({ scope, onTableAccessState }) {
   }
 
   if (isTable && access.state === 'confirm' && joiningFriend) {
-    return <JoinFriendTablePage darkTheme={darkTheme} onBack={() => setJoiningFriend(false)} onJoin={async (code) => { const result = await joinParty(code); if (result === true) setJoiningFriend(false); return result }} t={t} />
+    return <JoinFriendTablePage darkTheme={darkTheme} onBack={() => setJoiningFriend(false)} onJoin={async (code) => { const result = await joinParty(code); if (result === true) setJoiningFriend(false); return result }} onCallWaiter={() => callWaiter(tableId, restaurantId, { reportError: false })} waiterCalled={waiterCalled} canCall={settings.guestCall} t={t} />
   }
 
   if (isTable && access.state === 'confirm') {
@@ -1954,7 +1961,7 @@ function RestaurantPage({ scope, onTableAccessState }) {
     </GuestTableSubpage>
   }
 
-  if (joiningFriend) return <JoinFriendTablePage darkTheme={darkTheme} onBack={() => setJoiningFriend(false)} onJoin={async (code) => { const result = await joinParty(code); if (result === true) setJoiningFriend(false); return result }} t={t} />
+  if (joiningFriend) return <JoinFriendTablePage darkTheme={darkTheme} onBack={() => setJoiningFriend(false)} onJoin={async (code) => { const result = await joinParty(code); if (result === true) setJoiningFriend(false); return result }} onCallWaiter={() => callWaiter(tableId, restaurantId, { reportError: false })} waiterCalled={waiterCalled} canCall={settings.guestCall} t={t} />
 
   return (
     <div className={`guest guest-order min-h-dvh pb-28 lg:pb-0 ${darkTheme ? 'guest-dark' : ''}`}>
