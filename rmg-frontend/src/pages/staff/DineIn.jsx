@@ -310,6 +310,7 @@ function TablePanel({ table, startAdding = false, onClose, onPay, onMove }) {
       role="dialog"
       aria-modal="true"
       aria-label={`${t('menu_table')} ${table.name}`}
+      style={{ position: 'fixed', top: 0, right: 0, bottom: 0, left: 'auto', margin: 0, width: 'min(100vw, 460px)', maxWidth: '100vw' }}
       className="fixed inset-y-0 right-0 z-50 glass-strong flex w-full flex-col rounded-none sm:w-[440px] lg:w-[460px]"
     >
       <div className={`flex items-start justify-between border-b border-border px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-5 ${statusStyle[status].card}`}>
