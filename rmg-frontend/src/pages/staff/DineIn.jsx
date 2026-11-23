@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useSearchParams } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import { ClipboardList, ChefHat, BellRing, ConciergeBell, Users, X, Send, Plus, PlusCircle, Minus, CircleCheck, Receipt, Sparkles, UserCog, Check, Smartphone, AlertTriangle, LayoutGrid, Search, Map as MapIcon, List, Layers, Move, MoveRight, Ban, Unlink, Undo2, MoreHorizontal, ChevronDown } from 'lucide-react'
@@ -1260,14 +1261,14 @@ export default function DineIn() {
         )}
       </AnimatePresence>
 
-      <AnimatePresence>
+      {createPortal(<AnimatePresence>
         {openTable && !paying && (
           <>
             <motion.div key="overlay" className="fixed inset-0 z-40 bg-black/30" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={closePanel} aria-hidden="true" />
             <TablePanel key={openTable.id} table={openTable} startAdding={addingFor === openTable.id} onClose={closePanel} onPay={(billId) => { setPayingBillId(billId); setPaying(true) }} onMove={() => { closePanel(); setModal({ kind: 'quick', mode: 'move', fromId: openTable.id }) }} />
           </>
         )}
-      </AnimatePresence>
+      </AnimatePresence>, document.body)}
 
       <AnimatePresence>
         {paying && payingBill && openTable && (
