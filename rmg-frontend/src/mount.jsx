@@ -7,6 +7,7 @@ import { MotionConfig, MotionGlobalConfig } from 'framer-motion'
 import { LangProvider, useLang } from './lib/i18n'
 import { StoreProvider } from './lib/store'
 import ErrorBoundary from './components/ErrorBoundary'
+import ActionClickGuard from './components/ActionClickGuard'
 import BackNavigationGuard from './components/BackNavigationGuard'
 import { dockFor } from './lib/roles'
 import { getSession } from './lib/session'
@@ -294,6 +295,7 @@ export function mount(routes) {
           <ErrorBoundary>
             <StoreProvider>
               <Router>
+                <ActionClickGuard />
                 <RouteDocumentTitle />
                 <BackNavigationGuard />
                 <SwipePageNavigation />

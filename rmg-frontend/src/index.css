@@ -98,6 +98,12 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+[data-rmg-action-locked="true"] {
+  cursor: wait !important;
+  opacity: 0.72;
+  pointer-events: none !important;
+}
+
 /*
  * Surfaces. Glass for things that float over content (bars, sheets, panels, pop-ups);
  * clay for things you touch (cards, tiles, buttons). Clay shadows are !important so a
