@@ -159,15 +159,22 @@ function TablePanel({ table, startAdding = false, onClose, onPay, onMove }) {
   const [sharedBusy, setSharedBusy] = useState(false)
   const [pendingShared, setPendingShared] = useState(null)
   const [orderParty, setOrderParty] = useState('')
-  const partyLabels = [...new Set([
-    ...(table.parties ?? []).map((party) => party.label),
-    ...(table.shared && table.code ? ['Main party'] : []),
-    ...parties.filter((party) => party.tableId === table.id).map((party) => party.label),
-  ].filter(Boolean))].sort((a, b) => {
+  // The table payload contains only currently open visits. Prefer it when available;
+  // the local party cache can retain seats that were already freed on the server.
+  const tablePartyLabels = Array.isArray(table.parties)
+    ? table.parties.map((party) => party.label)
+    : parties.filter((party) => party.tableId === table.id).map((party) => party.label)
+  const partyLabels = [...new Set(tablePartyLabels.filter(Boolean))].sort((a, b) => {
     const seatNumber = (label) => label === 'Main party' ? 1 : Number(label.match(/^Seat (\d+)$/)?.[1] ?? Number.MAX_SAFE_INTEGER)
     return seatNumber(a) - seatNumber(b) || a.localeCompare(b)
   })
-  const displaySeatLabel = (label) => label === 'Main party' ? 'Seat 1' : label
+  // Old visits may still carry sparse labels (for example Seat 1 and Seat 9).
+  // Keep those canonical labels internally for order/bill matching, but show the
+  // active seats consecutively so the staff view reflects the current table.
+  const displaySeatLabel = (label) => {
+    const index = partyLabels.indexOf(label)
+    return index >= 0 ? `Seat ${index + 1}` : label === 'Main party' ? 'Seat 1' : label
+  }
   const hasPartyChoices = Boolean(table.shared)
   useEffect(() => {
     if (orderParty && !partyLabels.includes(orderParty)) setOrderParty('')
@@ -438,7 +445,7 @@ function TablePanel({ table, startAdding = false, onClose, onPay, onMove }) {
             <p className="text-sm font-bold">Table visit</p>
             <div className={`mt-3 grid ${activeSeats.length ? 'grid-cols-3' : 'grid-cols-2'} gap-2`}>
               <Button className="w-full min-w-0 justify-center px-2 text-center leading-tight" variant="secondary" onClick={requestClearTable}>
-                <Sparkles size={16} aria-hidden="true" /> Clear this table
+                <Sparkles size={16} aria-hidden="true" /> Clear table
               </Button>
               <Button className="w-full min-w-0 justify-center px-2 text-center leading-tight" variant="dark" disabled={!hasCommittedOrder} onClick={onMove}>
                 <Move size={16} aria-hidden="true" /> Move table

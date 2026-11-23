@@ -1083,6 +1083,14 @@ body {
 }
 
 /* Keep guest navigation anchored as a full-width bottom bar. */
+.guest-table-actions.fixed {
+  border-color: rgb(83 145 113 / 0.24);
+  background: rgb(230 241 234 / 0.94);
+  box-shadow: 0 -8px 24px -18px rgb(15 55 36 / 0.42);
+  -webkit-backdrop-filter: blur(16px) saturate(150%);
+  backdrop-filter: blur(16px) saturate(150%);
+}
+
 .guest-order .guest-table-actions.fixed {
   border-color: rgb(83 145 113 / 0.24);
   background: rgb(238 246 241 / 0.96);
