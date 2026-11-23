@@ -1101,6 +1101,22 @@ body {
   padding-inline: 0.5rem;
 }
 
+/* The menu dock sits inside the cart wrapper instead of using the fixed dock styles. */
+.guest-order .guest-mobile-cart .guest-table-actions:not(.fixed) {
+  border: 1px solid rgb(83 145 113 / 0.24);
+  border-radius: 1.25rem;
+  background: rgb(230 241 234 / 0.82);
+  box-shadow: 0 -8px 24px -18px rgb(15 55 36 / 0.42);
+  -webkit-backdrop-filter: blur(16px) saturate(150%);
+  backdrop-filter: blur(16px) saturate(150%);
+  padding: 0.3rem;
+}
+
+.guest-order.guest-dark .guest-mobile-cart .guest-table-actions:not(.fixed) {
+  border-color: rgb(255 255 255 / 0.12);
+  background: rgb(11 24 16 / 0.82);
+}
+
 .guest-order .guest-table-actions > div {
   gap: 0.35rem;
   border: 0;
