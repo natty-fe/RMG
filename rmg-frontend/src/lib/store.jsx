@@ -69,6 +69,7 @@ const emptyState = () => ({
   loaded: false,
   branches: [],
   branchDetails: {},
+  branchLookups: {},
   tickets: [],
   bills: [],
   parties: [],
@@ -90,6 +91,7 @@ const demoState = () => ({
   loaded: Boolean(demoData),
   branches: [],
   branchDetails: {},
+  branchLookups: {},
   tickets: demoData?.initialTickets ?? [],
   bills: demoData?.initialBills ?? [],
   parties: [],
@@ -145,6 +147,7 @@ function normalizeState(saved = {}) {
     ...merged,
     branches: asArray(merged.branches),
     branchDetails: asRecord(merged.branchDetails),
+    branchLookups: asRecord(merged.branchLookups),
     tickets: asArray(merged.tickets),
     bills: asArray(merged.bills),
     parties: asArray(merged.parties),
@@ -545,18 +548,33 @@ export function StoreProvider({ children }) {
   // The public list of restaurants, for the directory and guest pages
   const loadBranches = async (branchKey = null) => {
     if (!backendOn) return
+    if (branchKey) setState((st) => ({ ...st, branchLookups: { ...st.branchLookups, [branchKey]: { status: 'loading' } } }))
     try {
       const branches = await fetchBranches(branchKey)
       const latest = load()
       const branch = asArray(branches).find((row) => row?.id === branchKey)
+      const branchDetails = { ...latest.branchDetails }
+      if (branch) branchDetails[branchKey] = branch
+      else if (branchKey) delete branchDetails[branchKey]
       const next = branchKey
-        ? { ...latest, branchDetails: branch ? { ...latest.branchDetails, [branchKey]: branch } : latest.branchDetails, branchesAt: Date.now() }
+        ? {
+            ...latest,
+            branchDetails,
+            branchLookups: { ...latest.branchLookups, [branchKey]: { status: branch ? 'found' : 'not_found', at: Date.now() } },
+            branchesAt: Date.now(),
+          }
         : { ...latest, branches: asArray(branches), branchesAt: Date.now() }
       localStorage.setItem(KEY, JSON.stringify(next))
       setState(next)
     } catch (e) {
       if (e.code === 'offline') setOffline(true)
-      setState((st) => ({ ...st, branchesAt: st.branchesAt ?? -1 }))
+      setState((st) => ({
+        ...st,
+        branchLookups: branchKey
+          ? { ...st.branchLookups, [branchKey]: { status: 'error', code: e.code, at: Date.now() } }
+          : st.branchLookups,
+        branchesAt: st.branchesAt ?? -1,
+      }))
     }
   }
 
@@ -1316,7 +1334,7 @@ export function StoreProvider({ children }) {
         callWaiter, cancelCall, guestPay, requestTaxInvoice, resolveRequest, cancelOrder, toggleStation, setWorkerStations, setPhoto, updateSetting, setStock, saveTable, removeTable, removeTableFromQr, saveDish, deleteDish, saveIngredient, deleteIngredient,
         saveLayout, setTableService, setTableShared, mergeParties, saveArea, removeArea, moveGuests, mergeTables, splitTable, restoreTables, voidPayment, unvoidPayment, reversePayment, guestPayCancel,
         toggleAssignment, setTableWaiter, resetDemo, waiterFor, openBillFor, openBillsFor, billFor, liveTicketsFor, tableStatus, floorStatus, discountBill, compItem, loadBranches,
-        loaded: state.loaded, branches: state.branches, branchDetails: state.branchDetails, branchesAt: state.branchesAt, offline, waiting, visitEnded, visitClosing, visitRestored, visitMoved, guestWaiter: state.guestWaiter,
+        loaded: state.loaded, branches: state.branches, branchDetails: state.branchDetails, branchLookups: state.branchLookups, branchesAt: state.branchesAt, offline, waiting, visitEnded, visitClosing, visitRestored, visitMoved, guestWaiter: state.guestWaiter,
         applyGuestService: takeService,
         isBusy: (id) => index.live.has(id) || index.openBill.has(id),
         syncError,

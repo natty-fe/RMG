@@ -1595,10 +1595,11 @@ function RestaurantPage({ scope, onTableAccessState }) {
   const { count, subtotal, add, clear, lines: cartLines } = useCart()
   const [justAdded, setJustAdded] = useState(null) // dish id, for a moment, after a quick add
   const [joiningFriend, setJoiningFriend] = useState(false)
-  const { placeOrder, cancelOrder, waiterFor, openBillFor, billFor, stock, tables, menu, ingredients, settings, tax, branches, branchDetails, branchesAt, loadBranches, loaded, refresh, offline, callWaiter, requests, visitMoved } = useStore()
-  const branch = branches.find((b) => b?.id === restaurantId) ?? branchDetails[restaurantId]
-  const restaurant = backendOn ? branch && liveRestaurant(branch) : demoDirectory().find((r) => r.id === restaurantId)
+  const { placeOrder, cancelOrder, waiterFor, openBillFor, billFor, stock, tables, menu, ingredients, settings, tax, branches, branchDetails, branchLookups, loadBranches, loaded, refresh, offline, callWaiter, requests, visitMoved } = useStore()
   const isTable = Boolean(tableId)
+  const branch = (isTable ? null : branches.find((b) => b?.id === restaurantId)) ?? branchDetails[restaurantId]
+  const branchLookup = branchLookups[restaurantId]?.status
+  const restaurant = backendOn ? branch && liveRestaurant(branch) : demoDirectory().find((r) => r.id === restaurantId)
   const isDemo = backendOn ? Boolean(restaurant) : restaurant?.id === demoRestaurantId
   const access = useTableAccess(restaurantId, tableId)
   const joinParty = async (code) => {
@@ -1783,11 +1784,11 @@ function RestaurantPage({ scope, onTableAccessState }) {
 
   // With the backend nothing is shown until the server has answered; the rest of the page assumes it has
   if (backendOn) {
-    const unreachable = (!restaurant && branchesAt === -1) || access.state === 'offline' || (!loaded && offline)
+    const unreachable = (!restaurant && branchLookup === 'error') || access.state === 'offline' || (!loaded && offline)
     if (unreachable) return <Waiting title={t('rest_unreachable_title')} sub={t('rest_unreachable_sub')} onRetry={() => {
       void loadBranches(restaurantId)
       void refresh()
-      access.retryJoin()
+      if (access.state === 'offline' || access.state === 'error') access.retryJoin()
     }} />
     if (access.state === 'bad') return <Waiting title={t('qr_bad_title')} sub={t('qr_bad_sub')} onRetry={access.retryJoin} />
     if (access.state === 'error') return <Waiting title={t('table_join_error_title')} sub={t('table_join_error_sub')} onRetry={access.retryJoin} />
@@ -1804,7 +1805,7 @@ function RestaurantPage({ scope, onTableAccessState }) {
       const label = tables.find((x) => x.id === tableId)?.name ?? tableId.replace(/^t/i, '')
       return <TableCode tableLabel={label} onJoin={access.join} />
     }
-    if (!branchesAt || access.state === 'joining' || (restaurant && !loaded)) return <Waiting />
+    if ((!restaurant && (!branchLookup || branchLookup === 'loading')) || access.state === 'joining' || (restaurant && !loaded)) return <Waiting />
   }
   // A table QR is valid only for an active restaurant and one of its tables (the demo branch's tables are live)
   const tableIds = isDemo ? tables.map((x) => x.id) : restaurant?.tables ?? []
