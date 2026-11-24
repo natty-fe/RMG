@@ -64,8 +64,13 @@ class GebetaSync(http.Controller):
 
     @http.route('/gebeta/branches', type='json', auth='public', methods=['POST'], csrf=False)
     @public_input
-    def branches(self):
-        """The public directory of restaurants."""
+    def branches(self, key=None):
+        """The public directory, or public profile for an active restaurant QR link."""
+        if isinstance(key, str) and key and len(key) <= 40:
+            branch = request.env['pos.config'].sudo().search([
+                ('gebeta_key', '=', key), ('module_pos_restaurant', '=', True),
+            ], limit=1)
+            return [branch.gebeta_public()] if branch and branch.active else []
         found = request.env['pos.config'].sudo().search([('gebeta_key', '!=', False), ('module_pos_restaurant', '=', True), ('gebeta_listed', '=', True)], order='name')
         return [b.gebeta_public() for b in found]
 

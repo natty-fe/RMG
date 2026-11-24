@@ -1595,8 +1595,8 @@ function RestaurantPage({ scope, onTableAccessState }) {
   const { count, subtotal, add, clear, lines: cartLines } = useCart()
   const [justAdded, setJustAdded] = useState(null) // dish id, for a moment, after a quick add
   const [joiningFriend, setJoiningFriend] = useState(false)
-  const { placeOrder, cancelOrder, waiterFor, openBillFor, billFor, stock, tables, menu, ingredients, settings, tax, branches, branchesAt, loadBranches, loaded, refresh, offline, callWaiter, requests, visitMoved } = useStore()
-  const branch = branches.find((b) => b.id === restaurantId)
+  const { placeOrder, cancelOrder, waiterFor, openBillFor, billFor, stock, tables, menu, ingredients, settings, tax, branches, branchDetails, branchesAt, loadBranches, loaded, refresh, offline, callWaiter, requests, visitMoved } = useStore()
+  const branch = branches.find((b) => b?.id === restaurantId) ?? branchDetails[restaurantId]
   const restaurant = backendOn ? branch && liveRestaurant(branch) : demoDirectory().find((r) => r.id === restaurantId)
   const isTable = Boolean(tableId)
   const isDemo = backendOn ? Boolean(restaurant) : restaurant?.id === demoRestaurantId
@@ -1634,7 +1634,7 @@ function RestaurantPage({ scope, onTableAccessState }) {
   }, [restaurantId, tableId, isTable, access.state])
   useEffect(() => {
     if (!backendOn) return
-    void loadBranches()
+    void loadBranches(restaurantId)
     void refresh()
     return () => setGuestScope(null)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- when the guest's restaurant or table changes
@@ -1785,7 +1785,7 @@ function RestaurantPage({ scope, onTableAccessState }) {
   if (backendOn) {
     const unreachable = (!restaurant && branchesAt === -1) || access.state === 'offline' || (!loaded && offline)
     if (unreachable) return <Waiting title={t('rest_unreachable_title')} sub={t('rest_unreachable_sub')} onRetry={() => {
-      void loadBranches()
+      void loadBranches(restaurantId)
       void refresh()
       access.retryJoin()
     }} />

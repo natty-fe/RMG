@@ -550,7 +550,7 @@ export const applyFloor = (changes) => call('/gebeta/floor/apply', { changes })
 
 // One request that brings only what changed since the versions in `stamps`
 export const poll = (params) => call('/gebeta/poll', params)
-export const fetchBranches = () => call('/gebeta/branches')
+export const fetchBranches = (key = null) => call('/gebeta/branches', key ? { key } : {})
 
 // A guest's place at a table: the QR code's secret and the visit it let them join
 const VISITS = 'gebeta-visits'
@@ -674,7 +674,8 @@ export async function flushOutbox(who) {
 const MINE = 'gebeta-my-tickets'
 export const myTickets = () => {
   try {
-    return JSON.parse(localStorage.getItem(MINE)) ?? []
+    const saved = JSON.parse(localStorage.getItem(MINE))
+    return Array.isArray(saved) ? saved : []
   } catch {
     return []
   }

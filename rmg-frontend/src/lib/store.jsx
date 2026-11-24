@@ -68,6 +68,7 @@ const KEY = STORE_KEY
 const emptyState = () => ({
   loaded: false,
   branches: [],
+  branchDetails: {},
   tickets: [],
   bills: [],
   parties: [],
@@ -88,6 +89,7 @@ const emptyState = () => ({
 const demoState = () => ({
   loaded: Boolean(demoData),
   branches: [],
+  branchDetails: {},
   tickets: demoData?.initialTickets ?? [],
   bills: demoData?.initialBills ?? [],
   parties: [],
@@ -131,32 +133,36 @@ const asAssignments = (value, fallback = {}) => isRecord(value)
   ? Object.fromEntries(Object.entries(value).map(([id, tables]) => [id, asArray(tables)]))
   : fallback
 
+function normalizeState(saved = {}) {
+  const fresh = initialState()
+  const seedStories = new Map((demoData?.seedMenu() ?? []).map((dish) => [dish.id, dish.story]))
+  const menu = asArray(saved.menu, fresh.menu).map((dish) => ({
+    ...dish,
+    story: dish.story ?? seedStories.get(dish.id) ?? { en: '', am: '' },
+  }))
+  const merged = { ...fresh, ...asRecord(saved), menu, settings: { ...fresh.settings, ...asRecord(saved.settings) }, stock: { ...fresh.stock, ...asRecord(saved.stock) } }
+  return {
+    ...merged,
+    branches: asArray(merged.branches),
+    branchDetails: asRecord(merged.branchDetails),
+    tickets: asArray(merged.tickets),
+    bills: asArray(merged.bills),
+    parties: asArray(merged.parties),
+    requests: asArray(merged.requests),
+    tables: asArray(merged.tables),
+    areas: asArray(merged.areas),
+    ingredients: asArray(merged.ingredients),
+    assignments: asAssignments(merged.assignments),
+    drafts: asRecord(merged.drafts),
+    stations: asRecord(merged.stations),
+    profiles: asRecord(merged.profiles),
+  }
+}
+
 function load() {
   try {
-    // Fill in anything added since the data was saved
-    const saved = JSON.parse(localStorage.getItem(KEY)) ?? {}
-    const fresh = initialState()
-    const seedStories = new Map((demoData?.seedMenu() ?? []).map((dish) => [dish.id, dish.story]))
-    const menu = saved.menu?.map((dish) => ({
-      ...dish,
-      story: dish.story ?? seedStories.get(dish.id) ?? { en: '', am: '' },
-    })) ?? fresh.menu
-    const merged = { ...fresh, ...saved, menu, settings: { ...fresh.settings, ...asRecord(saved.settings) }, stock: { ...fresh.stock, ...asRecord(saved.stock) } }
-    return {
-      ...merged,
-      branches: asArray(merged.branches),
-      tickets: asArray(merged.tickets),
-      bills: asArray(merged.bills),
-      parties: asArray(merged.parties),
-      requests: asArray(merged.requests),
-      tables: asArray(merged.tables),
-      areas: asArray(merged.areas),
-      ingredients: asArray(merged.ingredients),
-      assignments: asAssignments(merged.assignments),
-      drafts: asRecord(merged.drafts),
-      stations: asRecord(merged.stations),
-      profiles: asRecord(merged.profiles),
-    }
+    // Repair malformed/null collections from older or synced browser state.
+    return normalizeState(JSON.parse(localStorage.getItem(KEY)) ?? {})
   } catch {
     return initialState()
   }
@@ -537,11 +543,15 @@ export function StoreProvider({ children }) {
   }, [])
 
   // The public list of restaurants, for the directory and guest pages
-  const loadBranches = async () => {
+  const loadBranches = async (branchKey = null) => {
     if (!backendOn) return
     try {
-      const branches = await fetchBranches()
-      const next = { ...load(), branches, branchesAt: Date.now() }
+      const branches = await fetchBranches(branchKey)
+      const latest = load()
+      const branch = asArray(branches).find((row) => row?.id === branchKey)
+      const next = branchKey
+        ? { ...latest, branchDetails: branch ? { ...latest.branchDetails, [branchKey]: branch } : latest.branchDetails, branchesAt: Date.now() }
+        : { ...latest, branches: asArray(branches), branchesAt: Date.now() }
       localStorage.setItem(KEY, JSON.stringify(next))
       setState(next)
     } catch (e) {
@@ -576,7 +586,9 @@ export function StoreProvider({ children }) {
   // Another tab changed the data (e.g. the kitchen accepted an order)
   useEffect(() => {
     const onStorage = (e) => {
-      if (e.key === KEY && e.newValue) setState(JSON.parse(e.newValue))
+      if (e.key === KEY && e.newValue) {
+        try { setState(normalizeState(JSON.parse(e.newValue))) } catch { setState(load()) }
+      }
     }
     window.addEventListener('storage', onStorage)
     return () => window.removeEventListener('storage', onStorage)
@@ -1304,7 +1316,7 @@ export function StoreProvider({ children }) {
         callWaiter, cancelCall, guestPay, requestTaxInvoice, resolveRequest, cancelOrder, toggleStation, setWorkerStations, setPhoto, updateSetting, setStock, saveTable, removeTable, removeTableFromQr, saveDish, deleteDish, saveIngredient, deleteIngredient,
         saveLayout, setTableService, setTableShared, mergeParties, saveArea, removeArea, moveGuests, mergeTables, splitTable, restoreTables, voidPayment, unvoidPayment, reversePayment, guestPayCancel,
         toggleAssignment, setTableWaiter, resetDemo, waiterFor, openBillFor, openBillsFor, billFor, liveTicketsFor, tableStatus, floorStatus, discountBill, compItem, loadBranches,
-        loaded: state.loaded, branches: state.branches, branchesAt: state.branchesAt, offline, waiting, visitEnded, visitClosing, visitRestored, visitMoved, guestWaiter: state.guestWaiter,
+        loaded: state.loaded, branches: state.branches, branchDetails: state.branchDetails, branchesAt: state.branchesAt, offline, waiting, visitEnded, visitClosing, visitRestored, visitMoved, guestWaiter: state.guestWaiter,
         applyGuestService: takeService,
         isBusy: (id) => index.live.has(id) || index.openBill.has(id),
         syncError,
