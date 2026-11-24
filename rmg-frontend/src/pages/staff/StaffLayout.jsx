@@ -92,6 +92,7 @@ function DenseRoot() {
 function useAlerts(session) {
   const { tickets, requests, ingredients, stock, assignments } = useStore()
   const isCashier = session.roles.includes('cashier')
+  const isWaiter = session.roles.includes('waiter')
   const canServe = session.roles.some((r) => ['waiter', 'manager', 'cashier'].includes(r))
   if (!canServe) return { enabled: false, calls: [], ready: [], lowStock: [] }
   const mine = assignments[session.id] ?? []
@@ -100,8 +101,10 @@ function useAlerts(session) {
   const inScope = (tableId) => isManager || mine.includes(tableId) || !assigned.has(tableId)
   return {
     enabled: true,
-    calls: requests.filter((r) => !r.done && (isCashier ? r.kind === 'paid' : inScope(r.tableId))),
-    ready: isCashier ? [] : tickets.filter((x) => x.status === 'ready' && x.tableId && inScope(x.tableId)),
+    calls: requests.filter((r) => !r.done && (isCashier && !isWaiter
+      ? r.kind === 'paid'
+      : isWaiter && ['call', 'seat', 'move'].includes(r.kind) && inScope(r.tableId))),
+    ready: isWaiter ? tickets.filter((x) => x.status === 'ready' && x.tableId && inScope(x.tableId)) : [],
     lowStock: isManager
       ? ingredients.filter((i) => ['out', 'low'].includes(stockLevel(stock, i))).map((ingredient) => ({ ingredient, level: stockLevel(stock, ingredient) }))
       : [],
