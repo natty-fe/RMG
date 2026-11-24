@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Lock, Unlock, AlertTriangle, Printer, X, History, CircleCheck, Banknote } from 'lucide-react'
 import { Button, Skeleton } from '../../components/ui'
+import CalendarDatePicker from '../../components/CalendarDatePicker'
 import { formatDateTime } from '../../lib/dates'
 import { useLang, formatETB } from '../../lib/i18n'
 import { backendOn, getShift, openShift, closeShift, shiftHistory, recordShiftCashMovement } from '../../lib/odoo'
@@ -204,7 +205,7 @@ export function ShiftPanel() {
         <div className="mt-3 space-y-3 border-b border-border pb-3">
           <label className="block text-sm font-semibold">
             {t('sh_choose_day')}
-            <input type="date" value={historyDay} onChange={(event) => showHistoryDay(event.target.value)} className="clay-inset mt-1 h-11 w-full rounded-xl border-0 px-3 font-normal outline-none focus:ring-4 focus:ring-primary/15" />
+            <CalendarDatePicker value={historyDay} onChange={showHistoryDay} lang={lang} className="clay-inset mt-1 h-11 w-full justify-between rounded-xl border-0 px-3 font-normal outline-none focus:ring-4 focus:ring-primary/15" />
           </label>
           {historyDay && <Button size="sm" variant="ghost" onClick={clearHistoryDay}>{t('sh_show_recent')}</Button>}
           {historyLoading && <div role="status" aria-label={t('tax_loading')} className="space-y-2">{[0, 1, 2].map((item) => <Skeleton key={item} className="h-12 w-full" />)}</div>}

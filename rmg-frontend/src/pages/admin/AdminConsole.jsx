@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Activity, CircleCheck, CircleUserRound, Image as ImageIcon, LogOut, Megaphone, MessageSquareWarning, Plus, Store, Trash2, TriangleAlert, Users, X } from 'lucide-react'
 import { Button, LangToggle, Logo } from '../../components/ui'
 import { PinPicker, PlacesMap } from '../../components/Maps'
+import CalendarDatePicker from '../../components/CalendarDatePicker'
 import { useLang } from '../../lib/i18n'
 import { backendOn, usesSupabase } from '../../lib/odoo'
 import { formatDateTime } from '../../lib/dates'
@@ -310,7 +311,7 @@ const blankAd = { title: { en: '', am: '' }, body: { en: '', am: '' }, link: '',
 const readFile = (file) => import('../../lib/image').then(({ toWebp }) => toWebp(file, 1600, 0.78))
 
 function AdForm({ editing, onDone, onCancel }) {
-  const { t } = useLang()
+  const { t, lang } = useLang()
   const [ad, setAd] = useState({ ...blankAd, ...editing, start: editing?.start ?? '', stop: editing?.stop ?? '' })
   const [error, setError] = useState('')
   const set = (change) => setAd((a) => ({ ...a, ...change }))
@@ -352,11 +353,11 @@ function AdForm({ editing, onDone, onCancel }) {
       <div className="grid gap-3 sm:grid-cols-2">
         <label className={label}>
           {t('adm_ad_start')}
-          <input type="date" value={ad.start} onChange={(e) => set({ start: e.target.value })} className={`${INPUT} mt-1`} />
+          <CalendarDatePicker value={ad.start} onChange={(start) => set({ start })} lang={lang} className={`${INPUT} mt-1`} />
         </label>
         <label className={label}>
           {t('adm_ad_stop')}
-          <input type="date" value={ad.stop} onChange={(e) => set({ stop: e.target.value })} className={`${INPUT} mt-1`} />
+          <CalendarDatePicker value={ad.stop} onChange={(stop) => set({ stop })} lang={lang} className={`${INPUT} mt-1`} />
         </label>
       </div>
       <label className={label}>

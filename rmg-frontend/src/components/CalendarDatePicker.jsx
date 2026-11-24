@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { CalendarDays, ChevronLeft, ChevronRight, X } from 'lucide-react'
 import { calendarFor, calendarMonthLength, calendarMonthStart, calendarParts, dateFromISO, dateToISO, formatDate, fromEthiopian } from '../lib/dates'
+import { usePrefs } from '../lib/prefs'
 
 const LOCALE = { en: 'en-ET', am: 'am-ET', om: 'om-ET' }
 
@@ -18,14 +19,20 @@ function dateForDay(view, day, calendar) {
 }
 
 export default function CalendarDatePicker({ value, onChange, lang = 'en', className = '' }) {
-  const calendar = calendarFor(lang)
+  const [prefs] = usePrefs()
+  const calendar = calendarFor(lang, prefs.calendar)
+  const initialValue = /^\d{4}-\d{2}-\d{2}$/.test(value ?? '') ? value : dateToISO(new Date())
   const root = useRef(null)
   const [open, setOpen] = useState(false)
-  const [view, setView] = useState(() => calendarParts(value, calendar))
+  const [view, setView] = useState(() => calendarParts(initialValue, calendar))
 
   useEffect(() => {
-    if (!open) setView(calendarParts(value, calendar))
+    if (!open) setView(calendarParts(/^\d{4}-\d{2}-\d{2}$/.test(value ?? '') ? value : dateToISO(new Date()), calendar))
   }, [value, calendar, open])
+
+  useEffect(() => {
+    setView(calendarParts(/^\d{4}-\d{2}-\d{2}$/.test(value ?? '') ? value : dateToISO(new Date()), calendar))
+  }, [calendar, value])
 
   useEffect(() => {
     if (!open) return undefined
@@ -51,7 +58,7 @@ export default function CalendarDatePicker({ value, onChange, lang = 'en', class
   const days = calendarMonthLength(view.year, view.month, calendar)
   const offset = start?.getUTCDay() ?? 0
   const monthTitle = start ? formatDate(start, lang, { month: 'long', year: 'numeric' }, calendar) : `${view.month}/${view.year}`
-  const selectedLabel = formatDate(dateFromISO(value), lang, { day: 'numeric', month: 'long', year: 'numeric' }, calendar)
+  const selectedLabel = value ? formatDate(dateFromISO(value), lang, { day: 'numeric', month: 'long', year: 'numeric' }, calendar) : 'Select date'
   const today = dateToISO(new Date())
   const weekday = new Intl.DateTimeFormat(LOCALE[lang] ?? LOCALE.en, { weekday: 'short', timeZone: 'UTC' })
   const weekdays = Array.from({ length: 7 }, (_, index) => weekday.format(new Date(Date.UTC(2023, 0, 1 + index, 12))))

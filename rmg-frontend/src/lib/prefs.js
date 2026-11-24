@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 
 // Per-device preferences (not shared with other staff)
 const KEY = 'gebeta-prefs'
@@ -21,6 +21,15 @@ apply(read())
 
 export function usePrefs() {
   const [prefs, setPrefs] = useState(read)
+  useEffect(() => {
+    const refresh = () => setPrefs(read())
+    window.addEventListener('gebeta-prefs', refresh)
+    window.addEventListener('storage', refresh)
+    return () => {
+      window.removeEventListener('gebeta-prefs', refresh)
+      window.removeEventListener('storage', refresh)
+    }
+  }, [])
   const set = (key, value) => {
     const next = { ...prefs, [key]: value }
     localStorage.setItem(KEY, JSON.stringify(next))
