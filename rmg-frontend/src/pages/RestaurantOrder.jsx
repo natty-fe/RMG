@@ -1094,6 +1094,10 @@ function useTableAccess(branch, tableId) {
       ? 'ok'
       : !needed ? 'ok' : visitFor(branch, tableId)?.visit ? 'joining' : 'confirm'
     : 'ok')
+  // Only the initial saved-visit resume and an explicit retry should trigger the
+  // automatic no-code join. A family-code join also uses the `joining` UI state,
+  // but must never start a second request without that code.
+  const autoJoinRequested = useRef(Boolean(tableId && !staffPreview && needed && visitFor(branch, tableId)?.visit))
   const [hasActiveVisit, setHasActiveVisit] = useState(false)
   const [ratingOpen, setRatingOpen] = useState(false)
   const [visitToken, setVisitToken] = useState(() => tableId ? visitFor(branch, tableId)?.visit ?? null : null)
@@ -1114,7 +1118,10 @@ function useTableAccess(branch, tableId) {
   }, [branch, needed, qrSecret, state, tableId])
 
   const join = async (typedCode = null, separate = false) => {
-    if (typedCode) setState('joining')
+    if (typedCode) {
+      autoJoinRequested.current = false
+      setState('joining')
+    }
     const secret = params.get('k')
     if (secret) rememberVisit(branch, tableId, { secret })
     const previousVisit = visitFor(branch, tableId)?.visit ?? null
@@ -1185,6 +1192,7 @@ function useTableAccess(branch, tableId) {
       confirmTable()
       return code ? join(code) : true
     }
+    autoJoinRequested.current = false
     setHasActiveVisit(false)
     setState('joining')
     return join(code, separate)
@@ -1198,11 +1206,14 @@ function useTableAccess(branch, tableId) {
     return (await join()) === true
   }
   const retryJoin = () => {
+    autoJoinRequested.current = true
     setState('joining')
   }
 
   useEffect(() => {
-    if (needed && state === 'joining') join()
+    if (!needed || state !== 'joining' || !autoJoinRequested.current) return
+    autoJoinRequested.current = false
+    join()
     // eslint-disable-next-line react-hooks/exhaustive-deps -- when the table changes, or the visit ends
   }, [branch, tableId, visitEnded, state])
   useEffect(() => {
