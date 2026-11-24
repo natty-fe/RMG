@@ -106,22 +106,32 @@ export default function Ledger() {
       </div>
     </section>
 
-    <section aria-label={t('ledger_financial_summary')} className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
-      {[[t('ledger_revenue_period'), statements.revenue], [t('ledger_expenses_period'), statements.expenses], [t('ledger_net_period'), statements.revenue - statements.expenses], [t('ledger_assets'), statements.assets], [t('ledger_liabilities'), statements.liabilities], [t('ledger_equity'), statements.equity]].map(([label, amount]) => <article key={label} className="rounded-2xl border border-border bg-card p-4"><p className="text-xs font-semibold text-muted-foreground">{label}</p><p className="mt-2 tabular-nums text-lg font-extrabold">{formatETB(amount, lang)}</p></article>)}
+    <section aria-label={t('ledger_financial_summary')} className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
+      {[[t('ledger_revenue_period'), statements.revenue], [t('ledger_expenses_period'), statements.expenses], [t('ledger_net_period'), statements.revenue - statements.expenses]].map(([label, amount]) => <article key={label} className="rounded-2xl border border-border bg-card p-4"><p className="text-xs font-semibold text-muted-foreground">{label}</p><p className="mt-2 tabular-nums text-lg font-extrabold">{formatETB(amount, lang)}</p></article>)}
     </section>
 
-    <section className="mb-5 overflow-hidden rounded-2xl border border-border bg-card">
+    <details className="mb-5 rounded-2xl border border-border bg-card">
+      <summary className="cursor-pointer list-none px-4 py-4 font-bold">{t('ledger_more_tools')} <span className="float-right text-primary">+</span></summary>
+      <div className="border-t border-border">
+    <section className="overflow-hidden rounded-t-2xl">
       <div className="border-b border-border px-4 py-4"><h2 className="font-bold">{t('ledger_trial_balance')}</h2><p className="mt-1 text-xs text-muted-foreground">{t('ledger_as_of')} {to}</p></div>
       <div className="overflow-x-auto"><table className="w-full min-w-[620px] text-sm"><thead className="bg-muted/60 text-left text-xs text-muted-foreground"><tr><th className="px-4 py-3">{t('ledger_account')}</th><th className="px-4 py-3">{t('ledger_type')}</th><th className="px-4 py-3 text-right">{t('ledger_debits')}</th><th className="px-4 py-3 text-right">{t('ledger_credits')}</th><th className="px-4 py-3 text-right">{t('ledger_balance')}</th></tr></thead><tbody>{accounts.map((a) => { const dr = Number(a.debit ?? 0); const cr = Number(a.credit ?? 0); const naturalDebit = ['asset','expense'].includes(a.category); const balance = naturalDebit ? dr - cr : cr - dr; return <tr key={a.code} className="border-t border-border"><td className="px-4 py-3"><span className="mr-2 font-mono text-xs text-muted-foreground">{a.code}</span>{a.name}</td><td className="px-4 py-3 text-muted-foreground">{t(`ledger_cat_${a.category}`)}</td><td className="px-4 py-3 text-right tabular-nums">{money(dr)}</td><td className="px-4 py-3 text-right tabular-nums">{money(cr)}</td><td className="px-4 py-3 text-right font-semibold tabular-nums">{money(Math.abs(balance))}{balance < 0 ? ` ${t('ledger_cr')}` : ` ${naturalDebit ? t('ledger_dr') : t('ledger_cr')}`}</td></tr> })}</tbody><tfoot className="border-t-2 border-border bg-muted/40 font-bold"><tr><td className="px-4 py-3" colSpan="2">{t('ledger_totals')}</td><td className="px-4 py-3 text-right tabular-nums">{money(statements.debits * 100)}</td><td className="px-4 py-3 text-right tabular-nums">{money(statements.credits * 100)}</td><td className="px-4 py-3 text-right tabular-nums">{Math.round(statements.debits) === Math.round(statements.credits) ? t('ledger_balanced') : t('ledger_out_of_balance')}</td></tr></tfoot></table></div>
     </section>
+    <section aria-label={t('ledger_financial_summary')} className="grid grid-cols-1 gap-3 border-t border-border p-4 sm:grid-cols-3">
+      {[[t('ledger_assets'), statements.assets], [t('ledger_liabilities'), statements.liabilities], [t('ledger_equity'), statements.equity]].map(([label, amount]) => <article key={label} className="rounded-xl border border-border bg-background p-4"><p className="text-xs font-semibold text-muted-foreground">{label}</p><p className="mt-2 tabular-nums font-bold">{formatETB(amount, lang)}</p></article>)}
+    </section>
+      </div>
+    </details>
 
     <section className="mb-5 rounded-2xl border border-border bg-card">
       <div className="border-b border-border px-4 py-4"><h2 className="font-bold">{t('ledger_entries')}</h2><p className="mt-1 text-xs text-muted-foreground">{t('ledger_entry_limit')}</p></div>
       {!entries.length ? <p className="p-5 text-sm text-muted-foreground">{t('ledger_no_entries')}</p> : <ul className="divide-y divide-border">{entries.map((entry) => <li key={entry.number} className="p-4"><details><summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2"><span className="min-w-0"><span className="font-mono text-xs text-muted-foreground">{entry.number}</span><span className="ml-2 font-semibold">{entry.memo}</span><span className="ml-2 text-xs text-muted-foreground">{entry.date}</span></span><span className="tabular-nums text-sm font-semibold">{money(entry.debit)}</span></summary><div className="mt-3 overflow-x-auto"><table className="w-full min-w-[460px] text-xs"><tbody>{entry.lines.map((line, i) => <tr key={`${entry.number}-${i}`} className="border-t border-border"><td className="py-2">{line.account} · {line.name}{line.memo ? ` · ${line.memo}` : ''}</td><td className="py-2 text-right tabular-nums">{Number(line.debit) ? money(line.debit) : '—'}</td><td className="py-2 text-right tabular-nums">{Number(line.credit) ? money(line.credit) : '—'}</td></tr>)}</tbody></table></div></details></li>)}</ul>}
     </section>
 
-    <section className="rounded-2xl border border-border bg-card p-4 sm:p-5">
-      <div className="mb-4 flex items-center gap-2"><BookOpenCheck size={19} className="text-primary" /><div><h2 className="font-bold">{t('ledger_manual_title')}</h2><p className="mt-0.5 text-xs text-muted-foreground">{t('ledger_manual_desc')}</p></div></div>
+    <details className="rounded-2xl border border-border bg-card">
+      <summary className="cursor-pointer list-none p-4 font-bold">{t('ledger_manual_title')} <span className="float-right text-primary">+</span></summary>
+      <section className="border-t border-border p-4 sm:p-5">
+      <div className="mb-4 flex items-center gap-2"><BookOpenCheck size={19} className="text-primary" /><p className="text-sm text-muted-foreground">{t('ledger_manual_desc')}</p></div>
       <form onSubmit={save} className="grid gap-4">
         <div className="grid gap-3 sm:grid-cols-[180px_1fr]"><label className="grid gap-1 text-xs font-semibold text-muted-foreground">{t('ledger_date')}<CalendarDatePicker value={entryDate} onChange={setEntryDate} lang={lang} className="min-h-11 w-full justify-between" /></label><label className="grid gap-1 text-xs font-semibold text-muted-foreground">{t('ledger_memo')}<input required maxLength={240} value={memo} onChange={(e) => setMemo(e.target.value)} className="min-h-11 rounded-xl border border-border bg-background px-3 text-sm text-foreground" /></label></div>
         <div className="grid gap-2">{lines.map((line, i) => <div key={i} className="grid grid-cols-[minmax(0,1.4fr)_minmax(75px,1fr)_minmax(75px,1fr)_40px] gap-2">
@@ -132,6 +142,7 @@ export default function Ledger() {
         </div>)}</div>
         <div className="flex flex-wrap gap-2"><button type="button" disabled={lines.length>=20} onClick={() => setLines((current) => [...current,blankLine('6000')])} className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-border px-3 text-sm font-semibold disabled:opacity-40"><Plus size={16}/>{t('ledger_add_line')}</button><button type="submit" disabled={busy||!accounts.length||!usesSupabase} className="min-h-10 rounded-xl bg-primary px-4 text-sm font-semibold text-white disabled:opacity-50">{busy?t('ledger_saving'):t('ledger_post_entry')}</button></div>
       </form>
-    </section>
+      </section>
+    </details>
   </main>
 }
