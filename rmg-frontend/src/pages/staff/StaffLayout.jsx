@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { NavLink, Outlet, Navigate, Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import { LogOut, CircleUserRound, Building2, Bell, BellRing, ConciergeBell, MoveRight, X, RotateCcw, Smartphone, Receipt, Settings as SettingsIcon, CloudOff, MessageSquareWarning, AlertTriangle, Boxes, MoreVertical, UtensilsCrossed, Clock3, ClipboardCheck } from 'lucide-react'
@@ -22,6 +22,8 @@ import { stockLevel } from '../../lib/stock'
 import { prefetch } from '../../routes/prefetch'
 import { staffScreens } from '../../routes/staff'
 import { formatDateTime } from '../../lib/dates'
+
+const AiFab = lazy(() => import('../../components/AiFab'))
 
 // With the backend, the server decides whether this person is still signed in (the session may have
 // expired, or a manager may have switched their account off). If not, back to the sign-in page.
@@ -716,6 +718,11 @@ function BoardLayout({ session, onSignOut }) {
         </div>
       </div>
       <RoleDock session={session} />
+      {session.roles.includes('manager') && (
+        <Suspense fallback={null}>
+          <AiFab />
+        </Suspense>
+      )}
     </div>
   )
 }
