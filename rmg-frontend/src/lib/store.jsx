@@ -1214,6 +1214,9 @@ export function StoreProvider({ children }) {
             const latest = load()
             const next = {
               ...latest,
+              requests: latest.requests.map((request) => request.tableId === tableId && !request.done
+                ? { ...request, done: true }
+                : request),
               tables: latest.tables.map((table) => table.id === tableId
                 ? { ...table, occupied: false, service: 'cleaning' }
                 : table),
@@ -1225,6 +1228,9 @@ export function StoreProvider({ children }) {
         })
       : update((s) => ({
       ...s,
+      requests: s.requests.map((request) => request.tableId === tableId && !request.done
+        ? { ...request, done: true }
+        : request),
       bills: s.bills.map((b) => (b.tableId === tableId && !b.closed && billDue(b) === confirmedPaid(b) ? { ...b, closed: true } : b)),
       tables: s.tables.map((t) => t.id === tableId ? { ...t, occupied: false, ...(!t.service ? { service: 'cleaning' } : {}) } : t),
     }))

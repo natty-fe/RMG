@@ -848,8 +848,10 @@ class GebetaService(http.Controller):
             _settle_calls(order)
         if t.gebeta_status == 'available':
             t.gebeta_status = 'cleaning'
+        # Clearing the whole visit dismisses every outstanding staff alert for it
+        # (guest joined, waiter call, payment, or table move), not just waiter calls.
         request.env['gebeta.request'].sudo().search([
-            ('config_id', '=', config.id), ('table_id', '=', t.id), ('kind', '=', 'call'), ('done', '=', False),
+            ('config_id', '=', config.id), ('table_id', '=', t.id), ('done', '=', False),
         ]).write({'done': True})
         request.env['gebeta.party'].sudo().search([('table_id', '=', t.id), ('state', '=', 'active')]).write({'state': 'closing', 'closed_at': fields.Datetime.now()})
         t.gebeta_shared = False
