@@ -1109,12 +1109,26 @@ function useTableAccess(branch, tableId) {
   useEffect(() => {
     if (!needed || state !== 'confirm') return undefined
     let current = true
-    checkTableStatus(branch, tableId, qrSecret).then((result) => {
-      if (current) setHasActiveVisit(result?.hasActiveVisit === true)
-    }).catch(() => {
-      if (current) setHasActiveVisit(false)
-    })
-    return () => { current = false }
+    let timer
+    const refreshTableStatus = async () => {
+      let foundActiveVisit = false
+      try {
+        const result = await checkTableStatus(branch, tableId, qrSecret)
+        foundActiveVisit = result?.hasActiveVisit === true
+        if (current) setHasActiveVisit(foundActiveVisit)
+      } catch {
+        // A brief network failure must not hide a family visit already discovered.
+      }
+      // A second guest may scan just before the first guest confirms and creates
+      // the visit. Keep checking while this screen is open so the family option
+      // appears as soon as that first visit is committed.
+      if (current && !foundActiveVisit) timer = window.setTimeout(refreshTableStatus, 1500)
+    }
+    void refreshTableStatus()
+    return () => {
+      current = false
+      window.clearTimeout(timer)
+    }
   }, [branch, needed, qrSecret, state, tableId])
 
   const join = async (typedCode = null, separate = false) => {
@@ -1128,7 +1142,11 @@ function useTableAccess(branch, tableId) {
     try {
       const answer = await joinTable(branch, tableId, typedCode, separate)
       if (answer.needCode) {
-        if (!typedCode) setState('code')
+        if (!typedCode && answer.hasActiveVisit) {
+          setHasActiveVisit(true)
+          setState('confirm')
+        }
+        else if (!typedCode) setState('code')
         else setState('confirm')
         return answer.wrong ? 'wrong' : 'code'
       }
@@ -1184,7 +1202,7 @@ function useTableAccess(branch, tableId) {
       setVisitToken(pendingJoin.visit)
       setState(pendingJoin.closing ? 'closing' : 'ok')
       setPendingJoin(null)
-    } else if (needed) join(null, true)
+    } else if (needed) join(null, false)
     else setState('ok')
   }
   const chooseTableParty = async (separate, code = null) => {

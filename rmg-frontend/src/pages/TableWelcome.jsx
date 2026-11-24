@@ -119,7 +119,7 @@ export function TableConfirm({ tableLabel, restaurantTo, onContinue, showJoinFri
           </Button>
         </> : <Button className="table-confirm-action mt-5 w-full shadow-md hover:shadow-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" disabled={submitting} onClick={async () => {
           setSubmitting(true)
-          try { await onContinue(true) } finally { setSubmitting(false) }
+          try { await onContinue(false) } finally { setSubmitting(false) }
         }}>
           <span>{t('confirm_start_order')}</span>
           <ArrowRight size={18} aria-hidden="true" />
