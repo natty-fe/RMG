@@ -1597,7 +1597,10 @@ function JoinFriendTablePage({ darkTheme, onBack, onJoin, onCallWaiter, waiterCa
       <button type="button" onClick={onBack} aria-label={t('nav_back')} className="mb-5 grid h-11 w-11 place-items-center rounded-xl border border-border bg-white text-foreground hover:bg-muted"><ArrowLeft size={20} /></button>
       <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-primary/10 text-primary"><UsersRound size={26} /></span>
       <h1 className="mt-4 font-display text-2xl font-bold">{t('party_join_toggle')}</h1>
-      <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{t('code_find_location')}</p>
+      <details className="mt-2 text-left text-sm text-muted-foreground">
+        <summary className="cursor-pointer font-semibold text-link-forest">{t('code_find_help')}</summary>
+        <p className="mt-2 leading-relaxed">{t('code_find_location')}</p>
+      </details>
       <form className="mt-5" onSubmit={async (event) => { event.preventDefault(); if (code.length !== 4 || busy) return; setBusy(true); try { setError(await onJoin(code) !== true); } finally { setBusy(false) } }}>
         <label htmlFor="friend-table-code" className="block text-left text-sm font-semibold">{t('party_join_code')}</label>
         <input id="friend-table-code" autoFocus inputMode="numeric" maxLength={4} value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, ''))} placeholder="4-digit code" className="mt-2 h-14 w-full rounded-xl border-2 border-border bg-white text-center text-2xl font-bold tracking-[0.45em] text-foreground outline-none focus:border-primary focus:ring-4 focus:ring-primary/15" />
