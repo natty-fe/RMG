@@ -109,6 +109,14 @@ function useAlerts(session) {
 }
 
 const tableNo = (tableId) => tableId.replace(/^t/i, '')
+const STAFF_ALERT_READ_KEY = (staffId) => `rmg-staff-alerts-read-${staffId}`
+const getReadStaffAlerts = (key) => {
+  try {
+    return new Set(JSON.parse(localStorage.getItem(key) ?? '[]'))
+  } catch {
+    return new Set()
+  }
+}
 
 function CallText({ call }) {
   const { t, lang } = useLang()
@@ -127,6 +135,8 @@ function AlertsBell({ session }) {
   const isManager = session.roles.includes('manager')
   const [open, setOpen] = useState(false)
   const [managerAlerts, setManagerAlerts] = useState({ issues: [], stockReports: [], error: '' })
+  const readKey = STAFF_ALERT_READ_KEY(session.id)
+  const [readAlerts, setReadAlerts] = useState(() => getReadStaffAlerts(readKey))
   const rootRef = useRef(null)
   const seenIssueIds = useRef(null)
   useEffect(() => {
@@ -189,7 +199,32 @@ function AlertsBell({ session }) {
   }, [open])
   if (!enabled) return null
   const { issues, stockReports, error } = managerAlerts
-  const count = calls.length + ready.length + (isManager ? issues.length + stockReports.length + lowStock.length : 0)
+  const markRead = (id) => {
+    setReadAlerts((current) => {
+      if (current.has(id)) return current
+      const next = new Set(current)
+      next.add(id)
+      try {
+        localStorage.setItem(readKey, JSON.stringify([...next].slice(-300)))
+      } catch {
+        // Keep the in-memory unread count accurate when browser storage is unavailable.
+      }
+      return next
+    })
+    setOpen(false)
+  }
+  const callAlertId = (call) => `call:${call.id ?? `${call.kind}:${call.tableId}`}`
+  const readyAlertId = (ticket) => `ready:${ticket.id}`
+  const lowStockAlertId = ({ ingredient, level }) => `low-stock:${ingredient.id}:${level}`
+  const stockReportAlertId = (report) => `stock-report:${report.id}`
+  const issueAlertId = (report) => `issue:${report.id}`
+  const count = calls.filter((call) => !readAlerts.has(callAlertId(call))).length
+    + ready.filter((ticket) => !readAlerts.has(readyAlertId(ticket))).length
+    + (isManager
+      ? issues.filter((report) => !readAlerts.has(issueAlertId(report))).length
+        + stockReports.filter((report) => !readAlerts.has(stockReportAlertId(report))).length
+        + lowStock.filter((item) => !readAlerts.has(lowStockAlertId(item))).length
+      : 0)
 
   return (
     <div className="relative" ref={rootRef}>
@@ -223,7 +258,7 @@ function AlertsBell({ session }) {
                 <ul className="max-h-80 overflow-auto">
                   {calls.map((c) => (
                     <li key={c.id} className="border-b border-border last:border-0">
-                      <Link to={session.roles.includes('cashier') ? '/staff/cashier?filter=awaiting' : `/staff/dine-in?table=${c.tableId}`} onClick={() => setOpen(false)} className="flex min-h-14 items-center gap-3 px-4 py-3 text-sm hover:bg-muted">
+                      <Link to={session.roles.includes('cashier') ? '/staff/cashier?filter=awaiting' : `/staff/dine-in?table=${c.tableId}`} onClick={() => markRead(callAlertId(c))} className="flex min-h-14 items-center gap-3 px-4 py-3 text-sm hover:bg-muted">
                         <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-primary text-white">
                           {c.kind === 'paid' ? <Smartphone size={16} aria-hidden="true" /> : c.kind === 'move' ? <MoveRight size={16} aria-hidden="true" /> : <ConciergeBell size={16} aria-hidden="true" />}
                         </span>
@@ -235,7 +270,7 @@ function AlertsBell({ session }) {
                   ))}
                   {ready.map((x) => (
                     <li key={x.id} className="border-b border-border last:border-0">
-                      <Link to={`/staff/dine-in?table=${x.tableId}`} onClick={() => setOpen(false)} className="flex min-h-14 items-center gap-3 px-4 py-3 text-sm hover:bg-muted">
+                      <Link to={`/staff/dine-in?table=${x.tableId}`} onClick={() => markRead(readyAlertId(x))} className="flex min-h-14 items-center gap-3 px-4 py-3 text-sm hover:bg-muted">
                         <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-success text-white">
                           <BellRing size={16} aria-hidden="true" />
                         </span>
@@ -251,7 +286,7 @@ function AlertsBell({ session }) {
                   {lowStock.map(({ ingredient, level }) => {
                     return (
                       <li key={`stock-${ingredient.id}`} className="border-b border-border last:border-0">
-                        <Link to="/staff/inventory" onClick={() => setOpen(false)} className="flex min-h-14 items-center gap-3 px-4 py-3 text-sm hover:bg-muted">
+                        <Link to="/staff/inventory" onClick={() => markRead(lowStockAlertId({ ingredient, level }))} className="flex min-h-14 items-center gap-3 px-4 py-3 text-sm hover:bg-muted">
                           <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-warning-soft text-warning">
                             <AlertTriangle size={16} aria-hidden="true" />
                           </span>
@@ -265,7 +300,7 @@ function AlertsBell({ session }) {
                   })}
                   {stockReports.map((report) => (
                     <li key={`stock-report-${report.id}`} className="border-b border-border last:border-0">
-                      <Link to="/staff/inventory" onClick={() => setOpen(false)} className="flex min-h-14 items-center gap-3 px-4 py-3 text-sm hover:bg-muted">
+                      <Link to="/staff/inventory" onClick={() => markRead(stockReportAlertId(report))} className="flex min-h-14 items-center gap-3 px-4 py-3 text-sm hover:bg-muted">
                         <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-warning-soft text-warning">
                           <Boxes size={16} aria-hidden="true" />
                         </span>
@@ -278,7 +313,7 @@ function AlertsBell({ session }) {
                   ))}
                   {issues.map((report) => (
                     <li key={`issue-${report.id}`} className="border-b border-border last:border-0">
-                      <Link to="/staff/issues" onClick={() => setOpen(false)} className="flex min-h-14 items-center gap-3 px-4 py-3 text-sm hover:bg-muted">
+                      <Link to="/staff/issues" onClick={() => markRead(issueAlertId(report))} className="flex min-h-14 items-center gap-3 px-4 py-3 text-sm hover:bg-muted">
                         <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-danger-soft text-primary">
                           <MessageSquareWarning size={16} aria-hidden="true" />
                         </span>
