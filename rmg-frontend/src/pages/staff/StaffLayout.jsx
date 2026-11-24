@@ -315,7 +315,7 @@ function CallAlerts({ session }) {
     calls.forEach((c) => seen.current.add(c.id))
     const managerCall = (call) => ['manager', 'manager_call'].includes(call.kind)
     const fresh = session.roles.includes('manager')
-      ? unseen.find(managerCall) ?? unseen[0]
+      ? unseen.find(managerCall)
       : unseen[0]
     if (!fresh) return
     setShown(fresh)
