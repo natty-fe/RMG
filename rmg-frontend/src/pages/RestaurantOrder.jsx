@@ -1393,8 +1393,8 @@ const DishCard = memo(function DishCard({ item, index, out, canOrder, isTable, s
           <h3 className="line-clamp-1 text-sm font-bold sm:text-base">{pick(item.name)}</h3>
         </div>
       </button>
-      <button type="button" onClick={() => onAbout(item)} aria-label={`${t('menu_about_dish')} · ${pick(item.name)}`} title={t('menu_about_dish')} className="dish-info absolute right-1 top-1 z-10 grid h-[1.875rem] w-[1.875rem] cursor-pointer place-items-center rounded-full bg-white/90 text-[#173f35] drop-shadow-sm transition-opacity hover:opacity-75">
-        <Info size={18} aria-hidden="true" />
+      <button type="button" onClick={() => onAbout(item)} aria-label={`${t('menu_about_dish')} · ${pick(item.name)}`} title={t('menu_about_dish')} className="dish-info absolute right-1 top-1 z-10 grid h-[1.5625rem] w-[1.5625rem] cursor-pointer place-items-center rounded-full bg-white/90 text-[#173f35] drop-shadow-sm transition-opacity hover:opacity-75">
+        <Info size={15} aria-hidden="true" />
       </button>
       <div className="mt-auto px-3 pb-3 pt-2 sm:px-4 sm:pb-4 sm:pt-3">
         {open && staffPreview ? (
@@ -2078,7 +2078,7 @@ function RestaurantPage({ scope, onTableAccessState }) {
             initial={{ y: 100 }}
             animate={{ y: 0 }}
             exit={{ y: 100 }}
-            className="guest-mobile-cart fixed inset-x-0 bottom-0 z-40 p-0 pb-[env(safe-area-inset-bottom)] lg:hidden"
+            className="guest-mobile-cart fixed inset-x-0 bottom-0 z-40 bg-[rgb(230_241_234/0.94)] p-0 pb-[env(safe-area-inset-bottom)] lg:hidden"
           >
             <div className="mx-auto flex w-full max-w-3xl flex-col gap-2">
               {count > 0 && (
