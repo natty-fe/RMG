@@ -169,13 +169,9 @@ function TablePanel({ table, startAdding = false, onClose, onPay, onMove }) {
     const seatNumber = (label) => label === 'Main party' ? 1 : Number(label.match(/^Seat (\d+)$/)?.[1] ?? Number.MAX_SAFE_INTEGER)
     return seatNumber(a) - seatNumber(b) || a.localeCompare(b)
   })
-  // Old visits may still carry sparse labels (for example Seat 1 and Seat 9).
-  // Keep those canonical labels internally for order/bill matching, but show the
-  // active seats consecutively so the staff view reflects the current table.
-  const displaySeatLabel = (label) => {
-    const index = partyLabels.indexOf(label)
-    return index >= 0 ? `Seat ${index + 1}` : label === 'Main party' ? 'Seat 1' : label
-  }
+  // Seat labels are tied to guest visits, orders, and bills. Always show the
+  // stored label so every part of the app identifies the same guest consistently.
+  const displaySeatLabel = (label) => label
   const hasPartyChoices = Boolean(table.shared)
   useEffect(() => {
     if (orderParty && !partyLabels.includes(orderParty)) setOrderParty('')

@@ -218,12 +218,15 @@ function AlertsBell({ session }) {
   const lowStockAlertId = ({ ingredient, level }) => `low-stock:${ingredient.id}:${level}`
   const stockReportAlertId = (report) => `stock-report:${report.id}`
   const issueAlertId = (report) => `issue:${report.id}`
-  const count = calls.filter((call) => !readAlerts.has(callAlertId(call))).length
-    + ready.filter((ticket) => !readAlerts.has(readyAlertId(ticket))).length
+  const unreadCalls = calls.filter((call) => !readAlerts.has(callAlertId(call)))
+  const unreadReady = ready.filter((ticket) => !readAlerts.has(readyAlertId(ticket)))
+  const unreadLowStock = lowStock.filter((item) => !readAlerts.has(lowStockAlertId(item)))
+  const unreadStockReports = stockReports.filter((report) => !readAlerts.has(stockReportAlertId(report)))
+  const unreadIssues = issues.filter((report) => !readAlerts.has(issueAlertId(report)))
+  const count = unreadCalls.length
+    + unreadReady.length
     + (isManager
-      ? issues.filter((report) => !readAlerts.has(issueAlertId(report))).length
-        + stockReports.filter((report) => !readAlerts.has(stockReportAlertId(report))).length
-        + lowStock.filter((item) => !readAlerts.has(lowStockAlertId(item))).length
+      ? unreadIssues.length + unreadStockReports.length + unreadLowStock.length
       : 0)
 
   return (
@@ -256,7 +259,7 @@ function AlertsBell({ session }) {
                 <p className="px-4 py-6 text-center text-sm text-muted-foreground">{t('k_empty')}</p>
               ) : (
                 <ul className="max-h-80 overflow-auto">
-                  {calls.map((c) => (
+                  {unreadCalls.map((c) => (
                     <li key={c.id} className="border-b border-border last:border-0">
                       <Link to={session.roles.includes('cashier') ? '/staff/cashier?filter=awaiting' : `/staff/dine-in?table=${c.tableId}`} onClick={() => markRead(callAlertId(c))} className="flex min-h-14 items-center gap-3 px-4 py-3 text-sm hover:bg-muted">
                         <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-primary text-white">
@@ -268,7 +271,7 @@ function AlertsBell({ session }) {
                       </Link>
                     </li>
                   ))}
-                  {ready.map((x) => (
+                  {unreadReady.map((x) => (
                     <li key={x.id} className="border-b border-border last:border-0">
                       <Link to={`/staff/dine-in?table=${x.tableId}`} onClick={() => markRead(readyAlertId(x))} className="flex min-h-14 items-center gap-3 px-4 py-3 text-sm hover:bg-muted">
                         <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-success text-white">
@@ -283,7 +286,7 @@ function AlertsBell({ session }) {
                       </Link>
                     </li>
                   ))}
-                  {lowStock.map(({ ingredient, level }) => {
+                  {unreadLowStock.map(({ ingredient, level }) => {
                     return (
                       <li key={`stock-${ingredient.id}`} className="border-b border-border last:border-0">
                         <Link to="/staff/inventory" onClick={() => markRead(lowStockAlertId({ ingredient, level }))} className="flex min-h-14 items-center gap-3 px-4 py-3 text-sm hover:bg-muted">
@@ -298,7 +301,7 @@ function AlertsBell({ session }) {
                       </li>
                     )
                   })}
-                  {stockReports.map((report) => (
+                  {unreadStockReports.map((report) => (
                     <li key={`stock-report-${report.id}`} className="border-b border-border last:border-0">
                       <Link to="/staff/inventory" onClick={() => markRead(stockReportAlertId(report))} className="flex min-h-14 items-center gap-3 px-4 py-3 text-sm hover:bg-muted">
                         <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-warning-soft text-warning">
@@ -311,7 +314,7 @@ function AlertsBell({ session }) {
                       </Link>
                     </li>
                   ))}
-                  {issues.map((report) => (
+                  {unreadIssues.map((report) => (
                     <li key={`issue-${report.id}`} className="border-b border-border last:border-0">
                       <Link to="/staff/issues" onClick={() => markRead(issueAlertId(report))} className="flex min-h-14 items-center gap-3 px-4 py-3 text-sm hover:bg-muted">
                         <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-danger-soft text-primary">
