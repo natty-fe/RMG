@@ -600,6 +600,8 @@ export const visitFor = (branch, table) => {
 }
 export const rememberVisit = (branch, table, value) => {
   const visit = { ...visitFor(branch, table), ...value }
+  // A refreshed visit may not include a party code. Do not keep a code from an older visit.
+  if (!Object.hasOwn(value, 'code')) delete visit.code
   saveVisit(`${branch}/${table}`, visit)
 }
 export const forgetVisit = (branch, table) => saveVisit(`${branch}/${table}`, { secret: visitFor(branch, table)?.secret, visit: null, code: null })

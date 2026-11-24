@@ -11,9 +11,10 @@ describe('Ethiopian clock', () => {
   })
 
   it('formats both clocks', () => {
-    const at = new Date(2026, 9, 31, 8, 5)
+    // 08:05 in Addis Ababa (UTC+3), independent of the machine running the tests.
+    const at = new Date('2026-10-31T05:05:00.000Z')
     expect(formatTime(at, 'en', '24h')).toBe('08:05')
-    expect(formatTime(at, 'en', 'ethiopian')).toBe('2:05 morning')
+    expect(formatTime(at, 'en', 'ethiopian')).toBe('2:05 day')
   })
 })
 

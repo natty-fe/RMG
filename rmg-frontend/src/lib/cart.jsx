@@ -32,7 +32,7 @@ export function moveCart(fromScope, toScope) {
 function reprice(line, menu) {
   const item = menu.find((m) => m.id === line.itemId)
   if (!item || !item.available) return { ...line, gone: true }
-  const option = line.optionId ? item.options?.choices.find((c) => c.id === line.optionId) : null
+  const option = line.optionId ? item.options?.choices?.find((c) => c.id === line.optionId) : null
   if (line.optionId && !option) return { ...line, gone: true }
   const extras = (line.upgradeIds ?? []).map((id) => item.upgrades?.find((u) => u.id === id))
   if (extras.some((u) => !u)) return { ...line, gone: true }

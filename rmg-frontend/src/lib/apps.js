@@ -24,7 +24,11 @@ export const apps = [
   { id: 'inventory', label: 'f_inventory_t', icon: Boxes, tone: 'from-stone-500 to-stone-700', route: '/staff/inventory', roles: ['manager', 'kitchen', 'barista'], utility: true },
 ]
 
-export const appsFor = (session) => apps.filter((a) => a.roles.some((r) => session.roles.includes(r) || (r === 'manager' && session.roles.includes('owner'))))
+export const appsFor = (session) => {
+  // Owners use the owner hub and Gursha AI; they do not inherit staff operations.
+  if (session.roles.includes('owner')) return apps.filter((app) => app.roles.includes('owner'))
+  return apps.filter((app) => app.roles.some((role) => session.roles.includes(role)))
+}
 export const liveAppsFor = (session) => appsFor(session).filter((a) => !a.soon)
 // The apps that make up someone's actual job; Personal settings is always there but doesn't count
 export const workAppsFor = (session) => liveAppsFor(session).filter((a) => !a.utility)

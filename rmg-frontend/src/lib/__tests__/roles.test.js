@@ -14,7 +14,6 @@ describe('role navigation', () => {
     expect(sidebarRoutes).toEqual(expect.arrayContaining([
       '/staff/dine-in',
       '/staff/kitchen',
-      '/staff/cashier?filter=open',
       '/staff/manager',
       '/staff/ledger',
       '/staff/ai',
@@ -28,6 +27,8 @@ describe('role navigation', () => {
       '/staff/profile',
     ]))
     expect(sidebarRoutes.filter((route) => route === '/staff/profile')).toHaveLength(1)
+    // Managers review operations; cashiers own payment verification and drawer actions.
+    expect(sidebarRoutes).not.toContain('/staff/cashier?filter=open')
     expect(sidebarRoutes).not.toContain('/staff/settings')
     expect(mobileRoutes).toEqual([
       '/staff/dashboard',

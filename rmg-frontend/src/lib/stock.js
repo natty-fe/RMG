@@ -9,7 +9,7 @@ export function plateNeeds(menu, { itemId, optionId, removed = [], upgradeIds = 
   if (!item) return []
   const needs = (item.recipe ?? []).filter((r) => !(r.optional && removed.includes(r.ing))).map((r) => r.ing)
   // A combo's main is a whole dish: count its core ingredients
-  const choice = item.options?.choices.find((c) => c.id === optionId)
+  const choice = item.options?.choices?.find((c) => c.id === optionId)
   if (choice?.dish) needs.push(...(dish(menu, choice.dish)?.recipe ?? []).filter((r) => !r.optional).map((r) => r.ing))
   // Each extra counts as many times as the guest took it (upgradeIds repeats it)
   for (const id of upgradeIds) {

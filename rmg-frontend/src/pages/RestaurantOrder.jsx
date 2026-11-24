@@ -240,7 +240,7 @@ function ItemSheet({ item: picked, editing, stock, onClose, canOrder = true, onS
 
   useEffect(() => {
     if (!item) return
-    setOption(editing?.option ?? item.options?.choices.find((c) => !choiceOut(c)) ?? item.options?.choices[0] ?? null)
+    setOption(editing?.option ?? item.options?.choices?.find((c) => !choiceOut(c)) ?? item.options?.choices?.[0] ?? null)
     setUpgrades(editing?.upgrades ?? [])
     setRemoved(editing?.removed ?? [])
     setQty(editing?.qty ?? 1)
