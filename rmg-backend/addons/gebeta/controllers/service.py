@@ -17,6 +17,7 @@ Who may do what:
 
 import re
 from datetime import timedelta
+from urllib.parse import parse_qs, urlsplit
 
 from odoo import _, fields, http
 from odoo.exceptions import AccessError, UserError
@@ -113,6 +114,17 @@ def _hit(key, limit, seconds):
     request.env['gebeta.throttle'].sudo().gebeta_hit(key, limit, seconds)
 
 
+def _queue_payment_check(payment):
+    if payment.method != 'digital' or payment.status != 'initiated':
+        return
+    payment.write({'verification_status': 'queued', 'verification_message': 'Automatic receipt check queued.'})
+    try:
+        request.env.ref('gebeta.cron_payment_verify').sudo()._trigger()
+    except Exception:
+        # The regular one-minute queue run remains a fallback if a trigger is unavailable.
+        pass
+
+
 def _reference(ref, provider, config):
     """A digital payment needs the real transaction number, once. Reusing one is how the same
     transfer gets shown to two waiters."""
@@ -121,10 +133,45 @@ def _reference(ref, provider, config):
         raise UserError(_('Enter the transaction number from the payment message.'))
     if provider not in {p['id'] for p in config.gebeta_get_settings()['providers']}:
         raise UserError(_('Choose how it was paid.'))
-    used = request.env['gebeta.payment'].sudo().search_count([('ref', '=', ref), ('method', '=', 'digital'), ('status', 'in', ('initiated', 'confirmed')), ('order_id.config_id', '=', config.id)])
+    used = request.env['gebeta.payment'].sudo().search_count([
+        ('method', '=', 'digital'), ('provider', '=', provider),
+        ('status', 'in', ('initiated', 'confirmed')), ('order_id.config_id', '=', config.id),
+        '|', ('ref', '=', ref), ('receipt_transaction_id', '=', ref),
+    ])
     if used:
         raise UserError(_('That transaction number has already been used.'))
     return ref
+
+
+def _receipt_url(value, ref, provider, config):
+    value = str(value or '').strip()
+    if not value:
+        return False
+    if len(value) > 300:
+        raise UserError(_('That receipt link is too long.'))
+    provider_row = next((row for row in config.gebeta_get_settings()['providers'] if row.get('id') == provider), {})
+    provider_name = str(provider_row.get('name') or '').lower()
+    provider_key = str(provider or '').lower()
+    try:
+        parsed = urlsplit(value)
+        if parsed.scheme != 'https' or parsed.username or parsed.password or parsed.fragment:
+            raise ValueError()
+        host = (parsed.hostname or '').lower()
+        if (provider_key == 'telebirr' or 'telebirr' in provider_name) and host == 'transactioninfo.ethiotelecom.et':
+            parts = [part for part in parsed.path.split('/') if part]
+            linked_ref = parts[1] if len(parts) == 2 and parts[0].lower() == 'receipt' else ''
+        elif (provider_key in ('cbe', 'cbe-bank', 'cbe_bank') or 'cbe bank' in provider_name) and host == 'mbreciept.cbe.com.et':
+            parts = [part for part in parsed.path.split('/') if part]
+            linked_ref = parts[0] if len(parts) == 1 else ''
+        elif (provider_key in ('cbe', 'cbe-bank', 'cbe_bank') or 'cbe bank' in provider_name) and host == 'apps.cbe.com.et' and parsed.port == 100:
+            linked_ref = parse_qs(parsed.query).get('id', [''])[0]
+        else:
+            raise ValueError()
+        if linked_ref != ref or not REF.fullmatch(linked_ref):
+            raise ValueError()
+        return value
+    except (ValueError, TypeError):
+        raise UserError(_('Use a valid receipt link for the selected payment provider.'))
 
 
 def _open_bill(table, visit_scoped=False, visit_token=None):
@@ -325,7 +372,9 @@ def answer(config, user=None, **guest):
     """The branch's service state. Every action replies with this."""
     tax = config.gebeta_tax_settings()
     if user:
-        return {'service': {**config.gebeta_service(staff=True), 'tax': tax}}
+        roles = _roles(user)
+        cashier_review = 'cashier' in roles and not roles.intersection({'manager', 'owner'})
+        return {'service': {**config.gebeta_service(staff=True, show_verification=cashier_review), 'tax': tax}}
     return {'service': {**config.gebeta_service(staff=False, **guest), 'tax': tax}}
 
 
@@ -568,8 +617,12 @@ class GebetaService(http.Controller):
                 'order_id': order.id, 'key': key, 'payer': _text(payment.get('payer'), 40), 'amount': amount,
                 'method': method, 'status': 'initiated',
                 'ref': _reference(payment.get('ref'), payment.get('provider'), config) if digital else None,
+                'receipt_url': _receipt_url(payment.get('receiptUrl'), str(payment.get('ref') or '').strip(), payment.get('provider'), config) if digital else False,
                 'provider': payment.get('provider') if digital else False,
+                'verification_status': 'queued' if digital else 'manual',
             })
+            if digital:
+                _queue_payment_check(p)
             if method == 'cash' and is_cashier:  # a waiter records cash; the cashier confirms it at the till
                 p.gebeta_confirm()
             _settle_calls(order)
@@ -583,6 +636,16 @@ class GebetaService(http.Controller):
         order.gebeta_payment_ids.filtered(lambda p: p.key == key and p.status == 'initiated').gebeta_confirm()
         _settle_calls(order)
         _close_if_done(order)
+        return self._answer(config, user)
+
+    @http.route('/gebeta/payment/recheck', type='json', auth='user', methods=['POST'], csrf=False)
+    def recheck_payment(self, bill, key):
+        user, config = self._cashier_branch()
+        order = _bill(config, bill)
+        payment = order.gebeta_payment_ids.filtered(lambda p: p.key == key)[:1]
+        if not payment or payment.method != 'digital' or payment.status != 'initiated':
+            raise UserError(_('Only a waiting digital payment can be checked again.'))
+        _queue_payment_check(payment)
         return self._answer(config, user)
 
     @http.route('/gebeta/payment/void', type='json', auth='user', methods=['POST'], csrf=False)
@@ -636,7 +699,7 @@ class GebetaService(http.Controller):
 
     @http.route('/gebeta/guest/pay', type='json', auth='public', methods=['POST'], csrf=False)
     @public_input
-    def guest_pay(self, branch, table, visit, amount, ref=None, provider=None):
+    def guest_pay(self, branch, table, visit, amount, ref=None, provider=None, receiptUrl=None):
         """A guest says they paid from their phone. A cashier checks and confirms it."""
         config = _branch(branch)
         settings = config.gebeta_get_settings()
@@ -654,7 +717,9 @@ class GebetaService(http.Controller):
         if amount <= 0:
             raise UserError(_('Nothing is left to pay.'))
         ref = _reference(ref, provider, config)
-        request.env['gebeta.payment'].sudo().create({'order_id': order.id, 'key': f'{order.gebeta_ref}:guest:{ref}', 'payer': 'guest', 'amount': amount, 'method': 'digital', 'provider': provider, 'status': 'initiated', 'ref': ref})
+        receipt_url = _receipt_url(receiptUrl, ref, provider, config)
+        payment = request.env['gebeta.payment'].sudo().create({'order_id': order.id, 'key': f'{order.gebeta_ref}:guest:{ref}', 'payer': 'guest', 'amount': amount, 'method': 'digital', 'provider': provider, 'status': 'initiated', 'ref': ref, 'receipt_url': receipt_url, 'verification_status': 'queued'})
+        _queue_payment_check(payment)
         request.env['gebeta.request'].sudo().create({'config_id': config.id, 'table_id': t.id, 'visit_token': visit, 'kind': 'paid', 'amount': amount})
         return {**self._answer(config, table=t, visit=visit), 'ref': ref}
 

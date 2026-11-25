@@ -26,11 +26,14 @@ What is in Odoo so far (stages 1 and 2):
 * **Bills.** A bill is a POS order: one per table visit, or per takeaway order. Each
   portion is an order line, so splitting by item and moving dishes between tables work.
 * **Payments.** A confirmed payment is a POS payment (Cash or Card), which feeds Odoo's
-  accounting. A guest's phone payment waits as a RMG payment until a waiter confirms it, or voids
+  accounting. A guest's phone payment waits as a RMG payment until a cashier confirms it, or voids
   it if it never arrived. Nobody can take more than is due; retries aren't counted twice. A digital
   payment needs the real transaction number, and one number can't pay twice.
-* **Telebirr and CBE Birr are not connected.** Staff check the money arrived, as they do today. A
-  live connection needs merchant credentials from the provider.
+* **Telebirr and CBE Bank receipt checks.** New digital payments from these providers are checked
+  against their public receipt pages when reachable. The check compares transaction number,
+  amount and the branch receiving account. It never confirms a payment: a cashier reviews the
+  result and approves it manually. If the receipt is unavailable, incomplete or mismatched, the
+  cashier must check the provider app or account. CBE Birr and other providers stay manual.
 * **Discounts and comps.** A manager takes a percentage or amount off a bill, or puts a dish on the
   house, with a reason. Both appear with the corrections in the reports.
 * **Kitchen tickets.** Each batch sent to the kitchen is a RMG ticket on the bill, moving
@@ -210,7 +213,7 @@ docker compose up -d db
 docker compose run --rm odoo -- -d gebeta -i base --without-demo=all --stop-after-init
 # ODOO_ADMIN_PASSWORD replaces Odoo's default admin/admin; add -e GEBETA_DEMO=1 for the demo branch
 docker compose run --rm -T -e ODOO_ADMIN_PASSWORD=... odoo odoo shell -d gebeta --no-http < setup.py
-docker compose up -d odoo
+docker compose up -d --build odoo
 ```
 
 To run every check, from the project root (Docker must be running; your real database isn't touched):
@@ -244,9 +247,19 @@ migration and gains nothing a user can see.
 After editing Python or XML in `addons/gebeta`, or updating to a new version of it:
 
 ```sh
+docker compose up -d --build payment-verifier
 docker compose run --rm odoo -- -d gebeta -u gebeta --stop-after-init
 docker compose restart odoo
 ```
+
+For automatic receipt checks, set the receiving account for **telebirr** and **CBE Bank** under
+Branch setup → Payment services. New payments are checked asynchronously; the cashier sees whether
+the receipt matched, failed a check, or needs manual review. The cashier must still approve every
+payment. A receipt lookup can fail when the provider page is delayed, unavailable, or inaccessible
+from the server's network; use **Recheck** or check the provider app manually. CBE Birr remains a
+manual provider. Guests may enter a transaction ID or receipt link; waiters may enter one or scan
+the customer's receipt QR. The transaction ID and validated receipt link are stored on the payment
+record for later review and rechecks.
 
 ## Upgrading to version 18.0.6
 

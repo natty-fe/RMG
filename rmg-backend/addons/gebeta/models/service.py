@@ -17,10 +17,13 @@ How Gebeta's ideas sit on Odoo:
 """
 
 import secrets
+import json
+import os
+from urllib.request import Request, urlopen
 from datetime import timedelta, timezone
 
 from odoo import _, api, fields, models
-from odoo.exceptions import UserError
+from odoo.exceptions import AccessError, UserError
 
 LIVE = ('pending', 'accepted', 'preparing', 'ready')
 MAX_EXTRA = 10  # of one extra on one portion
@@ -197,7 +200,7 @@ class PosOrder(models.Model):
             'total': round(sum(self.lines.mapped('price_subtotal_incl')), 2),
         }
 
-    def gebeta_bill(self):
+    def gebeta_bill(self, show_verification=False):
         self.ensure_one()
         table = self.table_id
         party = self.env['gebeta.party'].sudo().search([('table_id', '=', table.id), ('token', '=', self.gebeta_visit_token)], limit=1) if table and self.gebeta_visit_token else self.env['gebeta.party']
@@ -207,7 +210,7 @@ class PosOrder(models.Model):
             'label': f'T{table.gebeta_name}' if table else (self.gebeta_type or 'takeaway').capitalize() + ' ' + (self.gebeta_ref or ''),
             **({'partyLabel': party.label} if party else {}),
             'items': [line.gebeta_item() for line in self.lines.sorted('id')],
-            'payments': [p.gebeta_payment() for p in self.gebeta_payment_ids.sorted('id')],
+            'payments': [p.gebeta_payment(show_verification=show_verification) for p in self.gebeta_payment_ids.sorted('id')],
             'closed': self.state != 'draft',
             'tax': self.gebeta_tax_breakdown(),
             **({'invoiceBuyer': self.gebeta_invoice_buyer} if self.gebeta_invoice_buyer else {}),
@@ -407,13 +410,31 @@ class GebetaPayment(models.Model):
     reason = fields.Char('Why it was reversed or voided')
     reversal_id = fields.Many2one('pos.payment', 'Reversing POS payment', ondelete='set null')
     ref = fields.Char('Reference')
+    receipt_url = fields.Char('Provider receipt URL', size=300)
+    receipt_transaction_id = fields.Char('Transaction ID from receipt', index=True)
     pos_payment_id = fields.Many2one('pos.payment', 'POS payment', ondelete='set null')
+
+    verification_status = fields.Selection(
+        [('queued', 'Waiting for automatic check'), ('checking', 'Checking'),
+         ('verified', 'Receipt matched'), ('failed', 'Receipt details did not match'),
+         ('manual', 'Manual check required')],
+        default='manual', required=True, index=True,
+    )
+    verification_message = fields.Char('Verification result')
+    verification_checked_at = fields.Datetime('Last checked')
 
     _sql_constraints = [('key_unique', 'unique(order_id, key)', 'This payment is already recorded.')]
 
-    def gebeta_payment(self):
+    def gebeta_payment(self, show_verification=False):
         self.ensure_one()
         data = {'key': self.key, 'payer': self.payer, 'amount': self.amount, 'method': self.method, 'status': self.status, 'ref': self.ref, 'provider': self.provider or None}
+        if show_verification:
+            data.update({
+                'verificationStatus': self.verification_status,
+                'verificationMessage': self.verification_message,
+                'verificationCheckedAt': ms(self.verification_checked_at),
+                'receiptTransactionId': self.receipt_transaction_id,
+            })
         if self.confirmed_at:
             data['confirmedAt'] = int(self.confirmed_at.timestamp() * 1000)
         if self.confirmed_by.gebeta_staff_id:
@@ -421,6 +442,65 @@ class GebetaPayment(models.Model):
         if self.reason:
             data['reason'] = self.reason
         return data
+
+    @api.model
+    def gebeta_verify_queue(self):
+        """Check queued phone payments. A passing receipt never confirms a POS payment."""
+        if not self.env.user.has_group('base.group_system'):
+            raise AccessError(_('Only the scheduled system job can run the verification queue.'))
+        payments = self.sudo().search([
+            ('method', '=', 'digital'), ('status', '=', 'initiated'),
+            ('verification_status', '=', 'queued'),
+        ], order='id', limit=20)
+        for payment in payments:
+            payment.gebeta_verify_receipt()
+
+    def gebeta_verify_receipt(self):
+        self.ensure_one()
+        if self.method != 'digital' or self.status != 'initiated':
+            return
+        settings = self.order_id.config_id.gebeta_get_settings()
+        provider = next((row for row in settings['providers'] if row.get('id') == self.provider), {})
+        label = (provider.get('name') or '').lower()
+        provider_key = (self.provider or '').lower()
+        if provider_key == 'telebirr' or 'telebirr' in label:
+            bank = 'TELEBIRR'
+        elif provider_key in ('cbe', 'cbe-bank', 'cbe_bank') or 'cbe bank' in label:
+            bank = 'CBE'
+        else:
+            self.write({'verification_status': 'manual', 'verification_message': 'Automatic check is not available for this provider.', 'verification_checked_at': fields.Datetime.now()})
+            return
+        expected_account = str(provider.get('account') or '').strip()
+        if not expected_account:
+            self.write({'verification_status': 'manual', 'verification_message': 'Set the branch receiving account in payment settings before automatic checks.', 'verification_checked_at': fields.Datetime.now()})
+            return
+        endpoint = os.environ.get('GEBETA_PAYMENT_VERIFIER_URL', '').strip()
+        if not endpoint:
+            self.write({'verification_status': 'manual', 'verification_message': 'Automatic receipt checking is not configured; cashier review is required.', 'verification_checked_at': fields.Datetime.now()})
+            return
+        self.write({'verification_status': 'checking', 'verification_message': 'Checking the provider receipt…'})
+        payload = json.dumps({
+            'bank': bank, 'reference': self.ref, 'amountCents': self.amount,
+            'expectedAccount': expected_account, 'receiptUrl': self.receipt_url or '',
+        }).encode('utf-8')
+        try:
+            req = Request(endpoint, data=payload, headers={'Content-Type': 'application/json'}, method='POST')
+            with urlopen(req, timeout=75) as response:
+                result = json.loads(response.read(8192).decode('utf-8'))
+            state = result.get('status')
+            if state not in ('verified', 'failed', 'manual'):
+                state = 'manual'
+            message = str(result.get('message') or 'The receipt could not be confirmed automatically.')[:240]
+            receipt_transaction_id = str(result.get('transactionNumber') or '').strip()
+        except Exception:
+            state = 'manual'
+            message = 'Automatic check could not reach the receipt service; cashier review is required.'
+            receipt_transaction_id = ''
+        self.write({
+            'verification_status': state, 'verification_message': message,
+            'verification_checked_at': fields.Datetime.now(),
+            'receipt_transaction_id': receipt_transaction_id[:60] or False,
+        })
 
     def gebeta_reverse(self, reason):
         """Undoes a confirmed payment that was recorded by mistake. Nothing is deleted: Odoo gets a
@@ -495,7 +575,7 @@ class PosConfig(models.Model):
             session.set_opening_control(0, '')
         return session
 
-    def gebeta_service(self, staff=True, table=None, tickets=None, visit=None):
+    def gebeta_service(self, staff=True, table=None, tickets=None, visit=None, show_verification=False):
         """Orders, bills and calls in the app's shapes. Staff get the whole branch (live work and the
         last day); a guest only gets their table's bill and calls and the tickets they placed.
         `tickets` are ticket numbers whose token the caller has already checked."""
@@ -535,7 +615,7 @@ class PosConfig(models.Model):
         waiter = table.sudo().gebeta_waiter_id if not staff and table else self.env['res.users']
         return {
             'tickets': [x.gebeta_ticket(guest=not staff) for x in t.sorted('id')],
-            'bills': [x.gebeta_bill() for x in o.sorted('id')],
+            'bills': [x.gebeta_bill(show_verification=show_verification) for x in o.sorted('id')],
             'requests': [x.gebeta_request() for x in r.sorted('id')],
             'parties': [{'tableId': party.table_id.gebeta_key, 'label': party.label} for party in parties.sorted('id')],
             **({'waiter': waiter.gebeta_public_profile()} if waiter and waiter.gebeta_staff_id and waiter.active else ({'waiter': None} if not staff and table else {})),

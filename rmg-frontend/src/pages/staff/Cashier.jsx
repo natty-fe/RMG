@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Banknote, Smartphone, CircleCheck, Clock, Ban, Undo2, AlertTriangle, Receipt, X, ArrowRight, Printer, Download } from 'lucide-react'
+import { Banknote, Smartphone, CircleCheck, Clock, Ban, Undo2, AlertTriangle, Receipt, X, ArrowRight, Printer, Download, QrCode } from 'lucide-react'
 import { Button } from '../../components/ui'
 import { useLang, formatETB } from '../../lib/i18n'
 import { useSearchParams } from 'react-router-dom'
@@ -10,10 +10,12 @@ import { getSession, staffName } from '../../lib/session'
 import { BillTaxLines } from './TaxReceipts'
 import { ShiftPanel } from './Shift'
 import { downloadPaymentReceipt, printPaymentReceipt } from '../../lib/paymentReceipt'
+import { parsePaymentReference, supportsReceiptQr } from '../../lib/paymentReference'
+import ReceiptQrScanner from '../../components/ReceiptQrScanner'
 
 export function BillDetail({ bill, onPay, onConfirm, compact = false, denseMobile = true }) {
   const { t, pick, lang } = useLang()
-  const { settings, tax, voidPayment, unvoidPayment, reversePayment, discountBill, compItem } = useStore()
+  const { settings, tax, voidPayment, unvoidPayment, reversePayment, recheckPayment, discountBill, compItem } = useStore()
   const roles = getSession()?.roles ?? []
   const isManager = roles.includes('manager')
   const canTakePayment = roles.includes('cashier') && !roles.some((role) => ['manager', 'owner'].includes(role))
@@ -24,12 +26,16 @@ export function BillDetail({ bill, onPay, onConfirm, compact = false, denseMobil
   const [recordMethod, setRecordMethod] = useState(settings.cash ? 'cash' : 'digital')
   const [recordProvider, setRecordProvider] = useState(settings.providers[0]?.id ?? '')
   const [recordRef, setRecordRef] = useState('')
+  const [recordReceiptUrl, setRecordReceiptUrl] = useState('')
+  const [recordScannerOpen, setRecordScannerOpen] = useState(false)
   const [recordSaving, setRecordSaving] = useState(false)
   const [giving, setGiving] = useState(null) // { kind, value, reason } while a discount is entered
   const [comping, setComping] = useState(null) // { id, reason, undo } while a dish is comped
   const [undoing, setUndoing] = useState(null) // { key, reason } while a payment is being undone
   const [error, setError] = useState('')
   const [undoError, setUndoError] = useState('')
+  const [recheckingKey, setRecheckingKey] = useState(null)
+  const [recheckError, setRecheckError] = useState('')
   const [paymentHistoryOpen, setPaymentHistoryOpen] = useState(false)
 
   const due = billDue(bill)
@@ -45,7 +51,9 @@ export function BillDetail({ bill, onPay, onConfirm, compact = false, denseMobil
     setRecordAmount(fromCents(Math.max(availableToRecord, 0)).toFixed(2))
     setRecordAmountMode('full')
   }, [bill.id, availableToRecord])
-  const goodRecordRef = /^[A-Za-z0-9_-]{4,40}$/.test(recordRef.trim())
+  const recordProviderOption = settings.providers.find((provider) => provider.id === recordProvider)
+  const parsedRecordRef = parsePaymentReference(recordRef, recordProviderOption || recordProvider)
+  const goodRecordRef = Boolean(parsedRecordRef)
   const failedPaymentCount = bill.payments.filter((payment) => payment.status === 'void' && payment.reason !== 'Taken back by the guest').length
   const unresolvedFailures = bill.payments.filter((payment, index, payments) =>
     payment.status === 'void' && payment.reason !== 'Taken back by the guest' &&
@@ -86,16 +94,43 @@ export function BillDetail({ bill, onPay, onConfirm, compact = false, denseMobil
     try {
       const answer = await onPay(bill.id, {
         payer: 'waiter', amount: recordCents, tipConfirmed, method: recordMethod, status: 'initiated',
-        ref: recordMethod === 'digital' ? recordRef.trim() : null,
+        ref: recordMethod === 'digital' ? parsedRecordRef.ref : null,
+        receiptUrl: recordMethod === 'digital' ? (parsedRecordRef.receiptUrl || recordReceiptUrl) : null,
         provider: recordMethod === 'digital' ? recordProvider : null,
         key: paymentKey(bill, 'waiter', recordMethod, recordCents, paid + pending),
       })
       if (answer?.error) setError(answer.error)
-      else { setRecordRef('') }
+      else { setRecordRef(''); setRecordReceiptUrl('') }
     } catch (recordError) {
       setError(recordError.message || t('acc_failed'))
     } finally {
       setRecordSaving(false)
+    }
+  }
+
+  const handleReceiptScan = useCallback((rawValue) => {
+    const parsed = parsePaymentReference(rawValue, recordProviderOption || recordProvider, { qr: true })
+    if (!parsed) {
+      setError(t('pay_scan_invalid'))
+      setRecordScannerOpen(false)
+      return
+    }
+    setRecordRef(parsed.ref)
+    setRecordReceiptUrl(parsed.receiptUrl || '')
+    setError('')
+    setRecordScannerOpen(false)
+  }, [recordProvider, recordProviderOption, t])
+
+  const checkPaymentAgain = async (key) => {
+    setRecheckError('')
+    setRecheckingKey(key)
+    try {
+      const answer = await recheckPayment(bill.id, key)
+      if (answer?.error) setRecheckError(answer.error)
+    } catch (cause) {
+      setRecheckError(cause.message || t('pay_check_error'))
+    } finally {
+      setRecheckingKey(null)
     }
   }
 
@@ -302,9 +337,18 @@ export function BillDetail({ bill, onPay, onConfirm, compact = false, denseMobil
                     ) : (
                       <>
                         <span className="rounded-full bg-warning-soft px-2 py-0.5 text-xs font-bold text-warning">{t('c_initiated')}</span>
+                        {p.method === 'digital' && <span className={`w-full rounded-lg border px-3 py-2 text-left text-xs font-semibold ${p.verificationStatus === 'verified' ? 'border-success/20 bg-success-soft text-success' : p.verificationStatus === 'failed' ? 'border-red-200 bg-red-50 text-red-800' : 'border-border bg-muted text-muted-foreground'}`}>
+                          {p.verificationStatus === 'verified' ? t('pay_check_matched') : p.verificationStatus === 'failed' ? t('pay_check_failed') : p.verificationStatus === 'checking' || p.verificationStatus === 'queued' ? t('pay_check_running') : t('pay_check_manual')}
+                          {p.verificationMessage && <span className="block font-normal">{p.verificationMessage}</span>}
+                          {p.receiptTransactionId && <span className="block font-normal">{t('pay_receipt_id')}: {p.receiptTransactionId}</span>}
+                          <span className="block pt-1 font-normal">{t('pay_cashier_final_check')}</span>
+                        </span>}
                         {/* A phone payment that never arrived is voided, so the money can be taken another way */}
                         {canTakePayment && <Button size="sm" variant="ghost" onClick={() => voidPayment(bill.id, p.key)} title={t('c_void_hint')}>
                           <Ban size={14} aria-hidden="true" /> {t('c_void_btn')}
+                        </Button>}
+                        {canTakePayment && p.method === 'digital' && <Button size="sm" variant="ghost" disabled={recheckingKey === p.key} onClick={() => checkPaymentAgain(p.key)}>
+                          {recheckingKey === p.key ? t('pay_check_running') : t('pay_check_again')}
                         </Button>}
                         {canTakePayment && <Button size="sm" variant="secondary" onClick={() => onConfirm(bill.id, p.key)} title={t('c_initiated')}>
                           <Clock size={14} className="text-warning" aria-hidden="true" /> {t('c_confirm')}
@@ -342,6 +386,7 @@ export function BillDetail({ bill, onPay, onConfirm, compact = false, denseMobil
                       </Button>
                     </form>
                   )}
+                  {canTakePayment && recheckError && <p role="alert" className="mt-2 w-full rounded-lg bg-danger-soft px-3 py-2 text-sm font-semibold text-primary">{recheckError}</p>}
                   {canTakePayment && undoing?.key === p.key && undoError && (
                     <p role="alert" className="mt-2 w-full rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm font-semibold text-red-800">
                       {undoError}
@@ -385,12 +430,14 @@ export function BillDetail({ bill, onPay, onConfirm, compact = false, denseMobil
           </label>
           {recordMethod === 'digital' && <>
             <label className="block text-sm font-semibold">{t('pay_provider')}
-              <select value={recordProvider} onChange={(event) => setRecordProvider(event.target.value)} className="clay-sm mt-1 h-11 w-full rounded-xl px-3">
+              <select value={recordProvider} onChange={(event) => { setRecordProvider(event.target.value); setRecordReceiptUrl('') }} className="clay-sm mt-1 h-11 w-full rounded-xl px-3">
                 {settings.providers.map((provider) => <option key={provider.id} value={provider.id}>{provider.name}</option>)}
               </select>
             </label>
+            {supportsReceiptQr(recordProviderOption || recordProvider) && <Button type="button" variant="secondary" className="w-full min-h-12" onClick={() => setRecordScannerOpen(true)}><QrCode size={16} />{t('pay_scan_action')}</Button>}
             <label className="block text-sm font-semibold">{t('pay_ref')}
-              <input value={recordRef} onChange={(event) => setRecordRef(event.target.value)} autoComplete="off" className="clay-inset mt-1 h-11 w-full rounded-xl border-0 px-3 outline-none focus:ring-4 focus:ring-primary/15" />
+              <input value={recordRef} onChange={(event) => { setRecordRef(event.target.value); setRecordReceiptUrl('') }} autoComplete="off" className="clay-inset mt-1 h-11 w-full rounded-xl border-0 px-3 outline-none focus:ring-4 focus:ring-primary/15" />
+              <span className="mt-1 block text-xs font-normal text-muted-foreground">{t('pay_ref_d')}</span>
             </label>
           </>}
           {error && <p role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-sm font-semibold text-primary">{error}</p>}
@@ -407,6 +454,7 @@ export function BillDetail({ bill, onPay, onConfirm, compact = false, denseMobil
         <h3 className="font-bold">{t('c_title')}</h3>
         <p className="mt-3 text-sm text-muted-foreground">{t('t_bill_cashier')}</p>
       </section>}
+      {recordScannerOpen && <ReceiptQrScanner t={t} onScan={handleReceiptScan} onClose={() => setRecordScannerOpen(false)} />}
     </div>
   )
 }

@@ -32,6 +32,7 @@ SETTINGS = {
     'providers': [
         {'id': 'telebirr', 'name': 'telebirr', 'account': ''},
         {'id': 'cbebirr', 'name': 'CBE Birr', 'account': ''},
+        {'id': 'cbe', 'name': 'CBE Bank', 'account': ''},
         {'id': 'bank', 'name': 'Bank transfer', 'account': ''},
     ],
 }
@@ -59,7 +60,14 @@ class PosConfig(models.Model):
 
     def gebeta_get_settings(self):
         self.ensure_one()
-        return {**SETTINGS, **(self.gebeta_settings or {})}
+        settings = {**SETTINGS, **(self.gebeta_settings or {})}
+        # Existing branches keep their configured providers. Add the CBE Bank option so
+        # they can opt into receipt checks without changing the meaning of CBE Birr.
+        providers = list(settings.get('providers') or [])
+        if not any(str(row.get('id', '')).lower() == 'cbe' for row in providers if isinstance(row, dict)):
+            providers.append({'id': 'cbe', 'name': 'CBE Bank', 'account': ''})
+        settings['providers'] = providers
+        return settings
 
     def gebeta_save_settings(self, values):
         """Keeps only known settings, each of the right kind."""

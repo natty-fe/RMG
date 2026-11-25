@@ -20,6 +20,7 @@ services:
     image: odoo:18.0
     depends_on:
       - db
+      - payment-verifier
     ports:
       - "127.0.0.1:8069:8069" # only this computer; the app reaches it through the Vite proxy
     environment:
@@ -33,11 +34,24 @@ services:
       GEBETA_GOOGLE_CLIENT_ID: ${GEBETA_GOOGLE_CLIENT_ID:-}
       GEBETA_GOOGLE_CLIENT_SECRET: ${GEBETA_GOOGLE_CLIENT_SECRET:-}
       GEBETA_GOOGLE_REDIRECT_URI: ${GEBETA_GOOGLE_REDIRECT_URI:-http://localhost:5173/odoo/gebeta/customer/google/callback}
+      GEBETA_PAYMENT_VERIFIER_URL: http://payment-verifier:8787/verify
     volumes:
       - odoo-data:/var/lib/odoo
       - ./addons:/mnt/extra-addons
       - ./odoo.conf:/etc/odoo/odoo.conf:ro
     restart: unless-stopped
+
+  payment-verifier:
+    build:
+      context: ../payment verifier for cashier/verification-engine-publish/verification-engine-publish
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    shm_size: 512mb
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8787/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
 
 volumes:
   db:

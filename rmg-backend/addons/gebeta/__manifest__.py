@@ -15,7 +15,7 @@ Adds what the Gebeta app needs on top of Odoo's Restaurant (POS) app:
 * Per-visit table access, rate limits, trusted devices and staff PINs
 * A small JSON API under /gebeta/... used by the Gebeta app
 """,
-    'version': '18.0.16.0.0',
+    'version': '18.0.17.0.0',
     'category': 'Sales/Point of Sale',
     'license': 'LGPL-3',
     'depends': ['pos_restaurant', 'stock', 'purchase', 'mail'],

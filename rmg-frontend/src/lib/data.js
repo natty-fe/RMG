@@ -345,6 +345,7 @@ export const defaultStations = [
 export const defaultProviders = [
   { id: 'telebirr', name: 'telebirr', account: '' },
   { id: 'cbebirr', name: 'CBE Birr', account: '' },
+  { id: 'cbe', name: 'CBE Bank', account: '' },
   { id: 'bank', name: 'Bank transfer', account: '' },
 ]
 

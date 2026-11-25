@@ -769,6 +769,14 @@ export function StoreProvider({ children }) {
       }),
     )
 
+  const recheckPayment = (billId, key) =>
+    backendOn
+      ? serve('/gebeta/payment/recheck', { bill: billId, key })
+      : update((s) => ({
+          ...s,
+          bills: s.bills.map((b) => (b.id === billId ? { ...b, payments: b.payments.map((p) => (p.key === key ? { ...p, verificationStatus: 'checking' } : p)) } : b)),
+        }))
+
   // A phone payment that never arrived is voided, so the money can be taken another way
   const voidPayment = (billId, key) =>
     backendOn
@@ -809,9 +817,9 @@ export function StoreProvider({ children }) {
 
   // Guest pays from their own phone and gives the transaction number from the payment message. This
   // is only an initiated payment: the cashier must check it arrived and confirm it.
-  const guestPay = (tableId, amountCents, ref, provider, tipConfirmed = false) => {
+  const guestPay = (tableId, amountCents, ref, provider, tipConfirmed = false, receiptUrl = '') => {
     if (backendOn)
-      return serve('/gebeta/guest/pay', { ...atTable(tableId), amount: amountCents, ref, provider, tipConfirmed }).then((a) => (a.ref && rememberPayment(a.ref), a))
+      return serve('/gebeta/guest/pay', { ...atTable(tableId), amount: amountCents, ref, provider, tipConfirmed, receiptUrl }).then((a) => (a.ref && rememberPayment(a.ref), a))
     rememberPayment(ref)
     return update((s) => {
       const bill = s.bills.find((b) => b.tableId === tableId && !b.closed)
@@ -1336,7 +1344,7 @@ export function StoreProvider({ children }) {
     <StoreContext.Provider
       value={{
         tickets, bills, parties, drafts, assignments, requests, stations, profiles, settings, stock, tables, menu, ingredients, areas, tax: tax ?? demoTax,
-        addDraft, setDraftQty, sendToKitchen, placeOrder, moveTicket, addPayment, confirmPayment, clearTable, clearPartySeat, restoreTable,
+        addDraft, setDraftQty, sendToKitchen, placeOrder, moveTicket, addPayment, confirmPayment, recheckPayment, clearTable, clearPartySeat, restoreTable,
         callWaiter, cancelCall, guestPay, requestTaxInvoice, resolveRequest, cancelOrder, toggleStation, setWorkerStations, setPhoto, updateSetting, setStock, saveTable, removeTable, removeTableFromQr, saveDish, deleteDish, saveIngredient, deleteIngredient,
         saveLayout, setTableService, setTableShared, mergeParties, saveArea, removeArea, moveGuests, mergeTables, splitTable, restoreTables, voidPayment, unvoidPayment, reversePayment, guestPayCancel,
         toggleAssignment, setTableWaiter, resetDemo, waiterFor, openBillFor, openBillsFor, billFor, liveTicketsFor, tableStatus, floorStatus, discountBill, compItem, loadBranches,

@@ -21,6 +21,7 @@ import Avatar from '../components/Avatar'
 import { staffName } from '../lib/session'
 import { useStore, billDue, billTax, confirmedPaid, pendingPaid, fromCents, toCents, myPayments } from '../lib/store'
 import { liveRestaurant, demoRestaurantId, photo, photoOf, defaultCategories, additionalCategories } from '../lib/data'
+import { parsePaymentReference } from '../lib/paymentReference'
 import { shortages, plateNeeds, inStock, dishOut, ingredientName } from '../lib/stock'
 import { DishImage } from '../components/FoodArt'
 import PhotoCarousel from '../components/PhotoCarousel'
@@ -750,6 +751,7 @@ function TableBill({ tableId, restaurant, tableLabel, invoiceFormOpen, setInvoic
   const provider = chosen ?? providers[0]?.id
   const account = providers.find((p) => p.id === provider)?.account
   const [txn, setTxn] = useState('')
+  const [accountCopied, setAccountCopied] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [invoiceSaving, setInvoiceSaving] = useState(false)
   const [invoiceError, setInvoiceError] = useState('')
@@ -790,7 +792,8 @@ function TableBill({ tableId, restaurant, tableLabel, invoiceFormOpen, setInvoic
   const canPay = !waitingForService
   const equalShare = Math.max(0, Math.ceil(due / people) - ownPaymentTotal)
   const amount = mode === 'equal' ? Math.min(open, equalShare) : open
-  const goodTxn = /^[A-Za-z0-9_-]{4,40}$/.test(txn.trim())
+  const parsedTxn = parsePaymentReference(txn, providers.find((entry) => entry.id === provider) || provider)
+  const goodTxn = Boolean(parsedTxn)
   const firstOrderTime = (tickets ?? [])
     .filter((ticket) => ticket.tableId === tableId && ticket.createdAt)
     .reduce((first, ticket) => {
@@ -994,7 +997,7 @@ function TableBill({ tableId, restaurant, tableLabel, invoiceFormOpen, setInvoic
                 e.preventDefault()
                 if (amount <= 0 || !goodTxn || submitting) return
                 setSubmitting(true)
-                const answer = await guestPay(tableId, amount, txn.trim(), provider, false)
+                const answer = await guestPay(tableId, amount, parsedTxn.ref, provider, false, parsedTxn.receiptUrl)
                 setSubmitting(false)
                 // If it was refused the form stays open; the notice at the top says why
                 if (answer?.error) return
@@ -1015,8 +1018,8 @@ function TableBill({ tableId, restaurant, tableLabel, invoiceFormOpen, setInvoic
               <div className="flex items-center justify-between rounded-xl bg-muted px-4 py-3 font-semibold"><span>{t('pay_amount')}</span><span className="tabular">{formatETB(fromCents(Math.max(amount, 0)), lang)}</span></div>
               <div className="space-y-3 rounded-xl bg-muted p-3 text-sm">
                 <label className="block font-semibold">{t('pay_provider')}<select value={provider} onChange={(e) => setProvider(e.target.value)} className="mt-1 h-11 w-full rounded-lg bg-card px-3">{providers.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
-                {account && <p className="rounded-lg bg-card px-3 py-2">{t('pay_to')}: <b className="tabular">{account}</b></p>}
-                <label className="block font-semibold">{t('pay_ref')}<input value={txn} onChange={(e) => setTxn(e.target.value)} autoComplete="off" autoCapitalize="characters" className="mt-1 h-11 w-full rounded-lg bg-card px-3" /><span className="mt-1 block text-xs font-normal text-muted-foreground">{t('pay_ref_d')}</span></label>
+                {account && <div className="rounded-lg bg-card p-3"><span className="block text-xs font-semibold text-muted-foreground">{t('pay_to')}</span><div className="mt-1 flex items-center justify-between gap-2"><b className="break-all text-base tabular">{account}</b><Button type="button" size="sm" variant="secondary" onClick={async () => { try { await navigator.clipboard.writeText(String(account)); setAccountCopied(true); window.setTimeout(() => setAccountCopied(false), 2000) } catch { setAccountCopied(false) } }}>{accountCopied ? <Check size={15} /> : <Copy size={15} />}{accountCopied ? t('pay_account_copied') : t('pay_copy_account')}</Button></div></div>}
+                <label className="block font-semibold">{t('pay_ref')}<input value={txn} onChange={(e) => setTxn(e.target.value)} autoComplete="off" className="mt-1 h-11 w-full rounded-lg bg-card px-3" /><span className="mt-1 block text-xs font-normal text-muted-foreground">{t('pay_ref_d')}</span></label>
                 <Button type="submit" className="w-full" disabled={amount <= 0 || !goodTxn || submitting}>{submitting ? t('cart_placing') : t('pay_now')} &middot; <span className="tabular">{formatETB(fromCents(Math.max(amount, 0)), lang)}</span></Button>
               </div>
               <Button type="button" variant="secondary" className="w-full" onClick={() => setPaying(false)}>{t('qr_cancel')}</Button>

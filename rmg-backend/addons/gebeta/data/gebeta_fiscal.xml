@@ -24,6 +24,16 @@
         <field name="active" eval="True"/>
     </record>
 
+    <record id="cron_payment_verify" model="ir.cron">
+        <field name="name">Gebeta: verify waiting digital payments</field>
+        <field name="model_id" ref="model_gebeta_payment"/>
+        <field name="state">code</field>
+        <field name="code">model.gebeta_verify_queue()</field>
+        <field name="interval_number">1</field>
+        <field name="interval_type">minutes</field>
+        <field name="active" eval="True"/>
+    </record>
+
     <!-- Clears out old rate-limit counters -->
     <record id="cron_throttle_prune" model="ir.cron">
         <field name="name">Gebeta: tidy rate limits</field>
