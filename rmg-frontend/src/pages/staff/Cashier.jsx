@@ -56,9 +56,10 @@ export function BillDetail({ bill, onPay, onConfirm, compact = false, denseMobil
   const due = billDue(bill)
   const paid = confirmedPaid(bill)
   const pending = pendingPaid(bill)
-  const remaining = due - paid
+  const remaining = Math.max(0, due - paid)
+  const overpaid = Math.max(0, paid - due)
   const settled = remaining === 0
-  const availableToRecord = due - paid - pending
+  const availableToRecord = Math.max(0, due - paid - pending)
   const recordCents = toCents(Number(recordAmount) || 0)
   const recordTipCents = Math.max(0, recordCents - availableToRecord)
   const partialRecord = recordCents > 0 && recordCents < availableToRecord
@@ -276,10 +277,14 @@ export function BillDetail({ bill, onPay, onConfirm, compact = false, denseMobil
             <dd className="tabular font-bold">{formatETB(fromCents(due), lang)}</dd>
           </div>
           <BillTaxLines bill={bill} />
-          <div className="flex justify-between text-success">
+          <div className="flex justify-between text-foreground">
             <dt>{t('c_paid')}</dt>
             <dd className="tabular font-bold">{formatETB(fromCents(paid), lang)}</dd>
           </div>
+          {overpaid > 0 && <div className="flex justify-between font-semibold text-success">
+            <dt>{t('c_overpaid')}</dt>
+            <dd className="tabular">{formatETB(fromCents(overpaid), lang)}</dd>
+          </div>}
           <div className="flex justify-between text-lg">
             <dt className="font-bold">{t('c_remaining')}</dt>
             <dd className="tabular font-extrabold text-primary">{formatETB(fromCents(remaining), lang)}</dd>
@@ -566,7 +571,10 @@ export default function Cashier({ tableIds = null, embedded = false, onPayForTab
     ?? (billFilter === 'awaiting' ? mine.find((b) => b.id === selectedId && b.payments.some((p) => p.status === 'confirmed')) : null)
     ?? null
   const renderBillRow = (b) => {
-    const remaining = billDue(b) - confirmedPaid(b)
+    const paid = confirmedPaid(b)
+    const due = billDue(b)
+    const remaining = Math.max(0, due - paid)
+    const overpaid = Math.max(0, paid - due)
     const missingPayments = b.payments.filter((payment) => payment.status === 'void' && payment.reason !== 'Taken back by the guest').length
     return (
       <li key={b.id} className="flex min-h-16 flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-xl border border-border bg-card px-4 py-3">
@@ -575,7 +583,7 @@ export default function Cashier({ tableIds = null, embedded = false, onPayForTab
           {b.label}
         </span>
         <span className="flex flex-1 flex-wrap items-center justify-end gap-x-4 gap-y-1 text-sm">
-          <span className="tabular text-muted-foreground">{remaining === 0 ? t('c_settled') : `${t('c_remaining')}: ${formatETB(fromCents(remaining), lang)}`}</span>
+          <span className={`tabular ${overpaid > 0 ? 'font-semibold text-success' : remaining === 0 ? 'text-success' : 'text-muted-foreground'}`}>{overpaid > 0 ? `${t('c_overpaid')}: ${formatETB(fromCents(overpaid), lang)}` : remaining === 0 ? t('c_settled') : `${t('c_remaining')}: ${formatETB(fromCents(remaining), lang)}`}</span>
           {billFilter === 'awaiting' && <span className="rounded-full bg-warning-soft px-2.5 py-1 text-xs font-semibold text-warning">{t('c_initiated')}</span>}
         </span>
         <button type="button" onClick={() => setSelectedId(b.id)} aria-haspopup="dialog" className="min-h-9 shrink-0 cursor-pointer text-sm font-semibold text-primary underline underline-offset-2 hover:text-primary/80">

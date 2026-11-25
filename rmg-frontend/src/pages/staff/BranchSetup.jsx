@@ -120,10 +120,13 @@ function Providers() {
             <label className="text-xs font-semibold text-muted-foreground">{t('set_provider_holder')} <span className="font-normal">({t('schedule_optional')})</span>
               <input value={p.accountHolder ?? ''} onChange={(e) => { edit(i, { accountHolder: e.target.value }); setSaved(false) }} placeholder={t('set_provider_holder')} className={`${INPUT} mt-1 w-full`} />
             </label>
+            <label className="text-xs font-semibold text-muted-foreground sm:col-span-2">{t('set_provider_instruction')} <span className="font-normal">({t('schedule_optional')})</span>
+              <textarea value={p.paymentInstruction ?? ''} onChange={(e) => { edit(i, { paymentInstruction: e.target.value }); setSaved(false) }} maxLength={300} rows={2} placeholder={t('set_provider_instruction')} className="clay-inset mt-1 w-full resize-y rounded-xl border-0 px-3 py-2 text-sm font-normal text-foreground outline-none focus:ring-4 focus:ring-primary/15" />
+            </label>
           </div>
         </div>
       ))}
-      <AddRow placeholder={t('set_add_provider')} onAdd={(name) => { replace([...rows, { id: newId(name, rows), name, account: '', accountHolder: '' }]); setSaved(false) }} />
+      <AddRow placeholder={t('set_add_provider')} onAdd={(name) => { replace([...rows, { id: newId(name, rows), name, account: '', accountHolder: '', paymentInstruction: '' }]); setSaved(false) }} />
       <div className="flex items-center gap-3 pt-1">
         <Button type="button" size="sm" onClick={() => { save(rows); setSaved(true) }} disabled={!dirty}>
           <Save size={15} aria-hidden="true" />{t('set_provider_save')}

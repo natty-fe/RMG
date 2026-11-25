@@ -30,10 +30,10 @@ SETTINGS = {
         {'id': 'drinks', 'name': {'en': 'Coffee & drinks', 'am': 'ቡና እና መጠጦች'}, 'categories': ['drinks']},
     ],
     'providers': [
-        {'id': 'telebirr', 'name': 'telebirr', 'account': '', 'accountHolder': ''},
-        {'id': 'cbebirr', 'name': 'CBE Birr', 'account': '', 'accountHolder': ''},
-        {'id': 'cbe', 'name': 'CBE Bank', 'account': '', 'accountHolder': ''},
-        {'id': 'bank', 'name': 'Bank transfer', 'account': '', 'accountHolder': ''},
+        {'id': 'telebirr', 'name': 'telebirr', 'account': '', 'accountHolder': '', 'paymentInstruction': ''},
+        {'id': 'cbebirr', 'name': 'CBE Birr', 'account': '', 'accountHolder': '', 'paymentInstruction': ''},
+        {'id': 'cbe', 'name': 'CBE Bank', 'account': '', 'accountHolder': '', 'paymentInstruction': ''},
+        {'id': 'bank', 'name': 'Bank transfer', 'account': '', 'accountHolder': '', 'paymentInstruction': ''},
     ],
 }
 LIMITS = {'cancelMinutes': (0, 60), 'lateMinutes': (1, 240), 'undoMinutes': (0, 120), 'maxWaiting': (1, 50), 'maxQty': (1, 500)}
@@ -65,7 +65,7 @@ class PosConfig(models.Model):
         # they can opt into receipt checks without changing the meaning of CBE Birr.
         providers = list(settings.get('providers') or [])
         if not any(str(row.get('id', '')).lower() == 'cbe' for row in providers if isinstance(row, dict)):
-            providers.append({'id': 'cbe', 'name': 'CBE Bank', 'account': '', 'accountHolder': ''})
+            providers.append({'id': 'cbe', 'name': 'CBE Bank', 'account': '', 'accountHolder': '', 'paymentInstruction': ''})
         settings['providers'] = providers
         return settings
 
@@ -107,7 +107,7 @@ class PosConfig(models.Model):
                 name = str(row.get('name') or '').strip()[:40]
                 if not name:
                     raise UserError(_('Each entry needs a name.'))
-                rows.append({'id': rid, 'name': name, 'account': str(row.get('account') or '').strip()[:60], 'accountHolder': str(row.get('accountHolder') or '').strip()[:80]})
+                rows.append({'id': rid, 'name': name, 'account': str(row.get('account') or '').strip()[:60], 'accountHolder': str(row.get('accountHolder') or '').strip()[:80], 'paymentInstruction': str(row.get('paymentInstruction') or '').strip()[:300]})
                 continue
             names = row.get('name') if isinstance(row.get('name'), dict) else {}
             en = str(names.get('en') or '').strip()[:40]

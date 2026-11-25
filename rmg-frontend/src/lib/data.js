@@ -343,10 +343,10 @@ export const defaultStations = [
 ]
 
 export const defaultProviders = [
-  { id: 'telebirr', name: 'telebirr', account: '', accountHolder: '' },
-  { id: 'cbebirr', name: 'CBE Birr', account: '', accountHolder: '' },
-  { id: 'cbe', name: 'CBE Bank', account: '', accountHolder: '' },
-  { id: 'bank', name: 'Bank transfer', account: '', accountHolder: '' },
+  { id: 'telebirr', name: 'telebirr', account: '', accountHolder: '', paymentInstruction: '' },
+  { id: 'cbebirr', name: 'CBE Birr', account: '', accountHolder: '', paymentInstruction: '' },
+  { id: 'cbe', name: 'CBE Bank', account: '', accountHolder: '', paymentInstruction: '' },
+  { id: 'bank', name: 'Bank transfer', account: '', accountHolder: '', paymentInstruction: '' },
 ]
 
 // Which station prepares a ticket line, found from the dish name in the current menu
