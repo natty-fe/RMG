@@ -24,6 +24,10 @@ function sameAccount(expected, actual) {
   return visibleDigits.length >= 4 && visibleDigits.length <= expectedDigits.length && expectedDigits.endsWith(visibleDigits)
 }
 
+function isDefiniteReceiptRejection(reason) {
+  return /\bstatus 404\b|\bnot found\b|no receipt data|invalid (?:telebirr|cbe|new-format|v2)?\s*receipt|transaction row not found|does not contain expected receipt data|could not extract amount from cbe/i.test(String(reason || ''))
+}
+
 async function readBody(req) {
   const chunks = []
   let size = 0
@@ -65,15 +69,20 @@ const server = http.createServer(async (req, res) => {
     }
   }
   if (bank === 'TELEBIRR' && !/^[A-Za-z0-9]{8,12}$/.test(reference)) {
-    return reply(res, 200, { status: 'manual', message: 'This Telebirr reference format needs a cashier check.' })
+    return reply(res, 200, { status: 'failed', message: 'This is not a valid Telebirr transaction ID format. Check the ID and verify the payment in Telebirr.' })
   }
   try {
-    const result = await engine.verify({ bank, amount: amountCents / 100, verMethod: receiptUrl ? 'LINK' : 'TRANSACTION_REF', rawProof: receiptUrl || reference, countryCode: 'ET' })
+    const result = await engine.verify({ bank, amount: amountCents / 100, accountNumber: expectedAccount, verMethod: receiptUrl ? 'LINK' : 'TRANSACTION_REF', rawProof: receiptUrl || reference, countryCode: 'ET' })
     if (result.status !== 'SUCCESS') {
       const amountMismatch = /^Receipt amount /i.test(result.reason || '')
+      const rejected = isDefiniteReceiptRejection(result.reason)
       return reply(res, 200, {
-        status: amountMismatch ? 'failed' : 'manual',
-        message: amountMismatch ? 'The receipt amount does not match this payment; cashier review is required.' : 'The provider receipt could not be read; cashier review is required.',
+        status: amountMismatch || rejected ? 'failed' : 'manual',
+        message: amountMismatch
+          ? 'The receipt amount does not match this payment. Do not approve it until you verify the transfer in the provider app.'
+          : rejected
+            ? 'The provider could not find a valid receipt for this transaction ID. Check the ID and verify directly in the provider app.'
+            : 'The provider receipt could not be reached or read. Verify directly in the provider app; automatic checking needs a retry.',
       })
     }
     const receipt = result.receipt.receipt

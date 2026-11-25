@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Banknote, Smartphone, CircleCheck, Clock, Ban, Undo2, AlertTriangle, Receipt, X, ArrowRight, Printer, Download, QrCode } from 'lucide-react'
+import { Banknote, Smartphone, CircleCheck, Clock, Ban, Undo2, AlertTriangle, Receipt, X, ArrowRight, Printer, Download, QrCode, Copy, Check } from 'lucide-react'
 import { Button } from '../../components/ui'
 import { useLang, formatETB } from '../../lib/i18n'
 import { useSearchParams } from 'react-router-dom'
@@ -12,6 +12,20 @@ import { ShiftPanel } from './Shift'
 import { downloadPaymentReceipt, printPaymentReceipt } from '../../lib/paymentReceipt'
 import { parsePaymentReference, supportsReceiptQr } from '../../lib/paymentReference'
 import ReceiptQrScanner from '../../components/ReceiptQrScanner'
+
+async function copyPaymentReference(value) {
+  if (navigator.clipboard?.writeText) return navigator.clipboard.writeText(value)
+  const field = document.createElement('textarea')
+  field.value = value
+  field.setAttribute('readonly', '')
+  field.style.position = 'fixed'
+  field.style.opacity = '0'
+  document.body.appendChild(field)
+  field.select()
+  const copied = document.execCommand('copy')
+  field.remove()
+  if (!copied) throw new Error('Clipboard unavailable')
+}
 
 export function BillDetail({ bill, onPay, onConfirm, compact = false, denseMobile = true }) {
   const { t, pick, lang } = useLang()
@@ -37,6 +51,7 @@ export function BillDetail({ bill, onPay, onConfirm, compact = false, denseMobil
   const [recheckingKey, setRecheckingKey] = useState(null)
   const [recheckError, setRecheckError] = useState('')
   const [paymentHistoryOpen, setPaymentHistoryOpen] = useState(false)
+  const [copiedReferenceKey, setCopiedReferenceKey] = useState(null)
 
   const due = billDue(bill)
   const paid = confirmedPaid(bill)
@@ -292,17 +307,25 @@ export function BillDetail({ bill, onPay, onConfirm, compact = false, denseMobil
             <AnimatePresence initial={false}>
               {visiblePayments.map((p) => (
                 <motion.li key={p.key} initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 clay-sm p-3 text-sm">
-                  <span className="flex min-w-0 items-center gap-2">
+                  <div className="flex min-w-0 flex-1 items-start gap-2">
                     {p.method === 'cash' ? <Banknote size={18} className="text-success" aria-hidden="true" /> : <Smartphone size={18} className="text-info" aria-hidden="true" />}
-                    <span>
+                    <div className="min-w-0 flex-1">
                       <span className="font-semibold">{payerName(p.payer)}</span>
                       <span className="block text-xs text-muted-foreground">{p.method === 'cash' ? t('set_cash_method') : t('set_digital_method')}</span>
                       {p.tip > 0 && <span className="block text-xs font-semibold text-success">{t('tip_for_waiter')}: {formatETB(fromCents(p.tip), lang)}</span>}
-                      {p.ref && <span className="block text-xs text-muted-foreground">{p.provider && `${settings.providers.find((x) => x.id === p.provider)?.name ?? p.provider} · `}{t('pay_ref')}: {p.ref}</span>}
+                      {p.ref && <div className="mt-2 w-full rounded-xl border border-info/20 bg-info-soft p-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-xs font-semibold text-muted-foreground">{p.provider && `${settings.providers.find((x) => x.id === p.provider)?.name ?? p.provider} / `}{t('pay_ref')}</span>
+                          <Button type="button" size="sm" variant="secondary" className="min-h-10" onClick={async () => { try { await copyPaymentReference(String(p.ref)); setCopiedReferenceKey(p.key); window.setTimeout(() => setCopiedReferenceKey((key) => key === p.key ? null : key), 2200) } catch { setCopiedReferenceKey(null) } }}>
+                            {copiedReferenceKey === p.key ? <Check size={15} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />}{copiedReferenceKey === p.key ? t('pay_reference_copied') : t('pay_copy_reference')}
+                          </Button>
+                        </div>
+                        <code className="mt-1 block select-all break-all text-base font-bold leading-6 tracking-wide text-foreground sm:text-lg">{p.ref}</code>
+                      </div>}
                       {p.queued && <span className="block text-xs font-semibold text-warning">{t('off_waiting')}</span>}
-                    </span>
-                  </span>
-                  <span className="ml-auto flex items-center gap-2">
+                    </div>
+                  </div>
+                  <span className="ml-auto flex w-full flex-wrap items-center justify-end gap-2">
                     <span className="tabular font-bold">{formatETB(fromCents(p.amount), lang)}</span>
                     {p.status === 'confirmed' ? (
                       <>
@@ -337,7 +360,7 @@ export function BillDetail({ bill, onPay, onConfirm, compact = false, denseMobil
                     ) : (
                       <>
                         <span className="rounded-full bg-warning-soft px-2 py-0.5 text-xs font-bold text-warning">{t('c_initiated')}</span>
-                        {p.method === 'digital' && <span className={`w-full rounded-lg border px-3 py-2 text-left text-xs font-semibold ${p.verificationStatus === 'verified' ? 'border-success/20 bg-success-soft text-success' : p.verificationStatus === 'failed' ? 'border-red-200 bg-red-50 text-red-800' : 'border-border bg-muted text-muted-foreground'}`}>
+                        {p.method === 'digital' && <span className={`w-full rounded-lg border px-3 py-2 text-left text-xs font-semibold ${p.verificationStatus === 'verified' ? 'border-success/20 bg-success-soft text-success' : p.verificationStatus === 'failed' ? 'border-red-200 bg-red-50 text-red-800' : p.verificationStatus === 'manual' ? 'border-warning/30 bg-warning-soft text-warning' : 'border-border bg-muted text-muted-foreground'}`}>
                           {p.verificationStatus === 'verified' ? t('pay_check_matched') : p.verificationStatus === 'failed' ? t('pay_check_failed') : p.verificationStatus === 'checking' || p.verificationStatus === 'queued' ? t('pay_check_running') : t('pay_check_manual')}
                           {p.verificationMessage && <span className="block font-normal">{p.verificationMessage}</span>}
                           {p.receiptTransactionId && <span className="block font-normal">{t('pay_receipt_id')}: {p.receiptTransactionId}</span>}

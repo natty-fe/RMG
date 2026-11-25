@@ -38,11 +38,12 @@ function useList(key) {
   const [rows, setRows] = useState(settings[key])
   useEffect(() => setRows(settings[key]), [settings, key])
   const edit = (i, change) => setRows((r) => r.map((x, n) => (n === i ? { ...x, ...change } : x)))
+  const replace = (next) => setRows(next)
   const save = (next = rows) => {
     setRows(next)
     if (next.length && JSON.stringify(next) !== JSON.stringify(settings[key])) updateSetting(key, next)
   }
-  return { rows, edit, save }
+  return { rows, edit, replace, save }
 }
 
 function Categories() {
@@ -100,17 +101,35 @@ function Stations() {
 
 function Providers() {
   const { t } = useLang()
-  const { rows, edit, save } = useList('providers')
+  const { settings } = useStore()
+  const { rows, edit, replace, save } = useList('providers')
+  const [saved, setSaved] = useState(false)
+  const dirty = JSON.stringify(rows) !== JSON.stringify(settings.providers ?? [])
   return (
     <Card title={t('set_providers')} desc={t('set_providers_d')}>
       {rows.map((p, i) => (
-        <div key={p.id} className="flex items-center gap-2" onBlur={() => save()}>
-          <input aria-label={t('set_provider_name')} value={p.name} onChange={(e) => edit(i, { name: e.target.value })} className={INPUT} />
-          <input aria-label={t('set_provider_account')} placeholder={t('set_provider_account')} value={p.account} onChange={(e) => edit(i, { account: e.target.value })} className={INPUT} />
-          {rows.length > 1 && <RowEnd label={t('remove')} onRemove={() => save(rows.filter((_, n) => n !== i))} />}
+        <div key={p.id} className="rounded-xl bg-muted/50 p-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <input aria-label={t('set_provider_name')} value={p.name} onChange={(e) => { edit(i, { name: e.target.value }); setSaved(false) }} className={INPUT} />
+            {rows.length > 1 && <RowEnd label={t('remove')} onRemove={() => { replace(rows.filter((_, n) => n !== i)); setSaved(false) }} />}
+          </div>
+          <div className="mt-2 grid gap-2 sm:grid-cols-2">
+            <label className="text-xs font-semibold text-muted-foreground">{t('set_provider_account')}
+              <input value={p.account ?? ''} onChange={(e) => { edit(i, { account: e.target.value }); setSaved(false) }} placeholder={t('set_provider_account')} className={`${INPUT} mt-1 w-full`} />
+            </label>
+            <label className="text-xs font-semibold text-muted-foreground">{t('set_provider_holder')} <span className="font-normal">({t('schedule_optional')})</span>
+              <input value={p.accountHolder ?? ''} onChange={(e) => { edit(i, { accountHolder: e.target.value }); setSaved(false) }} placeholder={t('set_provider_holder')} className={`${INPUT} mt-1 w-full`} />
+            </label>
+          </div>
         </div>
       ))}
-      <AddRow placeholder={t('set_add_provider')} onAdd={(name) => save([...rows, { id: newId(name, rows), name, account: '' }])} />
+      <AddRow placeholder={t('set_add_provider')} onAdd={(name) => { replace([...rows, { id: newId(name, rows), name, account: '', accountHolder: '' }]); setSaved(false) }} />
+      <div className="flex items-center gap-3 pt-1">
+        <Button type="button" size="sm" onClick={() => { save(rows); setSaved(true) }} disabled={!dirty}>
+          <Save size={15} aria-hidden="true" />{t('set_provider_save')}
+        </Button>
+        {saved && !dirty && <span role="status" className="text-sm font-semibold text-success">{t('set_place_saved')}</span>}
+      </div>
     </Card>
   )
 }

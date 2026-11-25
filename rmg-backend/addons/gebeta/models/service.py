@@ -468,7 +468,7 @@ class GebetaPayment(models.Model):
         elif provider_key in ('cbe', 'cbe-bank', 'cbe_bank') or 'cbe bank' in label:
             bank = 'CBE'
         else:
-            self.write({'verification_status': 'manual', 'verification_message': 'Automatic check is not available for this provider.', 'verification_checked_at': fields.Datetime.now()})
+            self.write({'verification_status': 'manual', 'verification_message': 'Automatic receipt checks support Telebirr and CBE Bank only. Check this payment in the provider app.', 'verification_checked_at': fields.Datetime.now()})
             return
         expected_account = str(provider.get('account') or '').strip()
         if not expected_account:

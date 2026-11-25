@@ -111,13 +111,14 @@ class GebetaProvider(models.Model):
     key = fields.Char(required=True)
     name = fields.Char(required=True)
     account = fields.Char()
+    account_holder = fields.Char()
     sequence = fields.Integer(default=10)
 
     _sql_constraints = [('key_unique', 'unique(config_id, key)', 'This branch already has this service.')]
 
     def gebeta_row(self):
         self.ensure_one()
-        return {'id': self.key, 'name': self.name, 'account': self.account or ''}
+        return {'id': self.key, 'name': self.name, 'account': self.account or '', 'accountHolder': self.account_holder or ''}
 
 
 class GebetaAudit(models.Model):
@@ -206,6 +207,7 @@ class PosConfig(models.Model):
                 vals['drink'] = bool(row.get('drink'))
             elif key == 'providers':
                 vals['account'] = row.get('account') or False
+                vals['account_holder'] = row.get('accountHolder') or False
             else:
                 vals['category_ids'] = [(6, 0, self.gebeta_category_ids.filtered(lambda c: c.key in row.get('categories', [])).ids)]
             record = existing.get(row['id'])
