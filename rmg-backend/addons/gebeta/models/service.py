@@ -203,7 +203,14 @@ class PosOrder(models.Model):
     def gebeta_bill(self, show_verification=False):
         self.ensure_one()
         table = self.table_id
-        party = self.env['gebeta.party'].sudo().search([('table_id', '=', table.id), ('token', '=', self.gebeta_visit_token)], limit=1) if table and self.gebeta_visit_token else self.env['gebeta.party']
+        visit_token = self.gebeta_visit_token
+        if table and not visit_token:
+            # Older bills may predate the visit token on pos.order. Recover their seat
+            # only when every linked kitchen ticket points to the same visit.
+            ticket_visits = set(self.lines.mapped('gebeta_ticket_id.visit_token')) - {False, None, ''}
+            if len(ticket_visits) == 1:
+                visit_token = ticket_visits.pop()
+        party = self.env['gebeta.party'].sudo().search([('table_id', '=', table.id), ('token', '=', visit_token)], limit=1) if table and visit_token else self.env['gebeta.party']
         return {
             'id': self.gebeta_ref,
             'tableId': table.gebeta_key or None,

@@ -28,8 +28,9 @@ async function copyPaymentReference(value) {
 }
 
 const billSeatLabel = (bill) => {
-  if (!bill.partyLabel || bill.label?.includes(bill.partyLabel)) return bill.label
-  return `${bill.label} · ${bill.partyLabel}`
+  const seat = bill.partyLabel || (bill.tableId ? 'Seat unavailable' : '')
+  if (!seat || bill.label?.includes(seat)) return bill.label
+  return `${bill.label} · ${seat}`
 }
 
 export function BillDetail({ bill, onPay, onConfirm, compact = false, denseMobile = true }) {
@@ -160,9 +161,6 @@ export function BillDetail({ bill, onPay, onConfirm, compact = false, denseMobil
       {/* Bill summary */}
       <section className={`clay ${denseMobile ? 'p-3 sm:p-5' : 'p-5'}`}>
         <div className="flex items-start justify-between">
-          <div>
-            <h2 className="font-display text-2xl font-bold">{billSeatLabel(bill)}</h2>
-          </div>
           {settled && (
             <span className="inline-flex items-center gap-1.5 rounded-full bg-success-soft px-3 py-1 text-sm font-bold text-success">
               <CircleCheck size={16} aria-hidden="true" /> {t('c_settled')}
@@ -648,7 +646,7 @@ export default function Cashier({ tableIds = null, embedded = false, onPayForTab
             {selectedEmbedded && <motion.div key={selectedEmbedded.id} className="fixed inset-0 z-[80] grid place-items-center overflow-y-auto bg-black/55 p-3 sm:p-6" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onMouseDown={(event) => event.target === event.currentTarget && setSelectedId(null)}>
               <motion.section role="dialog" aria-modal="true" aria-label={`${t('waiter_see_details')}: ${selectedEmbedded.label}`} className="flex max-h-[86vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-border bg-background shadow-2xl" initial={{ y: 16, scale: 0.99 }} animate={{ y: 0, scale: 1 }} exit={{ y: 12, scale: 0.99 }}>
                 <header className="flex shrink-0 items-center justify-between gap-3 border-b border-border bg-card px-4 py-3 sm:px-5">
-                <div className="min-w-0"><h2 className="truncate font-bold">{billSeatLabel(selectedEmbedded)}</h2></div>
+                <div className="min-w-0"><h2 className="truncate font-bold">{billSeatLabel(selectedEmbedded)} · Order {selectedEmbedded.id}</h2></div>
                   <Button variant="secondary" size="sm" onClick={() => setSelectedId(null)}><X size={15} aria-hidden="true" />{t('dismiss')}</Button>
                 </header>
                 <div className="overflow-y-auto p-3 sm:p-4"><BillDetail key={selectedEmbedded.id} bill={selectedEmbedded} onPay={addPayment} onConfirm={confirmPayment} compact /></div>
@@ -673,7 +671,7 @@ export default function Cashier({ tableIds = null, embedded = false, onPayForTab
           {selected && <motion.div key={selected.id} className="fixed inset-0 z-[80] grid place-items-center overflow-y-auto bg-black/55 p-3 sm:p-6" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onMouseDown={(event) => event.target === event.currentTarget && setSelectedId(null)}>
             <motion.section role="dialog" aria-modal="true" aria-label={`${t('waiter_see_details')}: ${selected.label}`} className="flex max-h-[86vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-border bg-background shadow-2xl" initial={{ y: 16, scale: 0.99 }} animate={{ y: 0, scale: 1 }} exit={{ y: 12, scale: 0.99 }}>
               <header className="flex shrink-0 items-center justify-between gap-3 border-b border-border bg-card px-4 py-3 sm:px-5">
-                <div className="min-w-0"><h2 className="truncate font-bold">{billSeatLabel(selected)}</h2></div>
+                <div className="min-w-0"><h2 className="truncate font-bold">{billSeatLabel(selected)} · Order {selected.id}</h2></div>
                 <Button variant="secondary" size="sm" onClick={() => setSelectedId(null)}><X size={15} aria-hidden="true" />{t('dismiss')}</Button>
               </header>
               <div className="overflow-y-auto p-3 sm:p-4"><BillDetail key={selected.id} bill={selected} onPay={addPayment} onConfirm={confirmPayment} compact /></div>

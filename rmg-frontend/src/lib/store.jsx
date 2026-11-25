@@ -771,7 +771,8 @@ export function StoreProvider({ children }) {
 
   const recheckPayment = (billId, key) =>
     backendOn
-      ? serve('/gebeta/payment/recheck', { bill: billId, key })
+      // Recheck failures belong on the payment card; they do not mean ordering is offline.
+      ? serve('/gebeta/payment/recheck', { bill: billId, key }, { reportError: false })
       : update((s) => ({
           ...s,
           bills: s.bills.map((b) => (b.id === billId ? { ...b, payments: b.payments.map((p) => (p.key === key ? { ...p, verificationStatus: 'checking' } : p)) } : b)),
