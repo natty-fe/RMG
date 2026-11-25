@@ -33,6 +33,12 @@ returns. The frontend must not need screen changes: it keeps calling `call('/geb
 - **Manager assistant**: the Edge Function requires a valid Supabase Auth JWT and an active
   `manager` or `owner` row in `staff`. Deploy `manager-ai` with JWT verification enabled (the default;
   do not pass `--no-verify-jwt`).
+- **Payment receipt checks**: the `payment-recheck` Edge Function validates the cashier session (or
+  the guest's active table visit for the first check), loads the configured receiving account, and
+  calls `GEBETA_PAYMENT_VERIFIER_URL`. Set this as a Supabase secret to the verifier's HTTPS `/verify`
+  endpoint, then deploy the function and apply the payment verification migration. The function stores
+  `verified`, `failed`, or `manual` guidance without confirming the payment; cashier approval remains
+  a separate action.
 
 ## Database rules
 

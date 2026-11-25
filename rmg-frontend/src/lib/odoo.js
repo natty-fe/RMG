@@ -129,7 +129,7 @@ function keepSession(answer) {
   sessionStorage.setItem(SB_SESSION, JSON.stringify({ access: answer.access_token, refresh: answer.refresh_token, expiresAt }))
 }
 
-async function sbFetch(path, body, token, method = 'POST') {
+async function sbFetch(path, body, token, method = 'POST', timeoutMs = TIMEOUT_MS) {
   if (!sbUrl || !sbKey) throw new BackendError('The server address isn’t set up in this build.', { code: 'server' })
   let res
   try {
@@ -137,7 +137,7 @@ async function sbFetch(path, body, token, method = 'POST') {
       method,
       headers: { apikey: sbKey, Authorization: `Bearer ${token || sbKey}`, 'Content-Type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body),
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      signal: AbortSignal.timeout(timeoutMs),
     })
   } catch {
     throw offline()
@@ -381,8 +381,26 @@ const CUSTOMER = {
   '/gebeta/customer/logout': signOutSupabase,
 }
 
+async function recheckSupabasePayment({ bill, key, branchId }) {
+  const token = await accessToken()
+  const { res, answer } = await sbFetch('/functions/v1/payment-recheck', { bill, key, branchId }, token, 'POST', 90_000)
+  if (!res.ok || answer?.error) {
+    throw new BackendError(answer?.error || httpErrorMessage(res.status), { code: res.status === 401 ? 'session_expired' : 'server', status: res.status })
+  }
+  return answer
+}
+
+async function autoCheckSupabaseGuestPayment({ branch, table, visit, ref }) {
+  const token = await accessToken()
+  const { res, answer } = await sbFetch('/functions/v1/payment-recheck', { guestAuto: true, branch, table, visit, ref }, token, 'POST', 90_000)
+  if (!res.ok || answer?.error) throw new BackendError(answer?.error || httpErrorMessage(res.status), { code: 'server', status: res.status })
+  return answer
+}
+
 function callSupabase(path, params) {
   if (CUSTOMER[path]) return CUSTOMER[path](params ?? {})
+  if (path === '/gebeta/payment/recheck') return recheckSupabasePayment(params ?? {})
+  if (path === '/gebeta/payment/auto-check') return autoCheckSupabaseGuestPayment(params ?? {})
   if (SIGN_IN[path]) return signInSupabase(params, SIGN_IN[path])
   if (SIGN_OUT.has(path)) return signOutSupabase()
   return rpc(`gebeta_${path.replace(/^\/gebeta\//, '').replace(/[^A-Za-z0-9]+/g, '_')}`, params)

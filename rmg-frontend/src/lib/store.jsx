@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { usage, shortages, usedBy } from './stock'
-import { backendOn, STORE_KEY, call, guestScope, poll, fetchBranches, floorChanges, applyFloor, fetchFloor, myTickets, rememberTicket, tokenFor, wireLine, visitFor, forgetVisit, requestKey, clearRequestKey, outbox, queueAction, flushOutbox, saveDishApi, deleteDishApi, saveIngredientApi, deleteIngredientApi, setStockApi } from './odoo'
+import { backendOn, usesSupabase, STORE_KEY, call, guestScope, poll, fetchBranches, floorChanges, applyFloor, fetchFloor, myTickets, rememberTicket, tokenFor, wireLine, visitFor, forgetVisit, requestKey, clearRequestKey, outbox, queueAction, flushOutbox, saveDishApi, deleteDishApi, saveIngredientApi, deleteIngredientApi, setStockApi } from './odoo'
 import { getSession, setDirectory, setStaffProfile, setSessionPhoto } from './session'
 
 // Demo fixtures are only needed by builds without a backend. Keep them out of the regular app's
@@ -738,6 +738,9 @@ export function StoreProvider({ children }) {
   const addPayment = (billId, payment) =>
     backendOn
       ? serve('/gebeta/payment/add', { bill: billId, payment }, { queue: payment.method === 'cash' }).then((a) => {
+          if (!a?.error && payment.method === 'digital' && usesSupabase) {
+            void call('/gebeta/payment/recheck', { bill: billId, key: payment.key, branchId: staffBranch() }).catch(() => {})
+          }
           if (a.queued) setState((st) => ({ ...st, bills: st.bills.map((b) => {
             if (b.id !== billId) return b
             const room = Math.max(0, billDue(b) - confirmedPaid(b) - pendingPaid(b))
@@ -772,7 +775,7 @@ export function StoreProvider({ children }) {
   const recheckPayment = (billId, key) =>
     backendOn
       // Recheck failures belong on the payment card; they do not mean ordering is offline.
-      ? serve('/gebeta/payment/recheck', { bill: billId, key }, { reportError: false })
+      ? serve('/gebeta/payment/recheck', { bill: billId, key, ...(usesSupabase ? { branchId: staffBranch() } : {}) }, { reportError: false })
       : update((s) => ({
           ...s,
           bills: s.bills.map((b) => (b.id === billId ? { ...b, payments: b.payments.map((p) => (p.key === key ? { ...p, verificationStatus: 'checking' } : p)) } : b)),
@@ -816,11 +819,19 @@ export function StoreProvider({ children }) {
         })()
       : update((s) => ({ ...s, requests: s.requests.map((r) => (r.tableId === tableId && r.kind === 'call' && !r.done ? { ...r, done: true } : r)) }))
 
-  // Guest pays from their own phone and gives the transaction number from the payment message. This
-  // is only an initiated payment: the cashier must check it arrived and confirm it.
+  // Guest shares a transaction number from their phone. Supabase starts an automatic receipt check;
+  // both backends still leave the payment initiated until a cashier confirms it.
   const guestPay = (tableId, amountCents, ref, provider, tipConfirmed = false, receiptUrl = '') => {
-    if (backendOn)
-      return serve('/gebeta/guest/pay', { ...atTable(tableId), amount: amountCents, ref, provider, tipConfirmed, receiptUrl }).then((a) => (a.ref && rememberPayment(a.ref), a))
+    if (backendOn) {
+      const guest = atTable(tableId)
+      return serve('/gebeta/guest/pay', { ...guest, amount: amountCents, ref, provider, tipConfirmed, receiptUrl }).then((a) => {
+        if (a.ref) {
+          rememberPayment(a.ref)
+          if (usesSupabase) void call('/gebeta/payment/auto-check', { ...guest, ref: a.ref }).catch(() => {})
+        }
+        return a
+      })
+    }
     rememberPayment(ref)
     return update((s) => {
       const bill = s.bills.find((b) => b.tableId === tableId && !b.closed)

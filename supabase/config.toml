@@ -31,6 +31,10 @@ verify_jwt = false
 # The handler verifies Telegram's signed identity before creating a customer session.
 verify_jwt = false
 
+[functions.payment-recheck]
+# The handler verifies the active cashier session and branch before calling the receipt verifier.
+verify_jwt = false
+
 [api]
 enabled = true
 # Port to use for the API URL.
