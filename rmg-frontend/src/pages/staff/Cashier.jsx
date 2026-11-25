@@ -372,14 +372,14 @@ export function BillDetail({ bill, onPay, onConfirm, compact = false, denseMobil
                           <span className="block pt-1 font-normal">{t('pay_cashier_final_check')}</span>
                         </span>}
                         {/* A phone payment that never arrived is voided, so the money can be taken another way */}
-                        {canTakePayment && <Button size="sm" variant="ghost" onClick={() => voidPayment(bill.id, p.key)} title={t('c_void_hint')}>
+                        {canTakePayment && <Button size="sm" variant="danger" onClick={() => voidPayment(bill.id, p.key)} title={t('c_void_hint')}>
                           <Ban size={14} aria-hidden="true" /> {t('c_void_btn')}
                         </Button>}
-                        {canTakePayment && p.method === 'digital' && <Button size="sm" variant="ghost" disabled={recheckingKey === p.key} onClick={() => checkPaymentAgain(p.key)}>
+                        {canTakePayment && p.method === 'digital' && <Button size="sm" variant="secondary" className="border-info/30 bg-info-soft text-info hover:bg-info/10" disabled={recheckingKey === p.key} onClick={() => checkPaymentAgain(p.key)}>
                           {recheckingKey === p.key ? t('pay_check_running') : t('pay_check_again')}
                         </Button>}
-                        {canTakePayment && <Button size="sm" variant="secondary" onClick={() => onConfirm(bill.id, p.key)} title={t('c_initiated')}>
-                          <Clock size={14} className="text-warning" aria-hidden="true" /> {t('c_confirm')}
+                        {canTakePayment && <Button size="sm" variant="success" onClick={() => onConfirm(bill.id, p.key)} title={t('c_initiated')}>
+                          <CircleCheck size={14} aria-hidden="true" /> {t('c_confirm')}
                         </Button>}
                       </>
                     )}
