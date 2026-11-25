@@ -27,6 +27,11 @@ async function copyPaymentReference(value) {
   if (!copied) throw new Error('Clipboard unavailable')
 }
 
+const billSeatLabel = (bill) => {
+  if (!bill.partyLabel || bill.label?.includes(bill.partyLabel)) return bill.label
+  return `${bill.label} · ${bill.partyLabel}`
+}
+
 export function BillDetail({ bill, onPay, onConfirm, compact = false, denseMobile = true }) {
   const { t, pick, lang } = useLang()
   const { settings, tax, voidPayment, unvoidPayment, reversePayment, recheckPayment, discountBill, compItem } = useStore()
@@ -156,8 +161,7 @@ export function BillDetail({ bill, onPay, onConfirm, compact = false, denseMobil
       <section className={`clay ${denseMobile ? 'p-3 sm:p-5' : 'p-5'}`}>
         <div className="flex items-start justify-between">
           <div>
-            <p className="text-sm font-semibold text-muted-foreground">{bill.id}</p>
-            <h2 className="font-display text-2xl font-bold">{bill.label}</h2>
+            <h2 className="font-display text-2xl font-bold">{billSeatLabel(bill)}</h2>
           </div>
           {settled && (
             <span className="inline-flex items-center gap-1.5 rounded-full bg-success-soft px-3 py-1 text-sm font-bold text-success">
@@ -515,8 +519,8 @@ function BillGroup({ title, bills, selectedId, onSelect, t, lang, empty, waiting
           <div className={`rounded-xl border p-3 transition-colors ${selectedId === bill.id ? 'border-success bg-success-soft/40 ring-1 ring-success/30' : 'border-border'}`}>
             <div className="flex flex-wrap items-start justify-between gap-2">
               <span className="min-w-0">
-                <span className="block font-bold">{bill.label}</span>
-                <span className="mt-1 block text-xs text-muted-foreground">{bill.id} · {status}</span>
+                <span className="block font-bold">{billSeatLabel(bill)}</span>
+                <span className="mt-1 block text-xs text-muted-foreground">{status}</span>
               </span>
               <span className={`text-sm font-bold tabular ${waiting ? 'text-warning' : 'text-success'}`}>{formatETB(fromCents(amount), lang)}</span>
             </div>
@@ -535,7 +539,7 @@ function TablePaymentPicker({ bills, onClose, onChoose, t, lang }) {
     <motion.div className="fixed inset-0 z-[70] grid place-items-center overflow-y-auto bg-black/50 p-3" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
       <motion.section role="dialog" aria-modal="true" aria-labelledby="waiter-table-payment-title" initial={{ y: 18, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 18, opacity: 0 }} className="w-full max-w-lg rounded-2xl border border-border bg-card p-5 shadow-xl">
         <div className="flex items-start justify-between gap-3"><div><h2 id="waiter-table-payment-title" className="text-xl font-bold">{t('waiter_choose_table')}</h2><p className="mt-1 text-sm text-muted-foreground">{t('waiter_choose_table_desc')}</p></div><button type="button" onClick={onClose} aria-label={t('fp_close')} className="grid h-10 w-10 shrink-0 cursor-pointer place-items-center rounded-lg hover:bg-muted"><X size={18} /></button></div>
-        <ul className="mt-4 max-h-[60vh] space-y-2 overflow-y-auto">{bills.map(({ table, bill, remaining }) => <li key={bill.id}><button type="button" onClick={() => onChoose(bill.id)} className="flex min-h-14 w-full items-center justify-between gap-3 rounded-xl border border-border p-3 text-left hover:border-primary hover:bg-primary/5"><span><span className="block font-bold">{t('menu_table')} {table.name}{bill.partyLabel ? ` · ${bill.partyLabel}` : ''}</span><span className="block text-xs text-muted-foreground">{bill.id}</span></span><span className="flex items-center gap-2 font-bold tabular">{formatETB(fromCents(remaining), lang)}<ArrowRight size={17} /></span></button></li>)}</ul>
+        <ul className="mt-4 max-h-[60vh] space-y-2 overflow-y-auto">{bills.map(({ table, bill, remaining }) => <li key={bill.id}><button type="button" onClick={() => onChoose(bill.id)} className="flex min-h-14 w-full items-center justify-between gap-3 rounded-xl border border-border p-3 text-left hover:border-primary hover:bg-primary/5"><span className="block font-bold">{t('menu_table')} {table.name}{bill.partyLabel ? ` · ${bill.partyLabel}` : ''}</span><span className="flex items-center gap-2 font-bold tabular">{formatETB(fromCents(remaining), lang)}<ArrowRight size={17} /></span></button></li>)}</ul>
         {!bills.length && <p className="mt-4 rounded-lg bg-muted p-3 text-sm text-muted-foreground">{t('waiter_no_payable_tables')}</p>}
       </motion.section>
     </motion.div>
@@ -580,7 +584,7 @@ export default function Cashier({ tableIds = null, embedded = false, onPayForTab
       <li key={b.id} className="flex min-h-16 flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-xl border border-border bg-card px-4 py-3">
         <span className="flex min-w-28 items-center gap-2 font-bold">
           {missingPayments > 0 && <AlertTriangle size={16} className="shrink-0 text-red-700" aria-label={t('c_void_waiter_notice')} />}
-          {b.label}
+          {billSeatLabel(b)}
         </span>
         <span className="flex flex-1 flex-wrap items-center justify-end gap-x-4 gap-y-1 text-sm">
           <span className={`tabular ${overpaid > 0 ? 'font-semibold text-success' : remaining === 0 ? 'text-success' : 'text-muted-foreground'}`}>{overpaid > 0 ? `${t('c_overpaid')}: ${formatETB(fromCents(overpaid), lang)}` : remaining === 0 ? t('c_settled') : `${t('c_remaining')}: ${formatETB(fromCents(remaining), lang)}`}</span>
@@ -644,7 +648,7 @@ export default function Cashier({ tableIds = null, embedded = false, onPayForTab
             {selectedEmbedded && <motion.div key={selectedEmbedded.id} className="fixed inset-0 z-[80] grid place-items-center overflow-y-auto bg-black/55 p-3 sm:p-6" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onMouseDown={(event) => event.target === event.currentTarget && setSelectedId(null)}>
               <motion.section role="dialog" aria-modal="true" aria-label={`${t('waiter_see_details')}: ${selectedEmbedded.label}`} className="flex max-h-[86vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-border bg-background shadow-2xl" initial={{ y: 16, scale: 0.99 }} animate={{ y: 0, scale: 1 }} exit={{ y: 12, scale: 0.99 }}>
                 <header className="flex shrink-0 items-center justify-between gap-3 border-b border-border bg-card px-4 py-3 sm:px-5">
-                  <div className="min-w-0"><h2 className="truncate font-bold">{selectedEmbedded.label}</h2><p className="text-xs text-muted-foreground">{selectedEmbedded.id}</p></div>
+                <div className="min-w-0"><h2 className="truncate font-bold">{billSeatLabel(selectedEmbedded)}</h2></div>
                   <Button variant="secondary" size="sm" onClick={() => setSelectedId(null)}><X size={15} aria-hidden="true" />{t('dismiss')}</Button>
                 </header>
                 <div className="overflow-y-auto p-3 sm:p-4"><BillDetail key={selectedEmbedded.id} bill={selectedEmbedded} onPay={addPayment} onConfirm={confirmPayment} compact /></div>
@@ -669,7 +673,7 @@ export default function Cashier({ tableIds = null, embedded = false, onPayForTab
           {selected && <motion.div key={selected.id} className="fixed inset-0 z-[80] grid place-items-center overflow-y-auto bg-black/55 p-3 sm:p-6" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onMouseDown={(event) => event.target === event.currentTarget && setSelectedId(null)}>
             <motion.section role="dialog" aria-modal="true" aria-label={`${t('waiter_see_details')}: ${selected.label}`} className="flex max-h-[86vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-border bg-background shadow-2xl" initial={{ y: 16, scale: 0.99 }} animate={{ y: 0, scale: 1 }} exit={{ y: 12, scale: 0.99 }}>
               <header className="flex shrink-0 items-center justify-between gap-3 border-b border-border bg-card px-4 py-3 sm:px-5">
-                <div className="min-w-0"><h2 className="truncate font-bold">{selected.label}</h2><p className="text-xs text-muted-foreground">{selected.id}</p></div>
+                <div className="min-w-0"><h2 className="truncate font-bold">{billSeatLabel(selected)}</h2></div>
                 <Button variant="secondary" size="sm" onClick={() => setSelectedId(null)}><X size={15} aria-hidden="true" />{t('dismiss')}</Button>
               </header>
               <div className="overflow-y-auto p-3 sm:p-4"><BillDetail key={selected.id} bill={selected} onPay={addPayment} onConfirm={confirmPayment} compact /></div>
